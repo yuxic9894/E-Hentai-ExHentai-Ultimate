@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.36.2.2] - 2026-12-27
+
+- 取消/暂停状态机：取消或停止后统一 `abortAllRequests()` 中止全部在途请求，并为 `requestDownload`/`checkFailed`/`storeRes`/`getPageData`/`fetchOriginalImage`/MPV/页面抓取补 `isDownloading` 守卫，修复取消后下载「复活」；非强制暂停时失败重试释放槽位并保留重试计数，修复槽位泄漏导致的永久卡死；强制暂停释放所有活跃槽位。
+- 页码范围：解析抽为纯函数 `parsePagesRange`（`Set` 去重/排除、`lastPage` 缺失回退），校验提前到点击与初始化前，格式错误不再让 `isDownloading` 卡在 `true`。
+- 单页画廊与响应解析：无 `.ptt` 时 `pagesLength` 回退当前页，缺少 `#gdt` 时走重试/失败分支，不再因空指针卡死。
+- Zip 生成：生成失败且用户取消时复位 `isSaving` 并显示关闭按钮（含 File System 分支），`initEHDownload` 重置 `isSaving`。
+- 设置面板：防止重复打开；保存后经 `normalizeSetting` + `applySetting` 即时更新编号、标题状态、暂停文案、额度轮询与预估消耗；额度定时器可停止，`loadImageLimits` 增加防重入与 `onerror`/`ontimeout` 处理。
+- 健壮性：localStorage JSON 读取统一走 `readJson`/`parseJson` 容错；`showImageLimits` 改用 DOM 构建；`getFileSizeAndLength` 拆出纯函数 `parseFileSizeAndLength` 并修正 KB 分支 `sizeMB`，结果缓存。
+- 信息组装：`infoStr` 改用 `Set` 精确匹配，未选 `metas` 时不再遍历 `#gdd tr`，`gdt1`/`gdt2` 与标题等元素增加空值保护，改为行数组 `join`。
+- 默认值与死代码：新增 `DEFAULT_SETTINGS` + `normalizeSetting` 统一默认值与数值 clamp；删除未用正则、`isSourceNexusEnabled`、`refetch`、`ignoreFailed`。
+- 性能与清理：新增 `releaseResponse` 统一释放响应并移除 `onprogress` 热路径删除；`renameImages` 改为纯函数/幂等/`Map`，`imageData.shift()` 改索引，`zip.folder` 提升；`speed-detect` 在未知长度/0ms 间隔不再误触发，复用 `TextDecoder` 与 MIME `Set`；`gid`/`token` 从 URL 解析、`apiuid` 从 `ipb_member_id` cookie（含 `#nb` 回退）、评分从 `#rating_label` 读取，移除全部 `unsafeWindow`；`emptyAudio.play()` 处理拒绝、移除 `Blob.close` 死检查、新增 `clearZip`、SHA-1 改用 `padStart`、`getReplacedName` 单次正则、实体表/全角表提升、`fetchThread.length = 0`。
+
 ## [1.36.2.1] - 2026-12-27
 
 - 正确性修复：修正速度检测条件优先级（`speed-min` 为 0/未设置时行为错误）；修复取消勾选全部「包含」项后保存导致 `save-info-list` 为 `undefined` 并在下载时崩溃；修复 MPV 重试路径 `curPage` 未定义、全局 `retryCount` 被覆盖、缺少 `onerror`/`ontimeout` 处理及首次请求未设置超时；修复 `parseImageUrl` 参数解析、`fsErrorHandler` 引用未定义变量、`initedClick` 优先级、`getPageData` 重复绑定中止监听、`initProgressTable` 重复追加表格、`getReplacedName` 空值回退、`.gm` 缺失时插入位置回退、强制保存重试未传 `forced`、数字设置未按 `min`/`max` 校验、`readEntries` 单次读取清理不全、HTML 实体码点解码（含十六进制实体）、压缩级别为 `undefined` 时产生 `NaN`、种子数量匹配空值判断。

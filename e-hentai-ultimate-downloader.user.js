@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2.1
+// @version      1.36.2.2
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -12226,7 +12226,117 @@ var imageList = [];
 var imageData = [];
 var infoStr;
 var origin = window.location.origin;
-var setting = null;
+var DEFAULT_SETTINGS = {
+	'thread-count': 5,
+	'timeout': 300,
+	'speed-detect': false,
+	'speed-expired': 30,
+	'speed-min': 5,
+	'retry-count': 3,
+	'delay-request': 0,
+	'number-images': false,
+	'number-separator': '：',
+	'number-real-index': false,
+	'number-auto-retry': false,
+	'auto-download-cancel': true,
+	'dir-name': '',
+	'file-name': '',
+	'recheck-file-name': false,
+	'ignore-torrent': false,
+	'status-in-title': 'never',
+	'hide-image-limits': false,
+	'hide-estimated-cost': false,
+	'actions-sticky': true,
+	'compression-level': 0,
+	'file-descriptor': false,
+	'force-resized': false,
+	'never-new-url': false,
+	'never-send-nl': false,
+	'never-warn-peak-hours': false,
+	'never-warn-limits': false,
+	'never-warn-large-gallery': false,
+	'store-in-fs': false,
+	'fs-size': 200,
+	'play-silent-music': false,
+	'save-info': 'file',
+	'save-info-list': ['title', 'metas', 'uploader-comment', 'page-links'],
+	'replace-with-full-width': false,
+	'force-pause': false,
+	'save-as-cbz': false,
+	'pass-cookies': false,
+	'force-as-login': false,
+	'original-download-domain': '',
+	'checksum': true,
+	'patch-tm-serialized-gm-xhr': false
+};
+var NUMERIC_SETTING_LIMITS = {
+	'thread-count': { min: 1 },
+	'timeout': { min: 0 },
+	'speed-expired': { min: 1 },
+	'speed-min': { min: 0 },
+	'retry-count': { min: 1 },
+	'delay-request': { min: 0 },
+	'compression-level': { min: 0, max: 9 },
+	'fs-size': { min: 0 }
+};
+function normalizeSetting(raw) {
+	var s = {};
+	Object.keys(DEFAULT_SETTINGS).forEach(function (key) {
+		s[key] = DEFAULT_SETTINGS[key];
+	});
+	if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+		Object.keys(raw).forEach(function (key) {
+			if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
+			s[key] = raw[key];
+		});
+	}
+	if (s['status-in-title'] === true) s['status-in-title'] = 'blur';
+	if (['never', 'blur', 'always'].indexOf(s['status-in-title']) < 0) s['status-in-title'] = 'never';
+	if (['file', 'comment', 'none'].indexOf(s['save-info']) < 0) s['save-info'] = 'file';
+	if (!s['number-separator']) s['number-separator'] = '：';
+	if (!Array.isArray(s['save-info-list'])) {
+		s['save-info-list'] = s['save-info-list'] ? String(s['save-info-list']).split(',') : DEFAULT_SETTINGS['save-info-list'].slice();
+	}
+	else {
+		s['save-info-list'] = s['save-info-list'].slice();
+	}
+	Object.keys(NUMERIC_SETTING_LIMITS).forEach(function (key) {
+		var limits = NUMERIC_SETTING_LIMITS[key];
+		var value = s[key];
+		var num = (value === '' || value === null || value === undefined) ? NaN : Number(value);
+		if (!isFinite(num)) num = DEFAULT_SETTINGS[key];
+		if (limits.min !== undefined && num < limits.min) num = limits.min;
+		if (limits.max !== undefined && num > limits.max) num = limits.max;
+		s[key] = num;
+	});
+	return s;
+}
+function parseJson(text, fallback) {
+	try {
+		if (!text) return fallback;
+		var value = JSON.parse(text);
+		return value == null ? fallback : value;
+	}
+	catch (e) {
+		console.warn('[EHD] Failed to parse JSON:', e);
+		return fallback;
+	}
+}
+function readJson(key, fallback) {
+	try {
+		return parseJson(localStorage.getItem(key), fallback);
+	}
+	catch (e) {
+		console.warn('[EHD] Failed to read localStorage key:', key, e);
+		return fallback;
+	}
+}
+var setting = normalizeSetting({});
+var galleryMeta = null;
+var limitsTimer = null;
+var limitsLoading = false;
+var sharedTextDecoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
+var IMAGE_MIME_PREFIXES = new Set(['image', 'jpg', 'jpeg', 'gif', 'png', 'bmp', 'tif', 'tiff', 'webp', 'apng']);
 var fetchCount = 0;
 var downloadedCount = 0;
 var totalCount = 0;
@@ -12259,11 +12369,6 @@ var ehDownloadRegex = {
 		/<img id="img" src="(\S+?)"/,
 		/<\/(?:script|iframe)><a[\s\S]+?><img src="(\S+?)"/ // Sometimes preview image may not have id="img"
 	],
-	nextFetchURL: [
-		/<a id="next"[\s\S]+?href="(\S+?\/s\/\S+?)"/,
-		/<a href="(\S+?\/s\/\S+?)"><img src="https?:\/\/ehgt.org\/g\/n.png"/
-	],
-	preFetchURL: /<div class="sn"><a[\s\S]+?href="(\S+?\/s\/\S+?)"/,
 	nl: /return nl\('([\d\w-]+)'\)/,
 	fileName: /g\/l.png"\s?\/><\/a><\/div><div>([\s\S]+?) :: /,
 	resFileName: /filename=['"]?([\s\S]+?)['"]?$/m,
@@ -12276,7 +12381,6 @@ var ehDownloadRegex = {
 	IPBanExpires: /The ban expires in \d+ hours?( and \d+ minutes?)?/,
 	donatorPower: /<td>Donations<\/td><td.*>([+-]?[\d\.]+)<\/td>/,
 	postedTime: /<td.*?>Posted:<\/td><td.*?>(.*?)<\/td>/,
-	categoryTag: /g\/c\/(\w+)\./,
 	slashOnly: /^[\\/]*$/,
 	originalImagePattern: /\/fullimg(?:\.php\?|\/)/,
 	imageUrlParse: {
@@ -12316,7 +12420,7 @@ var ehDownloadFS = {
 	saveAs: function(fs, forced){
 		var fs = fs || ehDownloadFS.fs;
 		if (fs === undefined) return;
-		fs.root.getFile(unsafeWindow.gid + '.zip', {}, function (fileEntry) {
+		fs.root.getFile(readGalleryMeta().gid + '.zip', {}, function (fileEntry) {
 			var url = fileEntry.toURL();
 			console.log('[EHD] File URL >', url);
 			var a = document.createElement('a');
@@ -12365,15 +12469,16 @@ var ehDownloadFS = {
 	initCheckerHandler: function(fs) {
 		//ehDownloadFS.fs = fs;
 		console.log('[EHD] File System is opened! Name >', fs.name);
-		ehDownloadFS.removeFile(unsafeWindow.gid + '.zip', fs);
+		ehDownloadFS.removeFile(readGalleryMeta().gid + '.zip', fs);
 		fs.root.getFile('config.txt', {create: false}, function(fileEntry){
 			fileEntry.file(function(file){
 				var fileReader = new FileReader();
 				fileReader.onloadend = function() {
 					var value = this.result;
 					if (value === '' || value == null) return;
-					var data = JSON.parse(value);
-					if (data && confirm('发现尚未保存的压缩包，要保存吗？\n\n文件名：' + data.fileName + '\n\n* 如果已经下载过，请点取消以删除缓存文件。')) {
+					var data = parseJson(value, null);
+					if (!data) return;
+					if (confirm('发现尚未保存的压缩包，要保存吗？\n\n文件名：' + data.fileName + '\n\n* 如果已经下载过，请点取消以删除缓存文件。')) {
 						fileName = data.fileName;
 						dirName = data.dirName;
 						ehDownloadFS.storeTempArchive(data, fs);
@@ -12506,21 +12611,16 @@ var ehDownloadStyle = '\
 
 function initSetting() {
 	loadSetting().then(function (res) {
+		var parsed;
 		try {
-			setting = res ? JSON.parse(res) : {};
+			parsed = res ? JSON.parse(res) : {};
 		}
 		catch (e) {
 			console.error('[EHD] Failed to parse setting, fallback to default.', e);
-			setting = {};
+			parsed = {};
 		}
-		needNumberImages = setting['number-images'];
-		needTitleStatus = setting['status-in-title'] === 'always' ? true : false;
+		setting = normalizeSetting(parsed);
 
-		// overwrite settings or set default settings
-		if (setting['status-in-title'] === true) setting['status-in-title'] = 'blur';
-		if (!setting['save-info-list']) {
-			setting['save-info-list'] = ['title', 'metas', 'uploader-comment', 'page-links'];
-		}
 		if (localStorage.getItem('ehd-image-limits-g.e-hentai.org')) {
 			localStorage.removeItem('ehd-image-limits-g.e-hentai.org');
 		}
@@ -12531,15 +12631,6 @@ function initSetting() {
 		}
 		if (localStorage.getItem('ehd-image-limits-r.e-hentai.org')) {
 			localStorage.removeItem('ehd-image-limits-r.e-hentai.org');
-		}
-		if (typeof setting['auto-download-cancel'] === 'undefined') {
-			setting['auto-download-cancel'] = true;
-		}
-		if (typeof setting['actions-sticky'] === 'undefined') {
-			setting['actions-sticky'] = true;
-		}
-		if (typeof setting['checksum'] === 'undefined') {
-			setting['checksum'] = true;
 		}
 
 		console.log('[EHD] E-Hentai Ultimate Downloader Setting >', res, '-->', JSON.stringify(setting));
@@ -12556,23 +12647,8 @@ function initSetting() {
 		}
 
 		if (setting['recheck-file-name']) toggleFilenameConfirmInput();
-		ehDownloadNumberInput.querySelector('input').checked = needNumberImages;
-		ehDownloadPauseBtn.textContent = setting['force-pause'] ? '暂停（正在下载的图片会被中断）' : '暂停（正在下载的图片会继续完成）';
-
-		if (!setting['hide-image-limits']) {
-			getResolutionSetting(true);
-			loadImageLimits(true);
-			setInterval(loadImageLimits, 60000);
-		}
-
-		if (!setting['hide-estimated-cost']) {
-			try {
-				showPreCalcCost();
-			}
-			catch (e) { }
-		}
-
 		initVisibilityListener();
+		applySetting(true);
 
 		// Forced request File System to check if have temp archive
 		if (setting['store-in-fs'] && requestFileSystem) {
@@ -12584,8 +12660,53 @@ function initSetting() {
 		// }
 	}).catch(function (e) {
 		console.error('[EHD] Failed to load setting, fallback to default.', e);
-		setting = {};
+		setting = normalizeSetting({});
+		applySetting(true);
 	});
+}
+
+function applySetting(forceResolution) {
+	needNumberImages = !!setting['number-images'];
+	needTitleStatus = setting['status-in-title'] === 'always';
+	ehDownloadPauseBtn.textContent = isPausing ? '继续' : (setting['force-pause']
+		? '暂停（正在下载的图片会被中断）'
+		: '暂停（正在下载的图片会继续完成）');
+	var numberInput = ehDownloadNumberInput.querySelector('input');
+	if (numberInput) numberInput.checked = needNumberImages;
+	if (setting['hide-image-limits']) {
+		stopLimitsPolling();
+	}
+	else {
+		getResolutionSetting(forceResolution);
+		startLimitsPolling();
+	}
+	if (setting['hide-estimated-cost']) {
+		hideCost();
+	}
+	else {
+		try {
+			showPreCalcCost();
+		}
+		catch (e) { }
+	}
+}
+
+function startLimitsPolling() {
+	if (limitsTimer !== null) return;
+	loadImageLimits(true);
+	limitsTimer = setInterval(loadImageLimits, 60000);
+}
+
+function stopLimitsPolling() {
+	if (limitsTimer !== null) {
+		clearInterval(limitsTimer);
+		limitsTimer = null;
+	}
+}
+
+function hideCost() {
+	var costNode = ehDownloadBox.getElementsByClassName('ehD-box-cost')[0];
+	if (costNode) costNode.innerHTML = '';
 }
 
 // log information
@@ -12594,13 +12715,15 @@ console.log('[EHD] Script Handler >', GM_info.scriptHandler || (navigator.userAg
 console.log('[EHD] Script Handler Version >', GM_info.version);
 console.log('[EHD] E-Hentai Ultimate Downloader Version >', GM_info.script.version);
 console.log('[EHD] Current URL >', window.location.href);
-console.log('[EHD] Is Logged In >', unsafeWindow.apiuid !== -1);
+console.log('[EHD] Is Logged In >', readGalleryMeta().loggedIn);
 
 
+var HTML_ENTITIES = {
+	"euro":"€","nbsp":" ","quot":"\"","amp":"&","lt":"<","gt":">","iexcl":"¡","cent":"¢","pound":"£","curren":"¤","yen":"¥","brvbar":"¦","sect":"§","uml":"¨","copy":"©","ordf":"ª","not":"¬","shy":"","reg":"®","macr":"¯","deg":"°","plusmn":"±","sup2":"²","sup3":"³","acute":"´","micro":"µ","para":"¶","middot":"·","cedil":"¸","sup1":"¹","ordm":"º","raquo":"»","frac14":"¼","frac12":"½","frac34":"¾","iquest":"¿","agrave":"à","aacute":"á","acirc":"â","atilde":"ã","auml":"ä","aring":"å","aelig":"æ","ccedil":"ç","egrave":"è","eacute":"é","ecirc":"ê","euml":"ë","igrave":"ì","iacute":"í","icirc":"î","iuml":"ï","eth":"ð","ntilde":"ñ","ograve":"ò","oacute":"ó","ocirc":"ô","otilde":"õ","ouml":"ö","times":"×","oslash":"ø","ugrave":"ù","uacute":"ú","ucirc":"û","uuml":"ü","yacute":"ý","thorn":"þ","szlig":"ß","divide":"÷"
+};
 var replaceHTMLEntites = function(str) {
 	var matchEntity = function(entity) {
-		var entitesList = {"euro":"€","nbsp":" ","quot":"\"","amp":"&","lt":"<","gt":">","iexcl":"¡","cent":"¢","pound":"£","curren":"¤","yen":"¥","brvbar":"¦","sect":"§","uml":"¨","copy":"©","ordf":"ª","not":"¬","shy":"","reg":"®","macr":"¯","deg":"°","plusmn":"±","sup2":"²","sup3":"³","acute":"´","micro":"µ","para":"¶","middot":"·","cedil":"¸","sup1":"¹","ordm":"º","raquo":"»","frac14":"¼","frac12":"½","frac34":"¾","iquest":"¿","agrave":"à","aacute":"á","acirc":"â","atilde":"ã","auml":"ä","aring":"å","aelig":"æ","ccedil":"ç","egrave":"è","eacute":"é","ecirc":"ê","euml":"ë","igrave":"ì","iacute":"í","icirc":"î","iuml":"ï","eth":"ð","ntilde":"ñ","ograve":"ò","oacute":"ó","ocirc":"ô","otilde":"õ","ouml":"ö","times":"×","oslash":"ø","ugrave":"ù","uacute":"ú","ucirc":"û","uuml":"ü","yacute":"ý","thorn":"þ","szlig":"ß","divide":"÷"};
-		if (entitesList[entity]) return entitesList[entity];
+		if (Object.prototype.hasOwnProperty.call(HTML_ENTITIES, entity)) return HTML_ENTITIES[entity];
 		else if (/#\d+/.test(entity)) {
 			var charCode = entity.match(/#(\d+)/)[1] - 0;
 			return charCode <= 0x10FFFF ? String.fromCodePoint(charCode) : '&' + entity + ';';
@@ -12662,14 +12785,9 @@ function isDonator() {
 	});
 }
 
-function isSourceNexusEnabled() {
-	var curData = JSON.parse(localStorage.getItem('ehd-resolution') || '{"timestamp":0}');
-	return +curData.originalImages && +curData.resolution === 0;
-}
-
 function isMPVAvailable() {
-	var curData = JSON.parse(localStorage.getItem('ehd-resolution') || '{"timestamp":0}');
-	return curData.mpvAvailable;
+	var curData = readJson('ehd-resolution', { timestamp: 0 });
+	return !!curData.mpvAvailable;
 }
 
 function isGPRequired() {
@@ -12725,49 +12843,86 @@ function pushDialog(str) {
 	}
 }
 
-function getSafeName(str, ignoreSlash) {
-	var replaceList = {
-		':': '：',
-		'"': '＂',
-		'*': '＊',
-		'?': '？',
-		'|': '｜',
-		'<': '＜',
-		'>': '＞',
-		'/': '／',
-		'\\': '＼',
-		'~': '～',
-		'\n': '-'
+var FULL_WIDTH_REPLACEMENTS = {
+	':': '：',
+	'"': '＂',
+	'*': '＊',
+	'?': '？',
+	'|': '｜',
+	'<': '＜',
+	'>': '＞',
+	'/': '／',
+	'\\': '＼',
+	'~': '～',
+	'\n': '-'
+};
+
+function textOf(selector) {
+	var node = document.querySelector(selector);
+	return (node && node.textContent) || '';
+}
+
+function readGalleryMeta() {
+	if (galleryMeta) return galleryMeta;
+	var pathMatch = (location.pathname || '').match(/\/g\/(\d+)\/([0-9a-f]+)/i) || [];
+	var hasDocument = typeof document !== 'undefined' && document;
+	var cookieText = (hasDocument && document.cookie) || '';
+	var cookieMatch = cookieText.match(/(?:^|;\s*)ipb_member_id=(\d+)/);
+	var apiuid = cookieMatch ? Number(cookieMatch[1]) : -1;
+	var loggedIn = apiuid !== -1;
+	if (!loggedIn && hasDocument && typeof document.getElementById === 'function') {
+		var nav = document.getElementById('nb');
+		if (nav) {
+			var navText = nav.textContent || '';
+			if (navText.indexOf('Settings') >= 0 || navText.indexOf('Logout') >= 0 ||
+				(typeof nav.querySelector === 'function' && nav.querySelector('a[href*="uconfig.php"]'))) {
+				loggedIn = true;
+			}
+		}
+	}
+	var ratingEl = (hasDocument && typeof document.getElementById === 'function')
+		? document.getElementById('rating_label')
+		: null;
+	var averageRating = ratingEl ? (ratingEl.textContent.match(/[\d.]+/) || [''])[0] : '';
+	galleryMeta = {
+		gid: pathMatch[1] || '',
+		token: pathMatch[2] || '',
+		apiuid: apiuid,
+		loggedIn: loggedIn,
+		averageRating: averageRating
 	};
-	var replaceFn = function(match) {
+	return galleryMeta;
+}
+
+function getSafeName(str, ignoreSlash) {
+	var useFullWidth = setting && setting['replace-with-full-width'];
+	return String(str == null ? '' : str).trim().replace(ehDownloadRegex.dangerChars, function(match) {
 		if (ignoreSlash && (match === '/' || match === '\\')) {
 			return match;
 		}
-		else if (setting['replace-with-full-width']) {
-			return replaceList[match];
-		}
-		else {
-			return '-';
-		}
-	};
-
-	return str.trim().replace(ehDownloadRegex.dangerChars, replaceFn);
+		return useFullWidth ? FULL_WIDTH_REPLACEMENTS[match] : '-';
+	});
 }
 
 // replace dir name and zip filename
 function getReplacedName(str) {
-	var getText = function (selector) {
-		var node = document.querySelector(selector);
-		return (node && node.textContent) || '';
+	var meta = readGalleryMeta();
+	var title = textOf('#gn');
+	var subtitle = textOf('#gj');
+	var category = textOf('#gdc .cs').trim().toUpperCase();
+	var safeTitle = getSafeName(title);
+	var replacements = {
+		gid: meta.gid,
+		token: meta.token,
+		title: safeTitle,
+		subtitle: subtitle ? getSafeName(subtitle) : safeTitle,
+		tag: category,
+		category: category,
+		uploader: getSafeName(textOf('#gdn'))
 	};
-	var title = getText('#gn');
-	var subtitle = getText('#gj');
-	return replaceHTMLEntites(str.replace(/\{gid\}/gi, unsafeWindow.gid)
-		.replace(/\{token\}/gi, unsafeWindow.token)
-		.replace(/\{title\}/gi, getSafeName(title))
-		.replace(/\{subtitle\}/gi, subtitle ? getSafeName(subtitle) : getSafeName(title))
-		.replace(/\{tag\}|\{category\}/gi, getText('#gdc .cs').trim().toUpperCase())
-		.replace(/\{uploader\}/gi, getSafeName(getText('#gdn'))));
+	return replaceHTMLEntites(String(str || '').replace(/\{(gid|token|title|subtitle|tag|category|uploader)\}/gi, function(match, key) {
+		return replacements[key.toLowerCase()];
+	}));
 }
 
 function parseImageUrl(url) {
@@ -12838,8 +12993,8 @@ function getSha1Checksum(abData) {
 			return;
 		}
 		crypto.subtle.digest('SHA-1', abData).then(function (res) {
-			var result = Array.from(new Uint8Array(res)).map(function(item) {
-				return ('00' + item.toString(16)).substr(-2);
+			var result = Array.from(new Uint8Array(res), function(item) {
+				return item.toString(16).padStart(2, '0');
 			}).join('');
 			resolve(result);
 		}).catch(reject);
@@ -12851,33 +13006,40 @@ function PageData(pageURL, imageURL, imageName, nextNL, realIndex, imageNumber) 
 	this.imageURL = imageURL;
 	this.imageName = getSafeName(imageName);
 	this._imageName = this.imageName;
-	this.equalCount = 1;
 	this.nextNL = nextNL;
 	this.realIndex = realIndex;
 	this.imageNumber = imageNumber;
 }
 
 // rename images that have the same name
-function renameImages() {
-	imageList.forEach(function(elem, index) {
-		// if Number Images are enabled, filename won't be changed, just numbering
-		if (!needNumberImages) {
-			for (var i = 0; i < index; i++) {
-				if (elem !== undefined && imageList[i] !== undefined && elem.imageName.toLowerCase() === imageList[i]['imageName'].toLowerCase()) {
-					var nameParts = elem.imageName.split('.');
-					nameParts[nameParts.length - 2] += ' (' + (++imageList[i].equalCount) + ')';
-					elem.imageName = nameParts.join('.');
-					break;
-				}
-			}
+function renameImages(imageList, opts) {
+	var seen = new Map();
+	imageList.forEach(function(elem) {
+		if (!elem) return;
+		var base = elem._imageName != null ? elem._imageName : elem.imageName;
+		if (opts.needNumberImages) {
+			elem.imageName = elem.imageNumber + (opts.numberSeparator || '：') + base;
+			return;
 		}
-		else elem['imageName'] = elem['imageNumber'] + (setting['number-separator'] ? setting['number-separator'] : '：') + elem['imageName'];
+		var key = base.toLowerCase();
+		var entry = seen.get(key);
+		if (!entry) {
+			seen.set(key, { count: 1 });
+			elem.imageName = base;
+			return;
+		}
+		entry.count++;
+		var dot = base.lastIndexOf('.');
+		elem.imageName = dot > 0
+			? base.slice(0, dot) + ' (' + entry.count + ')' + base.slice(dot)
+			: base + ' (' + entry.count + ')';
 	});
 }
 
 // store responsed content from GM_xhr
 // Updated on 1.19: Now the index argument is the page's number - 1 (original is page's number)
 function storeRes(res, index) {
+	if (!isDownloading) return;
 	imageData[index] = res;
 	downloadedCount++;
 	console.log('[EHD] Index >', index + 1, ' | RealIndex >', imageList[index]['realIndex'], ' | Name >', imageList[index]['imageName'], ' | RetryCount >', retryCount[index], ' | DownloadedCount >', downloadedCount, ' | FetchCount >', fetchCount, ' | FailedCount >', failedCount);
@@ -12885,8 +13047,20 @@ function storeRes(res, index) {
 
 	updateTotalStatus();
 	if (!isPausing) checkFailed();
-	
-	res = null;
+}
+
+function clearZip() {
+	if (!zip) return;
+	zip.file(/.*/).forEach(function (elem) {
+		zip.remove(elem.name);
+	});
+}
+
+function releaseResponse(res) {
+	if (!res) return;
+	for (var key in res) {
+		try { delete res[key]; } catch (e) {}
+	}
 }
 
 function generateZip(isFromFS, fs, isRetry, forced){
@@ -12895,13 +13069,11 @@ function generateZip(isFromFS, fs, isRetry, forced){
 	// remove pause button
 	if (!forced && ehDownloadDialog.contains(ehDownloadPauseBtn)) {
 		ehDownloadDialog.removeChild(ehDownloadPauseBtn);
-		while (fetchThread[0]) {
-			fetchThread.pop();
-		}
+		fetchThread.length = 0;
 	}
 
 	if (!isFromFS && !isRetry) {
-		if ((setting['save-info-list'] || []).toString().indexOf('page-links') >= 0) {
+		if ((setting['save-info-list'] || []).indexOf('page-links') >= 0) {
 			imageList.forEach(function(elem, index){
 				// Image URL may useless, see https://github.com/ccloli/E-Hentai-Downloader/issues/6
 				infoStr += '\n\n页面 ' + elem['realIndex'] + '：' + elem['pageURL'] + '\n图片 ' + elem['realIndex'] + '：' + elem['imageName'] /*+ '\nImage URL: ' + elem['imageURL']*/;
@@ -12911,7 +13083,8 @@ function generateZip(isFromFS, fs, isRetry, forced){
 		infoStr += '\n\n下载时间：' + new Date() + '\n\n由 E-Hentai Ultimate Downloader 生成。https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader（基于 ccloli/E-Hentai-Downloader）';
 
 		if (setting['save-info'] === 'file' || !setting['save-info']) {
-			(dirName && !ehDownloadRegex.slashOnly.test(dirName) ? zip.folder(dirName) : zip).file('info.txt', infoStr.replace(/\n/gi, '\r\n'));
+			var infoTarget = dirName && !ehDownloadRegex.slashOnly.test(dirName) ? zip.folder(dirName) : zip;
+			infoTarget.file('info.txt', infoStr.replace(/\n/gi, '\r\n'));
 		}
 	}
 
@@ -12972,13 +13145,12 @@ function generateZip(isFromFS, fs, isRetry, forced){
 				pushDialog('\n' + dataIndex + '-' + dataLastIndex + '/' + dataLength);
 				var blob = createBlob([data.slice(dataIndex, dataLastIndex)], {type: 'application/zip'});
 				fileWriter.write(blob);
-				if ('close' in blob) blob.close(); // File Blob.close() API, not supported by all the browser now
 				blob = null;
 				setTimeout(loopWrite, 100, fileEntry);
 			}, fsErrorHandler);
 		};
 		
-		fs.root.getFile(unsafeWindow.gid + '.zip', {create: true}, function(fileEntry){
+		fs.root.getFile(readGalleryMeta().gid + '.zip', {create: true}, function(fileEntry){
 			if (fileEntry.isFile) fileEntry.remove(function(){
 				console.log('[EHD] File', fileName, 'is removed.');
 			}, fsErrorHandler);
@@ -12986,9 +13158,8 @@ function generateZip(isFromFS, fs, isRetry, forced){
 				console.log('[EHD] Directory', fileName, 'is removed.');
 			}, fsErrorHandler);
 			
-			fs.root.getFile(unsafeWindow.gid + '.zip', {create: true}, loopWrite, fsErrorHandler);
+			fs.root.getFile(readGalleryMeta().gid + '.zip', {create: true}, loopWrite, fsErrorHandler);
 		}, fsErrorHandler);
-		//fs.root.getFile(unsafeWindow.gid + '.zip', {create: true}, loopWrite, fsErrorHandler);
 	};
 
 	var saveToBlob = function(abData){
@@ -12999,7 +13170,6 @@ function generateZip(isFromFS, fs, isRetry, forced){
 			saveAs(blob, fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip'));
 
 			setTimeout(function(){
-				if ('close' in blob) blob.close();
 				blob = null;
 			}, 10e3); // 10s to fixed Chrome delay downloads
 		}
@@ -13038,6 +13208,10 @@ function generateZip(isFromFS, fs, isRetry, forced){
 						'* 如果提示磁盘空间不足，请清理 Chrome 安装盘（Windows 上通常是 C:）上的文件')) {
 				generateZip(isFromFS, fs, isRetry, forced);
 			}
+			else {
+				isSaving = false;
+				insertCloseButton();
+			}
 		};
 
 		if (isFromFS || ehDownloadFS.needFileSystem) {
@@ -13056,7 +13230,6 @@ function generateZip(isFromFS, fs, isRetry, forced){
 						console.log('[EHD] FileIndex >', fileIndex, '| FilesLength >', filesLength);
 						var blob = createBlob([files[fileIndex].asArrayBuffer()], {type: 'application/octet-stream'});
 						fileWriter.write(blob);
-						if ('close' in blob) blob.close(); // File Blob.close() API, not supported by all the browser now
 						blob = null;
 						fileIndex++; // some files may still gone in this way, I have no good way to solve it
 						if (fileIndex < filesLength) setTimeout(loopWrite, 100);
@@ -13066,13 +13239,10 @@ function generateZip(isFromFS, fs, isRetry, forced){
 									var t = JSON.stringify({fileName: fileName, dirName: dirName});
 									var blob = createBlob([t], {type: 'text/plain'});
 									fileWriter.write(blob);
-									if ('close' in blob) blob.close(); // File Blob.close() API, not supported by all the browser now
 									blob = null;
 									pushDialog('成功！\n请关闭此标签页并打开新标签页再下载。\n如果仍然无法下载，可使用 <a href="https://chrome.google.com/webstore/detail/nhnjmpbdkieehidddbaeajffijockaea" target="_blank">HTML5 FileSystem Explorer</a> 保存文件。');
 
-									files.forEach(function(elem){
-										zip.remove(elem.name);
-									});
+									clearZip();
 									zip = undefined;
 									isSaving = false;
 								});
@@ -13082,6 +13252,10 @@ function generateZip(isFromFS, fs, isRetry, forced){
 				}, fsErrorHandler);
 			};
 			requestFileSystem(window.TEMPORARY, 1024 * 1024 * 1024 * 1024, initFS, fsErrorHandler);
+		}
+		else {
+			isSaving = false;
+			insertCloseButton();
 		}
 	}
 
@@ -13124,9 +13298,7 @@ function generateZip(isFromFS, fs, isRetry, forced){
 					if (emptyAudio) {
 						emptyAudio.pause();
 					}
-					zip.file(/.*/).forEach(function (elem) {
-						zip.remove(elem.name);
-					});
+					clearZip();
 				}
 				abData = undefined;
 			}).catch(errorHandler);
@@ -13161,14 +13333,12 @@ function generateZip(isFromFS, fs, isRetry, forced){
 					if (emptyAudio) {
 						emptyAudio.pause();
 					}
-					zip.file(/.*/).forEach(function (elem) {
-						zip.remove(elem.name);
-					});
+					clearZip();
 				}
 				done = true;
 			}).on('error', fsErrorHandler);
 
-			fs.root.getFile(unsafeWindow.gid + '.zip', { create: true }, function (fileEntry) {
+			fs.root.getFile(readGalleryMeta().gid + '.zip', { create: true }, function (fileEntry) {
 				if (fileEntry.isFile) fileEntry.remove(function () {
 					console.log('[EHD] File', fileName, 'is removed.');
 				}, fsErrorHandler);
@@ -13176,7 +13346,7 @@ function generateZip(isFromFS, fs, isRetry, forced){
 					console.log('[EHD] Directory', fileName, 'is removed.');
 				}, fsErrorHandler);
 
-				fs.root.getFile(unsafeWindow.gid + '.zip', { create: true }, function (entry) {
+				fs.root.getFile(readGalleryMeta().gid + '.zip', { create: true }, function (entry) {
 					entry.createWriter(function (fileWriter) {
 						writer = fileWriter;
 						writer.onwriteend = function (e) {
@@ -13189,7 +13359,6 @@ function generateZip(isFromFS, fs, isRetry, forced){
 							}
 							var blob = createBlob(chunk, { type: 'application/zip' });
 							writer.write(blob);
-							if ('close' in blob) blob.close(); // File Blob.close() API, depreated
 							blob = null;
 							chunk = [];
 						};
@@ -13233,12 +13402,18 @@ function updateTotalStatus(){
 
 // Updated on 1.19: Now the index argument is the page's number - 1 (original is page's number)
 function failedFetching(index, nodeList, forced){
-	if (!isDownloading || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31	
+	if (!isDownloading || (isPausing && setting['force-pause']) || imageData[index] == null || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
 	if (typeof fetchThread[index] !== 'undefined' && 'abort' in fetchThread[index]) fetchThread[index].abort();
 	console.error('[EHD] Index >', index + 1, ' | RealIndex >', (imageList[index] || {})['realIndex'], ' | Name >', (imageList[index] || {})['imageName'], ' | RetryCount >', retryCount[index], ' | DownloadedCount >', downloadedCount, ' | FetchCount >', fetchCount, ' | FailedCount >', failedCount);
 
-	if (!forced && retryCount[index] < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
+	if (!forced && retryCount[index] < setting['retry-count']) {
 		retryCount[index]++;
+		if (isPausing) {
+			imageData[index] = null;
+			fetchCount--;
+			updateTotalStatus();
+			return;
+		}
 		fetchOriginalImage(index, nodeList);
 	}
 	else {
@@ -13258,25 +13433,26 @@ function failedFetching(index, nodeList, forced){
 }
 
 function saveDownloaded(forced){
-	renameImages();
+	renameImages(imageList, { needNumberImages: needNumberImages, numberSeparator: setting['number-separator'] });
+	var target = dirName && !ehDownloadRegex.slashOnly.test(dirName) ? zip.folder(dirName) : zip;
 
 	for (var j = 0; j < imageData.length; j++) {
 		if (imageData[j] != null && imageData[j] !== 'Fetching') {
-			(dirName && !ehDownloadRegex.slashOnly.test(dirName) ? zip.folder(dirName) : zip).file(imageList[j]['imageName'], imageData[j]);
+			target.file(imageList[j]['imageName'], imageData[j]);
 			if (!forced) imageData[j] = null;
 		}
 	}
 	generateZip(false, undefined, false, forced);
 	if (forced) {
 		// if force download zip file, image data should be recoverd to original content
-		imageList.forEach(function(elem, index) {
-			elem.equalCount = 1;
+		imageList.forEach(function(elem) {
 			elem.imageName = elem._imageName;
 		});
 	}
 }
 
 function checkFailed() {
+	if (!isDownloading) return;
 	if (downloadedCount + failedCount < totalCount) { // download not finished, some files are not being called to download
 		requestDownload();
 	}
@@ -13309,9 +13485,11 @@ function checkFailed() {
 		}
 	}
 	else { // all files are downloaded successfully
-		renameImages();
+		renameImages(imageList, { needNumberImages: needNumberImages, numberSeparator: setting['number-separator'] });
+		var target = dirName && !ehDownloadRegex.slashOnly.test(dirName) ? zip.folder(dirName) : zip;
 		for (var j = 0; j < totalCount; j++) {
-			(dirName && !ehDownloadRegex.slashOnly.test(dirName) ? zip.folder(dirName) : zip).file(imageList[j]['imageName'], imageData.shift());
+			target.file(imageList[j]['imageName'], imageData[j]);
+			imageData[j] = null;
 		}
 		generateZip();
 		isDownloading = false;
@@ -13326,8 +13504,8 @@ function fetchOriginalImage(index, nodeList) {
 	// GM_xhr support responseType to fetch ArrayBuffer request on 2.3 / 2.4
 	// https://github.com/greasemonkey/greasemonkey/issues/1834
 	//console.log(imageList[index]);
+	if (!isDownloading || isPausing) return;
 	if (retryCount[index] === undefined) retryCount[index] = 0;
-	if (isPausing) return;
 
 	var requestURL = imageList[index]['imageFinalURL'] || imageList[index]['imageURL'];
 	var needScrollIntoView = ehDownloadDialog.clientHeight + ehDownloadDialog.scrollTop >= ehDownloadDialog.scrollHeight - 5;
@@ -13393,8 +13571,8 @@ function fetchOriginalImage(index, nodeList) {
 
 		updateProgress(nodeList, { progressText: '0 KB/s' });
 
-		if (setting['speed-detect'] && speedInfo.expiredDetect === null) {
-			speedInfo.expiredDetect = setTimeout(expiredSpeedHandler, (setting['speed-expired'] ? setting['speed-expired'] : 30) * 1000, res);
+		if (setting['speed-detect'] && res.lengthComputable && speedInfo.expiredDetect === null) {
+			speedInfo.expiredDetect = setTimeout(expiredSpeedHandler, setting['speed-expired'] * 1000, res);
 		}
 	};
 
@@ -13429,9 +13607,7 @@ function fetchOriginalImage(index, nodeList) {
 			imageList[index]['imageFinalURL'] = res.finalUrl;
 		}
 
-		for (var i in res) {
-			delete res[i];
-		}
+		releaseResponse(res);
 
 		failedFetching(index, nodeList);
 	};
@@ -13465,15 +13641,19 @@ function fetchOriginalImage(index, nodeList) {
 		method: 'GET',
 		url: requestURL,
 		responseType: 'arraybuffer',
-		timeout: (setting['timeout'] !== undefined) ? Number(setting['timeout']) * 1000 || undefined : 300000,
+		timeout: Number(setting['timeout']) * 1000 || undefined,
 		headers: requestHeaders,
 		onprogress: function(res) {
+			if (!isDownloading) return;
 			var t = new Date().getTime();
+			var elapsed = t - speedInfo.lastTimestamp;
 			var speedText;
-			var speedKBs = res.lengthComputable ? Number((res.loaded - speedInfo.lastProgress) / (t - speedInfo.lastTimestamp) / 1.024) : -1;
+			var speedKBs = res.lengthComputable && elapsed > 0
+				? (res.loaded - speedInfo.lastProgress) / elapsed / 1.024
+				: null;
 
-			if (t - speedInfo.lastTimestamp >= 1000 || speedInfo.lastProgress === 0) {
-				speedText = res.lengthComputable ? speedKBs.toFixed(2) + ' KB/s' : '';
+			if (elapsed >= 1000 || speedInfo.lastProgress === 0) {
+				speedText = speedKBs !== null ? speedKBs.toFixed(2) + ' KB/s' : '';
 				speedInfo.lastProgress = res.loaded;
 				speedInfo.lastTimestamp = t;
 			}
@@ -13483,7 +13663,7 @@ function fetchOriginalImage(index, nodeList) {
 				progress: res.lengthComputable ? res.loaded / (res.total || 1) : '',
 				progressText: speedText,
 				class: '',
-				status: retryCount[index] === 0 ? '下载中...' : '重试中 (' + retryCount[index] + '/' + (setting['retry-count'] !== undefined ? setting['retry-count'] : 3) + ') ...'
+				status: retryCount[index] === 0 ? '下载中...' : '重试中 (' + retryCount[index] + '/' + setting['retry-count'] + ') ...'
 			});
 
 			// set showing speed to 0
@@ -13493,20 +13673,15 @@ function fetchOriginalImage(index, nodeList) {
 			}
 			speedInfo.zeroDetect = setTimeout(zeroSpeedHandler, 3000, res);
 
-			if (setting['speed-detect']) {
-				if (speedKBs >= (setting['speed-min'] !== undefined ? Number(setting['speed-min']) : 5)) {
-
+			if (setting['speed-detect'] && speedKBs !== null) {
+				if (speedKBs >= Number(setting['speed-min'])) {
 					if (speedInfo.expiredDetect !== null) {
 						clearTimeout(speedInfo.expiredDetect);
 						speedInfo.expiredDetect = null;
 					}
-
-					for (var i in res) {
-						delete res[i];
-					}
 				}
 				else if (speedInfo.expiredDetect === null) {
-					speedInfo.expiredDetect = setTimeout(expiredSpeedHandler, (setting['speed-expired'] ? setting['speed-expired'] : 30) * 1000, res);
+					speedInfo.expiredDetect = setTimeout(expiredSpeedHandler, setting['speed-expired'] * 1000, res);
 					console.log('[EHD] Speed detect handler is inited for', index + 1, '!');
 				}
 			}
@@ -13518,7 +13693,7 @@ function fetchOriginalImage(index, nodeList) {
 		onload: function(res) {
 			try {
 				removeTimerHandler();
-				if (!isDownloading || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
+				if (!isDownloading || (isPausing && setting['force-pause']) || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
 
 				// cache them to reduce waiting time and CPU usage on Chrome with Tampermonkey
 				// (Tampermonkey uses a dirty way to give res.response, transfer string to arraybuffer every time)
@@ -13527,7 +13702,8 @@ function fetchOriginalImage(index, nodeList) {
 				var responseHeaders = res.responseHeaders;
 				
 				// use regex to fixed compatibility with http/2, as its headers are lower case (at least fixed with Yandex Turbo)
-				var mime = responseHeaders.match(/Content-Type:/i) ? responseHeaders.split(/Content-Type:/i)[1].split('\n')[0].trim().split('/') : ['', ''];
+				var mimeMatch = (responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
+				var mime = mimeMatch ? mimeMatch[1].trim().split('/') : ['', ''];
 
 				if (!response) {
 					console.log('[EHD] #' + (index + 1) + ': Empty Response (See: https://github.com/ccloli/E-Hentai-Downloader/issues/16 )');
@@ -13540,9 +13716,7 @@ function fetchOriginalImage(index, nodeList) {
 						class: 'ehD-pt-warning'
 					});
 
-					for (var i in res) {
-						delete res[i];
-					}
+					releaseResponse(res);
 					return failedFetching(index, nodeList);
 
 					// res.response polyfill is useless, so it has been removed
@@ -13551,7 +13725,8 @@ function fetchOriginalImage(index, nodeList) {
 				var byteLength = response.byteLength;
 				var responseText;
 				if (mime[0] === 'text') {
-					responseText = new TextDecoder().decode(new DataView(response));
+					if (!sharedTextDecoder) sharedTextDecoder = new TextDecoder();
+					responseText = sharedTextDecoder.decode(new DataView(response));
 				}
 
 				if (byteLength === 925) { // '403 Access Denied' Image Byte Size
@@ -13566,9 +13741,7 @@ function fetchOriginalImage(index, nodeList) {
 						class: 'ehD-pt-warning'
 					});
 
-					for (var i in res) {
-						delete res[i];
-					}
+					releaseResponse(res);
 					return failedFetching(index, nodeList, true);
 				}
 				if (byteLength === 28) { // 'An error has occurred. (403)' Length
@@ -13582,9 +13755,7 @@ function fetchOriginalImage(index, nodeList) {
 						class: 'ehD-pt-warning'
 					});
 
-					for (var i in res) {
-						delete res[i];
-					}
+					releaseResponse(res);
 					return failedFetching(index, nodeList, true);
 				}
 				if (
@@ -13613,9 +13784,7 @@ function fetchOriginalImage(index, nodeList) {
 						class: 'ehD-pt-failed'
 					});
 
-					for (var i in res) {
-						delete res[i];
-					}
+					releaseResponse(res);
 
 					failedCount++;
 					fetchCount--;
@@ -13680,14 +13849,15 @@ function fetchOriginalImage(index, nodeList) {
 						ehDownloadDialog.removeChild(continueButton);
 						ehDownloadDialog.removeChild(cancelButton);
 
+						isPausing = false;
+						isDownloading = false;
+						abortAllRequests();
 						if (setting['auto-download-cancel'] || confirm('已超出图片浏览额度。是否保存已下载的图片？')) {
 							saveDownloaded();
 						}
 						else {
 							insertCloseButton();
 						}
-						isPausing = false;
-						isDownloading = false;
 
 						loadImageLimits(true);
 					});
@@ -13708,9 +13878,7 @@ function fetchOriginalImage(index, nodeList) {
 							class: 'ehD-pt-failed'
 						});
 
-						for (var i in res) {
-							delete res[i];
-						}
+						releaseResponse(res);
 
 						failedCount++;
 						fetchCount--;
@@ -13757,14 +13925,15 @@ function fetchOriginalImage(index, nodeList) {
 							ehDownloadDialog.removeChild(continueButton);
 							ehDownloadDialog.removeChild(cancelButton);
 
+							isPausing = false;
+							isDownloading = false;
+							abortAllRequests();
 							if (setting['auto-download-cancel'] || confirm('是否保存已下载的图片？')) {
 								saveDownloaded();
 							}
 							else {
 								insertCloseButton();
 							}
-							isPausing = false;
-							isDownloading = false;
 
 							loadImageLimits(true);
 						});
@@ -13783,9 +13952,7 @@ function fetchOriginalImage(index, nodeList) {
 							class: 'ehD-pt-failed'
 						});
 
-						for (var i in res) {
-							delete res[i];
-						}
+						releaseResponse(res);
 						
 						if (setting['force-resized'] || confirm('你的账号已被停用。\n\n\
 							E-Hentai 已停用该账号，可在论坛查看解封时间。此时无法访问任何用户相关页面，也无法下载原图。\n\
@@ -13795,13 +13962,14 @@ function fetchOriginalImage(index, nodeList) {
 							return;
 						}
 
+						isDownloading = false;
+						abortAllRequests();
 						if (setting['auto-download-cancel'] || confirm('是否保存已下载的图片？')) {
 							saveDownloaded();
 						}
 						else {
 							insertCloseButton();
 						}
-						isDownloading = false;
 
 						loadImageLimits(true);
 						return;
@@ -13819,13 +13987,11 @@ function fetchOriginalImage(index, nodeList) {
 						class: 'ehD-pt-warning'
 					});
 
-					for (var i in res) {
-						delete res[i];
-					}
+					releaseResponse(res);
 					return failedFetching(index, nodeList, res.status === 404);
 				}
 				// hot fix for new E-Hentai original image server, as it returns an invalid `Content-Type` header (#153)
-				if (['image', 'jpg', 'jpeg', 'gif', 'png', 'bmp', 'tif', 'tiff', 'webp', 'apng'].indexOf(mime[0]) < 0) {
+				if (!IMAGE_MIME_PREFIXES.has(mime[0])) {
 					console.log('[EHD] #' + (index + 1) + ': Wrong Content-Type');
 					console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
 
@@ -13836,9 +14002,7 @@ function fetchOriginalImage(index, nodeList) {
 						class: 'ehD-pt-warning'
 					});
 
-					for (var i in res) {
-						delete res[i];
-					}
+					releaseResponse(res);
 					return failedFetching(index, nodeList);
 				}
 
@@ -13903,9 +14067,7 @@ function fetchOriginalImage(index, nodeList) {
 									class: 'ehD-pt-warning'
 								});
 
-								for (var i in res) {
-									delete res[i];
-								}
+								releaseResponse(res);
 								response = null;
 								return failedFetching(index, nodeList);
 							}
@@ -13920,9 +14082,7 @@ function fetchOriginalImage(index, nodeList) {
 
 							storeRes(response, index);
 
-							for (var i in res) {
-								delete res[i];
-							}
+							releaseResponse(res);
 							response = null;
 						}).catch(function (error) {
 							console.log('[EHD] #' + (index + 1) + ': Checksum failed');
@@ -13936,9 +14096,7 @@ function fetchOriginalImage(index, nodeList) {
 								class: 'ehD-pt-failed'
 							});
 
-							for (var i in res) {
-								delete res[i];
-							}
+							releaseResponse(res);
 							return failedFetching(index, nodeList);
 						});
 						return;
@@ -13955,9 +14113,7 @@ function fetchOriginalImage(index, nodeList) {
 
 				storeRes(response, index);
 
-				for (var i in res) {
-					delete res[i];
-				}
+				releaseResponse(res);
 				response = null;
 			}
 			catch (error) {
@@ -13972,15 +14128,13 @@ function fetchOriginalImage(index, nodeList) {
 					class: 'ehD-pt-failed'
 				});
 
-				for (var i in res) {
-					delete res[i];
-				}
+				releaseResponse(res);
 				return failedFetching(index, nodeList);
 			}
 		},
 		onerror: function(res){
 			removeTimerHandler();
-			if (!isDownloading || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
+			if (!isDownloading || (isPausing && setting['force-pause']) || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
 
 			console.log('[EHD] #' + (index + 1) + ': Network Error');
 			console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
@@ -13996,15 +14150,13 @@ function fetchOriginalImage(index, nodeList) {
 				imageList[index]['imageFinalURL'] = res.finalUrl;
 			}
 
-			for (var i in res) {
-				delete res[i];
-			}
+			releaseResponse(res);
 
 			failedFetching(index, nodeList);
 		},
 		ontimeout: function(res){
 			removeTimerHandler();
-			if (!isDownloading || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
+			if (!isDownloading || (isPausing && setting['force-pause']) || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
 
 			console.log('[EHD] #' + (index + 1) + ': Timed Out');
 			console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
@@ -14021,9 +14173,7 @@ function fetchOriginalImage(index, nodeList) {
 			}
 
 
-			for (var i in res) {
-				delete res[i];
-			}
+			releaseResponse(res);
 
 			failedFetching(index, nodeList);
 		}
@@ -14054,7 +14204,7 @@ function fetchOriginalImage(index, nodeList) {
 }
 
 function retryAllFailed(){
-	var index, refetch = 0;
+	var index;
 	initProgressTable();
 
 	for (index = 0; index < imageData.length; index++) {
@@ -14077,14 +14227,12 @@ function insertCloseButton(handle) {
 	exitButton.onclick = function(){
 		ehDownloadDialog.removeChild(exitButton);
 		ehDownloadDialog.style.display = 'none';
-		zip.file(/.*/).forEach(function (elem) {
-			zip.remove(elem.name);
-		});
+		clearZip();
 		exitButton.onclick = null;
 		if (handle) {
 			handle();
 		}
-		if (ehDownloadFS.needFileSystem) ehDownloadFS.removeFile(unsafeWindow.gid + '.zip');
+		if (ehDownloadFS.needFileSystem) ehDownloadFS.removeFile(readGalleryMeta().gid + '.zip');
 	};
 	ehDownloadDialog.appendChild(exitButton);
 	ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
@@ -14093,14 +14241,14 @@ function insertCloseButton(handle) {
 }
 
 function getPagesURLFromMPV() {
-	var mpvURL = location.origin + '/mpv/' + unsafeWindow.gid + '/' + 
-	unsafeWindow.token + '/';
+	var meta = readGalleryMeta();
+	var mpvURL = location.origin + '/mpv/' + meta.gid + '/' + meta.token + '/';
 
 	var retryCount = 0;
 
 	var xhr = new XMLHttpRequest();
 	var retryOrFail = function (failMessage, showAlert) {
-		if (retryCount < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
+		if (retryCount < setting['retry-count']) {
 			pushDialog('失败！正在重试... ');
 			retryCount++;
 			xhr.open('GET', mpvURL);
@@ -14114,6 +14262,7 @@ function getPagesURLFromMPV() {
 		}
 	};
 	xhr.onload = function () {
+		if (!isDownloading) return;
 		var responseText = xhr.responseText;
 		if (xhr.status !== 200 || !responseText) {
 			retryOrFail('获取画廊页面链接失败，请稍后再试。', true);
@@ -14147,7 +14296,7 @@ function getPagesURLFromMPV() {
 		}
 
 		list.forEach(function (elem, index) {
-			var curURL = location.origin + '/s/' + elem.k + '/' + unsafeWindow.gid + '-' + (index + 1);
+			var curURL = location.origin + '/s/' + elem.k + '/' + meta.gid + '-' + (index + 1);
 			pageURLsList.push(curURL);
 		});
 		pushDialog('成功！');
@@ -14163,6 +14312,7 @@ function getPagesURLFromMPV() {
 			if (pagesRange.length === 0) {
 				pushDialog('没有匹配指定页码范围的页面，已停止下载。');
 				alert('没有匹配指定页码范围的页面，已停止下载。');
+				isDownloading = false;
 				if (emptyAudio) {
 					emptyAudio.pause();
 				}
@@ -14176,6 +14326,7 @@ function getPagesURLFromMPV() {
 		requestDownload();
 	};
 	xhr.onerror = xhr.ontimeout = function () {
+		if (!isDownloading) return;
 		retryOrFail('获取画廊页面链接失败，请稍后再试。', true);
 	};
 	xhr.open('GET', mpvURL);
@@ -14184,60 +14335,54 @@ function getPagesURLFromMPV() {
 	pushDialog('正在从 MPV 获取画廊页面链接...');
 }
 
+function parsePagesRange(text, lastPage) {
+	var normalized = String(text || '').replace(/，/g, ',').trim();
+	if (!normalized) return { pages: [], error: null };
+	if (!ehDownloadRegex.pagesRange.test(normalized)) return { pages: [], error: '页码范围格式不正确。' };
+	if (normalized[0] === '!') normalized = '1-,' + normalized;
+	var result = [];
+	var re = /!?(?:(\d*)-(\d*))(?:\/(\d+))?|!?(\d+)/g;
+	var m;
+	while ((m = re.exec(normalized))) {
+		var selected = [];
+		var single = Number(m[4]);
+		if (!isNaN(single)) selected.push(single);
+		else {
+			var begin = Number(m[1]) || 1;
+			var end = Number(m[2]) || lastPage;
+			if (!end || end < 1) end = begin;
+			if (begin > end) {
+				var t = begin;
+				begin = end;
+				end = t;
+			}
+			var step = Number(m[3]) || 1;
+			for (var i = begin; i <= end; i += step) selected.push(i);
+		}
+		if (m[0][0] === '!') {
+			var exclude = new Set(selected);
+			result = result.filter(function (e) { return !exclude.has(e); });
+		}
+		else {
+			for (var k = 0; k < selected.length; k++) result.push(selected[k]);
+		}
+	}
+	return { pages: Array.from(new Set(result)).sort(function (a, b) { return a - b; }), error: null };
+}
+
+function parsePagesRangeInput() {
+	var input = ehDownloadRange.querySelector('input');
+	var text = input ? input.value : '';
+	var result = parsePagesRange(text, getFileSizeAndLength().page);
+	if (String(text || '').replace(/，/g, ',').trim()) {
+		console.log('[EHD] Pages Range >', text.trim());
+	}
+	return result;
+}
+
 // /*if pages range is set, then*/ get all pages URL to select needed pages
 function getAllPagesURL() {
-	pagesRange = [];
-	var pagesRangeText = ehDownloadRange.querySelector('input').value.replace(/，/g, ',').trim();
 	var retryCount = 0;
-
-	if (pagesRangeText) { // if pages range is defined
-		console.log('[EHD] Pages Range >', pagesRangeText);
-		if (!ehDownloadRegex.pagesRange.test(pagesRangeText)) return alert('页码范围格式不正确。');
-
-		// range started with negative range, select all as default
-		if (pagesRangeText[0] === '!') {
-			pagesRangeText = '1-,' + pagesRangeText;
-		}
-		var rangeRegex = /!?(?:(\d*)-(\d*))(?:\/(\d+))?|!?(\d+)/g;
-		var matches;
-		var lastPage = getFileSizeAndLength().page;
-
-		while (matches = rangeRegex.exec(pagesRangeText)) {
-			var selected = [];
-			var single = Number(matches[4]);
-			if (!isNaN(single)) {
-				selected.push(single);
-			}
-			else {
-				var begin = Number(matches[1]) || 1;
-				var end = Number(matches[2]) || lastPage;
-				if (begin > end) {
-					var tmp = begin;
-					begin = end;
-					end = tmp;
-				}
-				var mod = Number(matches[3]) || 1;
-
-				for (var i = begin; i <= end; i += mod) {
-					selected.push(i);
-				}
-			}
-
-			if (matches[0][0] === '!') {
-				pagesRange = pagesRange.filter(function (e) {
-					return selected.indexOf(e) < 0;
-				});
-			}
-			else {
-				selected.forEach(function (e) {
-					pagesRange.push(e);
-				});
-			}
-		}
-
-		pagesRange.sort(function(a, b){ return a - b; });
-		pagesRange = pagesRange.filter(function(e, i, arr) { return i == 0 || e != arr[i - 1] });
-	}
 
 	ehDownloadDialog.style.display = 'block';
 	if (!getAllPagesURLFin) {
@@ -14249,52 +14394,52 @@ function getAllPagesURL() {
 			return getPagesURLFromMPV();
 		}
 
-		var pagesLength;
+		var pagesLength = 0;
 		try { // in case pages has been modified like #56
 			pagesLength = [].reduce.call(document.querySelectorAll('.ptt td'), function(x, y){
 				var i = Number(y.textContent);
 				if (!isNaN(i)) return x > i ? x : i;
 				else return x;
-			});
+			}, 0);
 		}
 		catch (error) {}
 		var curPage = 0;
-		retryCount = 0;
 
 		var xhr = fetchPagesXHR;
+		var retryOrFail = function (failMessage, showAlert) {
+			if (retryCount < setting['retry-count']) {
+				pushDialog('失败！正在重试... ');
+				retryCount++;
+				xhr.open('GET', location.origin + location.pathname + '?p=' + curPage);
+				xhr.timeout = 30000;
+				xhr.send();
+			}
+			else {
+				pushDialog('失败！\n' + failMessage);
+				isDownloading = false;
+				if (showAlert) alert(failMessage);
+			}
+		};
 		xhr.onload = function(){
+			if (!isDownloading) return;
 			var responseText = xhr.responseText;
 			if (xhr.status !== 200 || !responseText) {
-				if (retryCount < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
-					pushDialog('失败！正在重试... ');
-					retryCount++;
-					xhr.open('GET', location.origin + location.pathname + '?p=' + curPage);
-					xhr.timeout = 30000;
-					xhr.send();
-				}
-				else {
-					pushDialog('失败！\n获取画廊页面链接失败，请稍后再试。');
-					isDownloading = false;
-					alert('获取画廊页面链接失败，请稍后再试。');
-				}
+				retryOrFail('获取画廊页面链接失败，请稍后再试。', true);
 				return;
 			}
 
-			var pagesURL = responseText.split('<div id="gdt"')[1].split('<div class="gtb"')[0].match(ehDownloadRegex.pagesURL);
+			var gdtStart = responseText.indexOf('<div id="gdt"');
+			if (gdtStart < 0) {
+				console.error('[EHD] Response content is incorrect!');
+				retryOrFail('无法从响应内容中解析页面链接。', false);
+				return;
+			}
+			var gdtEnd = responseText.indexOf('<div class="gtb"', gdtStart);
+			var gdtHtml = responseText.slice(gdtStart, gdtEnd >= 0 ? gdtEnd : undefined);
+			var pagesURL = gdtHtml.match(ehDownloadRegex.pagesURL);
 			if (!pagesURL) {
 				console.error('[EHD] Response content is incorrect!');
-				if (retryCount < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
-					pushDialog('失败！正在重试... ');
-					retryCount++;
-					xhr.open('GET', location.origin + location.pathname + '?p=' + curPage);
-					xhr.timeout = 30000;
-					xhr.send();
-				}
-				else {
-					pushDialog('失败！\n无法从响应内容中解析页面链接。');
-					isDownloading = false;
-					//alert('We can\'t get request content from response content. It\'s possible that E-Hentai changes source code format so that we can\'t find them, or your ISP modifies (or say hijacks) the page content. If it\'s sure that you can access to any pages of E-Hentai, including current page: ' + location.origin + location.pathname + '?p=' + curPage + ' , please report a bug.');
-				}
+				retryOrFail('无法从响应内容中解析页面链接。', false);
 				return;
 			}
 
@@ -14314,7 +14459,8 @@ function getAllPagesURL() {
 			curPage++;
 			
 			if (!pagesLength) { // can't get pagesLength correctly before
-				pagesLength = responseText.match(ehDownloadRegex.pagesLength)[1] - 0;
+				var pagesLengthMatch = responseText.match(ehDownloadRegex.pagesLength);
+				pagesLength = pagesLengthMatch ? Number(pagesLengthMatch[1]) : curPage;
 			}
 		
 			if (curPage === pagesLength) {
@@ -14326,6 +14472,7 @@ function getAllPagesURL() {
 					if (pagesRange.length === 0) {
 						pushDialog('没有匹配指定页码范围的页面，已停止下载。');
 						alert('没有匹配指定页码范围的页面，已停止下载。');
+						isDownloading = false;
 						insertCloseButton();
 						return;
 					}
@@ -14342,18 +14489,8 @@ function getAllPagesURL() {
 			}
 		};
 		xhr.ontimeout = xhr.onerror = function(){
-			if (retryCount < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
-				pushDialog('失败！正在重试... ');
-				retryCount++;
-				xhr.open('GET', location.origin + location.pathname + '?p=' + curPage);
-				xhr.timeout = 30000;
-				xhr.send();
-			}
-			else {
-				pushDialog('失败！\n获取画廊页面链接失败，请稍后再试。');
-				isDownloading = false;
-				alert('获取画廊页面链接失败，请稍后再试。');
-			}
+			if (!isDownloading) return;
+			retryOrFail('获取画廊页面链接失败，请稍后再试。', true);
 		};
 		xhr.open('GET', location.origin + location.pathname + '?p=' + curPage);
 		xhr.timeout = 30000;
@@ -14368,6 +14505,7 @@ function getAllPagesURL() {
 			if (pagesRange.length === 0) {
 				pushDialog('没有匹配指定页码范围的页面，已停止下载。');
 				alert('没有匹配指定页码范围的页面，已停止下载。');
+				isDownloading = false;
 				insertCloseButton();
 				return;
 			}
@@ -14380,19 +14518,35 @@ function getAllPagesURL() {
 	}
 }
 
-function initEHDownload() {
+function abortAllRequests() {
 	for (var i = 0; i < fetchThread.length; i++) {
-		if (typeof fetchThread[i] !== 'undefined' && 'abort' in fetchThread[i]) fetchThread[i].abort();
+		if (fetchThread[i] && typeof fetchThread[i].abort === 'function') fetchThread[i].abort();
 	}
+	fetchThread = [];
+	if (fetchPagesXHR && typeof fetchPagesXHR.abort === 'function') fetchPagesXHR.abort();
+}
+
+function initEHDownload(pages) {
+	if (pages === undefined) {
+		var range = parsePagesRangeInput();
+		if (range.error) {
+			alert(range.error);
+			return;
+		}
+		pages = range.pages;
+	}
+	pagesRange = pages;
+	isDownloading = false;
+	isPausing = false;
+	isSaving = false;
+	abortAllRequests();
 	imageList = [];
 	imageData = [];
 	fetchThread = [];
 	retryCount = [];
 	downloadedCount = fetchCount = failedCount = 0;
-	isPausing = false;
 	zip = new JSZip();
 	infoStr = '';
-	fetchPagesXHR.abort();
 
 	if (setting['recheck-file-name']) {
 		var dirNameNode = document.querySelector('.ehD-box-extend-dirname');
@@ -14420,8 +14574,9 @@ function initEHDownload() {
 	if (dirName.trim() === '/') dirName = '';
 	needNumberImages = ehDownloadNumberInput.querySelector('input').checked;
 
-	var requiredBytes = Math.ceil(getFileSizeAndLength().size + 100 * 1024);
-	var requiredMBs = getFileSizeAndLength().sizeMB + 0.1;
+	var fileSizeInfo = getFileSizeAndLength();
+	var requiredBytes = Math.ceil(fileSizeInfo.size + 100 * 1024);
+	var requiredMBs = fileSizeInfo.sizeMB + 0.1;
 
 	var fsErrorHandler = function (error) {
 		ehDownloadFS.errorHandler(error);
@@ -14435,7 +14590,7 @@ function initEHDownload() {
 	};
 
 	if ((!isTor && !setting['store-in-fs'] && !setting['never-warn-large-gallery'] && requiredMBs >= 300) && !confirm('这个压缩包体积较大（按原图估算），建议换一种方式下载。\n\n浏览器允许的大致上限：Chrome 56 及更早 500MB | Chrome 57+ 2 GB | Firefox 约 800 MB（取决于内存）\n\n请同时注意系统可用内存，生成 ZIP 时可能占用大约两倍压缩包大小的内存。\n\n* 若继续，内存不足时可能出现「Failed - No File」或「内存不足」，导致无法保存。\n\n* 若使用 Chrome，可在设置中启用「使用 File System 处理大型 Zip」。\n\n* 也可设置页码范围分段下载。若已启用页码范围，可忽略本提示。\n\n确定继续下载？')) return;
-	else if (setting['store-in-fs'] && requestFileSystem && requiredMBs >= (setting['fs-size'] !== undefined ? setting['fs-size'] : 200)) {
+	else if (setting['store-in-fs'] && requestFileSystem && requiredMBs >= setting['fs-size']) {
 		ehDownloadFS.needFileSystem = true;
 		console.log('[EHD] Required File System Space >', requiredBytes);
 
@@ -14469,54 +14624,58 @@ function initEHDownload() {
 		else requestFileSystem(window.TEMPORARY, requiredBytes, ehDownloadFS.initHandler, fsErrorHandler);
 	}
 
-	// Array.prototype.some() is a bit ugly, so we use toString().indexOf() lol
-	var infoNeeds = (setting['save-info-list'] || []).toString();
-	if (infoNeeds.indexOf('title') >= 0) {
-		infoStr += escapeHTML(replaceHTMLEntites(
-			document.getElementById('gn').textContent + '\n' +
-			document.getElementById('gj').textContent + '\n' +
+	var infoNeeds = new Set(setting['save-info-list'] || []);
+	var infoLines = [];
+	if (infoNeeds.has('title')) {
+		infoLines.push(escapeHTML(replaceHTMLEntites(
+			textOf('#gn') + '\n' +
+			textOf('#gj') + '\n' +
 			window.location.href + '\n\n'
-		));
+		)));
 	}
 
-	if (infoNeeds.indexOf('metas') >= 0) {
-		infoStr += '分类：' + escapeHTML(document.querySelector('#gdc .cs').textContent.trim()) + '\n' +
-				   '上传者：' + escapeHTML(replaceHTMLEntites(document.querySelector('#gdn').textContent)) + '\n';
+	if (infoNeeds.has('metas')) {
+		infoLines.push('分类：' + escapeHTML(textOf('#gdc .cs').trim()) + '\n' +
+				   '上传者：' + escapeHTML(replaceHTMLEntites(textOf('#gdn'))) + '\n');
+		var metaNodes = document.querySelectorAll('#gdd tr');
+		for (var i = 0; i < metaNodes.length; i++) {
+			var c1Node = metaNodes[i].querySelector('.gdt1');
+			var c2Node = metaNodes[i].querySelector('.gdt2');
+			if (!c1Node || !c2Node) continue;
+			infoLines.push(escapeHTML(replaceHTMLEntites(c1Node.textContent)) + ' ' +
+						   escapeHTML(replaceHTMLEntites(c2Node.textContent)) + '\n');
+		}
+		infoLines.push('评分：' + escapeHTML(readGalleryMeta().averageRating) + '\n\n');
 	}
-	var metaNodes = document.querySelectorAll('#gdd tr');
-	for (var i = 0; i < metaNodes.length; i++) {
-		var c1 = escapeHTML(replaceHTMLEntites(metaNodes[i].getElementsByClassName('gdt1')[0].textContent));
-		var c2 = escapeHTML(replaceHTMLEntites(metaNodes[i].getElementsByClassName('gdt2')[0].textContent));
-		if (infoNeeds.indexOf('metas') >= 0) infoStr += c1 + ' ' + c2 + '\n';
-	}
-	if (infoNeeds.indexOf('metas') >= 0) infoStr += '评分：' + escapeHTML(unsafeWindow.average_rating) + '\n\n';
 
-	if (infoNeeds.indexOf('tags') >= 0) {
+	if (infoNeeds.has('tags')) {
 		var tagsList = document.querySelectorAll('#taglist tr');
 		if (tagsList.length && ((tagsList[0] || {}).textContent || '').trim() !== '') {
-			infoStr += '标签：\n';
+			infoLines.push('标签：\n');
 
 			Array.prototype.forEach.call(tagsList, function(elem){
 				var tds = elem.getElementsByTagName('td');
-				infoStr += '> ' + escapeHTML(tds[0].textContent) + ' ';
+				if (tds.length < 2) return;
+				infoLines.push('> ' + escapeHTML(tds[0].textContent) + ' ');
 
 				var tags = tds[1].querySelectorAll('a');
-				infoStr += escapeHTML(Array.prototype.map.call(tags, function(e){
+				infoLines.push(escapeHTML(Array.prototype.map.call(tags, function(e){
 					return e.textContent;
-				}).join(', ')) + '\n';
+				}).join(', ')) + '\n');
 			});
 
-			infoStr += '\n';
+			infoLines.push('\n');
 		}
 	}
 
-	if (infoNeeds.indexOf('uploader-comment') >= 0 && document.getElementById('comment_0')) {
+	if (infoNeeds.has('uploader-comment') && document.getElementById('comment_0')) {
 		var commentClone = document.getElementById('comment_0').cloneNode(true);
 		Array.prototype.forEach.call(commentClone.querySelectorAll('br'), function (br) {
 			br.parentNode.replaceChild(document.createTextNode('\n'), br);
 		});
-		infoStr += '上传者评论：\n' + escapeHTML(commentClone.textContent) + '\n\n';
+		infoLines.push('上传者评论：\n' + escapeHTML(commentClone.textContent) + '\n\n');
 	}
+	infoStr = infoLines.join('');
 	isDownloading = true;
 	pushDialog(infoStr);
 
@@ -14557,7 +14716,8 @@ function initVisibilityListener() {
 			return;
 		}
 		if (isHidden && ((isDownloading && !isPausing) || isSaving)) {
-			emptyAudio.play();
+			var playPromise = emptyAudio.play();
+			if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(function(){});
 		}
 		else {
 			emptyAudio.pause();
@@ -14593,8 +14753,8 @@ function initProgressTable(){
 	ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
 }
 
-function requestDownload(ignoreFailed){
-	if (isPausing) return;
+function requestDownload(){
+	if (!isDownloading || isPausing) return;
 	
 	if (setting['delay-request']) {
 		var curTime = Date.now();
@@ -14604,14 +14764,14 @@ function requestDownload(ignoreFailed){
 	}
 
 	var j = 0;
-	for (var i = fetchCount; i < (setting['thread-count'] !== undefined ? setting['thread-count'] : 5); i++) {
+	for (var i = fetchCount; i < setting['thread-count']; i++) {
 		for (/*var j = 0*/; j < totalCount; j++) {
-			if (imageData[j] == null && (ignoreFailed || (retryCount[j] || 0) <= (setting['retry-count'] !== undefined ? setting['retry-count'] : 3))) {
+			if (imageData[j] == null && (retryCount[j] || 0) <= setting['retry-count']) {
 				imageData[j] = 'Fetching';
 				if (imageList[j] && setting['never-new-url']) fetchOriginalImage(j);
 				else if (setting['delay-request']) {
 					setTimeout(function(j) {
-						if (isPausing || fetchCount >= (setting['thread-count'] !== undefined ? setting['thread-count'] : 5)) {
+						if (!isDownloading || isPausing || fetchCount >= setting['thread-count']) {
 							imageData[j] = null;
 							return;
 						}
@@ -14632,7 +14792,7 @@ function requestDownload(ignoreFailed){
 }
 
 function getPageData(index) {
-	if (isPausing) return;
+	if (!isDownloading || isPausing) return;
 
 	if (pagesRange.length) var realIndex = pagesRange[index];
 	else var realIndex = index + 1;
@@ -14670,7 +14830,7 @@ function getPageData(index) {
 		abort: node.getElementsByClassName('ehD-pt-abort')[0]
 	};
 
-	retryCount[index] = 0;
+	if (retryCount[index] === undefined) retryCount[index] = 0;
 	var fetchURL = replaceHTMLEntites(imageList[index] ? (
 		imageList[index]['pageURL'] + (
 			(!setting['never-send-nl'] && imageList[index]['nextNL']) ? (
@@ -14682,13 +14842,14 @@ function getPageData(index) {
 	// assign to fetchThread, so that we can abort them and all GM_xhr by one command fetchThread[i].abort()
 	var xhr = fetchThread[index] = new XMLHttpRequest();
 	xhr.onload = function() {
+		if (!isDownloading || (isPausing && setting['force-pause'])) return;
 		var responseText = xhr.responseText;
 		if (xhr.status !== 200 || !responseText) {
-			if (retryCount[index] < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
+			if (retryCount[index] < setting['retry-count']) {
 				retryCount[index]++;
 
 				updateProgress(nodeList, {
-					status: '重试中 (' + retryCount[index] + '/' + (setting['retry-count'] !== undefined ? setting['retry-count'] : 3) + ')...',
+					status: '重试中 (' + retryCount[index] + '/' + setting['retry-count'] + ')...',
 					progress: '',
 					progressText: '',
 					class: 'ehD-pt-warning'
@@ -14720,7 +14881,7 @@ function getPageData(index) {
 		try {
 			var imageURL = replaceHTMLEntites(
 				(
-					(unsafeWindow.apiuid !== -1 || setting['force-as-login'])
+					(readGalleryMeta().loggedIn || setting['force-as-login'])
 					&& ehDownloadRegex.imageURL[0].test(responseText)
 					&& !setting['force-resized']
 				) ? responseText.match(ehDownloadRegex.imageURL[0])[1] : (
@@ -14742,11 +14903,11 @@ function getPageData(index) {
 		}
 		catch (error) {
 			console.error('[EHD] Response content is not correct!', error);
-			if (retryCount[index] < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
+			if (retryCount[index] < setting['retry-count']) {
 				retryCount[index]++;
 
 				updateProgress(nodeList, {
-					status: '重试中 (' + retryCount[index] + '/' + (setting['retry-count'] !== undefined ? setting['retry-count'] : 3) + ')...',
+					status: '重试中 (' + retryCount[index] + '/' + setting['retry-count'] + ')...',
 					progress: '',
 					progressText: '',
 					class: 'ehD-pt-warning'
@@ -14812,11 +14973,12 @@ function getPageData(index) {
 
 	};
 	xhr.onerror = xhr.ontimeout = function() {
-		if (retryCount[index] < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
+		if (!isDownloading || (isPausing && setting['force-pause'])) return;
+		if (retryCount[index] < setting['retry-count']) {
 			retryCount[index]++;
 
 			updateProgress(nodeList, {
-				status: '重试中 (' + retryCount[index] + '/' + (setting['retry-count'] !== undefined ? setting['retry-count'] : 3) + ')...',
+				status: '重试中 (' + retryCount[index] + '/' + setting['retry-count'] + ')...',
 				progress: '',
 				progressText: '',
 				class: 'ehD-pt-warning'
@@ -14870,6 +15032,8 @@ function getPageData(index) {
 }
 
 function showSettings() {
+	if (document.querySelector('.ehD-setting')) return;
+	var meta = readGalleryMeta();
 	var ehDownloadSettingPanel = document.createElement('div');
 	ehDownloadSettingPanel.className = 'ehD-setting';
 	ehDownloadSettingPanel.setAttribute('data-active-setting', 'basic');
@@ -14931,7 +15095,7 @@ function showSettings() {
 					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-pause"> 暂停时强制丢弃正在下载的图片数据</label></div>\
 					<div class="g2"><label><input type="checkbox" data-ehd-setting="save-as-cbz"> 保存为 CBZ（漫画压缩包）<sup>(6)</sup></label></div>\
 					<div class="g2"><label><input type="checkbox" data-ehd-setting="pass-cookies"> 下载图片时手动附带 Cookie <sup>(7)</sup></label></div>\
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-as-login"> 强制视为已登录（实际登录状态：' + (unsafeWindow.apiuid === -1 ? '否' : '是') + '，uid：' + unsafeWindow.apiuid + ') <sup>(8)</sup></label></div>\
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-as-login"> 强制视为已登录（实际登录状态：' + (meta.loggedIn ? '是' : '否') + '，uid：' + meta.apiuid + ') <sup>(8)</sup></label></div>\
 					<div class="g2"><label>从 <select data-ehd-setting="original-download-domain"><option value="">当前站点</option><option value="e-hentai.org">e-hentai.org</option><option value="exhentai.org">exhentai.org</option></select> 下载原图 <sup>(9)</sup></label></div>\
 					<div class="g2"' + (typeof crypto === 'undefined' ? ' style="opacity: 0.5;" title="当前环境没有 Crypto API"' : '') + '><label><input type="checkbox" data-ehd-setting="checksum"> 校验已下载图片的校验和 <sup>(10)</sup></label></div>\
 					<div class="g2"' + ((GM_info || {}).scriptHandler === 'Tampermonkey' && compareVersions((GM_info || {}).version || '', '5.3.2') >= 0 ? ' style="opacity: 0.5;" title="该补丁仅适用于 Tampermonkey 5.3.2+"' : '') + '><label><input type="checkbox" data-ehd-setting="patch-tm-serialized-gm-xhr"> 为 Chrome Manifest v3 扩展修补 Tampermonkey 序列化请求 <sup>(11)</sup></label></div>\
@@ -15060,6 +15224,7 @@ function showSettings() {
 						setting[curSettingName] = inputs[i].value;
 					}
 				}
+				setting = normalizeSetting(setting);
 
 				if (setting['patch-tm-serialized-gm-xhr'] && !serializedRequestPatched) {
 					serializedRequestPatched = patchTMSerializedGMXhr();
@@ -15086,10 +15251,7 @@ function showSettings() {
 
 			// ehDownloadBox.classList[setting['actions-sticky'] ? 'add' : 'remove']('ehD-box-sticky');
 
-			try {
-				showPreCalcCost();
-			}
-			catch (e) { }
+			applySetting();
 		}
 	});
 
@@ -15103,17 +15265,20 @@ function showSettings() {
 }
 
 function getImageLimits() {
-	var host = host || location.hostname;
+	var host = location.hostname;
 	if (host === 'exhentai.org') {
 		host = 'e-hentai.org';
 	}
 
-	var preData = JSON.parse(localStorage.getItem('ehd-image-limits-' + host) || '{"timestamp":0}');
+	var preData = readJson('ehd-image-limits-' + host, { timestamp: 0 });
 	return preData;
 }
 
 function loadImageLimits(forced, host){
 	if (!visibleState) {
+		return;
+	}
+	if (limitsLoading) {
 		return;
 	}
 	var host = host || location.hostname;
@@ -15129,37 +15294,53 @@ function loadImageLimits(forced, host){
 
 	console.log('[EHD] Request Image Limits From ' + host);
 
-	GM_xmlhttpRequest({
-		method: 'GET',
-		url: url,
-		timeout: 300000,
-		onload: function(res) {
-			var responseText = res.responseText;
-			if (!responseText) return;
-			preData.timestamp = new Date().getTime();
-			if (responseText.indexOf('as your account has been suspended') >= 0) {
-				preData.suspended = true;
-			}
-			else if (responseText.indexOf('Your IP address has been temporarily banned') >= 0) {
-				preData.ipBanned = true;
-			}
-			else {
-				var data = responseText.match(ehDownloadRegex.imageLimits);
-				if (!data || data.length < 3) return;
-				preData.cur = +data[1].replace(/,/g, '');
-				preData.total = +data[2].replace(/,/g, '');
+	limitsLoading = true;
+	try {
+		GM_xmlhttpRequest({
+			method: 'GET',
+			url: url,
+			timeout: 300000,
+			onload: function(res) {
+				limitsLoading = false;
+				var responseText = res.responseText;
+				if (!responseText) return;
+				preData.timestamp = new Date().getTime();
+				if (responseText.indexOf('as your account has been suspended') >= 0) {
+					preData.suspended = true;
+				}
+				else if (responseText.indexOf('Your IP address has been temporarily banned') >= 0) {
+					preData.ipBanned = true;
+				}
+				else {
+					var data = responseText.match(ehDownloadRegex.imageLimits);
+					if (!data || data.length < 3) return;
+					preData.cur = +data[1].replace(/,/g, '');
+					preData.total = +data[2].replace(/,/g, '');
 
-				var donatorPower = responseText.match(ehDownloadRegex.donatorPower);
-				if (!donatorPower || donatorPower.length < 2) return;
-				preData.donatorPower = +donatorPower[1];
-				delete preData.suspended;
-				delete preData.ipBanned;
+					var donatorPower = responseText.match(ehDownloadRegex.donatorPower);
+					if (!donatorPower || donatorPower.length < 2) return;
+					preData.donatorPower = +donatorPower[1];
+					delete preData.suspended;
+					delete preData.ipBanned;
+				}
+				console.log('[EHD] Image Limits >', JSON.stringify(preData));
+				localStorage.setItem('ehd-image-limits-' + host, JSON.stringify(preData));
+				showImageLimits();
+			},
+			onerror: function(res) {
+				limitsLoading = false;
+				console.warn('[EHD] Failed to load image limits.', res);
+			},
+			ontimeout: function(res) {
+				limitsLoading = false;
+				console.warn('[EHD] Timeout loading image limits.', res);
 			}
-			console.log('[EHD] Image Limits >', JSON.stringify(preData));
-			localStorage.setItem('ehd-image-limits-' + host, JSON.stringify(preData));
-			showImageLimits();
-		}
-	});
+		});
+	}
+	catch (e) {
+		limitsLoading = false;
+		console.warn('[EHD] Failed to request image limits.', e);
+	}
 }
 
 function showImageLimits(){
@@ -15171,58 +15352,74 @@ function showImageLimits(){
 	var list = Object.keys(localStorage).filter(function(elem){
 		return elem.indexOf('ehd-image-limits-') === 0;
 	}).sort().map(function(elem){
-		var curData = JSON.parse(localStorage.getItem(elem));
+		var curData = readJson(elem, null);
+		if (!curData) return null;
 		if (curData.suspended) {
-			return '<a href="https://forums.e-hentai.org/" target="_blank" style="color: #f00">！账号已停用！</a>';
+			var suspendedLink = document.createElement('a');
+			suspendedLink.href = 'https://forums.e-hentai.org/';
+			suspendedLink.target = '_blank';
+			suspendedLink.style.color = '#f00';
+			suspendedLink.textContent = '！账号已停用！';
+			return suspendedLink;
 		}
 		if (curData.ipBanned) {
-			return '<span style="color: #f00">！IP 已被封禁！</span>';
+			var bannedSpan = document.createElement('span');
+			bannedSpan.style.color = '#f00';
+			bannedSpan.textContent = '！IP 已被封禁！';
+			return bannedSpan;
 		}
+		if (curData.cur == null || curData.total == null) return null;
 		if (+curData.cur >= +curData.total) {
-			return '<span style="color: #f00">' + curData.cur + '/' + curData.total + '</span>'
+			var limitSpan = document.createElement('span');
+			limitSpan.style.color = '#f00';
+			limitSpan.textContent = curData.cur + '/' + curData.total;
+			return limitSpan;
 		}
-		return curData.cur + '/' + curData.total;
+		return document.createTextNode(curData.cur + '/' + curData.total);
+	}).filter(function(elem){
+		return elem !== null;
 	});
 
-	ehDownloadBox.getElementsByClassName('ehD-box-limit')[0].innerHTML = ' | <a href="https://e-hentai.org/home.php" target="_blank">图片额度：' + list.join('; ') + '</a>';
+	var limitNode = ehDownloadBox.getElementsByClassName('ehD-box-limit')[0];
+	if (!limitNode) return;
+	limitNode.textContent = '';
+	limitNode.appendChild(document.createTextNode(' | '));
+	var limitLink = document.createElement('a');
+	limitLink.href = 'https://e-hentai.org/home.php';
+	limitLink.target = '_blank';
+	limitLink.appendChild(document.createTextNode('图片额度：'));
+	list.forEach(function(elem, index) {
+		if (index > 0) limitLink.appendChild(document.createTextNode('; '));
+		limitLink.appendChild(elem);
+	});
+	limitNode.appendChild(limitLink);
 }
 
+function parseFileSizeAndLength(gddText, gpcText) {
+	var sizeText = (((gddText || '').split('File Size:')[1] || '').split('Length:')[0] || '').trim();
+	var pageText = (((gddText || '').split('Length:')[1] || '').split('page')[0] || '').trim() ||
+		(((gpcText || '').split('of').pop().split('images').shift() || '')).trim();
+	var sizeKB;
+	if (/Gi?B/.test(sizeText)) sizeKB = (parseFloat(sizeText) + 0.01) * 1024 * 1024;
+	else if (/Mi?B/.test(sizeText)) sizeKB = (parseFloat(sizeText) + 0.01) * 1024;
+	else sizeKB = parseFloat(sizeText);
+	if (!isFinite(sizeKB)) sizeKB = 0;
+	var page = Number(pageText);
+	if (!isFinite(page)) page = 0;
+	return { sizeKB: sizeKB, sizeMB: sizeKB / 1024, size: sizeKB * 1024, page: page };
+}
+
+var cachedFileSize = null;
 function getFileSizeAndLength() {
 	// TODO: use api.php if fails
-	var context = (document.getElementById('gdd') || {}).textContent || '';
-	var sizeText = ((context.split('File Size:')[1] || '').split('Length:')[0] || '').trim();
-	var pageText = ((context.split('Length:')[1] || '').split('page')[0] || '').trim() ||
-		((document.querySelector('.gpc') || {}).textContent.split('of').pop().split('images').shift() || '').trim();
-
-	var sizeMB, sizeKB;
-	var page = pageText - 0;
-
-	if (/Mi?B/.test(sizeText)) {
-		sizeMB = parseFloat(sizeText) + 0.01;
-		sizeKB = sizeMB * 1024;
+	if (!cachedFileSize) {
+		cachedFileSize = parseFileSizeAndLength(
+			(document.getElementById('gdd') || {}).textContent || '',
+			(document.querySelector('.gpc') || {}).textContent || ''
+		);
 	}
-	else if (/Gi?B/.test(sizeText)) {
-		sizeMB = (parseFloat(sizeText) + 0.01) * 1024;
-		sizeKB = sizeMB * 1024;
-	}
-	else {
-		sizeMB = 1;
-		sizeKB = parseFloat(sizeText);
-	}
-
-	var result = {
-		sizeMB: sizeMB,
-		sizeKB: sizeKB,
-		size: sizeKB * 1024,
-		page: page
-	};
-
-	getFileSizeAndLength = function(){
-		return result;
-	};
-
-	return result;
-};
+	return cachedFileSize;
+}
 
 function toggleFilenameConfirmInput(hide){
 	var extendNodes = document.querySelector('.ehD-box-extend');
@@ -15255,7 +15452,7 @@ function toggleFilenameConfirmInput(hide){
 function getResolutionSetting(forced){
 	var url = '/uconfig.php';
 
-	var preData = JSON.parse(localStorage.getItem('ehd-resolution') || '{"timestamp":0}');
+	var preData = readJson('ehd-resolution', { timestamp: 0 });
 	if (!forced && new Date() - preData.timestamp < 3600e3) {
 		return;
 	}
@@ -15285,10 +15482,12 @@ function getResolutionSetting(forced){
 		};
 		console.log('[EHD] Resolution Setting >', JSON.stringify(preData));
 		localStorage.setItem('ehd-resolution', JSON.stringify(preData));
-		try {
-			showPreCalcCost();
+		if (!setting['hide-estimated-cost']) {
+			try {
+				showPreCalcCost();
+			}
+			catch (e) { }
 		}
-		catch (e) { }
 	};
 	xhr.open('GET', url);
 	xhr.send();
@@ -15300,7 +15499,7 @@ function preCalculateCost(){
 	// 	return;
 	// }
 
-	var resolutionSetting = JSON.parse(localStorage.getItem('ehd-resolution') || '{"timestamp":0}');
+	var resolutionSetting = readJson('ehd-resolution', { timestamp: 0 });
 	var resolutionCost = {
 		0: 1,
 		1: 1,
@@ -15323,7 +15522,6 @@ function preCalculateCost(){
 	var gp = Math.ceil(size / 1e5) * 2 + page;
 	var isUsingGP = false;
 	var isUsingOriginal = !setting['force-resized'] && !isTor;
-	// var isSourceNexus = isSourceNexusEnabled();
 
 	// tor site don't have original image feature
 	if (isUsingOriginal) {
@@ -15359,15 +15557,16 @@ function showPreCalcCost(){
 	var gp = data.gp;
 	var cost = data.cost;
 
-	ehDownloadBox.getElementsByClassName('ehD-box-cost')[0].innerHTML = ' | \
+	var costNode = ehDownloadBox.getElementsByClassName('ehD-box-cost')[0];
+	if (!costNode) return;
+	costNode.innerHTML = ' | \
 		<a \
 			href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" \
 			target="_blank" \
 			title="' +
-			// (isUsingOriginal && isSourceNexus ? '...or ' + cost + ' if Source Nexus hath perk is not available.\n' : '') +
 			(isUsingOriginal && !isUsingGP ? '……若浏览额度不足，则消耗 ' + leastCost + ' + ' + gp + ' GP。&#10;' : '') +
 			'自 2019 年 8 月起，每 0.1 MB 消耗 1 点额度，不足 0.1 MB 也按 0.1 MB 计算。&#10;高峰时段下载原图会消耗 GP。&#10;自 2023 年 7 月起，下载上传超过 1 年的画廊原图会消耗 GP。&#10;消耗的 GP 与重置浏览额度相同。&#10;预估 GP 消耗比使用官方归档下载略高，因为逐张图片大小之和可能大于打包后的体积。">'
-		+ '预估消耗：' + (/* isSourceNexus ? leastCost : */ cost || '???') + '</a>';
+		+ '预估消耗：' + (cost || '???') + '</a>';
 }
 
 // EHD Box, thanks to JingJang@GitHub, source: https://github.com/JingJang/E-Hentai-Downloader
@@ -15403,6 +15602,12 @@ ehDownloadAction.innerHTML = ehDownloadArrow + ' <a>下载压缩包</a>';
 ehDownloadAction.addEventListener('click', function(event){
 	event.preventDefault();
 
+	var range = parsePagesRangeInput();
+	if (range.error) {
+		alert(range.error);
+		return;
+	}
+
 	var torrentsNode = document.querySelector('#gd5 a[onclick*="gallerytorrents.php"]');
 	var torrentsMatch = torrentsNode ? torrentsNode.textContent.match(/\d+/) : null;
 	var torrentsCount = torrentsMatch ? torrentsMatch[0] - 0 : 0;
@@ -15412,7 +15617,7 @@ ehDownloadAction.addEventListener('click', function(event){
 		return torrentsNode.dispatchEvent(new MouseEvent('click'));
 	}
 
-	if (!isTor && unsafeWindow.apiuid === -1 && !setting['force-as-login'] && !confirm('尚未登录 E-Hentai 论坛，因此无法下载原图。\n如果其实已经登录，请先登出再重新登录。\n是否继续下载缩放图？')) return;
+	if (!isTor && !readGalleryMeta().loggedIn && !setting['force-as-login'] && !confirm('尚未登录 E-Hentai 论坛，因此无法下载原图。\n如果其实已经登录，请先登出再重新登录。\n是否继续下载缩放图？')) return;
 
 	console.log('[EHD] Is Peak Hours >', isInPeakHours(), ' | Is Recent Gallery >', isRecentGallery(), ' | Is Ancient Gallery >', isAncientGallery(), ' | Is Donator >', isDonator());
 
@@ -15420,8 +15625,7 @@ ehDownloadAction.addEventListener('click', function(event){
 		!setting['force-resized'] &&
 		!isTor &&
 		!setting['never-warn-peak-hours'] &&
-		isGPRequired() // &&
-		// !isSourceNexusEnabled()
+		isGPRequired()
 	) {
 		if (isAncientGallery() && isDonator() < 1) {
 			if (!confirm('这个画廊上传时间很久了，下载原图会消耗 GP 而不是浏览额度。\n可以改下缩放图，或在脚本设置中关闭此提示。\n\n仍要下载原图吗？')) {
@@ -15451,7 +15655,7 @@ ehDownloadAction.addEventListener('click', function(event){
 
 	ehDownloadDialog.innerHTML = '';
 
-	initEHDownload();
+	initEHDownload(range.pages);
 });
 ehDownloadBox.appendChild(ehDownloadAction);
 
@@ -15502,7 +15706,7 @@ ehDownloadPauseBtn.addEventListener('click', function(event){
 				for (var i = 0; i < fetchThread.length; i++) {
 					if (typeof fetchThread[i] !== 'undefined' && 'abort' in fetchThread[i]) fetchThread[i].abort();
 
-					if (imageData[i] === 'Fetching' && retryCount[i] < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
+					if (imageData[i] === 'Fetching' && fetchThread[i]) {
 						var elem = progressTable.querySelector('tr[data-index="' + i + '"] .ehD-pt-status-text');
 						if (elem) elem.textContent = '已强制暂停';
 
@@ -15572,7 +15776,7 @@ window.addEventListener('beforeunload', function(event){
 		for (var i = 0; i < fetchThread.length; i++) {
 			if (typeof fetchThread[i] !== 'undefined' && 'abort' in fetchThread[i]) fetchThread[i].abort();
 		}
-		ehDownloadFS.removeFile(unsafeWindow.gid + '.zip');
+		ehDownloadFS.removeFile(readGalleryMeta().gid + '.zip');
 	}
 	if (isDownloading || isPausing || isSaving) {
 		document.body.appendChild(closeTips);
