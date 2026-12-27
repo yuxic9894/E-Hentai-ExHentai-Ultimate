@@ -11,6 +11,13 @@ function createPendingQueue(totalCount) {
 	return queue;
 }
 
+function requeuePage(entry) {
+	var pos = 0;
+	while (pos < state.pendingQueue.length && state.pendingQueue[pos].mode === 'image') pos++;
+	while (pos < state.pendingQueue.length && state.pendingQueue[pos].index < entry.index) pos++;
+	state.pendingQueue.splice(pos, 0, entry);
+}
+
 function createScheduler(deps) {
 	deps = deps || {};
 	var getSetting = deps.getSetting || function () { return {}; };
@@ -26,7 +33,11 @@ function createScheduler(deps) {
 	var initProgressTable = deps.initProgressTable || function () {};
 
 	function requeueFront(entry) {
-		state.pendingQueue.unshift(entry);
+		if (entry.mode === 'image') {
+			state.pendingQueue.unshift(entry);
+			return;
+		}
+		requeuePage(entry);
 	}
 
 	function requestDownload() {
@@ -182,4 +193,4 @@ function createScheduler(deps) {
 	};
 }
 
-export { createPendingQueue, createScheduler };
+export { createPendingQueue, requeuePage, createScheduler };

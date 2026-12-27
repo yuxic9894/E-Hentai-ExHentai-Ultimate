@@ -10359,6 +10359,12 @@ Are you sure to continue downloading?`,
     }
     return queue;
   }
+  function requeuePage(entry) {
+    var pos = 0;
+    while (pos < state.pendingQueue.length && state.pendingQueue[pos].mode === "image") pos++;
+    while (pos < state.pendingQueue.length && state.pendingQueue[pos].index < entry.index) pos++;
+    state.pendingQueue.splice(pos, 0, entry);
+  }
   function createScheduler(deps) {
     deps = deps || {};
     var getSetting = deps.getSetting || function() {
@@ -10386,7 +10392,11 @@ Are you sure to continue downloading?`,
     var initProgressTable2 = deps.initProgressTable || function() {
     };
     function requeueFront(entry) {
-      state.pendingQueue.unshift(entry);
+      if (entry.mode === "image") {
+        state.pendingQueue.unshift(entry);
+        return;
+      }
+      requeuePage(entry);
     }
     function requestDownload2() {
       if (!isActive() || state.isPausing) return;
@@ -11711,7 +11721,7 @@ Are you sure to continue downloading?`,
           class: "ehD-pt-failed"
         });
         state.inFlight.delete(index);
-        state.pendingQueue.unshift({ index, mode: "page" });
+        requeuePage({ index, mode: "page" });
         updateTotalStatus();
       } else {
         fetchOriginalImage(index, nodeList);
@@ -12358,7 +12368,7 @@ Are you sure to continue downloading?`,
               if (elem) elem.textContent = "";
             }
             state.inFlight.delete(index);
-            state.pendingQueue.unshift({ index, mode: "page" });
+            requeuePage({ index, mode: "page" });
           }
           updateTotalStatus();
         }, 0);

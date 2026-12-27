@@ -27,7 +27,7 @@ import { fetchPage, fetchPageWithRetry, fetchPagesPool, PAGE_FETCH_CONCURRENCY, 
 import { createDownloadHelpers, updateProgress } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
 import { state, resetDownloadState } from './core/state.js';
-import { createScheduler, createPendingQueue } from './core/download/scheduler.js';
+import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
 import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES } from './core/constants.js';
 
 window.JSZip = JSZip;
@@ -1492,7 +1492,7 @@ function getPageData(index) {
 				class: 'ehD-pt-failed'
 			});
 			state.inFlight.delete(index);
-			state.pendingQueue.unshift({ index: index, mode: 'page' });
+			requeuePage({ index: index, mode: 'page' });
 
 			updateTotalStatus();
 		}
@@ -2244,7 +2244,7 @@ ehDownloadPauseBtn.addEventListener('click', function(){
 					}
 
 					state.inFlight.delete(index);
-					state.pendingQueue.unshift({ index: index, mode: 'page' });
+					requeuePage({ index: index, mode: 'page' });
 				}
 				updateTotalStatus();
 			}, 0);
