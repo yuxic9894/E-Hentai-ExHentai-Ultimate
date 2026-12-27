@@ -26,6 +26,8 @@ import { gmRequest, gmXmlHttpRequest } from './core/net/gm-request.js';
 import { fetchPage, fetchPageWithRetry, fetchPagesPool, PAGE_FETCH_CONCURRENCY, isAbortError } from './core/net/fetch-page.js';
 import { createDownloadHelpers, updateProgress } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
+import { state, resetDownloadState } from './core/state.js';
+import { createScheduler, createPendingQueue } from './core/download/scheduler.js';
 import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES } from './core/constants.js';
 
 window.JSZip = JSZip;
@@ -67,10 +69,6 @@ else if (
 	console.error('[EHD] GreaseMonkey doesn\'t support E-Hentai Ultimate Downloader. GreaseMonkey Version > ' + gmInfo.version);
 }
 
-var zip;
-var imageList = [];
-var imageData = [];
-var infoStr;
 var origin = window.location.origin;
 
 function parseJson(text, fallback) {
@@ -97,37 +95,9 @@ var setting = normalizeSetting({});
 var ehDownloadBoxTitleText = null;
 var peakHint = null;
 var ancientHint = null;
-var limitsTimer = null;
-var limitsLoading = false;
-var limitsRequestHandle = null;
-var resolutionSettingCache = null;
-var resolutionLoading = false;
-var sharedTextDecoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
-var fetchCount = 0;
-var downloadedCount = 0;
-var totalCount = 0;
-var retryCount = 0;
-var failedCount = 0;
-var fetchThread = [];
-var dirName;
-var fileName;
-var progressTable = null;
-var needNumberImages = false;
-var pagesRange = [];
-var isDownloading = false;
-var isPausing = false;
-var isSaving = false;
-var pendingSaveHandlePromise = null;
-var pageURLsList = [];
-var getAllPagesURLFin = false;
-var pretitle = document.title;
-var needTitleStatus = false;
-var delayTime = 0;
-var visibleState = true;
-var serializedRequestPatched = false;
-var isTor = location.hostname === 'exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion';
-var fetchPagesHandle = null;
-var emptyAudio;
+state.pretitle = document.title;
+state.isTor = location.hostname === 'exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion';
+state.sharedTextDecoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
 var emptyAudioFile = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU3LjcxLjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAAEAAABVgANTU1NTU1Q0NDQ0NDUFBQUFBQXl5eXl5ea2tra2tra3l5eXl5eYaGhoaGhpSUlJSUlKGhoaGhoaGvr6+vr6+8vLy8vLzKysrKysrX19fX19fX5eXl5eXl8vLy8vLy////////AAAAAExhdmM1Ny44OQAAAAAAAAAAAAAAACQCgAAAAAAAAAVY82AhbwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAALACwAAP/AADwQKVE9YWDGPkQWpT66yk4+zIiYPoTUaT3tnU487uNhOvEmQDaCm1Yz1c6DPjbs6zdZVBk0pdGpMzxF/+MYxA8L0DU0AP+0ANkwmYaAMkOKDDjmYoMtwNMyDxMzDHE/MEsLow9AtDnBlQgDhTx+Eye0GgMHoCyDC8gUswJcMVMABBGj/+MYxBoK4DVpQP8iAtVmDk7LPgi8wvDzI4/MWAwK1T7rxOQwtsItMMQBazAowc4wZMC5MF4AeQAGDpruNuMEzyfjLBJhACU+/+MYxCkJ4DVcAP8MAO9J9THVg6oxRMGNMIqCCTAEwzwwBkINOPAs/iwjgBnMepYyId0PhWo+80PXMVsBFzD/AiwwfcKGMEJB/+MYxDwKKDVkAP8eAF8wMwIxMlpU/OaDPLpNKkEw4dRoBh6qP2FC8jCJQFcweQIPMHOBtTBoAVcwOoCNMYDI0u0Dd8ANTIsy/+MYxE4KUDVsAP8eAFBVpgVVPjdGeTEWQr0wdcDtMCeBgDBkgRgwFYB7Pv/zqx0yQQMCCgKNgonHKj6RRVkxM0GwML0AhDAN/+MYxF8KCDVwAP8MAIHZMDDA3DArAQo3K+TF5WOBDQw0lgcKQUJxhT5sxRcwQQI+EIPWMA7AVBoTABgTgzfBN+ajn3c0lZMe/+MYxHEJyDV0AP7MAA4eEwsqP/PDmzC/gNcwXUGaMBVBIwMEsmB6gaxhVuGkpoqMZMQjooTBwM0+S8FTMC0BcjBTgPwwOQDm/+MYxIQKKDV4AP8WADAzAKQwI4CGPhWOEwCFAiBAYQnQMT+uwXUeGzjBWQVkwTcENMBzA2zAGgFEJfSPkPSZzPXgqFy2h0xB/+MYxJYJCDV8AP7WAE0+7kK7MQrATDAvQRIwOADKMBuA9TAYQNM3AiOSPjGxowgHMKFGcBNMQU1FMy45OS41VVU/31eYM4sK/+MYxKwJaDV8AP7SAI4y1Yq0MmOIADGwBZwwlgIJMztCM0qU5TQPG/MSkn8yEROzCdAxECVMQU1FMy45OS41VTe7Ohk+Pqcx/+MYxMEJMDWAAP6MADVLDFUx+4J6Mq7NsjN2zXo8V5fjVJCXNOhwM0vTCDAxFpMYYQU+RlVMQU1FMy45OS41VVVVVVVVVVVV/+MYxNcJADWAAP7EAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxOsJwDWEAP7SAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPMLoDV8AP+eAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPQL0DVcAP+0AFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
 
 
@@ -252,7 +222,7 @@ function initSetting() {
 		}
 
 		if (setting['patch-tm-serialized-gm-xhr']) {
-			serializedRequestPatched = patchTMSerializedGMXhr();
+			state.serializedRequestPatched = patchTMSerializedGMXhr();
 		}
 
 		if (setting['recheck-file-name']) toggleFilenameConfirmInput();
@@ -272,7 +242,7 @@ function initSetting() {
 
 function applySetting(forceResolution) {
 	var derived = applySettingCore(setting, {
-		isPausing: isPausing,
+		isPausing: state.isPausing,
 		pauseButton: ehDownloadPauseBtn,
 		numberInput: ehDownloadNumberInput.querySelector('input'),
 		forceResolution: forceResolution,
@@ -283,26 +253,26 @@ function applySetting(forceResolution) {
 		showPreCalcCost: showPreCalcCost,
 		refreshUiText: refreshUiText
 	});
-	needNumberImages = derived.needNumberImages;
-	needTitleStatus = derived.needTitleStatus;
+	state.needNumberImages = derived.needNumberImages;
+	state.needTitleStatus = derived.needTitleStatus;
 }
 
 function startLimitsPolling() {
-	if (limitsTimer !== null) return;
+	if (state.limitsTimer !== null) return;
 	loadImageLimits(true);
-	limitsTimer = setInterval(loadImageLimits, 60000);
+	state.limitsTimer = setInterval(loadImageLimits, 60000);
 }
 
 function stopLimitsPolling() {
-	if (limitsTimer !== null) {
-		clearInterval(limitsTimer);
-		limitsTimer = null;
+	if (state.limitsTimer !== null) {
+		clearInterval(state.limitsTimer);
+		state.limitsTimer = null;
 	}
-	if (limitsRequestHandle && typeof limitsRequestHandle.abort === 'function') {
-		limitsRequestHandle.abort();
-		limitsRequestHandle = null;
+	if (state.limitsRequestHandle && typeof state.limitsRequestHandle.abort === 'function') {
+		state.limitsRequestHandle.abort();
+		state.limitsRequestHandle = null;
 	}
-	limitsLoading = false;
+	state.limitsLoading = false;
 }
 
 function hideCost() {
@@ -351,7 +321,7 @@ function pushDialog(str) {
 	}
 	else ehDownloadDialog.appendChild(str);
 
-	if (getAllPagesURLFin && isDownloading && ehDownloadDialog.contains(ehDownloadPauseBtn)) {
+	if (state.getAllPagesURLFin && state.isDownloading && ehDownloadDialog.contains(ehDownloadPauseBtn)) {
 		ehDownloadDialog.appendChild(ehDownloadPauseBtn);
 	}
 
@@ -401,18 +371,19 @@ function PageData(pageURL, imageURL, imageName, nextNL, realIndex, imageNumber) 
 // store responsed content from GM_xhr
 // Updated on 1.19: Now the index argument is the page's number - 1 (original is page's number)
 function storeRes(res, index) {
-	if (!isDownloading) return;
-	imageData[index] = res;
-	downloadedCount++;
-	console.log('[EHD] Index >', index + 1, ' | RealIndex >', imageList[index]['realIndex'], ' | Name >', imageList[index]['imageName'], ' | RetryCount >', retryCount[index], ' | DownloadedCount >', downloadedCount, ' | FetchCount >', fetchCount, ' | FailedCount >', failedCount);
-	fetchCount--;
+	if (!state.isDownloading) return;
+	state.results.set(index, res);
+	state.failed.delete(index);
+	state.inFlight.delete(index);
+	state.downloadedCount++;
+	console.log('[EHD] Index >', index + 1, ' | RealIndex >', state.imageList[index]['realIndex'], ' | Name >', state.imageList[index]['imageName'], ' | RetryCount >', state.retryCount[index], ' | DownloadedCount >', state.downloadedCount, ' | FetchCount >', state.inFlight.size, ' | FailedCount >', state.failedCount);
 
 	updateTotalStatus();
-	if (!isPausing) checkFailed();
+	if (!state.isPausing) checkFailed();
 }
 
 function clearZip() {
-	clearZipEntries(zip);
+	clearZipEntries(state.zip);
 }
 
 function releaseResponse(res) {
@@ -423,28 +394,29 @@ function releaseResponse(res) {
 }
 
 function generateZip(isRetry, forced){
-	isSaving = true;
+	state.isSaving = true;
+	var myId = state.downloadId;
 
 	// remove pause button
 	if (!forced && ehDownloadDialog.contains(ehDownloadPauseBtn)) {
 		ehDownloadDialog.removeChild(ehDownloadPauseBtn);
-		fetchThread.length = 0;
+		state.fetchThread.length = 0;
 	}
 
 	if (!isRetry) {
 		if ((setting['save-info-list'] || []).indexOf('page-links') >= 0) {
-			imageList.forEach(function(elem){
+			state.imageList.forEach(function(elem){
 				// Image URL may useless, see https://github.com/ccloli/E-Hentai-Downloader/issues/6
-				infoStr += t('info.page', { index: elem['realIndex'], url: elem['pageURL'], name: elem['imageName'] }) /*+ '\nImage URL: ' + elem['imageURL']*/;
+				state.infoStr += t('info.page', { index: elem['realIndex'], url: elem['pageURL'], name: elem['imageName'] }) /*+ '\nImage URL: ' + elem['imageURL']*/;
 			});
 		}
 		pushDialog(t('dialog.downloadFinishedAt', { time: new Date() }));
-		infoStr += t('info.downloadedAt', { time: new Date() });
+		state.infoStr += t('info.downloadedAt', { time: new Date() });
 
 		if (setting['save-info'] === 'file' || !setting['save-info']) {
-			var safeDirName = sanitizeZipPath(dirName);
-			var infoTarget = safeDirName ? zip.folder(safeDirName) : zip;
-			infoTarget.file('info.txt', infoStr.replace(/\n/gi, '\r\n'));
+			var safeDirName = sanitizeZipPath(state.dirName);
+			var infoTarget = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+			infoTarget.file('info.txt', state.infoStr.replace(/\n/gi, '\r\n'));
 		}
 	}
 
@@ -462,11 +434,13 @@ function generateZip(isRetry, forced){
 	var saveToBlob = function(abData){
 		curFile.textContent = t('dialog.generatingBlob');
 		var save = function() {
+			if (myId !== state.downloadId) return;
 			// rebuild blob object if "File is not exist" occured
 			var blob = createBlob([abData], {type: setting['save-as-cbz'] ? 'application/vnd.comicbook+zip' : 'application/zip'});
-			downloadBlob(blob, fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip'));
+			downloadBlob(blob, state.fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip'));
 
 			setTimeout(function(){
+				if (myId !== state.downloadId) return;
 				blob = null;
 			}, 10e3); // 10s to fixed Chrome delay downloads
 		};
@@ -485,26 +459,28 @@ function generateZip(isRetry, forced){
 				save = null;
 			});
 		}
-		isSaving = false;
+		state.isSaving = false;
 	};
 
 	var errorHandler = function (error) {
+		if (myId !== state.downloadId) return;
 		pushDialog(t('dialog.zipArrayBufferError'));
 		console.error('[EHD] An error occurred when generating Zip file as ArrayBuffer.');
 		console.error(error);
 		if (confirm(t('dialog.zipArrayBufferErrorConfirm'))) return generateZip(1, forced);
-		isSaving = false;
+		state.isSaving = false;
 		insertCloseButton();
 	};
 
 	var defaultHandle = function() {
 		// build arraybuffer object to detect if it generates successfully
-		zip.generateAsync(generateConfig, onProgress).then(function (abData) {
+		state.zip.generateAsync(generateConfig, onProgress).then(function (abData) {
+			if (myId !== state.downloadId) return;
 			progress.value = 1;
 			saveToBlob(abData);
 			if (!forced) {
-				if (emptyAudio) {
-					emptyAudio.pause();
+				if (state.emptyAudio) {
+					state.emptyAudio.pause();
 				}
 				clearZip();
 			}
@@ -514,22 +490,24 @@ function generateZip(isRetry, forced){
 
 	var saveWithStream = function (fileHandle) {
 		curFile.textContent = t('dialog.writingFile');
-		var stream = buildZipStream(zip, generateConfig, onProgress);
+		var stream = buildZipStream(state.zip, generateConfig, onProgress);
 		saveWithFileSystemAccess(stream, fileHandle).then(function () {
+			if (myId !== state.downloadId) return;
 			progress.value = 1;
 			curFile.textContent = ' ';
 			pushDialog(t('dialog.zipSavedToFile'));
 			if (!forced) {
-				if (emptyAudio) {
-					emptyAudio.pause();
+				if (state.emptyAudio) {
+					state.emptyAudio.pause();
 				}
 				clearZip();
 			}
-			isSaving = false;
+			state.isSaving = false;
 			if (!forced) {
 				insertCloseButton();
 			}
 		}).catch(function (error) {
+			if (myId !== state.downloadId) return;
 			console.error('[EHD] An error occurred when writing Zip file with File System Access API.', error);
 			pushDialog(t('dialog.writeFileError', {
 				name: (error && error.name) || t('dialog.unknownError'),
@@ -541,7 +519,7 @@ function generateZip(isRetry, forced){
 
 	try {
 		var lastMetaTime = 0;
-		var generateConfig = createGenerateConfig(setting, infoStr);
+		var generateConfig = createGenerateConfig(setting, state.infoStr);
 		var onProgress = function (meta) {
 			// meta update function will be called nearly every 1ms, for performance, update every 300ms
 			// anyway it's still too fast so that you may still cannot see the update
@@ -555,14 +533,15 @@ function generateZip(isRetry, forced){
 		};
 
 		var handlePromise = null;
-		if (!forced && pendingSaveHandlePromise) {
-			handlePromise = pendingSaveHandlePromise;
-			pendingSaveHandlePromise = null;
+		if (!forced && state.pendingSaveHandlePromise) {
+			handlePromise = state.pendingSaveHandlePromise;
+			state.pendingSaveHandlePromise = null;
 		}
 
 		if (handlePromise) {
 			curFile.textContent = t('dialog.preparingSaveLocation');
 			handlePromise.then(function (fileHandle) {
+				if (myId !== state.downloadId) return;
 				if (fileHandle) {
 					saveWithStream(fileHandle);
 				}
@@ -582,114 +561,51 @@ function generateZip(isRetry, forced){
 
 // update ehDownloadStatus
 function updateTotalStatus(){
-	ehDownloadStatus.textContent = t('status.total', { total: totalCount, fetching: fetchCount, success: downloadedCount, failed: failedCount });
-	if (needTitleStatus) document.title = '[' + (isPausing ? '❙❙' : downloadedCount < totalCount ? '↓ ' + downloadedCount + '/' + totalCount : totalCount === 0 ? '↓' : '√' ) + '] ' + pretitle;
-}
-
-// Updated on 1.19: Now the index argument is the page's number - 1 (original is page's number)
-function failedFetching(index, nodeList, forced){
-	if (!isDownloading || (isPausing && setting['force-pause']) || imageData[index] == null || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
-	if (typeof fetchThread[index] !== 'undefined' && 'abort' in fetchThread[index]) fetchThread[index].abort();
-	console.error('[EHD] Index >', index + 1, ' | RealIndex >', (imageList[index] || {})['realIndex'], ' | Name >', (imageList[index] || {})['imageName'], ' | RetryCount >', retryCount[index], ' | DownloadedCount >', downloadedCount, ' | FetchCount >', fetchCount, ' | FailedCount >', failedCount);
-
-	if (!forced && retryCount[index] < setting['retry-count']) {
-		retryCount[index]++;
-		if (isPausing) {
-			imageData[index] = null;
-			fetchCount--;
-			updateTotalStatus();
-			return;
-		}
-		fetchOriginalImage(index, nodeList);
-	}
-	else {
-		updateProgress(nodeList, {
-			class: 'ehD-pt-failed'
-		});
-
-		if (imageList[index]) {
-			imageList[index]['imageFinalURL'] = null;
-		}
-		failedCount++;
-		if (!isPausing || !setting['force-pause']) fetchCount--;
-
-		updateTotalStatus();
-		checkFailed();
-	}
+	ehDownloadStatus.textContent = t('status.total', { total: state.totalCount, fetching: state.inFlight.size, success: state.downloadedCount, failed: state.failedCount });
+	if (state.needTitleStatus) document.title = '[' + (state.isPausing ? '❙❙' : state.downloadedCount < state.totalCount ? '↓ ' + state.downloadedCount + '/' + state.totalCount : state.totalCount === 0 ? '↓' : '√' ) + '] ' + state.pretitle;
 }
 
 function saveDownloaded(forced){
-	renameImages(imageList, { needNumberImages: needNumberImages, numberSeparator: setting['number-separator'] });
-	var safeDirName = sanitizeZipPath(dirName);
-	var target = safeDirName ? zip.folder(safeDirName) : zip;
+	renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting['number-separator'] });
+	var safeDirName = sanitizeZipPath(state.dirName);
+	var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
 
-	for (var j = 0; j < imageData.length; j++) {
-		if (imageData[j] != null && imageData[j] !== 'Fetching') {
-			target.file(sanitizeZipFileName(imageList[j]['imageName']), imageData[j]);
-			if (!forced) imageData[j] = null;
+	for (var j = 0; j < state.totalCount; j++) {
+		if (state.results.has(j)) {
+			target.file(sanitizeZipFileName(state.imageList[j]['imageName']), state.results.get(j));
+			if (!forced) state.results.delete(j);
 		}
 	}
 	generateZip(false, forced);
 	if (forced) {
 		// if force download zip file, image data should be recoverd to original content
-		imageList.forEach(function(elem) {
+		state.imageList.forEach(function(elem) {
 			elem.imageName = elem._imageName;
 		});
 	}
 }
 
-function checkFailed() {
-	if (!isDownloading) return;
-	if (downloadedCount + failedCount < totalCount) { // download not finished, some files are not being called to download
-		requestDownload();
-	}
-	else if (failedCount > 0) { // all files are called to download and some files can't be downloaded
-		if (fetchCount === 0) { // all files are finished downloading
-			for (var i = 0; i < fetchThread.length; i++) {
-				if (typeof fetchThread[i] !== 'undefined' && 'abort' in fetchThread[i]) fetchThread[i].abort();
-			}
-			if (setting['number-auto-retry'] || confirm(t('dialog.partialFailedConfirm'))) {
-				retryAllFailed();
-			}
-			else {
-				var failedPages = [];
-				for (i = 0; i < imageData.length; i++) {
-					if (imageData[i] == null || imageData[i] === 'Fetching') {
-						failedPages.push(i + 1);
-					}
-				}
-				pushDialog(t('dialog.fetchImagesFailed', { pages: failedPages.join(',') }));
-				if (setting['auto-download-cancel'] || confirm(t('dialog.fetchImagesFailedConfirm'))) {
-					saveDownloaded();
-				}
-				else {
-					insertCloseButton();
-				}
-				isDownloading = false;
-
-				loadImageLimits(true);
-			}
-		}
-	}
-	else { // all files are downloaded successfully
-		renameImages(imageList, { needNumberImages: needNumberImages, numberSeparator: setting['number-separator'] });
-		var safeDirName = sanitizeZipPath(dirName);
-		var target = safeDirName ? zip.folder(safeDirName) : zip;
-		for (var j = 0; j < totalCount; j++) {
-			target.file(sanitizeZipFileName(imageList[j]['imageName']), imageData[j]);
-			imageData[j] = null;
-		}
-		generateZip();
-		isDownloading = false;
-
-		loadImageLimits(true);
-	}
-}
+var scheduler = createScheduler({
+	getSetting: function () { return setting; },
+	getPageData: getPageData,
+	fetchOriginalImage: fetchOriginalImage,
+	generateZip: generateZip,
+	saveDownloaded: saveDownloaded,
+	insertCloseButton: insertCloseButton,
+	loadImageLimits: loadImageLimits,
+	updateTotalStatus: updateTotalStatus,
+	pushDialog: pushDialog,
+	confirm: function (message) { return confirm(message); },
+	initProgressTable: initProgressTable
+});
+var requestDownload = scheduler.requestDownload;
+var checkFailed = scheduler.checkFailed;
+var failedFetching = scheduler.failedFetching;
 
 var downloadHelpers = createDownloadHelpers({
-	getImageList: function () { return imageList; },
+	getImageList: function () { return state.imageList; },
 	getSetting: function () { return setting; },
-	getRetryCount: function () { return retryCount; },
+	getRetryCount: function () { return state.retryCount; },
 	getDialog: function () { return ehDownloadDialog; },
 	getPauseButton: function () { return ehDownloadPauseBtn; }
 });
@@ -701,14 +617,20 @@ var retryPageFetch = downloadHelpers.retryPageFetch;
 var showPauseActions = downloadHelpers.showPauseActions;
 
 var imageResponseHandlers = createImageResponseHandlers({
-	getImageList: function () { return imageList; },
+	getImageList: function () { return state.imageList; },
 	getSetting: function () { return setting; },
-	getIsPausing: function () { return isPausing; },
-	setIsDownloading: function (value) { isDownloading = value; },
-	setIsPausing: function (value) { isPausing = value; },
-	incrementFailedCount: function () { failedCount++; },
-	decrementFetchCount: function () { fetchCount--; },
-	getEmptyAudio: function () { return emptyAudio; },
+	getIsPausing: function () { return state.isPausing; },
+	setIsDownloading: function (value) { state.isDownloading = value; },
+	setIsPausing: function (value) { state.isPausing = value; },
+	incrementFailedCount: function (index) {
+		state.failedCount++;
+		if (index !== undefined) state.failed.add(index);
+	},
+	decrementFetchCount: function (index) {
+		if (index !== undefined) state.inFlight.delete(index);
+	},
+	getEmptyAudio: function () { return state.emptyAudio; },
+	getDownloadId: function () { return state.downloadId; },
 	logImage: logImage,
 	markFailed: markFailed,
 	markSucceeded: markSucceeded,
@@ -740,10 +662,11 @@ function fetchOriginalImage(index, nodeList) {
 	// GM_xhr support responseType to fetch ArrayBuffer request on 2.3 / 2.4
 	// https://github.com/greasemonkey/greasemonkey/issues/1834
 	//console.log(imageList[index]);
-	if (!isDownloading || isPausing) return;
-	if (retryCount[index] === undefined) retryCount[index] = 0;
+	if (!state.isDownloading || state.isPausing) return;
+	var myId = state.downloadId;
+	if (state.retryCount[index] === undefined) state.retryCount[index] = 0;
 
-	var requestURL = imageList[index]['imageFinalURL'] || imageList[index]['imageURL'];
+	var requestURL = state.imageList[index]['imageFinalURL'] || state.imageList[index]['imageURL'];
 	var needScrollIntoView = ehDownloadDialog.clientHeight + ehDownloadDialog.scrollTop >= ehDownloadDialog.scrollHeight - 5;
 
 	if (setting['original-download-domain']) {
@@ -751,13 +674,13 @@ function fetchOriginalImage(index, nodeList) {
 	}
 
 	if (nodeList === undefined) {
-		var node = progressTable.querySelector('tr[data-index="' + index + '"]');
+		var node = state.progressTable.querySelector('tr[data-index="' + index + '"]');
 		if (!node) {
 			node = document.createElement('tr');
 			node.className = 'ehD-pt-item';
 			node.setAttribute('data-index', index);
 			node.innerHTML = '\
-				<td class="ehD-pt-name">#' + imageList[index]['realIndex'] + ': ' + imageList[index]['imageName'] + '</td>\
+				<td class="ehD-pt-name">#' + state.imageList[index]['realIndex'] + ': ' + state.imageList[index]['imageName'] + '</td>\
 				<td class="ehD-pt-progress-outer">\
 					<progress class="ehD-pt-progress"></progress>\
 					<span class="ehD-pt-progress-text"></span>\
@@ -766,7 +689,7 @@ function fetchOriginalImage(index, nodeList) {
 					<span class="ehD-pt-status-text">' + escapeHTML(t('progress.waiting')) + '</span>\
 					<span class="ehD-pt-abort">' + escapeHTML(t('progress.abort')) + '</span>\
 				</td>';
-			progressTable.appendChild(node);
+			state.progressTable.appendChild(node);
 		}
 
 		nodeList = {
@@ -791,12 +714,13 @@ function fetchOriginalImage(index, nodeList) {
 	}
 
 	var zeroSpeedHandler = function(res){
-		if (imageData[index] instanceof ArrayBuffer) { // Has already downloaded
+		if (myId !== state.downloadId) return;
+		if (state.results.has(index)) { // Has already downloaded
 			markSucceeded(nodeList, index);
 			return;
 		}
-		if (!isDownloading) return; // Temporarily fixes #31
-		if (isPausing && setting['force-pause']) return;
+		if (!state.isDownloading) return; // Temporarily fixes #31
+		if (state.isPausing && setting['force-pause']) return;
 
 		updateProgress(nodeList, { progressText: '0 KB/s' });
 
@@ -806,14 +730,15 @@ function fetchOriginalImage(index, nodeList) {
 	};
 
 	var expiredSpeedHandler = function(res){
-		if (imageData[index] instanceof ArrayBuffer) { // Has already downloaded
+		if (myId !== state.downloadId) return;
+		if (state.results.has(index)) { // Has already downloaded
 			markSucceeded(nodeList, index);
 			return;
 		}
-		if (!isDownloading) return; // Temporarily fixes #31
-		if (isPausing && setting['force-pause']) return;
+		if (!state.isDownloading) return; // Temporarily fixes #31
+		if (state.isPausing && setting['force-pause']) return;
 
-		if (typeof fetchThread[index] !== 'undefined' && 'abort' in fetchThread[index]) fetchThread[index].abort();
+		if (typeof state.fetchThread[index] !== 'undefined' && 'abort' in state.fetchThread[index]) state.fetchThread[index].abort();
 
 		logImage(index, 'Speed Too Low', res, requestURL);
 
@@ -837,8 +762,8 @@ function fetchOriginalImage(index, nodeList) {
 	};
 
 	var requestHeaders = {
-		Referer: imageList[index]['pageURL'],
-		'X-Alt-Referer': imageList[index]['pageURL']
+		Referer: state.imageList[index]['pageURL'],
+		'X-Alt-Referer': state.imageList[index]['pageURL']
 	};
 
 	if (setting['pass-cookies'] && shouldPassCookies(requestURL)) {
@@ -849,14 +774,15 @@ function fetchOriginalImage(index, nodeList) {
 		requestHeaders['Cache-Control'] = 'no-cache';
 	}
 
-	fetchThread[index] = gmXmlHttpRequest({
+	state.fetchThread[index] = gmXmlHttpRequest({
 		method: 'GET',
 		url: requestURL,
 		responseType: 'arraybuffer',
 		timeout: Number(setting['timeout']) * 1000 || undefined,
 		headers: requestHeaders,
 		onprogress: function(res) {
-			if (!isDownloading) return;
+			if (myId !== state.downloadId) return;
+			if (!state.isDownloading) return;
 			var now = new Date().getTime();
 			var elapsed = now - speedInfo.lastTimestamp;
 			var speedText;
@@ -871,11 +797,11 @@ function fetchOriginalImage(index, nodeList) {
 			}
 
 			updateProgress(nodeList, {
-				name: '#' + imageList[index]['realIndex'] + ': ' + imageList[index]['imageName'],
+				name: '#' + state.imageList[index]['realIndex'] + ': ' + state.imageList[index]['imageName'],
 				progress: res.lengthComputable ? res.loaded / (res.total || 1) : '',
 				progressText: speedText,
 				class: '',
-				status: retryCount[index] === 0 ? t('progress.downloading') : t('progress.retrying', { current: retryCount[index], max: setting['retry-count'] })
+				status: state.retryCount[index] === 0 ? t('progress.downloading') : t('progress.retrying', { current: state.retryCount[index], max: setting['retry-count'] })
 			});
 
 			// set showing speed to 0
@@ -901,9 +827,13 @@ function fetchOriginalImage(index, nodeList) {
 			updateFinalURL(index, res);
 		},
 		onload: function(res) {
+			if (myId !== state.downloadId) {
+				removeTimerHandler();
+				return;
+			}
 			try {
 				removeTimerHandler();
-				if (!isDownloading || (isPausing && setting['force-pause']) || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
+				if (!state.isDownloading || (state.isPausing && setting['force-pause']) || state.results.has(index)) return; // Temporarily fixes #31
 
 				// cache them to reduce waiting time and CPU usage on Chrome with Tampermonkey
 				// (Tampermonkey uses a dirty way to give res.response, transfer string to arraybuffer every time)
@@ -917,8 +847,8 @@ function fetchOriginalImage(index, nodeList) {
 
 				var responseText;
 				if (response && mime[0] === 'text') {
-					if (!sharedTextDecoder) sharedTextDecoder = new TextDecoder();
-					responseText = sharedTextDecoder.decode(new DataView(response));
+					if (!state.sharedTextDecoder) state.sharedTextDecoder = new TextDecoder();
+					responseText = state.sharedTextDecoder.decode(new DataView(response));
 				}
 
 				var classification = classifyImageResponse(res, responseText, mime);
@@ -929,7 +859,8 @@ function fetchOriginalImage(index, nodeList) {
 					requestURL: requestURL,
 					response: response,
 					responseText: responseText,
-					mime: mime
+					mime: mime,
+					downloadId: myId
 				});
 			}
 			catch (error) {
@@ -942,8 +873,12 @@ function fetchOriginalImage(index, nodeList) {
 			}
 		},
 		onerror: function(res){
+			if (myId !== state.downloadId) {
+				removeTimerHandler();
+				return;
+			}
 			removeTimerHandler();
-			if (!isDownloading || (isPausing && setting['force-pause']) || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
+			if (!state.isDownloading || (state.isPausing && setting['force-pause']) || state.results.has(index)) return; // Temporarily fixes #31
 
 			logImage(index, 'Network Error', res, requestURL);
 			markFailed(nodeList, t('progress.failed.network'), 'ehD-pt-warning');
@@ -953,8 +888,12 @@ function fetchOriginalImage(index, nodeList) {
 			failedFetching(index, nodeList);
 		},
 		ontimeout: function(res){
+			if (myId !== state.downloadId) {
+				removeTimerHandler();
+				return;
+			}
 			removeTimerHandler();
-			if (!isDownloading || (isPausing && setting['force-pause']) || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
+			if (!state.isDownloading || (state.isPausing && setting['force-pause']) || state.results.has(index)) return; // Temporarily fixes #31
 
 			logImage(index, 'Timed Out', res, requestURL);
 			markFailed(nodeList, t('progress.failed.timeout'), 'ehD-pt-warning');
@@ -967,6 +906,10 @@ function fetchOriginalImage(index, nodeList) {
 
 	if (nodeList.status.dataset.initedAbort !== '2') {
 		nodeList.abort.addEventListener('click', function () {
+			if (myId !== state.downloadId) {
+				removeTimerHandler();
+				return;
+			}
 			removeTimerHandler();
 		});
 
@@ -975,8 +918,9 @@ function fetchOriginalImage(index, nodeList) {
 
 	if (nodeList.fileName.dataset.initedClick !== '1') {
 		nodeList.fileName.addEventListener('click', function(event) {
+			if (myId !== state.downloadId) return;
 			if (event.ctrlKey || event.altKey) {
-				var targetWindow = window.open(imageList[index]['imageFinalURL'] || imageList[index]['imageURL']);
+				var targetWindow = window.open(state.imageList[index]['imageFinalURL'] || state.imageList[index]['imageURL']);
 				try {
 					targetWindow.focus();
 				}
@@ -989,28 +933,14 @@ function fetchOriginalImage(index, nodeList) {
 	updateTotalStatus();
 }
 
-function retryAllFailed(){
-	var index;
-	initProgressTable();
-
-	for (index = 0; index < imageData.length; index++) {
-		if (imageData[index] === 'Fetching') {
-			imageData[index] = null;
-			retryCount[index] = 0;
-		}
-	}
-
-	failedCount = 0;
-	fetchCount = 0;
-	requestDownload();
-}
-
 function insertCloseButton(handle) {
+	var myId = state.downloadId;
 	var exitButton = document.createElement('button');
 	exitButton.style.display = 'block';
 	exitButton.style.margin = '0 auto';
 	exitButton.textContent = t('dialog.close');
 	exitButton.onclick = function(){
+		if (myId !== state.downloadId) return;
 		ehDownloadDialog.removeChild(exitButton);
 		ehDownloadDialog.style.display = 'none';
 		clearZip();
@@ -1026,38 +956,40 @@ function insertCloseButton(handle) {
 }
 
 function finalizePages() {
-	var wrongPages = pagesRange.filter(function (elem) { return elem > pageURLsList.length; });
+	var wrongPages = state.pagesRange.filter(function (elem) { return elem > state.pageURLs.length; });
 	if (wrongPages.length !== 0) {
-		pagesRange = pagesRange.filter(function (elem) { return elem <= pageURLsList.length; });
+		state.pagesRange = state.pagesRange.filter(function (elem) { return elem <= state.pageURLs.length; });
 		pushDialog(t('dialog.wrongPages', { pages: wrongPages.join(', ') }));
-		if (pagesRange.length === 0) {
+		if (state.pagesRange.length === 0) {
 			pushDialog(t('dialog.noMatchingPages'));
 			alert(t('dialog.noMatchingPages'));
-			isDownloading = false;
-			if (emptyAudio) {
-				emptyAudio.pause();
+			state.isDownloading = false;
+			if (state.emptyAudio) {
+				state.emptyAudio.pause();
 			}
 			insertCloseButton();
 			return;
 		}
 	}
-	totalCount = pagesRange.length || pageURLsList.length;
+	state.totalCount = state.pagesRange.length || state.pageURLs.length;
 	pushDialog('\n\n');
 	initProgressTable();
+	state.pendingQueue = createPendingQueue(state.totalCount);
 	requestDownload();
 }
 
 function handlePagesFetchFailure(error) {
-	if (!isDownloading) return;
+	if (!state.isDownloading) return;
 	if (isAbortError(error)) return;
 	var isParse = !!(error && error.kind === 'parse');
 	var failMessage = isParse ? t('dialog.parsePagesFailed') : t('dialog.fetchPagesFailed');
 	pushDialog(t('dialog.failedPrefix', { failMessage: failMessage }));
-	isDownloading = false;
+	state.isDownloading = false;
 	if (!isParse) alert(failMessage);
 }
 
 function getPagesURLFromMPV() {
+	var myId = state.downloadId;
 	var meta = readGalleryMeta();
 	var mpvURL = location.origin + '/mpv/' + meta.gid + '/' + meta.token + '/';
 	pushDialog(t('dialog.fetchingFromMpv'));
@@ -1065,8 +997,9 @@ function getPagesURLFromMPV() {
 	var handle = fetchPageWithRetry(mpvURL, {
 		timeout: 30000,
 		maxRetries: setting['retry-count'],
-		isActive: function () { return isDownloading; },
+		isActive: function () { return myId === state.downloadId && state.isDownloading; },
 		onRetry: function () {
+			if (myId !== state.downloadId) return;
 			pushDialog(t('dialog.retrying'));
 		},
 		validate: function (res) {
@@ -1083,19 +1016,21 @@ function getPagesURLFromMPV() {
 			return parsedMpv.list;
 		}
 	});
-	fetchPagesHandle = handle;
+	state.fetchPagesHandle = handle;
 	handle.promise.then(function (list) {
-		if (fetchPagesHandle === handle) fetchPagesHandle = null;
-		if (!isDownloading) return;
+		if (state.fetchPagesHandle === handle) state.fetchPagesHandle = null;
+		if (myId !== state.downloadId) return;
+		if (!state.isDownloading) return;
 		list.forEach(function (elem, index) {
 			var curURL = location.origin + '/s/' + elem.k + '/' + meta.gid + '-' + (index + 1);
-			pageURLsList.push(curURL);
+			state.pageURLs.push(curURL);
 		});
 		pushDialog(t('dialog.succeed'));
-		getAllPagesURLFin = true;
+		state.getAllPagesURLFin = true;
 		finalizePages();
 	}, function (error) {
-		if (fetchPagesHandle === handle) fetchPagesHandle = null;
+		if (state.fetchPagesHandle === handle) state.fetchPagesHandle = null;
+		if (myId !== state.downloadId) return;
 		handlePagesFetchFailure(error);
 	});
 }
@@ -1112,12 +1047,14 @@ function parsePagesRangeInput() {
 }
 
 function fetchGalleryPage(pageIndex) {
+	var myId = state.downloadId;
 	var url = location.origin + location.pathname + '?p=' + pageIndex;
 	var handle = fetchPageWithRetry(url, {
 		timeout: 30000,
 		maxRetries: setting['retry-count'],
-		isActive: function () { return isDownloading; },
+		isActive: function () { return myId === state.downloadId && state.isDownloading; },
 		onRetry: function () {
+			if (myId !== state.downloadId) return;
 			pushDialog(t('dialog.retrying'));
 		},
 		validate: function (res) {
@@ -1155,7 +1092,7 @@ function fetchGalleryPage(pageIndex) {
 	});
 	return {
 		promise: handle.promise.then(function (result) {
-			if (!result.mpv) pushDialog(t('dialog.succeed'));
+			if (myId === state.downloadId && !result.mpv) pushDialog(t('dialog.succeed'));
 			return result;
 		}),
 		abort: handle.abort
@@ -1165,12 +1102,13 @@ function fetchGalleryPage(pageIndex) {
 // /*if pages range is set, then*/ get all pages URL to select needed pages
 function getAllPagesURL() {
 	ehDownloadDialog.style.display = 'block';
-	if (getAllPagesURLFin) {
+	if (state.getAllPagesURLFin) {
 		finalizePages();
 		return;
 	}
 
-	pageURLsList = [];
+	state.pageURLs = [];
+	var myId = state.downloadId;
 
 	if (isMPVAvailable()) {
 		console.log('[EHD] MPV is available, use MPV to fetch all pages');
@@ -1191,10 +1129,11 @@ function getAllPagesURL() {
 	pushDialog(t('dialog.fetchingPages', { current: 1, total: pagesLength || '?' }));
 
 	var page0Handle = fetchGalleryPage(0);
-	fetchPagesHandle = page0Handle;
+	state.fetchPagesHandle = page0Handle;
 	page0Handle.promise.then(function (firstPage) {
-		if (fetchPagesHandle === page0Handle) fetchPagesHandle = null;
-		if (!isDownloading) return;
+		if (state.fetchPagesHandle === page0Handle) state.fetchPagesHandle = null;
+		if (myId !== state.downloadId) return;
+		if (!state.isDownloading) return;
 		if (firstPage.mpv) {
 			console.log('[EHD] Page 1 URL > ' + firstPage.mpvURL + ' , use MPV fetch');
 			pushDialog(t('dialog.mpvLink'));
@@ -1202,26 +1141,27 @@ function getAllPagesURL() {
 			return;
 		}
 		for (var i = 0; i < firstPage.urls.length; i++) {
-			pageURLsList.push(firstPage.urls[i]);
+			state.pageURLs.push(firstPage.urls[i]);
 		}
 		if (!pagesLength) {
 			pagesLength = firstPage.pagesLength || 1;
 		}
 		if (pagesLength <= 1) {
-			getAllPagesURLFin = true;
+			state.getAllPagesURLFin = true;
 			finalizePages();
 			return;
 		}
 		var remaining = pagesLength - 1;
 		var poolHandle = fetchPagesPool(remaining, function (offset) {
 			var pageIndex = offset + 1;
-			pushDialog(t('dialog.fetchingPages', { current: pageIndex + 1, total: pagesLength }));
+			if (myId === state.downloadId) pushDialog(t('dialog.fetchingPages', { current: pageIndex + 1, total: pagesLength }));
 			return fetchGalleryPage(pageIndex);
 		}, { concurrency: PAGE_FETCH_CONCURRENCY });
-		fetchPagesHandle = poolHandle;
+		state.fetchPagesHandle = poolHandle;
 		poolHandle.promise.then(function (pages) {
-			if (fetchPagesHandle === poolHandle) fetchPagesHandle = null;
-			if (!isDownloading) return;
+			if (state.fetchPagesHandle === poolHandle) state.fetchPagesHandle = null;
+			if (myId !== state.downloadId) return;
+			if (!state.isDownloading) return;
 			for (var i = 0; i < pages.length; i++) {
 				if (pages[i].mpv) {
 					console.log('[EHD] Page ' + (i + 2) + ' URL > ' + pages[i].mpvURL + ' , use MPV fetch');
@@ -1230,28 +1170,30 @@ function getAllPagesURL() {
 					return;
 				}
 				for (var j = 0; j < pages[i].urls.length; j++) {
-					pageURLsList.push(pages[i].urls[j]);
+					state.pageURLs.push(pages[i].urls[j]);
 				}
 			}
-			getAllPagesURLFin = true;
+			state.getAllPagesURLFin = true;
 			finalizePages();
 		}, function (error) {
-			if (fetchPagesHandle === poolHandle) fetchPagesHandle = null;
+			if (state.fetchPagesHandle === poolHandle) state.fetchPagesHandle = null;
+			if (myId !== state.downloadId) return;
 			handlePagesFetchFailure(error);
 		});
 	}, function (error) {
-		if (fetchPagesHandle === page0Handle) fetchPagesHandle = null;
+		if (state.fetchPagesHandle === page0Handle) state.fetchPagesHandle = null;
+		if (myId !== state.downloadId) return;
 		handlePagesFetchFailure(error);
 	});
 }
 
 function abortAllRequests() {
-	for (var i = 0; i < fetchThread.length; i++) {
-		if (fetchThread[i] && typeof fetchThread[i].abort === 'function') fetchThread[i].abort();
+	for (var i = 0; i < state.fetchThread.length; i++) {
+		if (state.fetchThread[i] && typeof state.fetchThread[i].abort === 'function') state.fetchThread[i].abort();
 	}
-	fetchThread = [];
-	if (fetchPagesHandle && typeof fetchPagesHandle.abort === 'function') fetchPagesHandle.abort();
-	fetchPagesHandle = null;
+	state.fetchThread = [];
+	if (state.fetchPagesHandle && typeof state.fetchPagesHandle.abort === 'function') state.fetchPagesHandle.abort();
+	state.fetchPagesHandle = null;
 }
 
 function resolveFileNames() {
@@ -1295,28 +1237,21 @@ function initEHDownload(pages) {
 		}
 		pages = range.pages;
 	}
-	pagesRange = pages;
-	isDownloading = false;
-	isPausing = false;
-	isSaving = false;
+	state.isDownloading = false;
+	state.isPausing = false;
 	abortAllRequests();
-	imageList = [];
-	imageData = [];
-	fetchThread = [];
-	retryCount = [];
-	downloadedCount = fetchCount = failedCount = 0;
-	zip = new JSZip();
-	infoStr = '';
+	resetDownloadState();
+	state.pagesRange = pages;
 
 	var resolvedNames = resolveFileNames();
-	dirName = resolvedNames.dirName;
-	fileName = resolvedNames.fileName;
-	needNumberImages = ehDownloadNumberInput.querySelector('input').checked;
+	state.dirName = resolvedNames.dirName;
+	state.fileName = resolvedNames.fileName;
+	state.needNumberImages = ehDownloadNumberInput.querySelector('input').checked;
 
 	var fileSizeInfo = getFileSizeAndLength();
 	var requiredMBs = fileSizeInfo.sizeMB + 0.1;
 
-	if ((!isTor && !setting['store-in-fs'] && !setting['never-warn-large-gallery'] && requiredMBs >= 300) && !confirm(t('dialog.largeGalleryConfirm'))) return;
+	if ((!state.isTor && !setting['store-in-fs'] && !setting['never-warn-large-gallery'] && requiredMBs >= 300) && !confirm(t('dialog.largeGalleryConfirm'))) return;
 
 	var infoNeeds = new Set(setting['save-info-list'] || []);
 	var infoLines = [];
@@ -1369,9 +1304,9 @@ function initEHDownload(pages) {
 		});
 		infoLines.push(t('info.uploaderComment') + escapeHTML(commentClone.textContent) + '\n\n');
 	}
-	infoStr = infoLines.join('');
-	isDownloading = true;
-	pushDialog(infoStr);
+	state.infoStr = infoLines.join('');
+	state.isDownloading = true;
+	pushDialog(state.infoStr);
 
 	pushDialog(t('dialog.startDownloadingAt', { time: new Date() }));
 	ehDownloadDialog.appendChild(ehDownloadStatus);
@@ -1380,9 +1315,9 @@ function initEHDownload(pages) {
 	getAllPagesURL();
 
 	// init playing music
-	if (setting['play-silent-music'] && !emptyAudio) {
-		emptyAudio = new Audio(emptyAudioFile);
-		emptyAudio.loop = true;
+	if (setting['play-silent-music'] && !state.emptyAudio) {
+		state.emptyAudio = new Audio(emptyAudioFile);
+		state.emptyAudio.loop = true;
 	}
 }
 
@@ -1405,16 +1340,16 @@ function initVisibilityListener() {
 		if (typeof isHidden !== 'boolean') {
 			isHidden = document[hidden];
 		}
-		visibleState = !isHidden;
-		if (!emptyAudio) {
+		state.visibleState = !isHidden;
+		if (!state.emptyAudio) {
 			return;
 		}
-		if (isHidden && ((isDownloading && !isPausing) || isSaving)) {
-			var playPromise = emptyAudio.play();
+		if (isHidden && ((state.isDownloading && !state.isPausing) || state.isSaving)) {
+			var playPromise = state.emptyAudio.play();
 			if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(function(){});
 		}
 		else {
-			emptyAudio.pause();
+			state.emptyAudio.pause();
 			loadImageLimits();
 		}
 	};
@@ -1435,65 +1370,29 @@ function initVisibilityListener() {
 }
 
 function initProgressTable(){
-	if (progressTable && progressTable.parentNode) {
-		progressTable.parentNode.removeChild(progressTable);
+	if (state.progressTable && state.progressTable.parentNode) {
+		state.progressTable.parentNode.removeChild(state.progressTable);
 	}
-	progressTable = document.createElement('table');
-	progressTable.className = 'ehD-pt';
+	state.progressTable = document.createElement('table');
+	state.progressTable.className = 'ehD-pt';
 	ehDownloadDialog.style.display = 'block';
-	ehDownloadDialog.appendChild(progressTable);
+	ehDownloadDialog.appendChild(state.progressTable);
 	ehDownloadDialog.appendChild(forceDownloadTips);
 	ehDownloadDialog.appendChild(ehDownloadPauseBtn);
 	ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
 }
 
-function requestDownload(){
-	if (!isDownloading || isPausing) return;
-	
-	if (setting['delay-request']) {
-		var curTime = Date.now();
-		if (delayTime < curTime) {
-			delayTime = curTime;
-		}
-	}
-
-	var j = 0;
-	for (var i = fetchCount; i < setting['thread-count']; i++) {
-		for (/*var j = 0*/; j < totalCount; j++) {
-			if (imageData[j] == null && (retryCount[j] || 0) <= setting['retry-count']) {
-				imageData[j] = 'Fetching';
-				if (imageList[j] && setting['never-new-url']) fetchOriginalImage(j);
-				else if (setting['delay-request']) {
-					setTimeout(function(j) {
-						if (!isDownloading || isPausing || fetchCount >= setting['thread-count']) {
-							imageData[j] = null;
-							return;
-						}
-						getPageData(j);
-						fetchCount++;
-					}, delayTime - curTime + setting['delay-request'] * 1000, j);
-					delayTime += setting['delay-request'] * 1000;
-				}
-				else {
-					getPageData(j);
-					fetchCount++;
-				}
-				break;
-			}
-		}
-	}
-
-}
-
 function getPageData(index) {
-	if (!isDownloading || isPausing) return;
+	if (!state.isDownloading || state.isPausing) return;
+	var myId = state.downloadId;
 
-	if (pagesRange.length) var realIndex = pagesRange[index];
+	var realIndex;
+	if (state.pagesRange.length) realIndex = state.pagesRange[index];
 	else realIndex = index + 1;
 
 	var needScrollIntoView = ehDownloadDialog.clientHeight + ehDownloadDialog.scrollTop >= ehDownloadDialog.scrollHeight - 5;
 
-	var node = progressTable.querySelector('tr[data-index="' + index + '"]');
+	var node = state.progressTable.querySelector('tr[data-index="' + index + '"]');
 	if (!node) {
 		node = document.createElement('tr');
 		node.className = 'ehD-pt-item';
@@ -1508,7 +1407,7 @@ function getPageData(index) {
 				<span class="ehD-pt-status-text">' + escapeHTML(t('progress.waiting')) + '</span>\
 				<span class="ehD-pt-abort">' + escapeHTML(t('progress.abort')) + '</span>\
 			</td>';
-		progressTable.appendChild(node);
+		state.progressTable.appendChild(node);
 	}
 	if (needScrollIntoView) {
 		ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
@@ -1524,24 +1423,25 @@ function getPageData(index) {
 		abort: node.getElementsByClassName('ehD-pt-abort')[0]
 	};
 
-	if (retryCount[index] === undefined) retryCount[index] = 0;
-	var fetchURL = replaceHTMLEntites(imageList[index] ? (
-		imageList[index]['pageURL'] + (
-			(!setting['never-send-nl'] && imageList[index]['nextNL']) ? (
-				imageList[index]['pageURL'].indexOf('?') >= 0 ? '&' : '?'
-			) + 'nl=' + imageList[index]['nextNL'] : ''
+	if (state.retryCount[index] === undefined) state.retryCount[index] = 0;
+	var fetchURL = replaceHTMLEntites(state.imageList[index] ? (
+		state.imageList[index]['pageURL'] + (
+			(!setting['never-send-nl'] && state.imageList[index]['nextNL']) ? (
+				state.imageList[index]['pageURL'].indexOf('?') >= 0 ? '&' : '?'
+			) + 'nl=' + state.imageList[index]['nextNL'] : ''
 		)
-	) : pageURLsList[realIndex - 1])/*.replace(/^https?:/, '')*/;
+	) : state.pageURLs[realIndex - 1])/*.replace(/^https?:/, '')*/;
 
 	var isActive = function () {
-		return isDownloading && !(isPausing && setting['force-pause']);
+		return myId === state.downloadId && state.isDownloading && !(state.isPausing && setting['force-pause']);
 	};
-	var remainingRetries = Math.max(0, setting['retry-count'] - retryCount[index]);
+	var remainingRetries = Math.max(0, setting['retry-count'] - state.retryCount[index]);
 	var handle = fetchPageWithRetry(fetchURL, {
 		timeout: 30000,
 		maxRetries: remainingRetries,
 		isActive: isActive,
 		onRetry: function () {
+			if (myId !== state.downloadId) return;
 			retryPageFetch(nodeList, index);
 		},
 		validate: function (res) {
@@ -1551,7 +1451,7 @@ function getPageData(index) {
 					forceAsLogin: setting['force-as-login'],
 					forceResized: setting['force-resized'],
 					neverSendNL: setting['never-send-nl'],
-					prevNextNL: imageList[index] && imageList[index]['nextNL']
+					prevNextNL: state.imageList[index] && state.imageList[index]['nextNL']
 				});
 			}
 			catch (error) {
@@ -1562,27 +1462,28 @@ function getPageData(index) {
 		}
 	});
 	// assign to fetchThread, so that we can abort them and all GM_xhr by one command fetchThread[i].abort()
-	fetchThread[index] = handle;
+	state.fetchThread[index] = handle;
 
 	handle.promise.then(function (parsedPage) {
+		if (myId !== state.downloadId) return;
 		if (!isActive()) return;
 		var imageURL = parsedPage.imageURL;
 		var fileName = parsedPage.fileName;
 		var nextNL = parsedPage.nextNL;
 
 		var imageNumber = formatImageNumber({
-			enabled: needNumberImages,
+			enabled: state.needNumberImages,
 			index: index,
 			realIndex: realIndex,
-			pagesRangeLength: pagesRange.length,
-			pageURLsLength: pageURLsList.length,
+			pagesRangeLength: state.pagesRange.length,
+			pageURLsLength: state.pageURLs.length,
 			numberRealIndex: setting['number-real-index']
 		});
 
 		//imageList.push(new PageData(fetchURL, imageURL, fileName, nextNL, realIndex));
-		imageList[index] = new PageData(fetchURL, imageURL, fileName, nextNL, realIndex, imageNumber);
+		state.imageList[index] = new PageData(fetchURL, imageURL, fileName, nextNL, realIndex, imageNumber);
 
-		if (isPausing) {
+		if (state.isPausing) {
 			updateProgress(nodeList, {
 				name: '#' + realIndex + ': ' + fileName,
 				status: t('progress.autoPaused'),
@@ -1590,8 +1491,8 @@ function getPageData(index) {
 				progressText: '',
 				class: 'ehD-pt-failed'
 			});
-			fetchCount--;
-			imageData[index] = null;
+			state.inFlight.delete(index);
+			state.pendingQueue.unshift({ index: index, mode: 'page' });
 
 			updateTotalStatus();
 		}
@@ -1599,10 +1500,12 @@ function getPageData(index) {
 			fetchOriginalImage(index, nodeList);
 		}
 	}, function (error) {
+		if (myId !== state.downloadId) return;
 		if (!isActive()) return;
 		if (isAbortError(error)) return;
-		failedCount++;
-		fetchCount--;
+		state.failedCount++;
+		state.failed.add(index);
+		state.inFlight.delete(index);
 		if (error && error.kind === 'parse') {
 			console.error('[EHD] #' + realIndex + ': Can\'t get request content from response content');
 			markFailed(nodeList, t('progress.failed.response'), 'ehD-pt-failed');
@@ -1617,9 +1520,10 @@ function getPageData(index) {
 
 	if (nodeList.abort.dataset.initedAbort !== '1') {
 		nodeList.abort.addEventListener('click', function () {
-			if (!isDownloading || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
+			if (myId !== state.downloadId) return;
+			if (!state.isDownloading || state.results.has(index)) return; // Temporarily fixes #31
 
-			if (typeof fetchThread[index] !== 'undefined' && 'abort' in fetchThread[index]) fetchThread[index].abort();
+			if (typeof state.fetchThread[index] !== 'undefined' && 'abort' in state.fetchThread[index]) state.fetchThread[index].abort();
 
 			console.log('[EHD] #' + (index + 1) + ': Force Aborted By User');
 			markFailed(nodeList, t('progress.failed.aborted'), 'ehD-pt-warning');
@@ -1822,14 +1726,14 @@ function showSettings() {
 				setting = normalizeSetting(setting);
 				setLanguage(setting['language']);
 
-				if (setting['patch-tm-serialized-gm-xhr'] && !serializedRequestPatched) {
-					serializedRequestPatched = patchTMSerializedGMXhr();
-					if (!serializedRequestPatched) {
+				if (setting['patch-tm-serialized-gm-xhr'] && !state.serializedRequestPatched) {
+					state.serializedRequestPatched = patchTMSerializedGMXhr();
+					if (!state.serializedRequestPatched) {
 						alert(t('dialog.patchFailed'));
 					}
-				} else if (!setting['patch-tm-serialized-gm-xhr'] && serializedRequestPatched) {
-					serializedRequestPatched = !revertTMSerializedGMXhrPatch();
-					if (serializedRequestPatched) {
+				} else if (!setting['patch-tm-serialized-gm-xhr'] && state.serializedRequestPatched) {
+					state.serializedRequestPatched = !revertTMSerializedGMXhrPatch();
+					if (state.serializedRequestPatched) {
 						alert(t('dialog.revertPatchFailed'));
 					}
 				}
@@ -1871,10 +1775,10 @@ function getImageLimits() {
 }
 
 function loadImageLimits(forced, host){
-	if (!visibleState) {
+	if (!state.visibleState) {
 		return;
 	}
-	if (limitsLoading) {
+	if (state.limitsLoading) {
 		return;
 	}
 	host = host || location.hostname;
@@ -1890,7 +1794,7 @@ function loadImageLimits(forced, host){
 
 	console.log('[EHD] Request Image Limits From ' + host);
 
-	limitsLoading = true;
+	state.limitsLoading = true;
 	var attempt = 0;
 	var request = function () {
 		var handle = gmRequest({
@@ -1898,10 +1802,10 @@ function loadImageLimits(forced, host){
 			url: url,
 			timeout: 300000
 		});
-		limitsRequestHandle = handle;
+		state.limitsRequestHandle = handle;
 		handle.promise.then(function (res) {
-			limitsRequestHandle = null;
-			limitsLoading = false;
+			state.limitsRequestHandle = null;
+			state.limitsLoading = false;
 			var responseText = res.responseText;
 			if (!responseText) return;
 			preData.timestamp = new Date().getTime();
@@ -1931,9 +1835,9 @@ function loadImageLimits(forced, host){
 			invalidateDonatorCache();
 			showImageLimits();
 		}, function (error) {
-			limitsRequestHandle = null;
+			state.limitsRequestHandle = null;
 			if (isAbortError(error)) {
-				limitsLoading = false;
+				state.limitsLoading = false;
 				return;
 			}
 			var res = error && error.response;
@@ -1947,7 +1851,7 @@ function loadImageLimits(forced, host){
 				console.warn('[EHD] Failed to load image limits.', res || error);
 			}
 			if (error && error.retryable === false) {
-				limitsLoading = false;
+				state.limitsLoading = false;
 				return;
 			}
 			if (attempt < LIMITS_MAX_RETRIES) {
@@ -1955,7 +1859,7 @@ function loadImageLimits(forced, host){
 				request();
 				return;
 			}
-			limitsLoading = false;
+			state.limitsLoading = false;
 		});
 	};
 	request();
@@ -2014,16 +1918,15 @@ function showImageLimits(){
 }
 
 
-var cachedFileSize = null;
 function getFileSizeAndLength() {
 	// TODO: use api.php if fails
-	if (!cachedFileSize) {
-		cachedFileSize = parseFileSizeAndLength(
+	if (!state.cachedFileSize) {
+		state.cachedFileSize = parseFileSizeAndLength(
 			(document.getElementById('gdd') || {}).textContent || '',
 			(document.querySelector('.gpc') || {}).textContent || ''
 		);
 	}
-	return cachedFileSize;
+	return state.cachedFileSize;
 }
 
 function toggleFilenameConfirmInput(hide){
@@ -2047,22 +1950,22 @@ function toggleFilenameConfirmInput(hide){
 		                        '<div class="g2">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-dirname-label">' + escapeHTML(t('box.dirName')) + '</span> <input type="text" class="ehD-box-extend-dirname"></label></a></div>';
 		ehDownloadBox.appendChild(extendNodes);
 
-		dirName = sanitizeZipPath(getReplacedName(!setting['dir-name'] ? '{gid}_{token}' : setting['dir-name']));
-		fileName = sanitizeZipFileName(getReplacedName(!setting['file-name'] ? '{title}' : setting['file-name']));
-		extendNodes.getElementsByClassName('ehD-box-extend-filename')[0].value = fileName;
-		extendNodes.getElementsByClassName('ehD-box-extend-dirname')[0].value = dirName;
+		state.dirName = sanitizeZipPath(getReplacedName(!setting['dir-name'] ? '{gid}_{token}' : setting['dir-name']));
+		state.fileName = sanitizeZipFileName(getReplacedName(!setting['file-name'] ? '{title}' : setting['file-name']));
+		extendNodes.getElementsByClassName('ehD-box-extend-filename')[0].value = state.fileName;
+		extendNodes.getElementsByClassName('ehD-box-extend-dirname')[0].value = state.dirName;
 	}
 }
 
 function readResolutionSetting() {
-	if (!resolutionSettingCache) {
-		resolutionSettingCache = readJson('ehd-resolution', { timestamp: 0 });
+	if (!state.resolutionSettingCache) {
+		state.resolutionSettingCache = readJson('ehd-resolution', { timestamp: 0 });
 	}
-	return resolutionSettingCache;
+	return state.resolutionSettingCache;
 }
 
 function writeResolutionSetting(data) {
-	resolutionSettingCache = data;
+	state.resolutionSettingCache = data;
 	try {
 		localStorage.setItem('ehd-resolution', JSON.stringify(data));
 	}
@@ -2078,12 +1981,12 @@ function getResolutionSetting(forced){
 	if (!forced && new Date() - preData.timestamp < RESOLUTION_CACHE_TTL) {
 		return;
 	}
-	if (resolutionLoading) {
+	if (state.resolutionLoading) {
 		return;
 	}
 
 	// tor site don't have original image feature
-	if (isTor) {
+	if (state.isTor) {
 		writeResolutionSetting({
 			withoutHentaiAtHome: 0,
 			resolution: 0,
@@ -2094,12 +1997,12 @@ function getResolutionSetting(forced){
 
 	console.log('[EHD] Request Resolution Setting');
 
-	resolutionLoading = true;
+	state.resolutionLoading = true;
 	var attempt = 0;
 	var request = function () {
 		var handle = fetchPage(url, { timeout: 30000 });
 		handle.promise.then(function (res) {
-			resolutionLoading = false;
+			state.resolutionLoading = false;
 			var responseText = res.responseText;
 			if (!responseText) return;
 			var parsedResolution = parseResolutionSetting(responseText);
@@ -2120,7 +2023,7 @@ function getResolutionSetting(forced){
 			}
 		}, function (error) {
 			if (isAbortError(error)) {
-				resolutionLoading = false;
+				state.resolutionLoading = false;
 				return;
 			}
 			console.warn('[EHD] Failed to load resolution setting.', error);
@@ -2129,7 +2032,7 @@ function getResolutionSetting(forced){
 				request();
 				return;
 			}
-			resolutionLoading = false;
+			state.resolutionLoading = false;
 		});
 	};
 	request();
@@ -2138,13 +2041,13 @@ function getResolutionSetting(forced){
 function preCalculateCost(){
 	var resolutionSetting = readResolutionSetting();
 	var info = getFileSizeAndLength();
-	var isUsingOriginal = !setting['force-resized'] && !isTor;
+	var isUsingOriginal = !setting['force-resized'] && !state.isTor;
 	var result = preCalculateCostPure({
 		resolutionSetting: resolutionSetting,
 		size: info.size,
 		page: info.page,
 		forceResized: setting['force-resized'],
-		isTor: isTor,
+		isTor: state.isTor,
 		isGPRequired: isUsingOriginal ? isGPRequired() : false
 	});
 	console.log('[EHD] Pre-calculate estimated cost >', JSON.stringify(result));
@@ -2216,19 +2119,19 @@ ehDownloadAction.addEventListener('click', function(event){
 	var torrentsNode = document.querySelector('#gd5 a[onclick*="gallerytorrents.php"]');
 	var torrentsMatch = torrentsNode ? torrentsNode.textContent.match(/\d+/) : null;
 	var torrentsCount = torrentsMatch ? torrentsMatch[0] - 0 : 0;
-	if (isDownloading && !confirm(t('dialog.runningConfirm'))) return;
+	if (state.isDownloading && !confirm(t('dialog.runningConfirm'))) return;
 
 	if (!setting['ignore-torrent'] && torrentsCount > 0 && !confirm(t('dialog.torrentConfirm', { count: torrentsCount }))) {
 		return torrentsNode.dispatchEvent(new MouseEvent('click'));
 	}
 
-	if (!isTor && !readGalleryMeta().loggedIn && !setting['force-as-login'] && !confirm(t('dialog.notLoggedInConfirm'))) return;
+	if (!state.isTor && !readGalleryMeta().loggedIn && !setting['force-as-login'] && !confirm(t('dialog.notLoggedInConfirm'))) return;
 
 	console.log('[EHD] Is Peak Hours >', isInPeakHours(), ' | Is Recent Gallery >', isRecentGallery(), ' | Is Ancient Gallery >', isAncientGallery(), ' | Is Donator >', isDonator());
 
 	if (
 		!setting['force-resized'] &&
-		!isTor &&
+		!state.isTor &&
 		!setting['never-warn-peak-hours'] &&
 		isGPRequired()
 	) {
@@ -2243,7 +2146,7 @@ ehDownloadAction.addEventListener('click', function(event){
 		}
 	}
 
-	if (!isTor && !setting['never-warn-limits']) {
+	if (!state.isTor && !setting['never-warn-limits']) {
 		var costData = preCalculateCost();
 		var limitsData = getImageLimits();
 		var totalLimitsCost = +(setting['force-resized'] ? costData.leastCost : costData.normalCost) || 0;
@@ -2259,15 +2162,15 @@ ehDownloadAction.addEventListener('click', function(event){
 	}
 
 	var resolvedNames = resolveFileNames();
-	fileName = resolvedNames.fileName;
-	dirName = resolvedNames.dirName;
-	pendingSaveHandlePromise = null;
+	state.fileName = resolvedNames.fileName;
+	state.dirName = resolvedNames.dirName;
+	state.pendingSaveHandlePromise = null;
 	if (setting['store-in-fs'] && isFileSystemAccessSupported()) {
 		var fileSizeInfo = getFileSizeAndLength();
 		var requiredMBs = fileSizeInfo.sizeMB + 0.1;
 		if (requiredMBs >= setting['fs-size']) {
-			var suggestedName = fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip');
-			pendingSaveHandlePromise = pickSaveFileHandle(suggestedName);
+			var suggestedName = state.fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip');
+			state.pendingSaveHandlePromise = pickSaveFileHandle(suggestedName);
 		}
 	}
 
@@ -2316,39 +2219,43 @@ var ehDownloadPauseBtn = document.createElement('button');
 ehDownloadPauseBtn.className = 'ehD-pause';
 ehDownloadPauseBtn.textContent = t('pause.pause');
 ehDownloadPauseBtn.addEventListener('click', function(){
-	if (!isPausing) {
-		isPausing = true;
+	if (!state.isPausing) {
+		state.isPausing = true;
 		ehDownloadPauseBtn.textContent = t('pause.resume');
+		var myId = state.downloadId;
 		
 		if (setting['force-pause']) {
 			// waiting Tampermonkey for transfering string to ArrayBuffer, it may stuck for a second 
 			setTimeout(function(){
-				for (var i = 0; i < fetchThread.length; i++) {
-					if (typeof fetchThread[i] !== 'undefined' && 'abort' in fetchThread[i]) fetchThread[i].abort();
+				if (myId !== state.downloadId) return;
+				var indices = Array.from(state.inFlight);
+				for (var i = 0; i < indices.length; i++) {
+					var index = indices[i];
+					var handle = state.fetchThread[index];
+					if (handle && typeof handle.abort === 'function') handle.abort();
 
-					if (imageData[i] === 'Fetching' && fetchThread[i]) {
-						var elem = progressTable.querySelector('tr[data-index="' + i + '"] .ehD-pt-status-text');
+					var row = state.progressTable && state.progressTable.querySelector('tr[data-index="' + index + '"]');
+					if (row) {
+						var elem = row.querySelector('.ehD-pt-status-text');
 						if (elem) elem.textContent = t('progress.forcePaused');
 
-						elem = progressTable.querySelector('tr[data-index="' + i + '"] .ehD-pt-progress-text');
+						elem = row.querySelector('.ehD-pt-progress-text');
 						if (elem) elem.textContent = '';
-
-						imageData[i] = null;
-						//fetchCount = 0; // fixed for async
-						fetchCount--;
-
-						updateTotalStatus();
 					}
+
+					state.inFlight.delete(index);
+					state.pendingQueue.unshift({ index: index, mode: 'page' });
 				}
+				updateTotalStatus();
 			}, 0);
 		}
 
-		if (emptyAudio) {
-			emptyAudio.pause();
+		if (state.emptyAudio) {
+			state.emptyAudio.pause();
 		}
 	}
 	else {
-		isPausing = false;
+		state.isPausing = false;
 		ehDownloadPauseBtn.textContent = setting['force-pause'] ? t('pause.force') : t('pause.normal');
 
 		checkFailed();
@@ -2357,16 +2264,16 @@ ehDownloadPauseBtn.addEventListener('click', function(){
 
 window.addEventListener('focus', function(){
 	if (setting['status-in-title'] === 'blur') {
-		if (!needTitleStatus) return;
-		document.title = pretitle;
-		needTitleStatus = false;
+		if (!state.needTitleStatus) return;
+		document.title = state.pretitle;
+		state.needTitleStatus = false;
 	}
 });
 
 window.addEventListener('blur', function(){
-	if (isDownloading && setting['status-in-title'] === 'blur') {
-		needTitleStatus = true;
-		document.title = '[' + (isPausing ? '❙❙' : downloadedCount < totalCount ? '↓ ' + downloadedCount + '/' + totalCount : totalCount === 0 ? '↓' : '√' ) + '] ' + pretitle;
+	if (state.isDownloading && setting['status-in-title'] === 'blur') {
+		state.needTitleStatus = true;
+		document.title = '[' + (state.isPausing ? '❙❙' : state.downloadedCount < state.totalCount ? '↓ ' + state.downloadedCount + '/' + state.totalCount : state.totalCount === 0 ? '↓' : '√' ) + '] ' + state.pretitle;
 	}
 });
 
@@ -2385,8 +2292,8 @@ closeTips.innerHTML = '<span class="ehD-close-tips-title"></span><br><br><span c
 
 function refreshUiText(derived) {
 	if (derived) {
-		needNumberImages = derived.needNumberImages;
-		needTitleStatus = derived.needTitleStatus;
+		state.needNumberImages = derived.needNumberImages;
+		state.needTitleStatus = derived.needTitleStatus;
 	}
 	if (ehDownloadBoxTitleText) ehDownloadBoxTitleText.textContent = t('box.title');
 	if (peakHint) peakHint.setAttribute('title', t('box.peakHint'));
@@ -2440,18 +2347,18 @@ initSetting();
 
 window.addEventListener('storage', function (event) {
 	if (event && event.key === 'ehd-resolution') {
-		resolutionSettingCache = null;
+		state.resolutionSettingCache = null;
 	}
 	showImageLimits();
 });
 
 window.addEventListener('beforeunload', function(event){
 	function clearRubbish(){
-		for (var i = 0; i < fetchThread.length; i++) {
-			if (typeof fetchThread[i] !== 'undefined' && 'abort' in fetchThread[i]) fetchThread[i].abort();
+		for (var i = 0; i < state.fetchThread.length; i++) {
+			if (typeof state.fetchThread[i] !== 'undefined' && 'abort' in state.fetchThread[i]) state.fetchThread[i].abort();
 		}
 	}
-	if (isDownloading || isPausing || isSaving) {
+	if (state.isDownloading || state.isPausing || state.isSaving) {
 		document.body.appendChild(closeTips);
 
 		setTimeout(function(){

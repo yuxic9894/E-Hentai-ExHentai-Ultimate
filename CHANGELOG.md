@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.36.2.9] - 2026-12-27
+
+- 状态对象（P1-6）：新增 `src/core/state.js`，将 `src/main.js` 中散落的下载状态（`downloadId`、`status`、`results: Map`、`inFlight: Set`、`retryCount: []`、`failed: Set`、`imageList`、`pageURLs`、`pagesRange`、`totalCount`、`downloadedCount`、`failedCount`、`dirName`、`fileName`、`infoStr`、`zip`、`progressTable`、`fetchThread`、`fetchPagesHandle`、`getAllPagesURLFin`、`pendingQueue`、`nextSlotTime` 及额度/分辨率/保存等应用状态）收拢到单一 `state` 对象；`resetDownloadState()` 单点重置下载状态并递增 generation token（`downloadId`），补全此前 `initEHDownload` 漏重置的 `getAllPagesURLFin`、`pageURLs`、`pagesRange`、`totalCount`、`nextSlotTime`、`isSaving`、`progressTable` 等字段；`isActive()` 统一判断下载是否活跃；`retryCount` 固定为按索引数组，`imageData` 三态哨兵替换为 `results`（Map）+ `inFlight`（Set）+ `failed`（Set）。
+- 队列式调度器（P1-7）：新增 `src/core/download/scheduler.js`（`createPendingQueue`、`createScheduler`），以 `pendingQueue`（初始 `[0..totalCount-1]`，按 `pagesRange` 映射）替代每次从 0 扫描 `imageData` 的 O(n) 补位；`requestDownload` 从队列取任务直到 `inFlight.size >= thread-count`；失败重试 push 回队列（图片重试直接复用 `imageList`，不重复抓取 `/s/` 页面）；`delay-request` 改用 `nextSlotTime` 计算延迟；移除 `ignoreFailed` 死参数；`checkFailed`、`failedFetching`、`retryAllFailed` 迁入调度器，保持并发上限、重试次数、失败计数、暂停/继续/取消、强制暂停、全部完成触发 `renameImages` + `generateZip`、部分失败保存/重试等行为不变。
+- 竞态修复：所有异步回调（`gmXmlHttpRequest` 的 `onprogress`/`onload`/`onerror`/`ontimeout`、速度检测 `setTimeout`、`fetchPageWithRetry` 回调、页面/MPV 抓取回调、`delay-request` 定时器、强制暂停循环、`generateZip` 的 Promise/定时器回调、校验异步回调、配额/IP 封禁暂停按钮回调）开头检查 generation token（`downloadId` 不匹配即返回），取消/重启后旧请求回调不再污染新任务状态。
+- 修复 404 quirk：`image-fetcher` 的 `bad-status` 分支先判断 `res.status === 404` 再 `releaseResponse(res)`，404 现在按强制失败立即计入失败（不再按 `retry-count` 重试）；同步更新 `tests/image-fetcher.test.js` 与 `tests/image-fetch-smoke.test.js` 的 404 断言。
+- 测试：新增 `tests/scheduler-behavior.test.js`（重构前基线 13 项，覆盖并发上限、补位、失败计数与重试、暂停/继续、强制暂停、取消、`delay-request` 节流、页码范围映射、全部完成打包、部分失败、自动重试全部失败、页面抓取失败；重构前后均通过）与 generation token 重启竞态用例；新增 `tests/state.test.js`（3 项）与 `tests/scheduler.test.js`（15 项）覆盖状态重置/状态派生/调度器队列/重试/延迟/完成分支。
+- 版本 1.36.2.8 → 1.36.2.9。
+
 ## [1.36.2.8] - 2026-12-27
 
 - 下载核心可读性重构（P1-5）：新增 `src/core/download/helpers.js`，提取 `updateProgress`、`logImage`、`markFailed`、`markSucceeded`、`updateFinalURL`、`retryPageFetch`、`showPauseActions` 等重复逻辑；`fetchOriginalImage` 的日志、失败/成功状态、最终 URL 更新、配额/IP 封禁暂停按钮与 `getPageData` 重试/失败状态统一复用这些助手，行为与文案保持不变。

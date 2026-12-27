@@ -1,0 +1,79 @@
+import JSZip from 'jszip';
+
+export var state = {
+	downloadId: 0,
+	isDownloading: false,
+	isPausing: false,
+	isSaving: false,
+	results: new Map(),
+	inFlight: new Set(),
+	retryCount: [],
+	failed: new Set(),
+	imageList: [],
+	pageURLs: [],
+	pagesRange: [],
+	totalCount: 0,
+	downloadedCount: 0,
+	failedCount: 0,
+	dirName: '',
+	fileName: '',
+	infoStr: '',
+	zip: null,
+	progressTable: null,
+	fetchThread: [],
+	fetchPagesHandle: null,
+	getAllPagesURLFin: false,
+	pendingQueue: [],
+	nextSlotTime: 0,
+	limitsTimer: null,
+	limitsLoading: false,
+	limitsRequestHandle: null,
+	resolutionSettingCache: null,
+	resolutionLoading: false,
+	sharedTextDecoder: null,
+	cachedFileSize: null,
+	pendingSaveHandlePromise: null,
+	emptyAudio: null,
+	serializedRequestPatched: false,
+	visibleState: true,
+	needNumberImages: false,
+	needTitleStatus: false,
+	pretitle: '',
+	isTor: false,
+	get status() {
+		if (this.isSaving) return 'saving';
+		if (!this.isDownloading) return 'idle';
+		return this.isPausing ? 'pausing' : 'downloading';
+	}
+};
+
+export function resetDownloadState() {
+	state.downloadId++;
+	state.isDownloading = false;
+	state.isPausing = false;
+	state.isSaving = false;
+	state.results.clear();
+	state.inFlight.clear();
+	state.retryCount = [];
+	state.failed.clear();
+	state.imageList = [];
+	state.pageURLs = [];
+	state.pagesRange = [];
+	state.totalCount = 0;
+	state.downloadedCount = 0;
+	state.failedCount = 0;
+	state.dirName = '';
+	state.fileName = '';
+	state.infoStr = '';
+	state.zip = new JSZip();
+	state.progressTable = null;
+	state.fetchThread = [];
+	state.fetchPagesHandle = null;
+	state.getAllPagesURLFin = false;
+	state.pendingQueue = [];
+	state.nextSlotTime = 0;
+}
+
+export function isActive() {
+	return state.isDownloading;
+}

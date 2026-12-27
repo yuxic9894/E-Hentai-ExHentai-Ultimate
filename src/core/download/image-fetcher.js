@@ -36,6 +36,7 @@ function createImageResponseHandlers(deps) {
 	var getSafeName = deps.getSafeName || function (name) { return name; };
 	var getSha1Checksum = deps.getSha1Checksum || defaultGetSha1Checksum;
 	var hasCrypto = deps.hasCrypto || function () { return typeof crypto !== 'undefined'; };
+	var getDownloadId = deps.getDownloadId || function () { return 0; };
 
 	function handleEmpty(ctx) {
 		var res = ctx.res;
@@ -58,12 +59,13 @@ function createImageResponseHandlers(deps) {
 		var res = ctx.res;
 		var index = ctx.index;
 		var nodeList = ctx.nodeList;
+		var myId = ctx.downloadId !== undefined ? ctx.downloadId : getDownloadId();
 		logImage(index, 'Exceed Image Viewing Limits / 509 Bandwidth Exceeded', res, ctx.requestURL);
 		markFailed(nodeList, t('progress.failed.quota'), 'ehD-pt-failed');
 		releaseResponse(res);
 
-		incrementFailedCount();
-		decrementFetchCount();
+		incrementFailedCount(index);
+		decrementFetchCount(index);
 		updateTotalStatus();
 
 		if (getIsPausing()) return;
@@ -83,11 +85,13 @@ function createImageResponseHandlers(deps) {
 		showPauseActions({
 			resetLink: 'https://e-hentai.org/home.php',
 			onContinue: function () {
+				if (myId !== getDownloadId()) return;
 				setIsPausing(false);
 				initProgressTable();
 				checkFailed();
 			},
 			onCancel: function () {
+				if (myId !== getDownloadId()) return;
 				setIsPausing(false);
 				setIsDownloading(false);
 				abortAllRequests();
@@ -106,12 +110,13 @@ function createImageResponseHandlers(deps) {
 		var res = ctx.res;
 		var index = ctx.index;
 		var nodeList = ctx.nodeList;
+		var myId = ctx.downloadId !== undefined ? ctx.downloadId : getDownloadId();
 		logImage(index, 'IP address banned', res, ctx.requestURL);
 		markFailed(nodeList, t('progress.failed.ipBanned'), 'ehD-pt-failed');
 		releaseResponse(res);
 
-		incrementFailedCount();
-		decrementFetchCount();
+		incrementFailedCount(index);
+		decrementFetchCount(index);
 		updateTotalStatus();
 
 		if (getIsPausing()) return;
@@ -129,11 +134,13 @@ function createImageResponseHandlers(deps) {
 
 		showPauseActions({
 			onContinue: function () {
+				if (myId !== getDownloadId()) return;
 				setIsPausing(false);
 				initProgressTable();
 				checkFailed();
 			},
 			onCancel: function () {
+				if (myId !== getDownloadId()) return;
 				setIsPausing(false);
 				setIsDownloading(false);
 				abortAllRequests();
@@ -175,10 +182,11 @@ function createImageResponseHandlers(deps) {
 
 	function handleBadStatus(ctx) {
 		var res = ctx.res;
+		var is404 = res.status === 404;
 		logImage(ctx.index, 'Wrong Response Status (' + res.status + ')', res, ctx.requestURL);
 		markFailed(ctx.nodeList, t('progress.failed.status', { status: res.status }), 'ehD-pt-warning');
 		releaseResponse(res);
-		return failedFetching(ctx.index, ctx.nodeList, res.status === 404);
+		return failedFetching(ctx.index, ctx.nodeList, is404);
 	}
 
 	function handleBadMime(ctx) {
@@ -197,6 +205,7 @@ function createImageResponseHandlers(deps) {
 		var response = ctx.response;
 		var imageList = getImageList();
 		var setting = getSetting();
+		var myId = ctx.downloadId !== undefined ? ctx.downloadId : getDownloadId();
 
 		// logs in #80 shows sometimes it didn't match the regex, but cannot reproduce right now
 		try {
@@ -238,6 +247,11 @@ function createImageResponseHandlers(deps) {
 				});
 
 				getSha1Checksum(response).then(function (hash) {
+					if (myId !== getDownloadId()) {
+						releaseResponse(res);
+						response = null;
+						return;
+					}
 					// required to be matched at start
 					// hash may be null, which may because the browser doesn't support it
 					if (!hash) {
@@ -259,6 +273,11 @@ function createImageResponseHandlers(deps) {
 					releaseResponse(res);
 					response = null;
 				}).catch(function (error) {
+					if (myId !== getDownloadId()) {
+						releaseResponse(res);
+						response = null;
+						return;
+					}
 					logImage(index, 'Checksum failed', res, requestURL);
 					console.error(error);
 

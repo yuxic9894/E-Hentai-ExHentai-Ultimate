@@ -143,7 +143,7 @@ function createEnv(options = {}) {
     }, 0);
     return { abort() {} };
   });
-  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.8' } };
+  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.9' } };
   w.GM_getValue = vi.fn(() => settingsJson);
   w.GM_setValue = vi.fn();
   w.GM_xmlhttpRequest = xmlHttpRequest;
@@ -530,7 +530,7 @@ describe('fetchOriginalImage response branch smoke test', () => {
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
 
-      expect(env.imageRequests.length).toBe(2);
+      expect(env.imageRequests.length).toBe(1);
       expect(statusText(env.w)).toBe('失败！(状态 404)');
       expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
       expectOnlyFailureLogs(env);

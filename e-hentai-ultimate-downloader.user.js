@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2.8
+// @version      1.36.2.9
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -672,11 +672,11 @@
             }
             return compression;
           };
-          exports3.generateWorker = function(zip2, options, comment) {
+          exports3.generateWorker = function(zip, options, comment) {
             var zipFileWorker = new ZipFileWorker(options.streamFiles, comment, options.platform, options.encodeFileName);
             var entriesCount = 0;
             try {
-              zip2.forEach(function(relativePath, file) {
+              zip.forEach(function(relativePath, file) {
                 entriesCount++;
                 var compression = getCompression(file.options.compression, options.compression);
                 var compressionOptions = file.options.compressionOptions || options.compressionOptions || {};
@@ -698,9 +698,9 @@
           };
         }, { "../compressions": 3, "./ZipFileWorker": 8 }], 10: [function(require2, module3, exports3) {
           "use strict";
-          function JSZip2() {
-            if (!(this instanceof JSZip2)) {
-              return new JSZip2();
+          function JSZip3() {
+            if (!(this instanceof JSZip3)) {
+              return new JSZip3();
             }
             if (arguments.length) {
               throw new Error("The constructor with parameters has been removed in JSZip 3.0, please check the upgrade guide.");
@@ -709,7 +709,7 @@
             this.comment = null;
             this.root = "";
             this.clone = function() {
-              var newObj = new JSZip2();
+              var newObj = new JSZip3();
               for (var i in this) {
                 if (typeof this[i] !== "function") {
                   newObj[i] = this[i];
@@ -718,16 +718,16 @@
               return newObj;
             };
           }
-          JSZip2.prototype = require2("./object");
-          JSZip2.prototype.loadAsync = require2("./load");
-          JSZip2.support = require2("./support");
-          JSZip2.defaults = require2("./defaults");
-          JSZip2.version = "3.10.1";
-          JSZip2.loadAsync = function(content, options) {
-            return new JSZip2().loadAsync(content, options);
+          JSZip3.prototype = require2("./object");
+          JSZip3.prototype.loadAsync = require2("./load");
+          JSZip3.support = require2("./support");
+          JSZip3.defaults = require2("./defaults");
+          JSZip3.version = "3.10.1";
+          JSZip3.loadAsync = function(content, options) {
+            return new JSZip3().loadAsync(content, options);
           };
-          JSZip2.external = require2("./external");
-          module3.exports = JSZip2;
+          JSZip3.external = require2("./external");
+          module3.exports = JSZip3;
         }, { "./defaults": 5, "./external": 6, "./load": 11, "./object": 15, "./support": 30 }], 11: [function(require2, module3, exports3) {
           "use strict";
           var utils = require2("./utils");
@@ -751,7 +751,7 @@
             });
           }
           module3.exports = function(data, options) {
-            var zip2 = this;
+            var zip = this;
             options = utils.extend(options || {}, {
               base64: false,
               checkCRC32: false,
@@ -782,7 +782,7 @@
                 var input = files[i];
                 var unsafeName = input.fileNameStr;
                 var safeName = utils.resolve(input.fileNameStr);
-                zip2.file(safeName, input.decompressed, {
+                zip.file(safeName, input.decompressed, {
                   binary: true,
                   optimizedBinaryString: true,
                   date: input.date,
@@ -793,13 +793,13 @@
                   createFolders: options.createFolders
                 });
                 if (!input.dir) {
-                  zip2.file(safeName).unsafeOriginalName = unsafeName;
+                  zip.file(safeName).unsafeOriginalName = unsafeName;
                 }
               }
               if (zipEntries.zipComment.length) {
-                zip2.comment = zipEntries.zipComment;
+                zip.comment = zipEntries.zipComment;
               }
-              return zip2;
+              return zip;
             });
           };
         }, { "./external": 6, "./nodejsUtils": 14, "./stream/Crc32Probe": 25, "./utf8": 31, "./utils": 32, "./zipEntries": 33 }], 12: [function(require2, module3, exports3) {
@@ -5009,7 +5009,7 @@
           var BAD = 30;
           var TYPE = 12;
           module3.exports = function inflate_fast(strm, start) {
-            var state;
+            var state2;
             var _in;
             var last;
             var _out;
@@ -5033,7 +5033,7 @@
             var from;
             var from_source;
             var input, output;
-            state = strm.state;
+            state2 = strm.state;
             _in = strm.next_in;
             input = strm.input;
             last = _in + (strm.avail_in - 5);
@@ -5041,17 +5041,17 @@
             output = strm.output;
             beg = _out - (start - strm.avail_out);
             end = _out + (strm.avail_out - 257);
-            dmax = state.dmax;
-            wsize = state.wsize;
-            whave = state.whave;
-            wnext = state.wnext;
-            s_window = state.window;
-            hold = state.hold;
-            bits = state.bits;
-            lcode = state.lencode;
-            dcode = state.distcode;
-            lmask = (1 << state.lenbits) - 1;
-            dmask = (1 << state.distbits) - 1;
+            dmax = state2.dmax;
+            wsize = state2.wsize;
+            whave = state2.whave;
+            wnext = state2.wnext;
+            s_window = state2.window;
+            hold = state2.hold;
+            bits = state2.bits;
+            lcode = state2.lencode;
+            dcode = state2.distcode;
+            lmask = (1 << state2.lenbits) - 1;
+            dmask = (1 << state2.distbits) - 1;
             top:
               do {
                 if (bits < 15) {
@@ -5108,7 +5108,7 @@
                             dist += hold & (1 << op) - 1;
                             if (dist > dmax) {
                               strm.msg = "invalid distance too far back";
-                              state.mode = BAD;
+                              state2.mode = BAD;
                               break top;
                             }
                             hold >>>= op;
@@ -5117,9 +5117,9 @@
                             if (dist > op) {
                               op = dist - op;
                               if (op > whave) {
-                                if (state.sane) {
+                                if (state2.sane) {
                                   strm.msg = "invalid distance too far back";
-                                  state.mode = BAD;
+                                  state2.mode = BAD;
                                   break top;
                                 }
                               }
@@ -5197,7 +5197,7 @@
                             continue dodist;
                           } else {
                             strm.msg = "invalid distance code";
-                            state.mode = BAD;
+                            state2.mode = BAD;
                             break top;
                           }
                           break;
@@ -5206,11 +5206,11 @@
                       here = lcode[(here & 65535) + (hold & (1 << op) - 1)];
                       continue dolen;
                     } else if (op & 32) {
-                      state.mode = TYPE;
+                      state2.mode = TYPE;
                       break top;
                     } else {
                       strm.msg = "invalid literal/length code";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break top;
                     }
                     break;
@@ -5224,8 +5224,8 @@
             strm.next_out = _out;
             strm.avail_in = _in < last ? 5 + (last - _in) : 5 - (_in - last);
             strm.avail_out = _out < end ? 257 + (end - _out) : 257 - (_out - end);
-            state.hold = hold;
-            state.bits = bits;
+            state2.hold = hold;
+            state2.bits = bits;
             return;
           };
         }, {}], 49: [function(require2, module3, exports3) {
@@ -5326,47 +5326,47 @@
             this.was = 0;
           }
           function inflateResetKeep(strm) {
-            var state;
+            var state2;
             if (!strm || !strm.state) {
               return Z_STREAM_ERROR;
             }
-            state = strm.state;
-            strm.total_in = strm.total_out = state.total = 0;
+            state2 = strm.state;
+            strm.total_in = strm.total_out = state2.total = 0;
             strm.msg = "";
-            if (state.wrap) {
-              strm.adler = state.wrap & 1;
+            if (state2.wrap) {
+              strm.adler = state2.wrap & 1;
             }
-            state.mode = HEAD;
-            state.last = 0;
-            state.havedict = 0;
-            state.dmax = 32768;
-            state.head = null;
-            state.hold = 0;
-            state.bits = 0;
-            state.lencode = state.lendyn = new utils.Buf32(ENOUGH_LENS);
-            state.distcode = state.distdyn = new utils.Buf32(ENOUGH_DISTS);
-            state.sane = 1;
-            state.back = -1;
+            state2.mode = HEAD;
+            state2.last = 0;
+            state2.havedict = 0;
+            state2.dmax = 32768;
+            state2.head = null;
+            state2.hold = 0;
+            state2.bits = 0;
+            state2.lencode = state2.lendyn = new utils.Buf32(ENOUGH_LENS);
+            state2.distcode = state2.distdyn = new utils.Buf32(ENOUGH_DISTS);
+            state2.sane = 1;
+            state2.back = -1;
             return Z_OK;
           }
           function inflateReset(strm) {
-            var state;
+            var state2;
             if (!strm || !strm.state) {
               return Z_STREAM_ERROR;
             }
-            state = strm.state;
-            state.wsize = 0;
-            state.whave = 0;
-            state.wnext = 0;
+            state2 = strm.state;
+            state2.wsize = 0;
+            state2.whave = 0;
+            state2.wnext = 0;
             return inflateResetKeep(strm);
           }
           function inflateReset2(strm, windowBits) {
             var wrap;
-            var state;
+            var state2;
             if (!strm || !strm.state) {
               return Z_STREAM_ERROR;
             }
-            state = strm.state;
+            state2 = strm.state;
             if (windowBits < 0) {
               wrap = 0;
               windowBits = -windowBits;
@@ -5379,22 +5379,22 @@
             if (windowBits && (windowBits < 8 || windowBits > 15)) {
               return Z_STREAM_ERROR;
             }
-            if (state.window !== null && state.wbits !== windowBits) {
-              state.window = null;
+            if (state2.window !== null && state2.wbits !== windowBits) {
+              state2.window = null;
             }
-            state.wrap = wrap;
-            state.wbits = windowBits;
+            state2.wrap = wrap;
+            state2.wbits = windowBits;
             return inflateReset(strm);
           }
           function inflateInit2(strm, windowBits) {
             var ret;
-            var state;
+            var state2;
             if (!strm) {
               return Z_STREAM_ERROR;
             }
-            state = new InflateState();
-            strm.state = state;
-            state.window = null;
+            state2 = new InflateState();
+            strm.state = state2;
+            state2.window = null;
             ret = inflateReset2(strm, windowBits);
             if (ret !== Z_OK) {
               strm.state = null;
@@ -5406,75 +5406,75 @@
           }
           var virgin = true;
           var lenfix, distfix;
-          function fixedtables(state) {
+          function fixedtables(state2) {
             if (virgin) {
               var sym;
               lenfix = new utils.Buf32(512);
               distfix = new utils.Buf32(32);
               sym = 0;
               while (sym < 144) {
-                state.lens[sym++] = 8;
+                state2.lens[sym++] = 8;
               }
               while (sym < 256) {
-                state.lens[sym++] = 9;
+                state2.lens[sym++] = 9;
               }
               while (sym < 280) {
-                state.lens[sym++] = 7;
+                state2.lens[sym++] = 7;
               }
               while (sym < 288) {
-                state.lens[sym++] = 8;
+                state2.lens[sym++] = 8;
               }
-              inflate_table(LENS, state.lens, 0, 288, lenfix, 0, state.work, { bits: 9 });
+              inflate_table(LENS, state2.lens, 0, 288, lenfix, 0, state2.work, { bits: 9 });
               sym = 0;
               while (sym < 32) {
-                state.lens[sym++] = 5;
+                state2.lens[sym++] = 5;
               }
-              inflate_table(DISTS, state.lens, 0, 32, distfix, 0, state.work, { bits: 5 });
+              inflate_table(DISTS, state2.lens, 0, 32, distfix, 0, state2.work, { bits: 5 });
               virgin = false;
             }
-            state.lencode = lenfix;
-            state.lenbits = 9;
-            state.distcode = distfix;
-            state.distbits = 5;
+            state2.lencode = lenfix;
+            state2.lenbits = 9;
+            state2.distcode = distfix;
+            state2.distbits = 5;
           }
           function updatewindow(strm, src, end, copy) {
             var dist;
-            var state = strm.state;
-            if (state.window === null) {
-              state.wsize = 1 << state.wbits;
-              state.wnext = 0;
-              state.whave = 0;
-              state.window = new utils.Buf8(state.wsize);
+            var state2 = strm.state;
+            if (state2.window === null) {
+              state2.wsize = 1 << state2.wbits;
+              state2.wnext = 0;
+              state2.whave = 0;
+              state2.window = new utils.Buf8(state2.wsize);
             }
-            if (copy >= state.wsize) {
-              utils.arraySet(state.window, src, end - state.wsize, state.wsize, 0);
-              state.wnext = 0;
-              state.whave = state.wsize;
+            if (copy >= state2.wsize) {
+              utils.arraySet(state2.window, src, end - state2.wsize, state2.wsize, 0);
+              state2.wnext = 0;
+              state2.whave = state2.wsize;
             } else {
-              dist = state.wsize - state.wnext;
+              dist = state2.wsize - state2.wnext;
               if (dist > copy) {
                 dist = copy;
               }
-              utils.arraySet(state.window, src, end - copy, dist, state.wnext);
+              utils.arraySet(state2.window, src, end - copy, dist, state2.wnext);
               copy -= dist;
               if (copy) {
-                utils.arraySet(state.window, src, end - copy, copy, 0);
-                state.wnext = copy;
-                state.whave = state.wsize;
+                utils.arraySet(state2.window, src, end - copy, copy, 0);
+                state2.wnext = copy;
+                state2.whave = state2.wsize;
               } else {
-                state.wnext += dist;
-                if (state.wnext === state.wsize) {
-                  state.wnext = 0;
+                state2.wnext += dist;
+                if (state2.wnext === state2.wsize) {
+                  state2.wnext = 0;
                 }
-                if (state.whave < state.wsize) {
-                  state.whave += dist;
+                if (state2.whave < state2.wsize) {
+                  state2.whave += dist;
                 }
               }
             }
             return 0;
           }
           function inflate(strm, flush) {
-            var state;
+            var state2;
             var input, output;
             var next;
             var put;
@@ -5500,9 +5500,9 @@
             if (!strm || !strm.state || !strm.output || !strm.input && strm.avail_in !== 0) {
               return Z_STREAM_ERROR;
             }
-            state = strm.state;
-            if (state.mode === TYPE) {
-              state.mode = TYPEDO;
+            state2 = strm.state;
+            if (state2.mode === TYPE) {
+              state2.mode = TYPEDO;
             }
             put = strm.next_out;
             output = strm.output;
@@ -5510,17 +5510,17 @@
             next = strm.next_in;
             input = strm.input;
             have = strm.avail_in;
-            hold = state.hold;
-            bits = state.bits;
+            hold = state2.hold;
+            bits = state2.bits;
             _in = have;
             _out = left;
             ret = Z_OK;
             inf_leave:
               for (; ; ) {
-                switch (state.mode) {
+                switch (state2.mode) {
                   case HEAD:
-                    if (state.wrap === 0) {
-                      state.mode = TYPEDO;
+                    if (state2.wrap === 0) {
+                      state2.mode = TYPEDO;
                       break;
                     }
                     while (bits < 16) {
@@ -5531,44 +5531,44 @@
                       hold += input[next++] << bits;
                       bits += 8;
                     }
-                    if (state.wrap & 2 && hold === 35615) {
-                      state.check = 0;
+                    if (state2.wrap & 2 && hold === 35615) {
+                      state2.check = 0;
                       hbuf[0] = hold & 255;
                       hbuf[1] = hold >>> 8 & 255;
-                      state.check = crc32(state.check, hbuf, 2, 0);
+                      state2.check = crc32(state2.check, hbuf, 2, 0);
                       hold = 0;
                       bits = 0;
-                      state.mode = FLAGS;
+                      state2.mode = FLAGS;
                       break;
                     }
-                    state.flags = 0;
-                    if (state.head) {
-                      state.head.done = false;
+                    state2.flags = 0;
+                    if (state2.head) {
+                      state2.head.done = false;
                     }
-                    if (!(state.wrap & 1) || /* check if zlib header allowed */
+                    if (!(state2.wrap & 1) || /* check if zlib header allowed */
                     (((hold & 255) << 8) + (hold >> 8)) % 31) {
                       strm.msg = "incorrect header check";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
                     if ((hold & 15) !== Z_DEFLATED) {
                       strm.msg = "unknown compression method";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
                     hold >>>= 4;
                     bits -= 4;
                     len = (hold & 15) + 8;
-                    if (state.wbits === 0) {
-                      state.wbits = len;
-                    } else if (len > state.wbits) {
+                    if (state2.wbits === 0) {
+                      state2.wbits = len;
+                    } else if (len > state2.wbits) {
                       strm.msg = "invalid window size";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    state.dmax = 1 << len;
-                    strm.adler = state.check = 1;
-                    state.mode = hold & 512 ? DICTID : TYPE;
+                    state2.dmax = 1 << len;
+                    strm.adler = state2.check = 1;
+                    state2.mode = hold & 512 ? DICTID : TYPE;
                     hold = 0;
                     bits = 0;
                     break;
@@ -5581,28 +5581,28 @@
                       hold += input[next++] << bits;
                       bits += 8;
                     }
-                    state.flags = hold;
-                    if ((state.flags & 255) !== Z_DEFLATED) {
+                    state2.flags = hold;
+                    if ((state2.flags & 255) !== Z_DEFLATED) {
                       strm.msg = "unknown compression method";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    if (state.flags & 57344) {
+                    if (state2.flags & 57344) {
                       strm.msg = "unknown header flags set";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    if (state.head) {
-                      state.head.text = hold >> 8 & 1;
+                    if (state2.head) {
+                      state2.head.text = hold >> 8 & 1;
                     }
-                    if (state.flags & 512) {
+                    if (state2.flags & 512) {
                       hbuf[0] = hold & 255;
                       hbuf[1] = hold >>> 8 & 255;
-                      state.check = crc32(state.check, hbuf, 2, 0);
+                      state2.check = crc32(state2.check, hbuf, 2, 0);
                     }
                     hold = 0;
                     bits = 0;
-                    state.mode = TIME;
+                    state2.mode = TIME;
                   /* falls through */
                   case TIME:
                     while (bits < 32) {
@@ -5613,19 +5613,19 @@
                       hold += input[next++] << bits;
                       bits += 8;
                     }
-                    if (state.head) {
-                      state.head.time = hold;
+                    if (state2.head) {
+                      state2.head.time = hold;
                     }
-                    if (state.flags & 512) {
+                    if (state2.flags & 512) {
                       hbuf[0] = hold & 255;
                       hbuf[1] = hold >>> 8 & 255;
                       hbuf[2] = hold >>> 16 & 255;
                       hbuf[3] = hold >>> 24 & 255;
-                      state.check = crc32(state.check, hbuf, 4, 0);
+                      state2.check = crc32(state2.check, hbuf, 4, 0);
                     }
                     hold = 0;
                     bits = 0;
-                    state.mode = OS;
+                    state2.mode = OS;
                   /* falls through */
                   case OS:
                     while (bits < 16) {
@@ -5636,21 +5636,21 @@
                       hold += input[next++] << bits;
                       bits += 8;
                     }
-                    if (state.head) {
-                      state.head.xflags = hold & 255;
-                      state.head.os = hold >> 8;
+                    if (state2.head) {
+                      state2.head.xflags = hold & 255;
+                      state2.head.os = hold >> 8;
                     }
-                    if (state.flags & 512) {
+                    if (state2.flags & 512) {
                       hbuf[0] = hold & 255;
                       hbuf[1] = hold >>> 8 & 255;
-                      state.check = crc32(state.check, hbuf, 2, 0);
+                      state2.check = crc32(state2.check, hbuf, 2, 0);
                     }
                     hold = 0;
                     bits = 0;
-                    state.mode = EXLEN;
+                    state2.mode = EXLEN;
                   /* falls through */
                   case EXLEN:
-                    if (state.flags & 1024) {
+                    if (state2.flags & 1024) {
                       while (bits < 16) {
                         if (have === 0) {
                           break inf_leave;
@@ -5659,36 +5659,36 @@
                         hold += input[next++] << bits;
                         bits += 8;
                       }
-                      state.length = hold;
-                      if (state.head) {
-                        state.head.extra_len = hold;
+                      state2.length = hold;
+                      if (state2.head) {
+                        state2.head.extra_len = hold;
                       }
-                      if (state.flags & 512) {
+                      if (state2.flags & 512) {
                         hbuf[0] = hold & 255;
                         hbuf[1] = hold >>> 8 & 255;
-                        state.check = crc32(state.check, hbuf, 2, 0);
+                        state2.check = crc32(state2.check, hbuf, 2, 0);
                       }
                       hold = 0;
                       bits = 0;
-                    } else if (state.head) {
-                      state.head.extra = null;
+                    } else if (state2.head) {
+                      state2.head.extra = null;
                     }
-                    state.mode = EXTRA;
+                    state2.mode = EXTRA;
                   /* falls through */
                   case EXTRA:
-                    if (state.flags & 1024) {
-                      copy = state.length;
+                    if (state2.flags & 1024) {
+                      copy = state2.length;
                       if (copy > have) {
                         copy = have;
                       }
                       if (copy) {
-                        if (state.head) {
-                          len = state.head.extra_len - state.length;
-                          if (!state.head.extra) {
-                            state.head.extra = new Array(state.head.extra_len);
+                        if (state2.head) {
+                          len = state2.head.extra_len - state2.length;
+                          if (!state2.head.extra) {
+                            state2.head.extra = new Array(state2.head.extra_len);
                           }
                           utils.arraySet(
-                            state.head.extra,
+                            state2.head.extra,
                             input,
                             next,
                             // extra field is limited to 65536 bytes
@@ -5698,73 +5698,73 @@
                             len
                           );
                         }
-                        if (state.flags & 512) {
-                          state.check = crc32(state.check, input, copy, next);
+                        if (state2.flags & 512) {
+                          state2.check = crc32(state2.check, input, copy, next);
                         }
                         have -= copy;
                         next += copy;
-                        state.length -= copy;
+                        state2.length -= copy;
                       }
-                      if (state.length) {
+                      if (state2.length) {
                         break inf_leave;
                       }
                     }
-                    state.length = 0;
-                    state.mode = NAME;
+                    state2.length = 0;
+                    state2.mode = NAME;
                   /* falls through */
                   case NAME:
-                    if (state.flags & 2048) {
+                    if (state2.flags & 2048) {
                       if (have === 0) {
                         break inf_leave;
                       }
                       copy = 0;
                       do {
                         len = input[next + copy++];
-                        if (state.head && len && state.length < 65536) {
-                          state.head.name += String.fromCharCode(len);
+                        if (state2.head && len && state2.length < 65536) {
+                          state2.head.name += String.fromCharCode(len);
                         }
                       } while (len && copy < have);
-                      if (state.flags & 512) {
-                        state.check = crc32(state.check, input, copy, next);
+                      if (state2.flags & 512) {
+                        state2.check = crc32(state2.check, input, copy, next);
                       }
                       have -= copy;
                       next += copy;
                       if (len) {
                         break inf_leave;
                       }
-                    } else if (state.head) {
-                      state.head.name = null;
+                    } else if (state2.head) {
+                      state2.head.name = null;
                     }
-                    state.length = 0;
-                    state.mode = COMMENT;
+                    state2.length = 0;
+                    state2.mode = COMMENT;
                   /* falls through */
                   case COMMENT:
-                    if (state.flags & 4096) {
+                    if (state2.flags & 4096) {
                       if (have === 0) {
                         break inf_leave;
                       }
                       copy = 0;
                       do {
                         len = input[next + copy++];
-                        if (state.head && len && state.length < 65536) {
-                          state.head.comment += String.fromCharCode(len);
+                        if (state2.head && len && state2.length < 65536) {
+                          state2.head.comment += String.fromCharCode(len);
                         }
                       } while (len && copy < have);
-                      if (state.flags & 512) {
-                        state.check = crc32(state.check, input, copy, next);
+                      if (state2.flags & 512) {
+                        state2.check = crc32(state2.check, input, copy, next);
                       }
                       have -= copy;
                       next += copy;
                       if (len) {
                         break inf_leave;
                       }
-                    } else if (state.head) {
-                      state.head.comment = null;
+                    } else if (state2.head) {
+                      state2.head.comment = null;
                     }
-                    state.mode = HCRC;
+                    state2.mode = HCRC;
                   /* falls through */
                   case HCRC:
-                    if (state.flags & 512) {
+                    if (state2.flags & 512) {
                       while (bits < 16) {
                         if (have === 0) {
                           break inf_leave;
@@ -5773,20 +5773,20 @@
                         hold += input[next++] << bits;
                         bits += 8;
                       }
-                      if (hold !== (state.check & 65535)) {
+                      if (hold !== (state2.check & 65535)) {
                         strm.msg = "header crc mismatch";
-                        state.mode = BAD;
+                        state2.mode = BAD;
                         break;
                       }
                       hold = 0;
                       bits = 0;
                     }
-                    if (state.head) {
-                      state.head.hcrc = state.flags >> 9 & 1;
-                      state.head.done = true;
+                    if (state2.head) {
+                      state2.head.hcrc = state2.flags >> 9 & 1;
+                      state2.head.done = true;
                     }
-                    strm.adler = state.check = 0;
-                    state.mode = TYPE;
+                    strm.adler = state2.check = 0;
+                    state2.mode = TYPE;
                     break;
                   case DICTID:
                     while (bits < 32) {
@@ -5797,23 +5797,23 @@
                       hold += input[next++] << bits;
                       bits += 8;
                     }
-                    strm.adler = state.check = zswap32(hold);
+                    strm.adler = state2.check = zswap32(hold);
                     hold = 0;
                     bits = 0;
-                    state.mode = DICT;
+                    state2.mode = DICT;
                   /* falls through */
                   case DICT:
-                    if (state.havedict === 0) {
+                    if (state2.havedict === 0) {
                       strm.next_out = put;
                       strm.avail_out = left;
                       strm.next_in = next;
                       strm.avail_in = have;
-                      state.hold = hold;
-                      state.bits = bits;
+                      state2.hold = hold;
+                      state2.bits = bits;
                       return Z_NEED_DICT;
                     }
-                    strm.adler = state.check = 1;
-                    state.mode = TYPE;
+                    strm.adler = state2.check = 1;
+                    state2.mode = TYPE;
                   /* falls through */
                   case TYPE:
                     if (flush === Z_BLOCK || flush === Z_TREES) {
@@ -5821,10 +5821,10 @@
                     }
                   /* falls through */
                   case TYPEDO:
-                    if (state.last) {
+                    if (state2.last) {
                       hold >>>= bits & 7;
                       bits -= bits & 7;
-                      state.mode = CHECK;
+                      state2.mode = CHECK;
                       break;
                     }
                     while (bits < 3) {
@@ -5835,16 +5835,16 @@
                       hold += input[next++] << bits;
                       bits += 8;
                     }
-                    state.last = hold & 1;
+                    state2.last = hold & 1;
                     hold >>>= 1;
                     bits -= 1;
                     switch (hold & 3) {
                       case 0:
-                        state.mode = STORED;
+                        state2.mode = STORED;
                         break;
                       case 1:
-                        fixedtables(state);
-                        state.mode = LEN_;
+                        fixedtables(state2);
+                        state2.mode = LEN_;
                         if (flush === Z_TREES) {
                           hold >>>= 2;
                           bits -= 2;
@@ -5852,11 +5852,11 @@
                         }
                         break;
                       case 2:
-                        state.mode = TABLE;
+                        state2.mode = TABLE;
                         break;
                       case 3:
                         strm.msg = "invalid block type";
-                        state.mode = BAD;
+                        state2.mode = BAD;
                     }
                     hold >>>= 2;
                     bits -= 2;
@@ -5874,22 +5874,22 @@
                     }
                     if ((hold & 65535) !== (hold >>> 16 ^ 65535)) {
                       strm.msg = "invalid stored block lengths";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    state.length = hold & 65535;
+                    state2.length = hold & 65535;
                     hold = 0;
                     bits = 0;
-                    state.mode = COPY_;
+                    state2.mode = COPY_;
                     if (flush === Z_TREES) {
                       break inf_leave;
                     }
                   /* falls through */
                   case COPY_:
-                    state.mode = COPY;
+                    state2.mode = COPY;
                   /* falls through */
                   case COPY:
-                    copy = state.length;
+                    copy = state2.length;
                     if (copy) {
                       if (copy > have) {
                         copy = have;
@@ -5905,10 +5905,10 @@
                       next += copy;
                       left -= copy;
                       put += copy;
-                      state.length -= copy;
+                      state2.length -= copy;
                       break;
                     }
-                    state.mode = TYPE;
+                    state2.mode = TYPE;
                     break;
                   case TABLE:
                     while (bits < 14) {
@@ -5919,25 +5919,25 @@
                       hold += input[next++] << bits;
                       bits += 8;
                     }
-                    state.nlen = (hold & 31) + 257;
+                    state2.nlen = (hold & 31) + 257;
                     hold >>>= 5;
                     bits -= 5;
-                    state.ndist = (hold & 31) + 1;
+                    state2.ndist = (hold & 31) + 1;
                     hold >>>= 5;
                     bits -= 5;
-                    state.ncode = (hold & 15) + 4;
+                    state2.ncode = (hold & 15) + 4;
                     hold >>>= 4;
                     bits -= 4;
-                    if (state.nlen > 286 || state.ndist > 30) {
+                    if (state2.nlen > 286 || state2.ndist > 30) {
                       strm.msg = "too many length or distance symbols";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    state.have = 0;
-                    state.mode = LENLENS;
+                    state2.have = 0;
+                    state2.mode = LENLENS;
                   /* falls through */
                   case LENLENS:
-                    while (state.have < state.ncode) {
+                    while (state2.have < state2.ncode) {
                       while (bits < 3) {
                         if (have === 0) {
                           break inf_leave;
@@ -5946,30 +5946,30 @@
                         hold += input[next++] << bits;
                         bits += 8;
                       }
-                      state.lens[order[state.have++]] = hold & 7;
+                      state2.lens[order[state2.have++]] = hold & 7;
                       hold >>>= 3;
                       bits -= 3;
                     }
-                    while (state.have < 19) {
-                      state.lens[order[state.have++]] = 0;
+                    while (state2.have < 19) {
+                      state2.lens[order[state2.have++]] = 0;
                     }
-                    state.lencode = state.lendyn;
-                    state.lenbits = 7;
-                    opts = { bits: state.lenbits };
-                    ret = inflate_table(CODES, state.lens, 0, 19, state.lencode, 0, state.work, opts);
-                    state.lenbits = opts.bits;
+                    state2.lencode = state2.lendyn;
+                    state2.lenbits = 7;
+                    opts = { bits: state2.lenbits };
+                    ret = inflate_table(CODES, state2.lens, 0, 19, state2.lencode, 0, state2.work, opts);
+                    state2.lenbits = opts.bits;
                     if (ret) {
                       strm.msg = "invalid code lengths set";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    state.have = 0;
-                    state.mode = CODELENS;
+                    state2.have = 0;
+                    state2.mode = CODELENS;
                   /* falls through */
                   case CODELENS:
-                    while (state.have < state.nlen + state.ndist) {
+                    while (state2.have < state2.nlen + state2.ndist) {
                       for (; ; ) {
-                        here = state.lencode[hold & (1 << state.lenbits) - 1];
+                        here = state2.lencode[hold & (1 << state2.lenbits) - 1];
                         here_bits = here >>> 24;
                         here_op = here >>> 16 & 255;
                         here_val = here & 65535;
@@ -5986,7 +5986,7 @@
                       if (here_val < 16) {
                         hold >>>= here_bits;
                         bits -= here_bits;
-                        state.lens[state.have++] = here_val;
+                        state2.lens[state2.have++] = here_val;
                       } else {
                         if (here_val === 16) {
                           n = here_bits + 2;
@@ -6000,12 +6000,12 @@
                           }
                           hold >>>= here_bits;
                           bits -= here_bits;
-                          if (state.have === 0) {
+                          if (state2.have === 0) {
                             strm.msg = "invalid bit length repeat";
-                            state.mode = BAD;
+                            state2.mode = BAD;
                             break;
                           }
-                          len = state.lens[state.have - 1];
+                          len = state2.lens[state2.have - 1];
                           copy = 3 + (hold & 3);
                           hold >>>= 2;
                           bits -= 2;
@@ -6042,50 +6042,50 @@
                           hold >>>= 7;
                           bits -= 7;
                         }
-                        if (state.have + copy > state.nlen + state.ndist) {
+                        if (state2.have + copy > state2.nlen + state2.ndist) {
                           strm.msg = "invalid bit length repeat";
-                          state.mode = BAD;
+                          state2.mode = BAD;
                           break;
                         }
                         while (copy--) {
-                          state.lens[state.have++] = len;
+                          state2.lens[state2.have++] = len;
                         }
                       }
                     }
-                    if (state.mode === BAD) {
+                    if (state2.mode === BAD) {
                       break;
                     }
-                    if (state.lens[256] === 0) {
+                    if (state2.lens[256] === 0) {
                       strm.msg = "invalid code -- missing end-of-block";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    state.lenbits = 9;
-                    opts = { bits: state.lenbits };
-                    ret = inflate_table(LENS, state.lens, 0, state.nlen, state.lencode, 0, state.work, opts);
-                    state.lenbits = opts.bits;
+                    state2.lenbits = 9;
+                    opts = { bits: state2.lenbits };
+                    ret = inflate_table(LENS, state2.lens, 0, state2.nlen, state2.lencode, 0, state2.work, opts);
+                    state2.lenbits = opts.bits;
                     if (ret) {
                       strm.msg = "invalid literal/lengths set";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    state.distbits = 6;
-                    state.distcode = state.distdyn;
-                    opts = { bits: state.distbits };
-                    ret = inflate_table(DISTS, state.lens, state.nlen, state.ndist, state.distcode, 0, state.work, opts);
-                    state.distbits = opts.bits;
+                    state2.distbits = 6;
+                    state2.distcode = state2.distdyn;
+                    opts = { bits: state2.distbits };
+                    ret = inflate_table(DISTS, state2.lens, state2.nlen, state2.ndist, state2.distcode, 0, state2.work, opts);
+                    state2.distbits = opts.bits;
                     if (ret) {
                       strm.msg = "invalid distances set";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    state.mode = LEN_;
+                    state2.mode = LEN_;
                     if (flush === Z_TREES) {
                       break inf_leave;
                     }
                   /* falls through */
                   case LEN_:
-                    state.mode = LEN;
+                    state2.mode = LEN;
                   /* falls through */
                   case LEN:
                     if (have >= 6 && left >= 258) {
@@ -6093,8 +6093,8 @@
                       strm.avail_out = left;
                       strm.next_in = next;
                       strm.avail_in = have;
-                      state.hold = hold;
-                      state.bits = bits;
+                      state2.hold = hold;
+                      state2.bits = bits;
                       inflate_fast(strm, _out);
                       put = strm.next_out;
                       output = strm.output;
@@ -6102,16 +6102,16 @@
                       next = strm.next_in;
                       input = strm.input;
                       have = strm.avail_in;
-                      hold = state.hold;
-                      bits = state.bits;
-                      if (state.mode === TYPE) {
-                        state.back = -1;
+                      hold = state2.hold;
+                      bits = state2.bits;
+                      if (state2.mode === TYPE) {
+                        state2.back = -1;
                       }
                       break;
                     }
-                    state.back = 0;
+                    state2.back = 0;
                     for (; ; ) {
-                      here = state.lencode[hold & (1 << state.lenbits) - 1];
+                      here = state2.lencode[hold & (1 << state2.lenbits) - 1];
                       here_bits = here >>> 24;
                       here_op = here >>> 16 & 255;
                       here_val = here & 65535;
@@ -6130,7 +6130,7 @@
                       last_op = here_op;
                       last_val = here_val;
                       for (; ; ) {
-                        here = state.lencode[last_val + ((hold & (1 << last_bits + last_op) - 1) >> last_bits)];
+                        here = state2.lencode[last_val + ((hold & (1 << last_bits + last_op) - 1) >> last_bits)];
                         here_bits = here >>> 24;
                         here_op = here >>> 16 & 255;
                         here_val = here & 65535;
@@ -6146,32 +6146,32 @@
                       }
                       hold >>>= last_bits;
                       bits -= last_bits;
-                      state.back += last_bits;
+                      state2.back += last_bits;
                     }
                     hold >>>= here_bits;
                     bits -= here_bits;
-                    state.back += here_bits;
-                    state.length = here_val;
+                    state2.back += here_bits;
+                    state2.length = here_val;
                     if (here_op === 0) {
-                      state.mode = LIT;
+                      state2.mode = LIT;
                       break;
                     }
                     if (here_op & 32) {
-                      state.back = -1;
-                      state.mode = TYPE;
+                      state2.back = -1;
+                      state2.mode = TYPE;
                       break;
                     }
                     if (here_op & 64) {
                       strm.msg = "invalid literal/length code";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    state.extra = here_op & 15;
-                    state.mode = LENEXT;
+                    state2.extra = here_op & 15;
+                    state2.mode = LENEXT;
                   /* falls through */
                   case LENEXT:
-                    if (state.extra) {
-                      n = state.extra;
+                    if (state2.extra) {
+                      n = state2.extra;
                       while (bits < n) {
                         if (have === 0) {
                           break inf_leave;
@@ -6180,17 +6180,17 @@
                         hold += input[next++] << bits;
                         bits += 8;
                       }
-                      state.length += hold & (1 << state.extra) - 1;
-                      hold >>>= state.extra;
-                      bits -= state.extra;
-                      state.back += state.extra;
+                      state2.length += hold & (1 << state2.extra) - 1;
+                      hold >>>= state2.extra;
+                      bits -= state2.extra;
+                      state2.back += state2.extra;
                     }
-                    state.was = state.length;
-                    state.mode = DIST;
+                    state2.was = state2.length;
+                    state2.mode = DIST;
                   /* falls through */
                   case DIST:
                     for (; ; ) {
-                      here = state.distcode[hold & (1 << state.distbits) - 1];
+                      here = state2.distcode[hold & (1 << state2.distbits) - 1];
                       here_bits = here >>> 24;
                       here_op = here >>> 16 & 255;
                       here_val = here & 65535;
@@ -6209,7 +6209,7 @@
                       last_op = here_op;
                       last_val = here_val;
                       for (; ; ) {
-                        here = state.distcode[last_val + ((hold & (1 << last_bits + last_op) - 1) >> last_bits)];
+                        here = state2.distcode[last_val + ((hold & (1 << last_bits + last_op) - 1) >> last_bits)];
                         here_bits = here >>> 24;
                         here_op = here >>> 16 & 255;
                         here_val = here & 65535;
@@ -6225,23 +6225,23 @@
                       }
                       hold >>>= last_bits;
                       bits -= last_bits;
-                      state.back += last_bits;
+                      state2.back += last_bits;
                     }
                     hold >>>= here_bits;
                     bits -= here_bits;
-                    state.back += here_bits;
+                    state2.back += here_bits;
                     if (here_op & 64) {
                       strm.msg = "invalid distance code";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    state.offset = here_val;
-                    state.extra = here_op & 15;
-                    state.mode = DISTEXT;
+                    state2.offset = here_val;
+                    state2.extra = here_op & 15;
+                    state2.mode = DISTEXT;
                   /* falls through */
                   case DISTEXT:
-                    if (state.extra) {
-                      n = state.extra;
+                    if (state2.extra) {
+                      n = state2.extra;
                       while (bits < n) {
                         if (have === 0) {
                           break inf_leave;
@@ -6250,69 +6250,69 @@
                         hold += input[next++] << bits;
                         bits += 8;
                       }
-                      state.offset += hold & (1 << state.extra) - 1;
-                      hold >>>= state.extra;
-                      bits -= state.extra;
-                      state.back += state.extra;
+                      state2.offset += hold & (1 << state2.extra) - 1;
+                      hold >>>= state2.extra;
+                      bits -= state2.extra;
+                      state2.back += state2.extra;
                     }
-                    if (state.offset > state.dmax) {
+                    if (state2.offset > state2.dmax) {
                       strm.msg = "invalid distance too far back";
-                      state.mode = BAD;
+                      state2.mode = BAD;
                       break;
                     }
-                    state.mode = MATCH;
+                    state2.mode = MATCH;
                   /* falls through */
                   case MATCH:
                     if (left === 0) {
                       break inf_leave;
                     }
                     copy = _out - left;
-                    if (state.offset > copy) {
-                      copy = state.offset - copy;
-                      if (copy > state.whave) {
-                        if (state.sane) {
+                    if (state2.offset > copy) {
+                      copy = state2.offset - copy;
+                      if (copy > state2.whave) {
+                        if (state2.sane) {
                           strm.msg = "invalid distance too far back";
-                          state.mode = BAD;
+                          state2.mode = BAD;
                           break;
                         }
                       }
-                      if (copy > state.wnext) {
-                        copy -= state.wnext;
-                        from = state.wsize - copy;
+                      if (copy > state2.wnext) {
+                        copy -= state2.wnext;
+                        from = state2.wsize - copy;
                       } else {
-                        from = state.wnext - copy;
+                        from = state2.wnext - copy;
                       }
-                      if (copy > state.length) {
-                        copy = state.length;
+                      if (copy > state2.length) {
+                        copy = state2.length;
                       }
-                      from_source = state.window;
+                      from_source = state2.window;
                     } else {
                       from_source = output;
-                      from = put - state.offset;
-                      copy = state.length;
+                      from = put - state2.offset;
+                      copy = state2.length;
                     }
                     if (copy > left) {
                       copy = left;
                     }
                     left -= copy;
-                    state.length -= copy;
+                    state2.length -= copy;
                     do {
                       output[put++] = from_source[from++];
                     } while (--copy);
-                    if (state.length === 0) {
-                      state.mode = LEN;
+                    if (state2.length === 0) {
+                      state2.mode = LEN;
                     }
                     break;
                   case LIT:
                     if (left === 0) {
                       break inf_leave;
                     }
-                    output[put++] = state.length;
+                    output[put++] = state2.length;
                     left--;
-                    state.mode = LEN;
+                    state2.mode = LEN;
                     break;
                   case CHECK:
-                    if (state.wrap) {
+                    if (state2.wrap) {
                       while (bits < 32) {
                         if (have === 0) {
                           break inf_leave;
@@ -6323,24 +6323,24 @@
                       }
                       _out -= left;
                       strm.total_out += _out;
-                      state.total += _out;
+                      state2.total += _out;
                       if (_out) {
-                        strm.adler = state.check = /*UPDATE(state.check, put - _out, _out);*/
-                        state.flags ? crc32(state.check, output, _out, put - _out) : adler32(state.check, output, _out, put - _out);
+                        strm.adler = state2.check = /*UPDATE(state.check, put - _out, _out);*/
+                        state2.flags ? crc32(state2.check, output, _out, put - _out) : adler32(state2.check, output, _out, put - _out);
                       }
                       _out = left;
-                      if ((state.flags ? hold : zswap32(hold)) !== state.check) {
+                      if ((state2.flags ? hold : zswap32(hold)) !== state2.check) {
                         strm.msg = "incorrect data check";
-                        state.mode = BAD;
+                        state2.mode = BAD;
                         break;
                       }
                       hold = 0;
                       bits = 0;
                     }
-                    state.mode = LENGTH;
+                    state2.mode = LENGTH;
                   /* falls through */
                   case LENGTH:
-                    if (state.wrap && state.flags) {
+                    if (state2.wrap && state2.flags) {
                       while (bits < 32) {
                         if (have === 0) {
                           break inf_leave;
@@ -6349,15 +6349,15 @@
                         hold += input[next++] << bits;
                         bits += 8;
                       }
-                      if (hold !== (state.total & 4294967295)) {
+                      if (hold !== (state2.total & 4294967295)) {
                         strm.msg = "incorrect length check";
-                        state.mode = BAD;
+                        state2.mode = BAD;
                         break;
                       }
                       hold = 0;
                       bits = 0;
                     }
-                    state.mode = DONE;
+                    state2.mode = DONE;
                   /* falls through */
                   case DONE:
                     ret = Z_STREAM_END;
@@ -6377,11 +6377,11 @@
             strm.avail_out = left;
             strm.next_in = next;
             strm.avail_in = have;
-            state.hold = hold;
-            state.bits = bits;
-            if (state.wsize || _out !== strm.avail_out && state.mode < BAD && (state.mode < CHECK || flush !== Z_FINISH)) {
+            state2.hold = hold;
+            state2.bits = bits;
+            if (state2.wsize || _out !== strm.avail_out && state2.mode < BAD && (state2.mode < CHECK || flush !== Z_FINISH)) {
               if (updatewindow(strm, strm.output, strm.next_out, _out - strm.avail_out)) {
-                state.mode = MEM;
+                state2.mode = MEM;
                 return Z_MEM_ERROR;
               }
             }
@@ -6389,12 +6389,12 @@
             _out -= strm.avail_out;
             strm.total_in += _in;
             strm.total_out += _out;
-            state.total += _out;
-            if (state.wrap && _out) {
-              strm.adler = state.check = /*UPDATE(state.check, strm.next_out - _out, _out);*/
-              state.flags ? crc32(state.check, output, _out, strm.next_out - _out) : adler32(state.check, output, _out, strm.next_out - _out);
+            state2.total += _out;
+            if (state2.wrap && _out) {
+              strm.adler = state2.check = /*UPDATE(state.check, strm.next_out - _out, _out);*/
+              state2.flags ? crc32(state2.check, output, _out, strm.next_out - _out) : adler32(state2.check, output, _out, strm.next_out - _out);
             }
-            strm.data_type = state.bits + (state.last ? 64 : 0) + (state.mode === TYPE ? 128 : 0) + (state.mode === LEN_ || state.mode === COPY_ ? 256 : 0);
+            strm.data_type = state2.bits + (state2.last ? 64 : 0) + (state2.mode === TYPE ? 128 : 0) + (state2.mode === LEN_ || state2.mode === COPY_ ? 256 : 0);
             if ((_in === 0 && _out === 0 || flush === Z_FINISH) && ret === Z_OK) {
               ret = Z_BUF_ERROR;
             }
@@ -6404,51 +6404,51 @@
             if (!strm || !strm.state) {
               return Z_STREAM_ERROR;
             }
-            var state = strm.state;
-            if (state.window) {
-              state.window = null;
+            var state2 = strm.state;
+            if (state2.window) {
+              state2.window = null;
             }
             strm.state = null;
             return Z_OK;
           }
           function inflateGetHeader(strm, head) {
-            var state;
+            var state2;
             if (!strm || !strm.state) {
               return Z_STREAM_ERROR;
             }
-            state = strm.state;
-            if ((state.wrap & 2) === 0) {
+            state2 = strm.state;
+            if ((state2.wrap & 2) === 0) {
               return Z_STREAM_ERROR;
             }
-            state.head = head;
+            state2.head = head;
             head.done = false;
             return Z_OK;
           }
           function inflateSetDictionary(strm, dictionary) {
             var dictLength = dictionary.length;
-            var state;
+            var state2;
             var dictid;
             var ret;
             if (!strm || !strm.state) {
               return Z_STREAM_ERROR;
             }
-            state = strm.state;
-            if (state.wrap !== 0 && state.mode !== DICT) {
+            state2 = strm.state;
+            if (state2.wrap !== 0 && state2.mode !== DICT) {
               return Z_STREAM_ERROR;
             }
-            if (state.mode === DICT) {
+            if (state2.mode === DICT) {
               dictid = 1;
               dictid = adler32(dictid, dictionary, dictLength, 0);
-              if (dictid !== state.check) {
+              if (dictid !== state2.check) {
                 return Z_DATA_ERROR;
               }
             }
             ret = updatewindow(strm, dictionary, dictLength, dictLength);
             if (ret) {
-              state.mode = MEM;
+              state2.mode = MEM;
               return Z_MEM_ERROR;
             }
-            state.havedict = 1;
+            state2.havedict = 1;
             return Z_OK;
           }
           exports3.inflateReset = inflateReset;
@@ -7651,7 +7651,7 @@
   })();
 
   // src/main.js
-  var import_jszip = __toESM(require_jszip(), 1);
+  var import_jszip2 = __toESM(require_jszip(), 1);
 
   // src/vendor/tm-patch.js
   /*!
@@ -8065,9 +8065,9 @@
       return replacements[key.toLowerCase()];
     }));
   }
-  function renameImages(imageList2, opts) {
+  function renameImages(imageList, opts) {
     var seen = /* @__PURE__ */ new Map();
-    imageList2.forEach(function(elem) {
+    imageList.forEach(function(elem) {
       if (!elem) return;
       var base = elem._imageName != null ? elem._imageName : elem.imageName;
       if (opts.needNumberImages) {
@@ -8094,8 +8094,8 @@
     var value = useRange ? opts.index + 1 : opts.realIndex;
     return (padding + value).slice(0 - len);
   }
-  function sanitizeZipPath(dirName2) {
-    var raw = String(dirName2 == null ? "" : dirName2).replace(/\\/g, "/");
+  function sanitizeZipPath(dirName) {
+    var raw = String(dirName == null ? "" : dirName).replace(/\\/g, "/");
     var segments = raw.split("/").filter(function(segment) {
       return segment !== "" && segment !== "." && segment !== "..";
     }).map(function(segment) {
@@ -8105,8 +8105,8 @@
     });
     return segments.join("/");
   }
-  function sanitizeZipFileName(fileName2) {
-    var path = sanitizeZipPath(fileName2);
+  function sanitizeZipFileName(fileName) {
+    var path = sanitizeZipPath(fileName);
     if (!path) return "";
     return path.split("/").join("-");
   }
@@ -8174,9 +8174,9 @@
     if (ehDownloadRegex.originalImagePattern.test(imageURL)) {
       imageURL = imageURL + (opts.prevNextNL && !opts.neverSendNL ? (imageURL.indexOf("?") >= 0 ? "&" : "?") + "nl=" + opts.prevNextNL : "");
     }
-    var fileName2 = replaceHTMLEntites(responseText.match(ehDownloadRegex.fileName)[1]);
+    var fileName = replaceHTMLEntites(responseText.match(ehDownloadRegex.fileName)[1]);
     var nextNL = ehDownloadRegex.nl.test(responseText) ? responseText.match(ehDownloadRegex.nl)[1] : null;
-    return { imageURL, fileName: fileName2, nextNL };
+    return { imageURL, fileName, nextNL };
   }
 
   // src/core/constants.js
@@ -9104,7 +9104,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/core/zip/zip-builder.js
-  function createGenerateConfig(setting2, infoStr2) {
+  function createGenerateConfig(setting2, infoStr) {
     setting2 = setting2 || {};
     var level = Number(setting2["compression-level"]) || 0;
     return {
@@ -9114,11 +9114,11 @@ Are you sure to continue downloading?`,
         level: Math.min(Math.max(level, 1), 9)
       },
       streamFiles: setting2["file-descriptor"] ? true : false,
-      comment: setting2["save-info"] === "comment" ? (infoStr2 || "").replace(/\n/gi, "\r\n") : void 0
+      comment: setting2["save-info"] === "comment" ? (infoStr || "").replace(/\n/gi, "\r\n") : void 0
     };
   }
-  function buildZipStream(zip2, config, onProgress) {
-    var stream = zip2.generateInternalStream(config);
+  function buildZipStream(zip, config, onProgress) {
+    var stream = zip.generateInternalStream(config);
     if (typeof onProgress === "function") {
       stream.on("data", function(data, meta) {
         onProgress(meta);
@@ -9126,10 +9126,10 @@ Are you sure to continue downloading?`,
     }
     return stream;
   }
-  function clearZip(zip2) {
-    if (!zip2) return;
-    zip2.file(/.*/).forEach(function(elem) {
-      zip2.remove(elem.name);
+  function clearZip(zip) {
+    if (!zip) return;
+    zip.file(/.*/).forEach(function(elem) {
+      zip.remove(elem.name);
     });
   }
 
@@ -9581,7 +9581,7 @@ Are you sure to continue downloading?`,
       resolvePromise = resolve;
       rejectPromise = reject;
     });
-    function isActive() {
+    function isActive2() {
       if (stopped) return false;
       if (typeof options.isActive === "function") {
         try {
@@ -9609,7 +9609,7 @@ Are you sure to continue downloading?`,
         finishReject(error);
         return;
       }
-      if (!isActive()) {
+      if (!isActive2()) {
         stopped = true;
         finishReject(createAbortError());
         return;
@@ -9630,7 +9630,7 @@ Are you sure to continue downloading?`,
     }
     function start() {
       if (settled || stopped) return;
-      if (!isActive()) {
+      if (!isActive2()) {
         finishReject(createAbortError());
         return;
       }
@@ -9639,7 +9639,7 @@ Are you sure to continue downloading?`,
       handle.promise.then(function(res) {
         if (current2 === handle) current2 = null;
         if (settled || stopped) return;
-        if (!isActive()) {
+        if (!isActive2()) {
           finishReject(createAbortError());
           return;
         }
@@ -9896,7 +9896,7 @@ Are you sure to continue downloading?`,
       if (!pattern) {
         return result;
       }
-      var signature = pattern[1], params = pattern[2], fileName2 = pattern[3];
+      var signature = pattern[1], params = pattern[2], fileName = pattern[3];
       var parsedParams = params.split(";").reduce(function(res, item) {
         var i = item.split("=");
         res[i[0]] = i[1];
@@ -9910,7 +9910,7 @@ Are you sure to continue downloading?`,
       result.fileType = parsedSignature[5];
       result.fileIndex = parsedParams.fileindex;
       result.xres = parsedParams.xres === "org" ? "0" : parsedParams.xres;
-      result.fileName = fileName2;
+      result.fileName = fileName;
     } else if (result.serverType === "om") {
       pattern = url.match(ehDownloadRegex.imageUrlParse.om);
       if (!pattern) {
@@ -9918,7 +9918,7 @@ Are you sure to continue downloading?`,
       }
       var fileIndex = pattern[1], originalSignature = pattern[2], xres = pattern[4];
       signature = pattern[3];
-      fileName2 = pattern[5];
+      fileName = pattern[5];
       var parsedOriginalSignature = originalSignature.match(ehDownloadRegex.imageUrlParse.signature) || [];
       parsedSignature = signature === "x" ? parsedOriginalSignature : signature.match(ehDownloadRegex.imageUrlParse.signature) || [];
       result.sha1 = parsedSignature[1];
@@ -9933,7 +9933,7 @@ Are you sure to continue downloading?`,
       result.originalFileType = parsedOriginalSignature[5];
       result.fileIndex = fileIndex;
       result.xres = xres;
-      result.fileName = fileName2;
+      result.fileName = fileName;
     }
     return result;
   }
@@ -10009,6 +10009,9 @@ Are you sure to continue downloading?`,
     var hasCrypto = deps.hasCrypto || function() {
       return typeof crypto !== "undefined";
     };
+    var getDownloadId = deps.getDownloadId || function() {
+      return 0;
+    };
     function handleEmpty(ctx) {
       var res = ctx.res;
       logImage2(ctx.index, "Empty Response (See: https://github.com/ccloli/E-Hentai-Downloader/issues/16 )", res, ctx.requestURL);
@@ -10028,19 +10031,20 @@ Are you sure to continue downloading?`,
       var res = ctx.res;
       var index = ctx.index;
       var nodeList = ctx.nodeList;
+      var myId = ctx.downloadId !== void 0 ? ctx.downloadId : getDownloadId();
       logImage2(index, "Exceed Image Viewing Limits / 509 Bandwidth Exceeded", res, ctx.requestURL);
       markFailed2(nodeList, t("progress.failed.quota"), "ehD-pt-failed");
       releaseResponse2(res);
-      incrementFailedCount();
-      decrementFetchCount();
+      incrementFailedCount(index);
+      decrementFetchCount(index);
       updateTotalStatus2();
       if (getIsPausing()) return;
       pushDialog2(t("dialog.quotaExceeded"));
       setIsPausing(true);
       updateTotalStatus2();
-      var emptyAudio2 = getEmptyAudio();
-      if (emptyAudio2) {
-        emptyAudio2.pause();
+      var emptyAudio = getEmptyAudio();
+      if (emptyAudio) {
+        emptyAudio.pause();
       }
       if (confirmDialog(t("dialog.quotaConfirm"))) {
         openWindow("https://e-hentai.org/home.php");
@@ -10048,11 +10052,13 @@ Are you sure to continue downloading?`,
       showPauseActions2({
         resetLink: "https://e-hentai.org/home.php",
         onContinue: function() {
+          if (myId !== getDownloadId()) return;
           setIsPausing(false);
           initProgressTable2();
           checkFailed2();
         },
         onCancel: function() {
+          if (myId !== getDownloadId()) return;
           setIsPausing(false);
           setIsDownloading(false);
           abortAllRequests2();
@@ -10069,29 +10075,32 @@ Are you sure to continue downloading?`,
       var res = ctx.res;
       var index = ctx.index;
       var nodeList = ctx.nodeList;
+      var myId = ctx.downloadId !== void 0 ? ctx.downloadId : getDownloadId();
       logImage2(index, "IP address banned", res, ctx.requestURL);
       markFailed2(nodeList, t("progress.failed.ipBanned"), "ehD-pt-failed");
       releaseResponse2(res);
-      incrementFailedCount();
-      decrementFetchCount();
+      incrementFailedCount(index);
+      decrementFetchCount(index);
       updateTotalStatus2();
       if (getIsPausing()) return;
       pushDialog2(t("dialog.ipBanned"));
       setIsPausing(true);
       updateTotalStatus2();
-      var emptyAudio2 = getEmptyAudio();
-      if (emptyAudio2) {
-        emptyAudio2.pause();
+      var emptyAudio = getEmptyAudio();
+      if (emptyAudio) {
+        emptyAudio.pause();
       }
       var expiredTime = classification.expires;
       alertDialog(t("dialog.ipBannedAlert") + (expiredTime ? "\n" + expiredTime[0] : ""));
       showPauseActions2({
         onContinue: function() {
+          if (myId !== getDownloadId()) return;
           setIsPausing(false);
           initProgressTable2();
           checkFailed2();
         },
         onCancel: function() {
+          if (myId !== getDownloadId()) return;
           setIsPausing(false);
           setIsDownloading(false);
           abortAllRequests2();
@@ -10127,10 +10136,11 @@ Are you sure to continue downloading?`,
     }
     function handleBadStatus(ctx) {
       var res = ctx.res;
+      var is404 = res.status === 404;
       logImage2(ctx.index, "Wrong Response Status (" + res.status + ")", res, ctx.requestURL);
       markFailed2(ctx.nodeList, t("progress.failed.status", { status: res.status }), "ehD-pt-warning");
       releaseResponse2(res);
-      return failedFetching2(ctx.index, ctx.nodeList, res.status === 404);
+      return failedFetching2(ctx.index, ctx.nodeList, is404);
     }
     function handleBadMime(ctx) {
       var res = ctx.res;
@@ -10145,10 +10155,11 @@ Are you sure to continue downloading?`,
       var res = ctx.res;
       var requestURL = ctx.requestURL;
       var response = ctx.response;
-      var imageList2 = getImageList();
+      var imageList = getImageList();
       var setting2 = getSetting();
+      var myId = ctx.downloadId !== void 0 ? ctx.downloadId : getDownloadId();
       try {
-        var imageName = imageList2[index]["imageName"];
+        var imageName = imageList[index]["imageName"];
         if (ehDownloadRegex.resFileName.test(res.responseHeaders)) {
           imageName = getSafeName3(res.responseHeaders.match(ehDownloadRegex.resFileName)[1].trim());
         } else {
@@ -10156,29 +10167,34 @@ Are you sure to continue downloading?`,
           if (fileNameFromUrl.indexOf(".") > 0 && fileNameFromUrl.indexOf(".php") < 0) {
             imageName = getSafeName3(fileNameFromUrl);
           } else {
-            imageName = imageList2[index]["imageName"];
+            imageName = imageList[index]["imageName"];
           }
         }
-        imageList2[index]["_imageName"] = imageList2[index]["imageName"] = imageName;
+        imageList[index]["_imageName"] = imageList[index]["imageName"] = imageName;
       } catch (error) {
         logImage2(index, "Parse file name failed", res, requestURL);
-        imageList2[index]["_imageName"] = imageList2[index]["imageName"];
+        imageList[index]["_imageName"] = imageList[index]["imageName"];
       }
       if (setting2["checksum"] && hasCrypto()) {
         var parsedImageUrl = parseImageUrl(res.finalUrl || requestURL);
         var checksum = parsedImageUrl.sha1;
         if (!checksum) {
-          var parsedPageUrl = imageList2[index]["pageURL"].match(ehDownloadRegex.pageUrlParse) || [];
+          var parsedPageUrl = imageList[index]["pageURL"].match(ehDownloadRegex.pageUrlParse) || [];
           checksum = parsedPageUrl[1];
         }
         if (checksum) {
           updateProgress2(nodeList, {
-            name: "#" + imageList2[index]["realIndex"] + ": " + imageList2[index]["imageName"],
+            name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
             status: t("progress.verifying"),
             progress: "1",
             progressText: "100%"
           });
           getSha1Checksum2(response).then(function(hash) {
+            if (myId !== getDownloadId()) {
+              releaseResponse2(res);
+              response = null;
+              return;
+            }
             if (!hash) {
               logImage2(index, "Checksum is empty", res, requestURL);
               console.log("[EHD] #" + (index + 1) + ": Expected Checksum >", checksum, " | Actual Checksum >", hash);
@@ -10195,6 +10211,11 @@ Are you sure to continue downloading?`,
             releaseResponse2(res);
             response = null;
           }).catch(function(error) {
+            if (myId !== getDownloadId()) {
+              releaseResponse2(res);
+              response = null;
+              return;
+            }
             logImage2(index, "Checksum failed", res, requestURL);
             console.error(error);
             markFailed2(nodeList, t("progress.failed.checksumError"), "ehD-pt-failed");
@@ -10252,8 +10273,265 @@ Are you sure to continue downloading?`,
     };
   }
 
+  // src/core/state.js
+  var import_jszip = __toESM(require_jszip(), 1);
+  var state = {
+    downloadId: 0,
+    isDownloading: false,
+    isPausing: false,
+    isSaving: false,
+    results: /* @__PURE__ */ new Map(),
+    inFlight: /* @__PURE__ */ new Set(),
+    retryCount: [],
+    failed: /* @__PURE__ */ new Set(),
+    imageList: [],
+    pageURLs: [],
+    pagesRange: [],
+    totalCount: 0,
+    downloadedCount: 0,
+    failedCount: 0,
+    dirName: "",
+    fileName: "",
+    infoStr: "",
+    zip: null,
+    progressTable: null,
+    fetchThread: [],
+    fetchPagesHandle: null,
+    getAllPagesURLFin: false,
+    pendingQueue: [],
+    nextSlotTime: 0,
+    limitsTimer: null,
+    limitsLoading: false,
+    limitsRequestHandle: null,
+    resolutionSettingCache: null,
+    resolutionLoading: false,
+    sharedTextDecoder: null,
+    cachedFileSize: null,
+    pendingSaveHandlePromise: null,
+    emptyAudio: null,
+    serializedRequestPatched: false,
+    visibleState: true,
+    needNumberImages: false,
+    needTitleStatus: false,
+    pretitle: "",
+    isTor: false,
+    get status() {
+      if (this.isSaving) return "saving";
+      if (!this.isDownloading) return "idle";
+      return this.isPausing ? "pausing" : "downloading";
+    }
+  };
+  function resetDownloadState() {
+    state.downloadId++;
+    state.isDownloading = false;
+    state.isPausing = false;
+    state.isSaving = false;
+    state.results.clear();
+    state.inFlight.clear();
+    state.retryCount = [];
+    state.failed.clear();
+    state.imageList = [];
+    state.pageURLs = [];
+    state.pagesRange = [];
+    state.totalCount = 0;
+    state.downloadedCount = 0;
+    state.failedCount = 0;
+    state.dirName = "";
+    state.fileName = "";
+    state.infoStr = "";
+    state.zip = new import_jszip.default();
+    state.progressTable = null;
+    state.fetchThread = [];
+    state.fetchPagesHandle = null;
+    state.getAllPagesURLFin = false;
+    state.pendingQueue = [];
+    state.nextSlotTime = 0;
+  }
+  function isActive() {
+    return state.isDownloading;
+  }
+
+  // src/core/download/scheduler.js
+  function createPendingQueue(totalCount) {
+    var queue = [];
+    for (var i = 0; i < totalCount; i++) {
+      queue.push({ index: i, mode: "page" });
+    }
+    return queue;
+  }
+  function createScheduler(deps) {
+    deps = deps || {};
+    var getSetting = deps.getSetting || function() {
+      return {};
+    };
+    var getPageData2 = deps.getPageData || function() {
+    };
+    var fetchOriginalImage2 = deps.fetchOriginalImage || function() {
+    };
+    var generateZip2 = deps.generateZip || function() {
+    };
+    var saveDownloaded2 = deps.saveDownloaded || function() {
+    };
+    var insertCloseButton2 = deps.insertCloseButton || function() {
+    };
+    var loadImageLimits2 = deps.loadImageLimits || function() {
+    };
+    var updateTotalStatus2 = deps.updateTotalStatus || function() {
+    };
+    var pushDialog2 = deps.pushDialog || function() {
+    };
+    var confirmDialog = deps.confirm || function() {
+      return false;
+    };
+    var initProgressTable2 = deps.initProgressTable || function() {
+    };
+    function requeueFront(entry) {
+      state.pendingQueue.unshift(entry);
+    }
+    function requestDownload2() {
+      if (!isActive() || state.isPausing) return;
+      var setting2 = getSetting();
+      var threadCount = Number(setting2["thread-count"]) || 5;
+      var delayRequest = Number(setting2["delay-request"]) || 0;
+      var now = Date.now();
+      if (delayRequest && state.nextSlotTime < now) {
+        state.nextSlotTime = now;
+      }
+      var myId = state.downloadId;
+      var slots = threadCount - state.inFlight.size;
+      while (slots > 0 && state.pendingQueue.length > 0) {
+        var entry = state.pendingQueue.shift();
+        var index = entry.index;
+        if (state.results.has(index) || state.inFlight.has(index) || state.failed.has(index)) continue;
+        slots--;
+        var directImage = entry.mode === "image" || state.imageList[index] && setting2["never-new-url"];
+        if (directImage) {
+          state.inFlight.add(index);
+          fetchOriginalImage2(index);
+        } else if (delayRequest) {
+          var delay = state.nextSlotTime - now + delayRequest * 1e3;
+          state.nextSlotTime += delayRequest * 1e3;
+          scheduleDelayed(entry, delay, myId);
+        } else {
+          getPageData2(index);
+          state.inFlight.add(index);
+        }
+      }
+    }
+    function scheduleDelayed(entry, delay, myId) {
+      var index = entry.index;
+      setTimeout(function() {
+        if (myId !== state.downloadId) return;
+        var setting2 = getSetting();
+        var threadCount = Number(setting2["thread-count"]) || 5;
+        if (!isActive() || state.isPausing || state.inFlight.size >= threadCount) {
+          requeueFront(entry);
+          return;
+        }
+        getPageData2(index);
+        state.inFlight.add(index);
+      }, delay);
+    }
+    function failedFetching2(index, nodeList, forced) {
+      var setting2 = getSetting();
+      if (!isActive() || state.isPausing && setting2["force-pause"] || !state.inFlight.has(index) || state.results.has(index)) return;
+      var handle = state.fetchThread[index];
+      if (handle && typeof handle.abort === "function") handle.abort();
+      console.error("[EHD] Index >", index + 1, " | RealIndex >", (state.imageList[index] || {})["realIndex"], " | Name >", (state.imageList[index] || {})["imageName"], " | RetryCount >", state.retryCount[index], " | DownloadedCount >", state.downloadedCount, " | FetchCount >", state.inFlight.size, " | FailedCount >", state.failedCount);
+      var retryCount = state.retryCount[index] || 0;
+      if (!forced && retryCount < setting2["retry-count"]) {
+        state.retryCount[index] = retryCount + 1;
+        if (state.isPausing) {
+          state.inFlight.delete(index);
+          requeueFront({ index, mode: "page" });
+          updateTotalStatus2();
+          return;
+        }
+        state.inFlight.delete(index);
+        requeueFront({ index, mode: "image" });
+        requestDownload2();
+        return;
+      }
+      updateProgress(nodeList, {
+        class: "ehD-pt-failed"
+      });
+      if (state.imageList[index]) {
+        state.imageList[index]["imageFinalURL"] = null;
+      }
+      state.failedCount++;
+      state.failed.add(index);
+      state.inFlight.delete(index);
+      updateTotalStatus2();
+      checkFailed2();
+    }
+    function checkFailed2() {
+      if (!isActive()) return;
+      var setting2 = getSetting();
+      if (state.downloadedCount + state.failedCount < state.totalCount) {
+        requestDownload2();
+      } else if (state.failedCount > 0) {
+        if (state.inFlight.size === 0) {
+          for (var i = 0; i < state.fetchThread.length; i++) {
+            if (state.fetchThread[i] && typeof state.fetchThread[i].abort === "function") state.fetchThread[i].abort();
+          }
+          if (setting2["number-auto-retry"] || confirmDialog(t("dialog.partialFailedConfirm"))) {
+            retryAllFailed();
+          } else {
+            var failedPages = [];
+            for (var j = 0; j < state.totalCount; j++) {
+              if (!state.results.has(j)) {
+                failedPages.push(j + 1);
+              }
+            }
+            pushDialog2(t("dialog.fetchImagesFailed", { pages: failedPages.join(",") }));
+            if (setting2["auto-download-cancel"] || confirmDialog(t("dialog.fetchImagesFailedConfirm"))) {
+              saveDownloaded2();
+            } else {
+              insertCloseButton2();
+            }
+            state.isDownloading = false;
+            loadImageLimits2(true);
+          }
+        }
+      } else {
+        renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting2["number-separator"] });
+        var safeDirName = sanitizeZipPath(state.dirName);
+        var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+        for (var k = 0; k < state.totalCount; k++) {
+          target.file(sanitizeZipFileName(state.imageList[k]["imageName"]), state.results.get(k));
+          state.results.delete(k);
+        }
+        generateZip2();
+        state.isDownloading = false;
+        loadImageLimits2(true);
+      }
+    }
+    function retryAllFailed() {
+      initProgressTable2();
+      var failedIndices = Array.from(state.failed).sort(function(a, b) {
+        return a - b;
+      });
+      for (var i = 0; i < failedIndices.length; i++) {
+        state.retryCount[failedIndices[i]] = 0;
+      }
+      state.failed.clear();
+      state.failedCount = 0;
+      state.inFlight.clear();
+      state.pendingQueue = failedIndices.map(function(index) {
+        return { index, mode: "page" };
+      });
+      requestDownload2();
+    }
+    return {
+      requestDownload: requestDownload2,
+      checkFailed: checkFailed2,
+      failedFetching: failedFetching2,
+      retryAllFailed
+    };
+  }
+
   // src/main.js
-  window.JSZip = import_jszip.default;
+  window.JSZip = import_jszip2.default;
   console.log("[EHD] E-Hentai Ultimate Downloader is running.");
   console.log("[EHD] Bugs Report >", "https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues");
   console.log(`[EHD] To report a bug, it's recommended to provide the logs started with "[EHD]", thanks. =w=`);
@@ -10269,10 +10547,6 @@ Are you sure to continue downloading?`,
     alert(t("alert.greasemonkey"));
     console.error("[EHD] GreaseMonkey doesn't support E-Hentai Ultimate Downloader. GreaseMonkey Version > " + gmInfo.version);
   }
-  var zip;
-  var imageList = [];
-  var imageData = [];
-  var infoStr;
   var origin = window.location.origin;
   function parseJson(text, fallback) {
     try {
@@ -10296,40 +10570,12 @@ Are you sure to continue downloading?`,
   var ehDownloadBoxTitleText = null;
   var peakHint = null;
   var ancientHint = null;
-  var limitsTimer = null;
-  var limitsLoading = false;
-  var limitsRequestHandle = null;
-  var resolutionSettingCache = null;
-  var resolutionLoading = false;
-  var sharedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
-  var fetchCount = 0;
-  var downloadedCount = 0;
-  var totalCount = 0;
-  var retryCount = 0;
-  var failedCount = 0;
-  var fetchThread = [];
-  var dirName;
-  var fileName;
-  var progressTable = null;
-  var needNumberImages = false;
-  var pagesRange = [];
-  var isDownloading = false;
-  var isPausing = false;
-  var isSaving = false;
-  var pendingSaveHandlePromise = null;
-  var pageURLsList = [];
-  var getAllPagesURLFin = false;
-  var pretitle = document.title;
-  var needTitleStatus = false;
-  var delayTime = 0;
-  var visibleState = true;
-  var serializedRequestPatched = false;
-  var isTor = location.hostname === "exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion";
-  var fetchPagesHandle = null;
-  var emptyAudio;
+  state.pretitle = document.title;
+  state.isTor = location.hostname === "exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion";
+  state.sharedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
   var emptyAudioFile = "data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU3LjcxLjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAAEAAABVgANTU1NTU1Q0NDQ0NDUFBQUFBQXl5eXl5ea2tra2tra3l5eXl5eYaGhoaGhpSUlJSUlKGhoaGhoaGvr6+vr6+8vLy8vLzKysrKysrX19fX19fX5eXl5eXl8vLy8vLy////////AAAAAExhdmM1Ny44OQAAAAAAAAAAAAAAACQCgAAAAAAAAAVY82AhbwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAALACwAAP/AADwQKVE9YWDGPkQWpT66yk4+zIiYPoTUaT3tnU487uNhOvEmQDaCm1Yz1c6DPjbs6zdZVBk0pdGpMzxF/+MYxA8L0DU0AP+0ANkwmYaAMkOKDDjmYoMtwNMyDxMzDHE/MEsLow9AtDnBlQgDhTx+Eye0GgMHoCyDC8gUswJcMVMABBGj/+MYxBoK4DVpQP8iAtVmDk7LPgi8wvDzI4/MWAwK1T7rxOQwtsItMMQBazAowc4wZMC5MF4AeQAGDpruNuMEzyfjLBJhACU+/+MYxCkJ4DVcAP8MAO9J9THVg6oxRMGNMIqCCTAEwzwwBkINOPAs/iwjgBnMepYyId0PhWo+80PXMVsBFzD/AiwwfcKGMEJB/+MYxDwKKDVkAP8eAF8wMwIxMlpU/OaDPLpNKkEw4dRoBh6qP2FC8jCJQFcweQIPMHOBtTBoAVcwOoCNMYDI0u0Dd8ANTIsy/+MYxE4KUDVsAP8eAFBVpgVVPjdGeTEWQr0wdcDtMCeBgDBkgRgwFYB7Pv/zqx0yQQMCCgKNgonHKj6RRVkxM0GwML0AhDAN/+MYxF8KCDVwAP8MAIHZMDDA3DArAQo3K+TF5WOBDQw0lgcKQUJxhT5sxRcwQQI+EIPWMA7AVBoTABgTgzfBN+ajn3c0lZMe/+MYxHEJyDV0AP7MAA4eEwsqP/PDmzC/gNcwXUGaMBVBIwMEsmB6gaxhVuGkpoqMZMQjooTBwM0+S8FTMC0BcjBTgPwwOQDm/+MYxIQKKDV4AP8WADAzAKQwI4CGPhWOEwCFAiBAYQnQMT+uwXUeGzjBWQVkwTcENMBzA2zAGgFEJfSPkPSZzPXgqFy2h0xB/+MYxJYJCDV8AP7WAE0+7kK7MQrATDAvQRIwOADKMBuA9TAYQNM3AiOSPjGxowgHMKFGcBNMQU1FMy45OS41VVU/31eYM4sK/+MYxKwJaDV8AP7SAI4y1Yq0MmOIADGwBZwwlgIJMztCM0qU5TQPG/MSkn8yEROzCdAxECVMQU1FMy45OS41VTe7Ohk+Pqcx/+MYxMEJMDWAAP6MADVLDFUx+4J6Mq7NsjN2zXo8V5fjVJCXNOhwM0vTCDAxFpMYYQU+RlVMQU1FMy45OS41VVVVVVVVVVVV/+MYxNcJADWAAP7EAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxOsJwDWEAP7SAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPMLoDV8AP+eAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPQL0DVcAP+0AFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
   var dateOffset = (/* @__PURE__ */ new Date()).getTimezoneOffset() * 6e4;
-  Object.defineProperty(import_jszip.default.defaults, "date", {
+  Object.defineProperty(import_jszip2.default.defaults, "date", {
     get: function() {
       return new Date(Date.now() - dateOffset);
     }
@@ -10362,7 +10608,7 @@ Are you sure to continue downloading?`,
         saveSetting(JSON.stringify(setting));
       }
       if (setting["patch-tm-serialized-gm-xhr"]) {
-        serializedRequestPatched = patchTMSerializedGMXhr();
+        state.serializedRequestPatched = patchTMSerializedGMXhr();
       }
       if (setting["recheck-file-name"]) toggleFilenameConfirmInput();
       initVisibilityListener();
@@ -10376,7 +10622,7 @@ Are you sure to continue downloading?`,
   }
   function applySetting2(forceResolution) {
     var derived = applySetting(setting, {
-      isPausing,
+      isPausing: state.isPausing,
       pauseButton: ehDownloadPauseBtn,
       numberInput: ehDownloadNumberInput.querySelector("input"),
       forceResolution,
@@ -10387,24 +10633,24 @@ Are you sure to continue downloading?`,
       showPreCalcCost,
       refreshUiText
     });
-    needNumberImages = derived.needNumberImages;
-    needTitleStatus = derived.needTitleStatus;
+    state.needNumberImages = derived.needNumberImages;
+    state.needTitleStatus = derived.needTitleStatus;
   }
   function startLimitsPolling() {
-    if (limitsTimer !== null) return;
+    if (state.limitsTimer !== null) return;
     loadImageLimits(true);
-    limitsTimer = setInterval(loadImageLimits, 6e4);
+    state.limitsTimer = setInterval(loadImageLimits, 6e4);
   }
   function stopLimitsPolling() {
-    if (limitsTimer !== null) {
-      clearInterval(limitsTimer);
-      limitsTimer = null;
+    if (state.limitsTimer !== null) {
+      clearInterval(state.limitsTimer);
+      state.limitsTimer = null;
     }
-    if (limitsRequestHandle && typeof limitsRequestHandle.abort === "function") {
-      limitsRequestHandle.abort();
-      limitsRequestHandle = null;
+    if (state.limitsRequestHandle && typeof state.limitsRequestHandle.abort === "function") {
+      state.limitsRequestHandle.abort();
+      state.limitsRequestHandle = null;
     }
-    limitsLoading = false;
+    state.limitsLoading = false;
   }
   function hideCost() {
     var costNode = ehDownloadBox.getElementsByClassName("ehD-box-cost")[0];
@@ -10438,7 +10684,7 @@ Are you sure to continue downloading?`,
       tn.innerHTML += str.replace(/\n/gi, "<br>");
       ehDownloadDialog.appendChild(tn);
     } else ehDownloadDialog.appendChild(str);
-    if (getAllPagesURLFin && isDownloading && ehDownloadDialog.contains(ehDownloadPauseBtn)) {
+    if (state.getAllPagesURLFin && state.isDownloading && ehDownloadDialog.contains(ehDownloadPauseBtn)) {
       ehDownloadDialog.appendChild(ehDownloadPauseBtn);
     }
     if (needScrollIntoView) {
@@ -10474,16 +10720,17 @@ Are you sure to continue downloading?`,
     this.imageNumber = imageNumber;
   }
   function storeRes(res, index) {
-    if (!isDownloading) return;
-    imageData[index] = res;
-    downloadedCount++;
-    console.log("[EHD] Index >", index + 1, " | RealIndex >", imageList[index]["realIndex"], " | Name >", imageList[index]["imageName"], " | RetryCount >", retryCount[index], " | DownloadedCount >", downloadedCount, " | FetchCount >", fetchCount, " | FailedCount >", failedCount);
-    fetchCount--;
+    if (!state.isDownloading) return;
+    state.results.set(index, res);
+    state.failed.delete(index);
+    state.inFlight.delete(index);
+    state.downloadedCount++;
+    console.log("[EHD] Index >", index + 1, " | RealIndex >", state.imageList[index]["realIndex"], " | Name >", state.imageList[index]["imageName"], " | RetryCount >", state.retryCount[index], " | DownloadedCount >", state.downloadedCount, " | FetchCount >", state.inFlight.size, " | FailedCount >", state.failedCount);
     updateTotalStatus();
-    if (!isPausing) checkFailed();
+    if (!state.isPausing) checkFailed();
   }
   function clearZip2() {
-    clearZip(zip);
+    clearZip(state.zip);
   }
   function releaseResponse(res) {
     if (!res) return;
@@ -10495,23 +10742,24 @@ Are you sure to continue downloading?`,
     }
   }
   function generateZip(isRetry, forced) {
-    isSaving = true;
+    state.isSaving = true;
+    var myId = state.downloadId;
     if (!forced && ehDownloadDialog.contains(ehDownloadPauseBtn)) {
       ehDownloadDialog.removeChild(ehDownloadPauseBtn);
-      fetchThread.length = 0;
+      state.fetchThread.length = 0;
     }
     if (!isRetry) {
       if ((setting["save-info-list"] || []).indexOf("page-links") >= 0) {
-        imageList.forEach(function(elem) {
-          infoStr += t("info.page", { index: elem["realIndex"], url: elem["pageURL"], name: elem["imageName"] });
+        state.imageList.forEach(function(elem) {
+          state.infoStr += t("info.page", { index: elem["realIndex"], url: elem["pageURL"], name: elem["imageName"] });
         });
       }
       pushDialog(t("dialog.downloadFinishedAt", { time: /* @__PURE__ */ new Date() }));
-      infoStr += t("info.downloadedAt", { time: /* @__PURE__ */ new Date() });
+      state.infoStr += t("info.downloadedAt", { time: /* @__PURE__ */ new Date() });
       if (setting["save-info"] === "file" || !setting["save-info"]) {
-        var safeDirName = sanitizeZipPath(dirName);
-        var infoTarget = safeDirName ? zip.folder(safeDirName) : zip;
-        infoTarget.file("info.txt", infoStr.replace(/\n/gi, "\r\n"));
+        var safeDirName = sanitizeZipPath(state.dirName);
+        var infoTarget = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+        infoTarget.file("info.txt", state.infoStr.replace(/\n/gi, "\r\n"));
       }
     }
     pushDialog(t("dialog.generatingZip"));
@@ -10526,9 +10774,11 @@ Are you sure to continue downloading?`,
     var saveToBlob = function(abData) {
       curFile.textContent = t("dialog.generatingBlob");
       var save = function() {
+        if (myId !== state.downloadId) return;
         var blob = createBlob([abData], { type: setting["save-as-cbz"] ? "application/vnd.comicbook+zip" : "application/zip" });
-        downloadBlob(blob, fileName + (setting["save-as-cbz"] ? ".cbz" : ".zip"));
+        downloadBlob(blob, state.fileName + (setting["save-as-cbz"] ? ".cbz" : ".zip"));
         setTimeout(function() {
+          if (myId !== state.downloadId) return;
           blob = null;
         }, 1e4);
       };
@@ -10545,23 +10795,25 @@ Are you sure to continue downloading?`,
           save = null;
         });
       }
-      isSaving = false;
+      state.isSaving = false;
     };
     var errorHandler = function(error) {
+      if (myId !== state.downloadId) return;
       pushDialog(t("dialog.zipArrayBufferError"));
       console.error("[EHD] An error occurred when generating Zip file as ArrayBuffer.");
       console.error(error);
       if (confirm(t("dialog.zipArrayBufferErrorConfirm"))) return generateZip(1, forced);
-      isSaving = false;
+      state.isSaving = false;
       insertCloseButton();
     };
     var defaultHandle = function() {
-      zip.generateAsync(generateConfig, onProgress).then(function(abData) {
+      state.zip.generateAsync(generateConfig, onProgress).then(function(abData) {
+        if (myId !== state.downloadId) return;
         progress.value = 1;
         saveToBlob(abData);
         if (!forced) {
-          if (emptyAudio) {
-            emptyAudio.pause();
+          if (state.emptyAudio) {
+            state.emptyAudio.pause();
           }
           clearZip2();
         }
@@ -10570,22 +10822,24 @@ Are you sure to continue downloading?`,
     };
     var saveWithStream = function(fileHandle) {
       curFile.textContent = t("dialog.writingFile");
-      var stream = buildZipStream(zip, generateConfig, onProgress);
+      var stream = buildZipStream(state.zip, generateConfig, onProgress);
       saveWithFileSystemAccess(stream, fileHandle).then(function() {
+        if (myId !== state.downloadId) return;
         progress.value = 1;
         curFile.textContent = " ";
         pushDialog(t("dialog.zipSavedToFile"));
         if (!forced) {
-          if (emptyAudio) {
-            emptyAudio.pause();
+          if (state.emptyAudio) {
+            state.emptyAudio.pause();
           }
           clearZip2();
         }
-        isSaving = false;
+        state.isSaving = false;
         if (!forced) {
           insertCloseButton();
         }
       }).catch(function(error) {
+        if (myId !== state.downloadId) return;
         console.error("[EHD] An error occurred when writing Zip file with File System Access API.", error);
         pushDialog(t("dialog.writeFileError", {
           name: error && error.name || t("dialog.unknownError"),
@@ -10596,7 +10850,7 @@ Are you sure to continue downloading?`,
     };
     try {
       var lastMetaTime = 0;
-      var generateConfig = createGenerateConfig(setting, infoStr);
+      var generateConfig = createGenerateConfig(setting, state.infoStr);
       var onProgress = function(meta) {
         var thisMetaTime = Date.now();
         if (thisMetaTime - lastMetaTime < 300) {
@@ -10607,13 +10861,14 @@ Are you sure to continue downloading?`,
         curFile.textContent = meta.currentFile || t("dialog.calculatingExtra");
       };
       var handlePromise = null;
-      if (!forced && pendingSaveHandlePromise) {
-        handlePromise = pendingSaveHandlePromise;
-        pendingSaveHandlePromise = null;
+      if (!forced && state.pendingSaveHandlePromise) {
+        handlePromise = state.pendingSaveHandlePromise;
+        state.pendingSaveHandlePromise = null;
       }
       if (handlePromise) {
         curFile.textContent = t("dialog.preparingSaveLocation");
         handlePromise.then(function(fileHandle) {
+          if (myId !== state.downloadId) return;
           if (fileHandle) {
             saveWithStream(fileHandle);
           } else {
@@ -10628,102 +10883,55 @@ Are you sure to continue downloading?`,
     }
   }
   function updateTotalStatus() {
-    ehDownloadStatus.textContent = t("status.total", { total: totalCount, fetching: fetchCount, success: downloadedCount, failed: failedCount });
-    if (needTitleStatus) document.title = "[" + (isPausing ? "❙❙" : downloadedCount < totalCount ? "↓ " + downloadedCount + "/" + totalCount : totalCount === 0 ? "↓" : "√") + "] " + pretitle;
-  }
-  function failedFetching(index, nodeList, forced) {
-    if (!isDownloading || isPausing && setting["force-pause"] || imageData[index] == null || imageData[index] instanceof ArrayBuffer) return;
-    if (typeof fetchThread[index] !== "undefined" && "abort" in fetchThread[index]) fetchThread[index].abort();
-    console.error("[EHD] Index >", index + 1, " | RealIndex >", (imageList[index] || {})["realIndex"], " | Name >", (imageList[index] || {})["imageName"], " | RetryCount >", retryCount[index], " | DownloadedCount >", downloadedCount, " | FetchCount >", fetchCount, " | FailedCount >", failedCount);
-    if (!forced && retryCount[index] < setting["retry-count"]) {
-      retryCount[index]++;
-      if (isPausing) {
-        imageData[index] = null;
-        fetchCount--;
-        updateTotalStatus();
-        return;
-      }
-      fetchOriginalImage(index, nodeList);
-    } else {
-      updateProgress(nodeList, {
-        class: "ehD-pt-failed"
-      });
-      if (imageList[index]) {
-        imageList[index]["imageFinalURL"] = null;
-      }
-      failedCount++;
-      if (!isPausing || !setting["force-pause"]) fetchCount--;
-      updateTotalStatus();
-      checkFailed();
-    }
+    ehDownloadStatus.textContent = t("status.total", { total: state.totalCount, fetching: state.inFlight.size, success: state.downloadedCount, failed: state.failedCount });
+    if (state.needTitleStatus) document.title = "[" + (state.isPausing ? "❙❙" : state.downloadedCount < state.totalCount ? "↓ " + state.downloadedCount + "/" + state.totalCount : state.totalCount === 0 ? "↓" : "√") + "] " + state.pretitle;
   }
   function saveDownloaded(forced) {
-    renameImages(imageList, { needNumberImages, numberSeparator: setting["number-separator"] });
-    var safeDirName = sanitizeZipPath(dirName);
-    var target = safeDirName ? zip.folder(safeDirName) : zip;
-    for (var j = 0; j < imageData.length; j++) {
-      if (imageData[j] != null && imageData[j] !== "Fetching") {
-        target.file(sanitizeZipFileName(imageList[j]["imageName"]), imageData[j]);
-        if (!forced) imageData[j] = null;
+    renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting["number-separator"] });
+    var safeDirName = sanitizeZipPath(state.dirName);
+    var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+    for (var j = 0; j < state.totalCount; j++) {
+      if (state.results.has(j)) {
+        target.file(sanitizeZipFileName(state.imageList[j]["imageName"]), state.results.get(j));
+        if (!forced) state.results.delete(j);
       }
     }
     generateZip(false, forced);
     if (forced) {
-      imageList.forEach(function(elem) {
+      state.imageList.forEach(function(elem) {
         elem.imageName = elem._imageName;
       });
     }
   }
-  function checkFailed() {
-    if (!isDownloading) return;
-    if (downloadedCount + failedCount < totalCount) {
-      requestDownload();
-    } else if (failedCount > 0) {
-      if (fetchCount === 0) {
-        for (var i = 0; i < fetchThread.length; i++) {
-          if (typeof fetchThread[i] !== "undefined" && "abort" in fetchThread[i]) fetchThread[i].abort();
-        }
-        if (setting["number-auto-retry"] || confirm(t("dialog.partialFailedConfirm"))) {
-          retryAllFailed();
-        } else {
-          var failedPages = [];
-          for (i = 0; i < imageData.length; i++) {
-            if (imageData[i] == null || imageData[i] === "Fetching") {
-              failedPages.push(i + 1);
-            }
-          }
-          pushDialog(t("dialog.fetchImagesFailed", { pages: failedPages.join(",") }));
-          if (setting["auto-download-cancel"] || confirm(t("dialog.fetchImagesFailedConfirm"))) {
-            saveDownloaded();
-          } else {
-            insertCloseButton();
-          }
-          isDownloading = false;
-          loadImageLimits(true);
-        }
-      }
-    } else {
-      renameImages(imageList, { needNumberImages, numberSeparator: setting["number-separator"] });
-      var safeDirName = sanitizeZipPath(dirName);
-      var target = safeDirName ? zip.folder(safeDirName) : zip;
-      for (var j = 0; j < totalCount; j++) {
-        target.file(sanitizeZipFileName(imageList[j]["imageName"]), imageData[j]);
-        imageData[j] = null;
-      }
-      generateZip();
-      isDownloading = false;
-      loadImageLimits(true);
-    }
-  }
+  var scheduler = createScheduler({
+    getSetting: function() {
+      return setting;
+    },
+    getPageData,
+    fetchOriginalImage,
+    generateZip,
+    saveDownloaded,
+    insertCloseButton,
+    loadImageLimits,
+    updateTotalStatus,
+    pushDialog,
+    confirm: function(message) {
+      return confirm(message);
+    },
+    initProgressTable
+  });
+  var requestDownload = scheduler.requestDownload;
+  var checkFailed = scheduler.checkFailed;
+  var failedFetching = scheduler.failedFetching;
   var downloadHelpers = createDownloadHelpers({
     getImageList: function() {
-      return imageList;
+      return state.imageList;
     },
     getSetting: function() {
       return setting;
     },
     getRetryCount: function() {
-      return retryCount;
+      return state.retryCount;
     },
     getDialog: function() {
       return ehDownloadDialog;
@@ -10740,28 +10948,32 @@ Are you sure to continue downloading?`,
   var showPauseActions = downloadHelpers.showPauseActions;
   var imageResponseHandlers = createImageResponseHandlers({
     getImageList: function() {
-      return imageList;
+      return state.imageList;
     },
     getSetting: function() {
       return setting;
     },
     getIsPausing: function() {
-      return isPausing;
+      return state.isPausing;
     },
     setIsDownloading: function(value) {
-      isDownloading = value;
+      state.isDownloading = value;
     },
     setIsPausing: function(value) {
-      isPausing = value;
+      state.isPausing = value;
     },
-    incrementFailedCount: function() {
-      failedCount++;
+    incrementFailedCount: function(index) {
+      state.failedCount++;
+      if (index !== void 0) state.failed.add(index);
     },
-    decrementFetchCount: function() {
-      fetchCount--;
+    decrementFetchCount: function(index) {
+      if (index !== void 0) state.inFlight.delete(index);
     },
     getEmptyAudio: function() {
-      return emptyAudio;
+      return state.emptyAudio;
+    },
+    getDownloadId: function() {
+      return state.downloadId;
     },
     logImage,
     markFailed,
@@ -10796,21 +11008,22 @@ Are you sure to continue downloading?`,
     }
   });
   function fetchOriginalImage(index, nodeList) {
-    if (!isDownloading || isPausing) return;
-    if (retryCount[index] === void 0) retryCount[index] = 0;
-    var requestURL = imageList[index]["imageFinalURL"] || imageList[index]["imageURL"];
+    if (!state.isDownloading || state.isPausing) return;
+    var myId = state.downloadId;
+    if (state.retryCount[index] === void 0) state.retryCount[index] = 0;
+    var requestURL = state.imageList[index]["imageFinalURL"] || state.imageList[index]["imageURL"];
     var needScrollIntoView = ehDownloadDialog.clientHeight + ehDownloadDialog.scrollTop >= ehDownloadDialog.scrollHeight - 5;
     if (setting["original-download-domain"]) {
       requestURL = requestURL.replace(location.hostname, setting["original-download-domain"]);
     }
     if (nodeList === void 0) {
-      var node = progressTable.querySelector('tr[data-index="' + index + '"]');
+      var node = state.progressTable.querySelector('tr[data-index="' + index + '"]');
       if (!node) {
         node = document.createElement("tr");
         node.className = "ehD-pt-item";
         node.setAttribute("data-index", index);
-        node.innerHTML = '				<td class="ehD-pt-name">#' + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"] + '</td>				<td class="ehD-pt-progress-outer">					<progress class="ehD-pt-progress"></progress>					<span class="ehD-pt-progress-text"></span>				</td>				<td class="ehD-pt-status">					<span class="ehD-pt-status-text">' + escapeHTML(t("progress.waiting")) + '</span>					<span class="ehD-pt-abort">' + escapeHTML(t("progress.abort")) + "</span>				</td>";
-        progressTable.appendChild(node);
+        node.innerHTML = '				<td class="ehD-pt-name">#' + state.imageList[index]["realIndex"] + ": " + state.imageList[index]["imageName"] + '</td>				<td class="ehD-pt-progress-outer">					<progress class="ehD-pt-progress"></progress>					<span class="ehD-pt-progress-text"></span>				</td>				<td class="ehD-pt-status">					<span class="ehD-pt-status-text">' + escapeHTML(t("progress.waiting")) + '</span>					<span class="ehD-pt-abort">' + escapeHTML(t("progress.abort")) + "</span>				</td>";
+        state.progressTable.appendChild(node);
       }
       nodeList = {
         current: node,
@@ -10832,25 +11045,27 @@ Are you sure to continue downloading?`,
       ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
     }
     var zeroSpeedHandler = function(res) {
-      if (imageData[index] instanceof ArrayBuffer) {
+      if (myId !== state.downloadId) return;
+      if (state.results.has(index)) {
         markSucceeded(nodeList, index);
         return;
       }
-      if (!isDownloading) return;
-      if (isPausing && setting["force-pause"]) return;
+      if (!state.isDownloading) return;
+      if (state.isPausing && setting["force-pause"]) return;
       updateProgress(nodeList, { progressText: "0 KB/s" });
       if (setting["speed-detect"] && res.lengthComputable && speedInfo.expiredDetect === null) {
         speedInfo.expiredDetect = setTimeout(expiredSpeedHandler, setting["speed-expired"] * 1e3, res);
       }
     };
     var expiredSpeedHandler = function(res) {
-      if (imageData[index] instanceof ArrayBuffer) {
+      if (myId !== state.downloadId) return;
+      if (state.results.has(index)) {
         markSucceeded(nodeList, index);
         return;
       }
-      if (!isDownloading) return;
-      if (isPausing && setting["force-pause"]) return;
-      if (typeof fetchThread[index] !== "undefined" && "abort" in fetchThread[index]) fetchThread[index].abort();
+      if (!state.isDownloading) return;
+      if (state.isPausing && setting["force-pause"]) return;
+      if (typeof state.fetchThread[index] !== "undefined" && "abort" in state.fetchThread[index]) state.fetchThread[index].abort();
       logImage(index, "Speed Too Low", res, requestURL);
       markFailed(nodeList, t("progress.failed.lowSpeed"), "ehD-pt-warning");
       updateFinalURL(index, res);
@@ -10868,8 +11083,8 @@ Are you sure to continue downloading?`,
       }
     };
     var requestHeaders = {
-      Referer: imageList[index]["pageURL"],
-      "X-Alt-Referer": imageList[index]["pageURL"]
+      Referer: state.imageList[index]["pageURL"],
+      "X-Alt-Referer": state.imageList[index]["pageURL"]
     };
     if (setting["pass-cookies"] && shouldPassCookies(requestURL)) {
       requestHeaders.Cookie = document.cookie;
@@ -10877,14 +11092,15 @@ Are you sure to continue downloading?`,
     if (ehDownloadRegex.originalImagePattern.test(requestURL)) {
       requestHeaders["Cache-Control"] = "no-cache";
     }
-    fetchThread[index] = gmXmlHttpRequest({
+    state.fetchThread[index] = gmXmlHttpRequest({
       method: "GET",
       url: requestURL,
       responseType: "arraybuffer",
       timeout: Number(setting["timeout"]) * 1e3 || void 0,
       headers: requestHeaders,
       onprogress: function(res) {
-        if (!isDownloading) return;
+        if (myId !== state.downloadId) return;
+        if (!state.isDownloading) return;
         var now = (/* @__PURE__ */ new Date()).getTime();
         var elapsed = now - speedInfo.lastTimestamp;
         var speedText;
@@ -10895,11 +11111,11 @@ Are you sure to continue downloading?`,
           speedInfo.lastTimestamp = now;
         }
         updateProgress(nodeList, {
-          name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
+          name: "#" + state.imageList[index]["realIndex"] + ": " + state.imageList[index]["imageName"],
           progress: res.lengthComputable ? res.loaded / (res.total || 1) : "",
           progressText: speedText,
           class: "",
-          status: retryCount[index] === 0 ? t("progress.downloading") : t("progress.retrying", { current: retryCount[index], max: setting["retry-count"] })
+          status: state.retryCount[index] === 0 ? t("progress.downloading") : t("progress.retrying", { current: state.retryCount[index], max: setting["retry-count"] })
         });
         if (speedInfo.zeroDetect !== null) {
           clearTimeout(speedInfo.zeroDetect);
@@ -10920,17 +11136,21 @@ Are you sure to continue downloading?`,
         updateFinalURL(index, res);
       },
       onload: function(res) {
+        if (myId !== state.downloadId) {
+          removeTimerHandler();
+          return;
+        }
         try {
           removeTimerHandler();
-          if (!isDownloading || isPausing && setting["force-pause"] || imageData[index] instanceof ArrayBuffer) return;
+          if (!state.isDownloading || state.isPausing && setting["force-pause"] || state.results.has(index)) return;
           var response = res.response;
           var responseHeaders = res.responseHeaders;
           var mimeMatch = (responseHeaders || "").match(/content-type:\s*([^\r\n;]+)/i);
           var mime = mimeMatch ? mimeMatch[1].trim().split("/") : ["", ""];
           var responseText;
           if (response && mime[0] === "text") {
-            if (!sharedTextDecoder) sharedTextDecoder = new TextDecoder();
-            responseText = sharedTextDecoder.decode(new DataView(response));
+            if (!state.sharedTextDecoder) state.sharedTextDecoder = new TextDecoder();
+            responseText = state.sharedTextDecoder.decode(new DataView(response));
           }
           var classification = classifyImageResponse(res, responseText, mime);
           return imageResponseHandlers.handle(classification, {
@@ -10940,7 +11160,8 @@ Are you sure to continue downloading?`,
             requestURL,
             response,
             responseText,
-            mime
+            mime,
+            downloadId: myId
           });
         } catch (error) {
           return imageResponseHandlers.handleUnknownError({
@@ -10952,8 +11173,12 @@ Are you sure to continue downloading?`,
         }
       },
       onerror: function(res) {
+        if (myId !== state.downloadId) {
+          removeTimerHandler();
+          return;
+        }
         removeTimerHandler();
-        if (!isDownloading || isPausing && setting["force-pause"] || imageData[index] instanceof ArrayBuffer) return;
+        if (!state.isDownloading || state.isPausing && setting["force-pause"] || state.results.has(index)) return;
         logImage(index, "Network Error", res, requestURL);
         markFailed(nodeList, t("progress.failed.network"), "ehD-pt-warning");
         updateFinalURL(index, res);
@@ -10961,8 +11186,12 @@ Are you sure to continue downloading?`,
         failedFetching(index, nodeList);
       },
       ontimeout: function(res) {
+        if (myId !== state.downloadId) {
+          removeTimerHandler();
+          return;
+        }
         removeTimerHandler();
-        if (!isDownloading || isPausing && setting["force-pause"] || imageData[index] instanceof ArrayBuffer) return;
+        if (!state.isDownloading || state.isPausing && setting["force-pause"] || state.results.has(index)) return;
         logImage(index, "Timed Out", res, requestURL);
         markFailed(nodeList, t("progress.failed.timeout"), "ehD-pt-warning");
         updateFinalURL(index, res);
@@ -10972,14 +11201,19 @@ Are you sure to continue downloading?`,
     });
     if (nodeList.status.dataset.initedAbort !== "2") {
       nodeList.abort.addEventListener("click", function() {
+        if (myId !== state.downloadId) {
+          removeTimerHandler();
+          return;
+        }
         removeTimerHandler();
       });
       nodeList.status.setAttribute("data-inited-abort", "2");
     }
     if (nodeList.fileName.dataset.initedClick !== "1") {
       nodeList.fileName.addEventListener("click", function(event) {
+        if (myId !== state.downloadId) return;
         if (event.ctrlKey || event.altKey) {
-          var targetWindow = window.open(imageList[index]["imageFinalURL"] || imageList[index]["imageURL"]);
+          var targetWindow = window.open(state.imageList[index]["imageFinalURL"] || state.imageList[index]["imageURL"]);
           try {
             targetWindow.focus();
           } catch (e) {
@@ -10990,25 +11224,14 @@ Are you sure to continue downloading?`,
     }
     updateTotalStatus();
   }
-  function retryAllFailed() {
-    var index;
-    initProgressTable();
-    for (index = 0; index < imageData.length; index++) {
-      if (imageData[index] === "Fetching") {
-        imageData[index] = null;
-        retryCount[index] = 0;
-      }
-    }
-    failedCount = 0;
-    fetchCount = 0;
-    requestDownload();
-  }
   function insertCloseButton(handle) {
+    var myId = state.downloadId;
     var exitButton = document.createElement("button");
     exitButton.style.display = "block";
     exitButton.style.margin = "0 auto";
     exitButton.textContent = t("dialog.close");
     exitButton.onclick = function() {
+      if (myId !== state.downloadId) return;
       ehDownloadDialog.removeChild(exitButton);
       ehDownloadDialog.style.display = "none";
       clearZip2();
@@ -11022,40 +11245,42 @@ Are you sure to continue downloading?`,
     if (ehDownloadDialog.contains(forceDownloadTips)) ehDownloadDialog.removeChild(forceDownloadTips);
   }
   function finalizePages() {
-    var wrongPages = pagesRange.filter(function(elem) {
-      return elem > pageURLsList.length;
+    var wrongPages = state.pagesRange.filter(function(elem) {
+      return elem > state.pageURLs.length;
     });
     if (wrongPages.length !== 0) {
-      pagesRange = pagesRange.filter(function(elem) {
-        return elem <= pageURLsList.length;
+      state.pagesRange = state.pagesRange.filter(function(elem) {
+        return elem <= state.pageURLs.length;
       });
       pushDialog(t("dialog.wrongPages", { pages: wrongPages.join(", ") }));
-      if (pagesRange.length === 0) {
+      if (state.pagesRange.length === 0) {
         pushDialog(t("dialog.noMatchingPages"));
         alert(t("dialog.noMatchingPages"));
-        isDownloading = false;
-        if (emptyAudio) {
-          emptyAudio.pause();
+        state.isDownloading = false;
+        if (state.emptyAudio) {
+          state.emptyAudio.pause();
         }
         insertCloseButton();
         return;
       }
     }
-    totalCount = pagesRange.length || pageURLsList.length;
+    state.totalCount = state.pagesRange.length || state.pageURLs.length;
     pushDialog("\n\n");
     initProgressTable();
+    state.pendingQueue = createPendingQueue(state.totalCount);
     requestDownload();
   }
   function handlePagesFetchFailure(error) {
-    if (!isDownloading) return;
+    if (!state.isDownloading) return;
     if (isAbortError(error)) return;
     var isParse = !!(error && error.kind === "parse");
     var failMessage = isParse ? t("dialog.parsePagesFailed") : t("dialog.fetchPagesFailed");
     pushDialog(t("dialog.failedPrefix", { failMessage }));
-    isDownloading = false;
+    state.isDownloading = false;
     if (!isParse) alert(failMessage);
   }
   function getPagesURLFromMPV() {
+    var myId = state.downloadId;
     var meta = readGalleryMeta();
     var mpvURL = location.origin + "/mpv/" + meta.gid + "/" + meta.token + "/";
     pushDialog(t("dialog.fetchingFromMpv"));
@@ -11063,9 +11288,10 @@ Are you sure to continue downloading?`,
       timeout: 3e4,
       maxRetries: setting["retry-count"],
       isActive: function() {
-        return isDownloading;
+        return myId === state.downloadId && state.isDownloading;
       },
       onRetry: function() {
+        if (myId !== state.downloadId) return;
         pushDialog(t("dialog.retrying"));
       },
       validate: function(res) {
@@ -11082,19 +11308,21 @@ Are you sure to continue downloading?`,
         return parsedMpv.list;
       }
     });
-    fetchPagesHandle = handle;
+    state.fetchPagesHandle = handle;
     handle.promise.then(function(list) {
-      if (fetchPagesHandle === handle) fetchPagesHandle = null;
-      if (!isDownloading) return;
+      if (state.fetchPagesHandle === handle) state.fetchPagesHandle = null;
+      if (myId !== state.downloadId) return;
+      if (!state.isDownloading) return;
       list.forEach(function(elem, index) {
         var curURL = location.origin + "/s/" + elem.k + "/" + meta.gid + "-" + (index + 1);
-        pageURLsList.push(curURL);
+        state.pageURLs.push(curURL);
       });
       pushDialog(t("dialog.succeed"));
-      getAllPagesURLFin = true;
+      state.getAllPagesURLFin = true;
       finalizePages();
     }, function(error) {
-      if (fetchPagesHandle === handle) fetchPagesHandle = null;
+      if (state.fetchPagesHandle === handle) state.fetchPagesHandle = null;
+      if (myId !== state.downloadId) return;
       handlePagesFetchFailure(error);
     });
   }
@@ -11108,14 +11336,16 @@ Are you sure to continue downloading?`,
     return result;
   }
   function fetchGalleryPage(pageIndex) {
+    var myId = state.downloadId;
     var url = location.origin + location.pathname + "?p=" + pageIndex;
     var handle = fetchPageWithRetry(url, {
       timeout: 3e4,
       maxRetries: setting["retry-count"],
       isActive: function() {
-        return isDownloading;
+        return myId === state.downloadId && state.isDownloading;
       },
       onRetry: function() {
+        if (myId !== state.downloadId) return;
         pushDialog(t("dialog.retrying"));
       },
       validate: function(res) {
@@ -11153,7 +11383,7 @@ Are you sure to continue downloading?`,
     });
     return {
       promise: handle.promise.then(function(result) {
-        if (!result.mpv) pushDialog(t("dialog.succeed"));
+        if (myId === state.downloadId && !result.mpv) pushDialog(t("dialog.succeed"));
         return result;
       }),
       abort: handle.abort
@@ -11161,11 +11391,12 @@ Are you sure to continue downloading?`,
   }
   function getAllPagesURL() {
     ehDownloadDialog.style.display = "block";
-    if (getAllPagesURLFin) {
+    if (state.getAllPagesURLFin) {
       finalizePages();
       return;
     }
-    pageURLsList = [];
+    state.pageURLs = [];
+    var myId = state.downloadId;
     if (isMPVAvailable()) {
       console.log("[EHD] MPV is available, use MPV to fetch all pages");
       pushDialog(t("dialog.mpvAvailable"));
@@ -11182,10 +11413,11 @@ Are you sure to continue downloading?`,
     }
     pushDialog(t("dialog.fetchingPages", { current: 1, total: pagesLength || "?" }));
     var page0Handle = fetchGalleryPage(0);
-    fetchPagesHandle = page0Handle;
+    state.fetchPagesHandle = page0Handle;
     page0Handle.promise.then(function(firstPage) {
-      if (fetchPagesHandle === page0Handle) fetchPagesHandle = null;
-      if (!isDownloading) return;
+      if (state.fetchPagesHandle === page0Handle) state.fetchPagesHandle = null;
+      if (myId !== state.downloadId) return;
+      if (!state.isDownloading) return;
       if (firstPage.mpv) {
         console.log("[EHD] Page 1 URL > " + firstPage.mpvURL + " , use MPV fetch");
         pushDialog(t("dialog.mpvLink"));
@@ -11193,26 +11425,27 @@ Are you sure to continue downloading?`,
         return;
       }
       for (var i = 0; i < firstPage.urls.length; i++) {
-        pageURLsList.push(firstPage.urls[i]);
+        state.pageURLs.push(firstPage.urls[i]);
       }
       if (!pagesLength) {
         pagesLength = firstPage.pagesLength || 1;
       }
       if (pagesLength <= 1) {
-        getAllPagesURLFin = true;
+        state.getAllPagesURLFin = true;
         finalizePages();
         return;
       }
       var remaining = pagesLength - 1;
       var poolHandle = fetchPagesPool(remaining, function(offset) {
         var pageIndex = offset + 1;
-        pushDialog(t("dialog.fetchingPages", { current: pageIndex + 1, total: pagesLength }));
+        if (myId === state.downloadId) pushDialog(t("dialog.fetchingPages", { current: pageIndex + 1, total: pagesLength }));
         return fetchGalleryPage(pageIndex);
       }, { concurrency: PAGE_FETCH_CONCURRENCY });
-      fetchPagesHandle = poolHandle;
+      state.fetchPagesHandle = poolHandle;
       poolHandle.promise.then(function(pages) {
-        if (fetchPagesHandle === poolHandle) fetchPagesHandle = null;
-        if (!isDownloading) return;
+        if (state.fetchPagesHandle === poolHandle) state.fetchPagesHandle = null;
+        if (myId !== state.downloadId) return;
+        if (!state.isDownloading) return;
         for (var i2 = 0; i2 < pages.length; i2++) {
           if (pages[i2].mpv) {
             console.log("[EHD] Page " + (i2 + 2) + " URL > " + pages[i2].mpvURL + " , use MPV fetch");
@@ -11221,27 +11454,29 @@ Are you sure to continue downloading?`,
             return;
           }
           for (var j = 0; j < pages[i2].urls.length; j++) {
-            pageURLsList.push(pages[i2].urls[j]);
+            state.pageURLs.push(pages[i2].urls[j]);
           }
         }
-        getAllPagesURLFin = true;
+        state.getAllPagesURLFin = true;
         finalizePages();
       }, function(error) {
-        if (fetchPagesHandle === poolHandle) fetchPagesHandle = null;
+        if (state.fetchPagesHandle === poolHandle) state.fetchPagesHandle = null;
+        if (myId !== state.downloadId) return;
         handlePagesFetchFailure(error);
       });
     }, function(error) {
-      if (fetchPagesHandle === page0Handle) fetchPagesHandle = null;
+      if (state.fetchPagesHandle === page0Handle) state.fetchPagesHandle = null;
+      if (myId !== state.downloadId) return;
       handlePagesFetchFailure(error);
     });
   }
   function abortAllRequests() {
-    for (var i = 0; i < fetchThread.length; i++) {
-      if (fetchThread[i] && typeof fetchThread[i].abort === "function") fetchThread[i].abort();
+    for (var i = 0; i < state.fetchThread.length; i++) {
+      if (state.fetchThread[i] && typeof state.fetchThread[i].abort === "function") state.fetchThread[i].abort();
     }
-    fetchThread = [];
-    if (fetchPagesHandle && typeof fetchPagesHandle.abort === "function") fetchPagesHandle.abort();
-    fetchPagesHandle = null;
+    state.fetchThread = [];
+    if (state.fetchPagesHandle && typeof state.fetchPagesHandle.abort === "function") state.fetchPagesHandle.abort();
+    state.fetchPagesHandle = null;
   }
   function resolveFileNames() {
     var nextDirName;
@@ -11277,25 +11512,18 @@ Are you sure to continue downloading?`,
       }
       pages = range.pages;
     }
-    pagesRange = pages;
-    isDownloading = false;
-    isPausing = false;
-    isSaving = false;
+    state.isDownloading = false;
+    state.isPausing = false;
     abortAllRequests();
-    imageList = [];
-    imageData = [];
-    fetchThread = [];
-    retryCount = [];
-    downloadedCount = fetchCount = failedCount = 0;
-    zip = new import_jszip.default();
-    infoStr = "";
+    resetDownloadState();
+    state.pagesRange = pages;
     var resolvedNames = resolveFileNames();
-    dirName = resolvedNames.dirName;
-    fileName = resolvedNames.fileName;
-    needNumberImages = ehDownloadNumberInput.querySelector("input").checked;
+    state.dirName = resolvedNames.dirName;
+    state.fileName = resolvedNames.fileName;
+    state.needNumberImages = ehDownloadNumberInput.querySelector("input").checked;
     var fileSizeInfo = getFileSizeAndLength();
     var requiredMBs = fileSizeInfo.sizeMB + 0.1;
-    if (!isTor && !setting["store-in-fs"] && !setting["never-warn-large-gallery"] && requiredMBs >= 300 && !confirm(t("dialog.largeGalleryConfirm"))) return;
+    if (!state.isTor && !setting["store-in-fs"] && !setting["never-warn-large-gallery"] && requiredMBs >= 300 && !confirm(t("dialog.largeGalleryConfirm"))) return;
     var infoNeeds = new Set(setting["save-info-list"] || []);
     var infoLines = [];
     if (infoNeeds.has("title")) {
@@ -11337,15 +11565,15 @@ Are you sure to continue downloading?`,
       });
       infoLines.push(t("info.uploaderComment") + escapeHTML(commentClone.textContent) + "\n\n");
     }
-    infoStr = infoLines.join("");
-    isDownloading = true;
-    pushDialog(infoStr);
+    state.infoStr = infoLines.join("");
+    state.isDownloading = true;
+    pushDialog(state.infoStr);
     pushDialog(t("dialog.startDownloadingAt", { time: /* @__PURE__ */ new Date() }));
     ehDownloadDialog.appendChild(ehDownloadStatus);
     getAllPagesURL();
-    if (setting["play-silent-music"] && !emptyAudio) {
-      emptyAudio = new Audio(emptyAudioFile);
-      emptyAudio.loop = true;
+    if (setting["play-silent-music"] && !state.emptyAudio) {
+      state.emptyAudio = new Audio(emptyAudioFile);
+      state.emptyAudio.loop = true;
     }
   }
   function initVisibilityListener() {
@@ -11364,16 +11592,16 @@ Are you sure to continue downloading?`,
       if (typeof isHidden !== "boolean") {
         isHidden = document[hidden];
       }
-      visibleState = !isHidden;
-      if (!emptyAudio) {
+      state.visibleState = !isHidden;
+      if (!state.emptyAudio) {
         return;
       }
-      if (isHidden && (isDownloading && !isPausing || isSaving)) {
-        var playPromise = emptyAudio.play();
+      if (isHidden && (state.isDownloading && !state.isPausing || state.isSaving)) {
+        var playPromise = state.emptyAudio.play();
         if (playPromise && typeof playPromise.catch === "function") playPromise.catch(function() {
         });
       } else {
-        emptyAudio.pause();
+        state.emptyAudio.pause();
         loadImageLimits();
       }
     };
@@ -11390,62 +11618,31 @@ Are you sure to continue downloading?`,
     visibilityChangeHandler();
   }
   function initProgressTable() {
-    if (progressTable && progressTable.parentNode) {
-      progressTable.parentNode.removeChild(progressTable);
+    if (state.progressTable && state.progressTable.parentNode) {
+      state.progressTable.parentNode.removeChild(state.progressTable);
     }
-    progressTable = document.createElement("table");
-    progressTable.className = "ehD-pt";
+    state.progressTable = document.createElement("table");
+    state.progressTable.className = "ehD-pt";
     ehDownloadDialog.style.display = "block";
-    ehDownloadDialog.appendChild(progressTable);
+    ehDownloadDialog.appendChild(state.progressTable);
     ehDownloadDialog.appendChild(forceDownloadTips);
     ehDownloadDialog.appendChild(ehDownloadPauseBtn);
     ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
   }
-  function requestDownload() {
-    if (!isDownloading || isPausing) return;
-    if (setting["delay-request"]) {
-      var curTime = Date.now();
-      if (delayTime < curTime) {
-        delayTime = curTime;
-      }
-    }
-    var j = 0;
-    for (var i = fetchCount; i < setting["thread-count"]; i++) {
-      for (; j < totalCount; j++) {
-        if (imageData[j] == null && (retryCount[j] || 0) <= setting["retry-count"]) {
-          imageData[j] = "Fetching";
-          if (imageList[j] && setting["never-new-url"]) fetchOriginalImage(j);
-          else if (setting["delay-request"]) {
-            setTimeout(function(j2) {
-              if (!isDownloading || isPausing || fetchCount >= setting["thread-count"]) {
-                imageData[j2] = null;
-                return;
-              }
-              getPageData(j2);
-              fetchCount++;
-            }, delayTime - curTime + setting["delay-request"] * 1e3, j);
-            delayTime += setting["delay-request"] * 1e3;
-          } else {
-            getPageData(j);
-            fetchCount++;
-          }
-          break;
-        }
-      }
-    }
-  }
   function getPageData(index) {
-    if (!isDownloading || isPausing) return;
-    if (pagesRange.length) var realIndex = pagesRange[index];
+    if (!state.isDownloading || state.isPausing) return;
+    var myId = state.downloadId;
+    var realIndex;
+    if (state.pagesRange.length) realIndex = state.pagesRange[index];
     else realIndex = index + 1;
     var needScrollIntoView = ehDownloadDialog.clientHeight + ehDownloadDialog.scrollTop >= ehDownloadDialog.scrollHeight - 5;
-    var node = progressTable.querySelector('tr[data-index="' + index + '"]');
+    var node = state.progressTable.querySelector('tr[data-index="' + index + '"]');
     if (!node) {
       node = document.createElement("tr");
       node.className = "ehD-pt-item";
       node.setAttribute("data-index", index);
       node.innerHTML = '			<td class="ehD-pt-name">#' + realIndex + '</td>			<td class="ehD-pt-progress-outer">				<progress class="ehD-pt-progress"></progress>				<span class="ehD-pt-progress-text"></span>			</td>			<td class="ehD-pt-status">				<span class="ehD-pt-status-text">' + escapeHTML(t("progress.waiting")) + '</span>				<span class="ehD-pt-abort">' + escapeHTML(t("progress.abort")) + "</span>			</td>";
-      progressTable.appendChild(node);
+      state.progressTable.appendChild(node);
     }
     if (needScrollIntoView) {
       ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
@@ -11459,17 +11656,18 @@ Are you sure to continue downloading?`,
       progressText: node.getElementsByTagName("span")[0],
       abort: node.getElementsByClassName("ehD-pt-abort")[0]
     };
-    if (retryCount[index] === void 0) retryCount[index] = 0;
-    var fetchURL = replaceHTMLEntites(imageList[index] ? imageList[index]["pageURL"] + (!setting["never-send-nl"] && imageList[index]["nextNL"] ? (imageList[index]["pageURL"].indexOf("?") >= 0 ? "&" : "?") + "nl=" + imageList[index]["nextNL"] : "") : pageURLsList[realIndex - 1]);
-    var isActive = function() {
-      return isDownloading && !(isPausing && setting["force-pause"]);
+    if (state.retryCount[index] === void 0) state.retryCount[index] = 0;
+    var fetchURL = replaceHTMLEntites(state.imageList[index] ? state.imageList[index]["pageURL"] + (!setting["never-send-nl"] && state.imageList[index]["nextNL"] ? (state.imageList[index]["pageURL"].indexOf("?") >= 0 ? "&" : "?") + "nl=" + state.imageList[index]["nextNL"] : "") : state.pageURLs[realIndex - 1]);
+    var isActive2 = function() {
+      return myId === state.downloadId && state.isDownloading && !(state.isPausing && setting["force-pause"]);
     };
-    var remainingRetries = Math.max(0, setting["retry-count"] - retryCount[index]);
+    var remainingRetries = Math.max(0, setting["retry-count"] - state.retryCount[index]);
     var handle = fetchPageWithRetry(fetchURL, {
       timeout: 3e4,
       maxRetries: remainingRetries,
-      isActive,
+      isActive: isActive2,
       onRetry: function() {
+        if (myId !== state.downloadId) return;
         retryPageFetch(nodeList, index);
       },
       validate: function(res) {
@@ -11479,7 +11677,7 @@ Are you sure to continue downloading?`,
             forceAsLogin: setting["force-as-login"],
             forceResized: setting["force-resized"],
             neverSendNL: setting["never-send-nl"],
-            prevNextNL: imageList[index] && imageList[index]["nextNL"]
+            prevNextNL: state.imageList[index] && state.imageList[index]["nextNL"]
           });
         } catch (error) {
           console.error("[EHD] Response content is not correct!", error);
@@ -11488,40 +11686,43 @@ Are you sure to continue downloading?`,
         }
       }
     });
-    fetchThread[index] = handle;
+    state.fetchThread[index] = handle;
     handle.promise.then(function(parsedPage) {
-      if (!isActive()) return;
+      if (myId !== state.downloadId) return;
+      if (!isActive2()) return;
       var imageURL = parsedPage.imageURL;
-      var fileName2 = parsedPage.fileName;
+      var fileName = parsedPage.fileName;
       var nextNL = parsedPage.nextNL;
       var imageNumber = formatImageNumber({
-        enabled: needNumberImages,
+        enabled: state.needNumberImages,
         index,
         realIndex,
-        pagesRangeLength: pagesRange.length,
-        pageURLsLength: pageURLsList.length,
+        pagesRangeLength: state.pagesRange.length,
+        pageURLsLength: state.pageURLs.length,
         numberRealIndex: setting["number-real-index"]
       });
-      imageList[index] = new PageData(fetchURL, imageURL, fileName2, nextNL, realIndex, imageNumber);
-      if (isPausing) {
+      state.imageList[index] = new PageData(fetchURL, imageURL, fileName, nextNL, realIndex, imageNumber);
+      if (state.isPausing) {
         updateProgress(nodeList, {
-          name: "#" + realIndex + ": " + fileName2,
+          name: "#" + realIndex + ": " + fileName,
           status: t("progress.autoPaused"),
           progress: "",
           progressText: "",
           class: "ehD-pt-failed"
         });
-        fetchCount--;
-        imageData[index] = null;
+        state.inFlight.delete(index);
+        state.pendingQueue.unshift({ index, mode: "page" });
         updateTotalStatus();
       } else {
         fetchOriginalImage(index, nodeList);
       }
     }, function(error) {
-      if (!isActive()) return;
+      if (myId !== state.downloadId) return;
+      if (!isActive2()) return;
       if (isAbortError(error)) return;
-      failedCount++;
-      fetchCount--;
+      state.failedCount++;
+      state.failed.add(index);
+      state.inFlight.delete(index);
       if (error && error.kind === "parse") {
         console.error("[EHD] #" + realIndex + ": Can't get request content from response content");
         markFailed(nodeList, t("progress.failed.response"), "ehD-pt-failed");
@@ -11534,8 +11735,9 @@ Are you sure to continue downloading?`,
     });
     if (nodeList.abort.dataset.initedAbort !== "1") {
       nodeList.abort.addEventListener("click", function() {
-        if (!isDownloading || imageData[index] instanceof ArrayBuffer) return;
-        if (typeof fetchThread[index] !== "undefined" && "abort" in fetchThread[index]) fetchThread[index].abort();
+        if (myId !== state.downloadId) return;
+        if (!state.isDownloading || state.results.has(index)) return;
+        if (typeof state.fetchThread[index] !== "undefined" && "abort" in state.fetchThread[index]) state.fetchThread[index].abort();
         console.log("[EHD] #" + (index + 1) + ": Force Aborted By User");
         markFailed(nodeList, t("progress.failed.aborted"), "ehD-pt-warning");
         failedFetching(index, nodeList);
@@ -11717,14 +11919,14 @@ Are you sure to continue downloading?`,
           }
           setting = normalizeSetting(setting);
           setLanguage(setting["language"]);
-          if (setting["patch-tm-serialized-gm-xhr"] && !serializedRequestPatched) {
-            serializedRequestPatched = patchTMSerializedGMXhr();
-            if (!serializedRequestPatched) {
+          if (setting["patch-tm-serialized-gm-xhr"] && !state.serializedRequestPatched) {
+            state.serializedRequestPatched = patchTMSerializedGMXhr();
+            if (!state.serializedRequestPatched) {
               alert(t("dialog.patchFailed"));
             }
-          } else if (!setting["patch-tm-serialized-gm-xhr"] && serializedRequestPatched) {
-            serializedRequestPatched = !revertTMSerializedGMXhrPatch();
-            if (serializedRequestPatched) {
+          } else if (!setting["patch-tm-serialized-gm-xhr"] && state.serializedRequestPatched) {
+            state.serializedRequestPatched = !revertTMSerializedGMXhrPatch();
+            if (state.serializedRequestPatched) {
               alert(t("dialog.revertPatchFailed"));
             }
           }
@@ -11755,10 +11957,10 @@ Are you sure to continue downloading?`,
     return preData;
   }
   function loadImageLimits(forced, host) {
-    if (!visibleState) {
+    if (!state.visibleState) {
       return;
     }
-    if (limitsLoading) {
+    if (state.limitsLoading) {
       return;
     }
     host = host || location.hostname;
@@ -11771,7 +11973,7 @@ Are you sure to continue downloading?`,
       return showImageLimits();
     }
     console.log("[EHD] Request Image Limits From " + host);
-    limitsLoading = true;
+    state.limitsLoading = true;
     var attempt = 0;
     var request = function() {
       var handle = gmRequest({
@@ -11779,10 +11981,10 @@ Are you sure to continue downloading?`,
         url,
         timeout: 3e5
       });
-      limitsRequestHandle = handle;
+      state.limitsRequestHandle = handle;
       handle.promise.then(function(res) {
-        limitsRequestHandle = null;
-        limitsLoading = false;
+        state.limitsRequestHandle = null;
+        state.limitsLoading = false;
         var responseText = res.responseText;
         if (!responseText) return;
         preData.timestamp = (/* @__PURE__ */ new Date()).getTime();
@@ -11809,9 +12011,9 @@ Are you sure to continue downloading?`,
         invalidateDonatorCache();
         showImageLimits();
       }, function(error) {
-        limitsRequestHandle = null;
+        state.limitsRequestHandle = null;
         if (isAbortError(error)) {
-          limitsLoading = false;
+          state.limitsLoading = false;
           return;
         }
         var res = error && error.response;
@@ -11823,7 +12025,7 @@ Are you sure to continue downloading?`,
           console.warn("[EHD] Failed to load image limits.", res || error);
         }
         if (error && error.retryable === false) {
-          limitsLoading = false;
+          state.limitsLoading = false;
           return;
         }
         if (attempt < LIMITS_MAX_RETRIES) {
@@ -11831,7 +12033,7 @@ Are you sure to continue downloading?`,
           request();
           return;
         }
-        limitsLoading = false;
+        state.limitsLoading = false;
       });
     };
     request();
@@ -11881,15 +12083,14 @@ Are you sure to continue downloading?`,
     });
     limitNode.appendChild(limitLink);
   }
-  var cachedFileSize = null;
   function getFileSizeAndLength() {
-    if (!cachedFileSize) {
-      cachedFileSize = parseFileSizeAndLength(
+    if (!state.cachedFileSize) {
+      state.cachedFileSize = parseFileSizeAndLength(
         (document.getElementById("gdd") || {}).textContent || "",
         (document.querySelector(".gpc") || {}).textContent || ""
       );
     }
-    return cachedFileSize;
+    return state.cachedFileSize;
   }
   function toggleFilenameConfirmInput(hide) {
     var extendNodes = document.querySelector(".ehD-box-extend");
@@ -11907,20 +12108,20 @@ Are you sure to continue downloading?`,
       extendNodes.className = "ehD-box-extend";
       extendNodes.innerHTML = '<div class="g2">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-filename-label">' + escapeHTML(t("box.fileName")) + '</span> <input type="text" class="ehD-box-extend-filename"></label></a></div><div class="g2">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-dirname-label">' + escapeHTML(t("box.dirName")) + '</span> <input type="text" class="ehD-box-extend-dirname"></label></a></div>';
       ehDownloadBox.appendChild(extendNodes);
-      dirName = sanitizeZipPath(getReplacedName2(!setting["dir-name"] ? "{gid}_{token}" : setting["dir-name"]));
-      fileName = sanitizeZipFileName(getReplacedName2(!setting["file-name"] ? "{title}" : setting["file-name"]));
-      extendNodes.getElementsByClassName("ehD-box-extend-filename")[0].value = fileName;
-      extendNodes.getElementsByClassName("ehD-box-extend-dirname")[0].value = dirName;
+      state.dirName = sanitizeZipPath(getReplacedName2(!setting["dir-name"] ? "{gid}_{token}" : setting["dir-name"]));
+      state.fileName = sanitizeZipFileName(getReplacedName2(!setting["file-name"] ? "{title}" : setting["file-name"]));
+      extendNodes.getElementsByClassName("ehD-box-extend-filename")[0].value = state.fileName;
+      extendNodes.getElementsByClassName("ehD-box-extend-dirname")[0].value = state.dirName;
     }
   }
   function readResolutionSetting() {
-    if (!resolutionSettingCache) {
-      resolutionSettingCache = readJson("ehd-resolution", { timestamp: 0 });
+    if (!state.resolutionSettingCache) {
+      state.resolutionSettingCache = readJson("ehd-resolution", { timestamp: 0 });
     }
-    return resolutionSettingCache;
+    return state.resolutionSettingCache;
   }
   function writeResolutionSetting(data) {
-    resolutionSettingCache = data;
+    state.resolutionSettingCache = data;
     try {
       localStorage.setItem("ehd-resolution", JSON.stringify(data));
     } catch (e) {
@@ -11933,10 +12134,10 @@ Are you sure to continue downloading?`,
     if (!forced && /* @__PURE__ */ new Date() - preData.timestamp < RESOLUTION_CACHE_TTL) {
       return;
     }
-    if (resolutionLoading) {
+    if (state.resolutionLoading) {
       return;
     }
-    if (isTor) {
+    if (state.isTor) {
       writeResolutionSetting({
         withoutHentaiAtHome: 0,
         resolution: 0,
@@ -11945,12 +12146,12 @@ Are you sure to continue downloading?`,
       return;
     }
     console.log("[EHD] Request Resolution Setting");
-    resolutionLoading = true;
+    state.resolutionLoading = true;
     var attempt = 0;
     var request = function() {
       var handle = fetchPage(url, { timeout: 3e4 });
       handle.promise.then(function(res) {
-        resolutionLoading = false;
+        state.resolutionLoading = false;
         var responseText = res.responseText;
         if (!responseText) return;
         var parsedResolution = parseResolutionSetting(responseText);
@@ -11971,7 +12172,7 @@ Are you sure to continue downloading?`,
         }
       }, function(error) {
         if (isAbortError(error)) {
-          resolutionLoading = false;
+          state.resolutionLoading = false;
           return;
         }
         console.warn("[EHD] Failed to load resolution setting.", error);
@@ -11980,7 +12181,7 @@ Are you sure to continue downloading?`,
           request();
           return;
         }
-        resolutionLoading = false;
+        state.resolutionLoading = false;
       });
     };
     request();
@@ -11988,13 +12189,13 @@ Are you sure to continue downloading?`,
   function preCalculateCost2() {
     var resolutionSetting = readResolutionSetting();
     var info = getFileSizeAndLength();
-    var isUsingOriginal = !setting["force-resized"] && !isTor;
+    var isUsingOriginal = !setting["force-resized"] && !state.isTor;
     var result = preCalculateCost({
       resolutionSetting,
       size: info.size,
       page: info.page,
       forceResized: setting["force-resized"],
-      isTor,
+      isTor: state.isTor,
       isGPRequired: isUsingOriginal ? isGPRequired() : false
     });
     console.log("[EHD] Pre-calculate estimated cost >", JSON.stringify(result));
@@ -12057,13 +12258,13 @@ Are you sure to continue downloading?`,
     var torrentsNode = document.querySelector('#gd5 a[onclick*="gallerytorrents.php"]');
     var torrentsMatch = torrentsNode ? torrentsNode.textContent.match(/\d+/) : null;
     var torrentsCount = torrentsMatch ? torrentsMatch[0] - 0 : 0;
-    if (isDownloading && !confirm(t("dialog.runningConfirm"))) return;
+    if (state.isDownloading && !confirm(t("dialog.runningConfirm"))) return;
     if (!setting["ignore-torrent"] && torrentsCount > 0 && !confirm(t("dialog.torrentConfirm", { count: torrentsCount }))) {
       return torrentsNode.dispatchEvent(new MouseEvent("click"));
     }
-    if (!isTor && !readGalleryMeta().loggedIn && !setting["force-as-login"] && !confirm(t("dialog.notLoggedInConfirm"))) return;
+    if (!state.isTor && !readGalleryMeta().loggedIn && !setting["force-as-login"] && !confirm(t("dialog.notLoggedInConfirm"))) return;
     console.log("[EHD] Is Peak Hours >", isInPeakHours(), " | Is Recent Gallery >", isRecentGallery2(), " | Is Ancient Gallery >", isAncientGallery2(), " | Is Donator >", isDonator());
-    if (!setting["force-resized"] && !isTor && !setting["never-warn-peak-hours"] && isGPRequired()) {
+    if (!setting["force-resized"] && !state.isTor && !setting["never-warn-peak-hours"] && isGPRequired()) {
       if (isAncientGallery2() && isDonator() < 1) {
         if (!confirm(t("dialog.ancientConfirm"))) {
           return;
@@ -12074,7 +12275,7 @@ Are you sure to continue downloading?`,
         }
       }
     }
-    if (!isTor && !setting["never-warn-limits"]) {
+    if (!state.isTor && !setting["never-warn-limits"]) {
       var costData = preCalculateCost2();
       var limitsData = getImageLimits();
       var totalLimitsCost = +(setting["force-resized"] ? costData.leastCost : costData.normalCost) || 0;
@@ -12089,15 +12290,15 @@ Are you sure to continue downloading?`,
       }
     }
     var resolvedNames = resolveFileNames();
-    fileName = resolvedNames.fileName;
-    dirName = resolvedNames.dirName;
-    pendingSaveHandlePromise = null;
+    state.fileName = resolvedNames.fileName;
+    state.dirName = resolvedNames.dirName;
+    state.pendingSaveHandlePromise = null;
     if (setting["store-in-fs"] && isFileSystemAccessSupported()) {
       var fileSizeInfo = getFileSizeAndLength();
       var requiredMBs = fileSizeInfo.sizeMB + 0.1;
       if (requiredMBs >= setting["fs-size"]) {
-        var suggestedName = fileName + (setting["save-as-cbz"] ? ".cbz" : ".zip");
-        pendingSaveHandlePromise = pickSaveFileHandle(suggestedName);
+        var suggestedName = state.fileName + (setting["save-as-cbz"] ? ".cbz" : ".zip");
+        state.pendingSaveHandlePromise = pickSaveFileHandle(suggestedName);
       }
     }
     ehDownloadDialog.innerHTML = "";
@@ -12137,45 +12338,51 @@ Are you sure to continue downloading?`,
   ehDownloadPauseBtn.className = "ehD-pause";
   ehDownloadPauseBtn.textContent = t("pause.pause");
   ehDownloadPauseBtn.addEventListener("click", function() {
-    if (!isPausing) {
-      isPausing = true;
+    if (!state.isPausing) {
+      state.isPausing = true;
       ehDownloadPauseBtn.textContent = t("pause.resume");
+      var myId = state.downloadId;
       if (setting["force-pause"]) {
         setTimeout(function() {
-          for (var i = 0; i < fetchThread.length; i++) {
-            if (typeof fetchThread[i] !== "undefined" && "abort" in fetchThread[i]) fetchThread[i].abort();
-            if (imageData[i] === "Fetching" && fetchThread[i]) {
-              var elem = progressTable.querySelector('tr[data-index="' + i + '"] .ehD-pt-status-text');
+          if (myId !== state.downloadId) return;
+          var indices = Array.from(state.inFlight);
+          for (var i = 0; i < indices.length; i++) {
+            var index = indices[i];
+            var handle = state.fetchThread[index];
+            if (handle && typeof handle.abort === "function") handle.abort();
+            var row = state.progressTable && state.progressTable.querySelector('tr[data-index="' + index + '"]');
+            if (row) {
+              var elem = row.querySelector(".ehD-pt-status-text");
               if (elem) elem.textContent = t("progress.forcePaused");
-              elem = progressTable.querySelector('tr[data-index="' + i + '"] .ehD-pt-progress-text');
+              elem = row.querySelector(".ehD-pt-progress-text");
               if (elem) elem.textContent = "";
-              imageData[i] = null;
-              fetchCount--;
-              updateTotalStatus();
             }
+            state.inFlight.delete(index);
+            state.pendingQueue.unshift({ index, mode: "page" });
           }
+          updateTotalStatus();
         }, 0);
       }
-      if (emptyAudio) {
-        emptyAudio.pause();
+      if (state.emptyAudio) {
+        state.emptyAudio.pause();
       }
     } else {
-      isPausing = false;
+      state.isPausing = false;
       ehDownloadPauseBtn.textContent = setting["force-pause"] ? t("pause.force") : t("pause.normal");
       checkFailed();
     }
   });
   window.addEventListener("focus", function() {
     if (setting["status-in-title"] === "blur") {
-      if (!needTitleStatus) return;
-      document.title = pretitle;
-      needTitleStatus = false;
+      if (!state.needTitleStatus) return;
+      document.title = state.pretitle;
+      state.needTitleStatus = false;
     }
   });
   window.addEventListener("blur", function() {
-    if (isDownloading && setting["status-in-title"] === "blur") {
-      needTitleStatus = true;
-      document.title = "[" + (isPausing ? "❙❙" : downloadedCount < totalCount ? "↓ " + downloadedCount + "/" + totalCount : totalCount === 0 ? "↓" : "√") + "] " + pretitle;
+    if (state.isDownloading && setting["status-in-title"] === "blur") {
+      state.needTitleStatus = true;
+      document.title = "[" + (state.isPausing ? "❙❙" : state.downloadedCount < state.totalCount ? "↓ " + state.downloadedCount + "/" + state.totalCount : state.totalCount === 0 ? "↓" : "√") + "] " + state.pretitle;
     }
   });
   var forceDownloadTips = document.createElement("div");
@@ -12190,8 +12397,8 @@ Are you sure to continue downloading?`,
   closeTips.innerHTML = '<span class="ehD-close-tips-title"></span><br><br><span class="ehD-close-tips-detail"></span>';
   function refreshUiText(derived) {
     if (derived) {
-      needNumberImages = derived.needNumberImages;
-      needTitleStatus = derived.needTitleStatus;
+      state.needNumberImages = derived.needNumberImages;
+      state.needTitleStatus = derived.needTitleStatus;
     }
     if (ehDownloadBoxTitleText) ehDownloadBoxTitleText.textContent = t("box.title");
     if (peakHint) peakHint.setAttribute("title", t("box.peakHint"));
@@ -12241,17 +12448,17 @@ Are you sure to continue downloading?`,
   initSetting();
   window.addEventListener("storage", function(event) {
     if (event && event.key === "ehd-resolution") {
-      resolutionSettingCache = null;
+      state.resolutionSettingCache = null;
     }
     showImageLimits();
   });
   window.addEventListener("beforeunload", function(event) {
     function clearRubbish() {
-      for (var i = 0; i < fetchThread.length; i++) {
-        if (typeof fetchThread[i] !== "undefined" && "abort" in fetchThread[i]) fetchThread[i].abort();
+      for (var i = 0; i < state.fetchThread.length; i++) {
+        if (typeof state.fetchThread[i] !== "undefined" && "abort" in state.fetchThread[i]) state.fetchThread[i].abort();
       }
     }
-    if (isDownloading || isPausing || isSaving) {
+    if (state.isDownloading || state.isPausing || state.isSaving) {
       document.body.appendChild(closeTips);
       setTimeout(function() {
         document.body.removeChild(closeTips);

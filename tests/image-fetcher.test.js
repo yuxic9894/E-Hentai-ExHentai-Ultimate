@@ -321,8 +321,8 @@ describe('image response handlers', () => {
       'https://request.example/001.jpg'
     );
     expect(harness.deps.markFailed).toHaveBeenCalledWith(harness.nodeList, '失败！(状态 404)', 'ehD-pt-warning');
-    // releaseResponse clears res.status before the 404 check, matching the pre-refactor behavior.
-    expect(harness.deps.failedFetching).toHaveBeenCalledWith(0, harness.nodeList, false);
+    expect(harness.deps.releaseResponse).toHaveBeenCalledWith(res404);
+    expect(harness.deps.failedFetching).toHaveBeenCalledWith(0, harness.nodeList, true);
 
     harness.deps.failedFetching.mockClear();
     const res500 = createResponse({ status: 500 });
