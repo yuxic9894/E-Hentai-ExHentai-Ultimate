@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.36.2.4] - 2026-12-27
+
+- Safari Userscripts 兼容：GM API 改为特性检测 shim，优先使用异步 `GM.getValue` / `GM.setValue` / `GM.xmlHttpRequest`（GreaseMonkey 4、Safari Userscripts、Tampermonkey、Violentmonkey），其次回退同步 `GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest`，最后回退 `localStorage`（键 `ehD-setting`）。
+- `GM_info` 访问统一保护：优先 `GM_info`，其次 `GM.info`，缺失时使用安全默认值；`GM_setValue` 调用统一封装为 `saveSetting()`，兼容同步返回值与 Promise 并捕获保存失败；`GM_xmlhttpRequest` 统一映射，缺失时记录错误并让下载流程优雅失败。
+- 权限收窄：`@connect *` 替换为具体域名 `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` 与 onion 域名。
+- 元数据与文档：新增 `@compatible safari`；README 更新支持范围（Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts）与 Safari Userscripts 域名授权说明。
+- 测试：新增 `tests/gm-shim.test.js` 覆盖 GM4 异步 API、旧式同步 GM API、`localStorage` 回退及 `GM.setValue` 拒绝处理；`tests/userscript-smoke.test.js` 增加仅异步 `GM.*` 环境冒烟。
+- 版本 1.36.2.3 → 1.36.2.4。
+
 ## [1.36.2.3] - 2026-12-27
 
 - 工程化基线：新增 `package.json`、`esbuild.config.mjs`、`eslint.config.mjs`、`vitest.config.mjs`、`scripts/check-userscript.mjs` 与 GitHub Actions CI；构建产物仍为单文件未压缩 userscript，保留 JSZip/FileSaver/Tampermonkey 补丁许可头与元数据块。

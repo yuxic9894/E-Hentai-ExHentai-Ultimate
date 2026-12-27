@@ -4,12 +4,13 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2.3
+// @version      1.36.2.4
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @description  Download E-Hentai archive as zip file
 // @description:zh-CN  将 E-Hentai 画廊打包下载为 zip 文件
+// @compatible   safari
 // @author       yuxic9894
 // @license      GPL-3.0
 // @include      http://exhentai.org/g/*
@@ -22,10 +23,12 @@
 // @include      https://g.e-hentai.org/g/*
 // @include      https://r.e-hentai.org/g/*
 // @connect      e-hentai.org
+// @connect      *.e-hentai.org
 // @connect      exhentai.org
-// @connect      exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion
+// @connect      *.exhentai.org
 // @connect      hath.network
-// @connect      *
+// @connect      *.hath.network
+// @connect      exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_xmlhttpRequest

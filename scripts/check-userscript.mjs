@@ -50,6 +50,7 @@ const requiredFields = [
   'updateURL',
   'downloadURL',
   'description',
+  'compatible',
   'author',
   'license',
   'include',
@@ -83,12 +84,49 @@ check(
   'artifact @license must be GPL-3.0'
 );
 
-for (const connect of ['e-hentai.org', 'exhentai.org', 'hath.network', '*']) {
+const expectedConnects = [
+  'e-hentai.org',
+  '*.e-hentai.org',
+  'exhentai.org',
+  '*.exhentai.org',
+  'hath.network',
+  '*.hath.network',
+  'exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion',
+];
+for (const connect of expectedConnects) {
   check(
     artifactMeta.connect && artifactMeta.connect.includes(connect),
     `artifact: missing @connect ${connect}`
   );
+  check(
+    sourceMeta.connect && sourceMeta.connect.includes(connect),
+    `src/meta.js: missing @connect ${connect}`
+  );
 }
+check(
+  artifactMeta.connect && !artifactMeta.connect.includes('*'),
+  'artifact: @connect must not contain wildcard *'
+);
+check(
+  sourceMeta.connect && !sourceMeta.connect.includes('*'),
+  'src/meta.js: @connect must not contain wildcard *'
+);
+check(
+  artifactMeta.connect && new Set(artifactMeta.connect).size === artifactMeta.connect.length,
+  'artifact: duplicate @connect entries'
+);
+check(
+  sourceMeta.connect && new Set(sourceMeta.connect).size === sourceMeta.connect.length,
+  'src/meta.js: duplicate @connect entries'
+);
+check(
+  artifactMeta.compatible && artifactMeta.compatible.some((value) => value.toLowerCase() === 'safari'),
+  'artifact: missing @compatible safari'
+);
+check(
+  sourceMeta.compatible && sourceMeta.compatible.some((value) => value.toLowerCase() === 'safari'),
+  'src/meta.js: missing @compatible safari'
+);
 for (const grant of [
   'GM_getValue',
   'GM_setValue',

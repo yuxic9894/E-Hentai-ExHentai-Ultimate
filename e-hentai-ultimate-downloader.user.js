@@ -4,12 +4,13 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2.3
+// @version      1.36.2.4
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @description  Download E-Hentai archive as zip file
 // @description:zh-CN  将 E-Hentai 画廊打包下载为 zip 文件
+// @compatible   safari
 // @author       yuxic9894
 // @license      GPL-3.0
 // @include      http://exhentai.org/g/*
@@ -22,10 +23,12 @@
 // @include      https://g.e-hentai.org/g/*
 // @include      https://r.e-hentai.org/g/*
 // @connect      e-hentai.org
+// @connect      *.e-hentai.org
 // @connect      exhentai.org
-// @connect      exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion
+// @connect      *.exhentai.org
 // @connect      hath.network
-// @connect      *
+// @connect      *.hath.network
+// @connect      exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_xmlhttpRequest
@@ -8668,22 +8671,86 @@
   console.log("[EHD] E-Hentai Ultimate Downloader is running.");
   console.log("[EHD] Bugs Report >", "https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues");
   console.log(`[EHD] To report a bug, it's recommended to provide the logs started with "[EHD]", thanks. =w=`);
+  var SETTING_KEY = "ehD-setting";
+  var gmInfo = typeof GM_info !== "undefined" && GM_info || typeof GM !== "undefined" && GM.info || {};
+  var gmScript = gmInfo.script && typeof gmInfo.script === "object" ? gmInfo.script : {};
+  var hasAsyncGM = typeof GM !== "undefined" && GM && typeof GM.getValue === "function" && typeof GM.setValue === "function" && typeof GM.xmlHttpRequest === "function";
+  var hasLegacyGM = typeof GM_getValue === "function" && typeof GM_setValue === "function";
   var loadSetting;
-  if (typeof GM !== "undefined" && ((GM.info || {}).scriptHandler || "").toLowerCase().indexOf("greasemonkey") >= 0) {
-    loadSetting = GM.getValue.bind(window, "ehD-setting");
-    self.GM_setValue = GM.setValue;
-    self.GM_xmlhttpRequest = GM.xmlHttpRequest;
-    self.GM_info = GM.info;
-  } else {
+  var saveSetting;
+  var rawSaveSetting;
+  if (hasAsyncGM) {
+    loadSetting = function() {
+      return Promise.resolve().then(function() {
+        return GM.getValue(SETTING_KEY);
+      });
+    };
+    rawSaveSetting = function(value) {
+      return GM.setValue(SETTING_KEY, value);
+    };
+  } else if (hasLegacyGM) {
     loadSetting = function() {
       return new Promise(function(resolve, reject) {
         try {
-          resolve(GM_getValue("ehD-setting"));
+          resolve(GM_getValue(SETTING_KEY));
         } catch (e) {
           reject(e);
         }
       });
     };
+    rawSaveSetting = function(value) {
+      return GM_setValue(SETTING_KEY, value);
+    };
+  } else {
+    loadSetting = function() {
+      return new Promise(function(resolve, reject) {
+        try {
+          resolve(localStorage.getItem(SETTING_KEY));
+        } catch (e) {
+          reject(e);
+        }
+      });
+    };
+    rawSaveSetting = function(value) {
+      localStorage.setItem(SETTING_KEY, value);
+    };
+  }
+  saveSetting = function(value) {
+    try {
+      return Promise.resolve(rawSaveSetting(value)).catch(function(e) {
+        console.error("[EHD] Failed to save setting.", e);
+      });
+    } catch (e) {
+      console.error("[EHD] Failed to save setting.", e);
+      return Promise.resolve();
+    }
+  };
+  function gmXmlHttpRequest(details) {
+    var impl = null;
+    if (typeof GM !== "undefined" && GM && typeof GM.xmlHttpRequest === "function") {
+      impl = function(d) {
+        return GM.xmlHttpRequest(d);
+      };
+    } else if (typeof GM_xmlhttpRequest === "function") {
+      impl = function(d) {
+        return GM_xmlhttpRequest(d);
+      };
+    }
+    if (!impl) {
+      console.error("[EHD] GM_xmlhttpRequest is not available in this userscript manager.");
+      if (details && typeof details.onerror === "function") {
+        setTimeout(function() {
+          try {
+            details.onerror({ error: "GM_xmlhttpRequest is not available", readyState: 0, status: 0, statusText: "", finalUrl: details.url || "", responseHeaders: "" });
+          } catch (e) {
+            console.error("[EHD] Failed to handle unavailable GM_xmlhttpRequest.", e);
+          }
+        }, 0);
+      }
+      return { abort: function() {
+      } };
+    }
+    return impl(details);
   }
   if (navigator.userAgent.indexOf("Presto") >= 0) {
     alert("当前 Opera 不支持 E-Hentai 下载器，请升级到 Opera 15 或更高版本。");
@@ -8691,9 +8758,9 @@
   } else if (navigator.userAgent.indexOf("Trident") >= 0) {
     alert("当前浏览器不支持 E-Hentai 下载器，请换用其他浏览器。");
     console.error("[EHD] IE doesn't support E-Hentai Ultimate Downloader. UserAgent > " + navigator.userAgent);
-  } else if ((!GM_info.scriptHandler || GM_info.scriptHandler.indexOf("GreaseMonkey") >= 0) && GM_info.version != null && (GM_info.version.split(".")[0] - 0 < 3 || GM_info.version.split(".")[0] - 0 == 3 && (GM_info.version.split(".")[1].split("beta")[0] - 0 <= 2 && GM_info.version.indexOf("beta") >= 0 && GM_info.version.split("beta")[1] - 0 < 2))) {
+  } else if ((!gmInfo.scriptHandler || String(gmInfo.scriptHandler).indexOf("GreaseMonkey") >= 0) && typeof gmInfo.version === "string" && (gmInfo.version.split(".")[0] - 0 < 3 || gmInfo.version.split(".")[0] - 0 == 3 && ((gmInfo.version.split(".")[1] || "").split("beta")[0] - 0 <= 2 && gmInfo.version.indexOf("beta") >= 0 && gmInfo.version.split("beta")[1] - 0 < 2))) {
     alert("当前 GreaseMonkey 不支持 E-Hentai 下载器。最低支持版本为 GreaseMonkey 3.2 beta 2，请先升级。");
-    console.error("[EHD] GreaseMonkey doesn't support E-Hentai Ultimate Downloader. GreaseMonkey Version > " + GM_info.version);
+    console.error("[EHD] GreaseMonkey doesn't support E-Hentai Ultimate Downloader. GreaseMonkey Version > " + gmInfo.version);
   }
   var zip;
   var imageList = [];
@@ -8893,7 +8960,7 @@
         localStorage.removeItem("ehd-image-limits-g.e-hentai.org");
       }
       if (migrated.legacy.imageLimitsBoth) {
-        GM_setValue("ehD-setting", JSON.stringify(setting));
+        saveSetting(JSON.stringify(setting));
       }
       if (localStorage.getItem("ehd-image-limits-r.e-hentai.org")) {
         localStorage.removeItem("ehd-image-limits-r.e-hentai.org");
@@ -8901,7 +8968,7 @@
       console.log("[EHD] E-Hentai Ultimate Downloader Setting >", res, "-->", JSON.stringify(setting));
       if (migrated.legacy.singleThread) {
         alert("单线程下载已不可用，相关代码过旧，难以继续维护新功能。\n\n如果仍需要该功能，请回退到最后支持的版本 1.17.4。\n\n获取地址：\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions（需登录并开启成人内容）\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions");
-        GM_setValue("ehD-setting", JSON.stringify(setting));
+        saveSetting(JSON.stringify(setting));
       }
       if (setting["patch-tm-serialized-gm-xhr"]) {
         serializedRequestPatched = patchTMSerializedGMXhr();
@@ -8955,9 +9022,9 @@
     if (costNode) costNode.innerHTML = "";
   }
   console.log("[EHD] UserAgent >", navigator.userAgent);
-  console.log("[EHD] Script Handler >", GM_info.scriptHandler || (navigator.userAgent.indexOf("Firefox") >= 0 ? "GreaseMonkey" : navigator.userAgent.indexOf("Opera") >= 0 || navigator.userAgent.indexOf("Maxthon") >= 0 ? "Violentmonkey" : void 0));
-  console.log("[EHD] Script Handler Version >", GM_info.version);
-  console.log("[EHD] E-Hentai Ultimate Downloader Version >", GM_info.script.version);
+  console.log("[EHD] Script Handler >", gmInfo.scriptHandler || (navigator.userAgent.indexOf("Firefox") >= 0 ? "GreaseMonkey" : navigator.userAgent.indexOf("Opera") >= 0 || navigator.userAgent.indexOf("Maxthon") >= 0 ? "Violentmonkey" : "Unknown"));
+  console.log("[EHD] Script Handler Version >", gmInfo.version || "Unknown");
+  console.log("[EHD] E-Hentai Ultimate Downloader Version >", gmScript.version || "Unknown");
   console.log("[EHD] Current URL >", window.location.href);
   console.log("[EHD] Is Logged In >", readGalleryMeta().loggedIn);
   function getPostedTime() {
@@ -9555,7 +9622,7 @@
     if (ehDownloadRegex.originalImagePattern.test(requestURL)) {
       requestHeaders["Cache-Control"] = "no-cache";
     }
-    fetchThread[index] = GM_xmlhttpRequest({
+    fetchThread[index] = gmXmlHttpRequest({
       method: "GET",
       url: requestURL,
       responseType: "arraybuffer",
@@ -10607,7 +10674,7 @@
     var ehDownloadSettingPanel = document.createElement("div");
     ehDownloadSettingPanel.className = "ehD-setting";
     ehDownloadSettingPanel.setAttribute("data-active-setting", "basic");
-    ehDownloadSettingPanel.innerHTML = '		<ul class="ehD-setting-tab">			<li data-target-setting="basic">基础</li>			<li data-target-setting="advanced">高级</li>		</ul>		<div class="ehD-feedback">			' + ehDownloadArrow + ' <strong>反馈</strong>			<a href="https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues" target="_blank">GitHub</a>		</div>		<div class="ehD-setting-main">			<div class="ehD-setting-wrapper">				<div data-setting-page="basic" class="ehD-setting-content">					<div class="g2"><label>同时下载 <input type="number" data-ehd-setting="thread-count" min="1" placeholder="5" style="width: 46px;"> 张图片（建议不超过 5）</label></div>					<div class="g2"><label>当前图片下载超过 <input type="number" data-ehd-setting="timeout" min="0" placeholder="300" style="width: 46px;"> 秒后中止（0 表示永不中止）</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="speed-detect"> 若速度连续 <input type="number" data-ehd-setting="speed-expired" min="1" placeholder="30" style="width: 46px;"> 秒低于 <input type="number" data-ehd-setting="speed-min" min="0" placeholder="5" style="width: 46px;"> KB/s，则中止当前图片</label></div>					<div class="g2"><label>重试 <input type="number" data-ehd-setting="retry-count" min="1" placeholder="3" style="width: 46px;"> 次后跳过当前图片</label></div>					<div class="g2"><label>请求下一张图片前延迟 <input type="number" data-ehd-setting="delay-request" min="0" placeholder="0" step="0.1" style="width: 46px;"> 秒</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-images"> 为图片编号（001：01.jpg, 002：01_theme.jpg...）（分隔符 <input type="text" data-ehd-setting="number-separator" style="width: 46px;" placeholder="：">）</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-real-index"> 设置了页码范围时，仍使用原始页码编号</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-auto-retry"> 图片下载失败时自动重试</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="auto-download-cancel"> 取消下载时自动保存已下载的图片</label></div>					<div class="g2"><label>文件夹名称设为 <input type="text" data-ehd-setting="dir-name" placeholder="{gid}_{token}" style="width: 110px;">（不想创建文件夹请填 "<code>/</code>"）*</label></div>					<div class="g2"><label>Zip 文件名设为 <input type="text" data-ehd-setting="file-name" placeholder="{title}" style="width: 110px;"> *</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="recheck-file-name"> 下载前显示输入框以确认文件名和文件夹名</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="ignore-torrent"> 有种子可用时不再提示</label></div>					<div class="g2"><label><select data-ehd-setting="status-in-title"><option value="never">从不</option><option value="blur">当前标签页未聚焦时</option><option value="always">始终</option></select> 在标题栏显示下载进度</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="hide-image-limits"> 不请求、不显示图片浏览额度</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="hide-estimated-cost"> 不预先计算额度消耗</label></div>					<!--<div class="g2"><label><input type="checkbox" data-ehd-setting="actions-sticky"> Pin download actions box at the top of the page</label></div>-->					<div class="ehD-setting-note">						<div class="g2">							* 可用模板： 							<span title="可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/"><code>{gid}</code> 画廊 GID</span> | 							<span title="可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/"><code>{token}</code> 画廊 token</span> | 							<span title="英文标题或拉丁转写，通常是标题第一行。"><code>{title}</code> 画廊标题</span> | 							<span title="原语言标题，通常是标题第二行。"><code>{subtitle}</code> 画廊副标题</span> | 							<span title="画廊分类名称，输出为大写。"><code>{tag}</code>、<code>{category}</code> 画廊分类</span> | 							<span title="可在画廊页面左侧找到。"><code>{uploader}</code> 上传者</span>						</div>					</div>				</div>				<div data-setting-page="advanced" class="ehD-setting-content">					<div class="g2"><label>压缩级别设为 <input type="number" data-ehd-setting="compression-level" min="0" max="9" placeholder="0" style="width: 46px;">（0 ~ 9，0 表示仅存储）</label><sup>(1)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="file-descriptor"> 以流式方式写入并使用文件描述符创建 Zip </label><sup>(2)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-resized"> 强制下载缩放图（从不下载原图）</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-new-url"> 下载失败时不再获取新的图片链接 </label><sup>(3)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-send-nl"> 获取新图片链接时不发送 "nl" 参数 </label><sup>(3)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-peak-hours"> 高峰时段不再弹出警告 </label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-limits"> 开始下载时若额度可能耗尽也不再警告</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-large-gallery"> 下载大型画廊（≥ 300 MB）时不再警告 </label></div>					<div class="g2"' + (requestFileSystem ? "" : ' style="opacity: 0.5;" title="仅 Chrome 支持此功能"') + '><label><input type="checkbox" data-ehd-setting="store-in-fs"> 使用 File System 处理大型 Zip</label> <label>当画廊大于 <input type="number" data-ehd-setting="fs-size" min="0" placeholder="200" style="width: 46px;"> MB 时启用（0 表示始终启用）</label><sup>(4)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="play-silent-music"> 下载过程中播放静音音频，避免后台冻结 </label><sup>(5)</sup></div>					<div class="g2"><label>将画廊信息保存为 <select data-ehd-setting="save-info"><option value="file">文件 info.txt</option><option value="comment">Zip 注释</option><option value="none">不保存</option></select></label></div>					<div class="g2">包含：<label><input type="checkbox" data-ehd-setting="save-info-list[]" value="title">标题和画廊链接</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="metas">元数据</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="tags">标签</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="uploader-comment">上传者评论</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="page-links">页面链接</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="replace-with-full-width"> 用全角字符替换非法字符，而不是用短横线 (-)</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-pause"> 暂停时强制丢弃正在下载的图片数据</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="save-as-cbz"> 保存为 CBZ（漫画压缩包）<sup>(6)</sup></label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="pass-cookies"> 下载图片时手动附带 Cookie <sup>(7)</sup></label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-as-login"> 强制视为已登录（实际登录状态：' + (meta.loggedIn ? "是" : "否") + "，uid：" + meta.apiuid + ') <sup>(8)</sup></label></div>					<div class="g2"><label>从 <select data-ehd-setting="original-download-domain"><option value="">当前站点</option><option value="e-hentai.org">e-hentai.org</option><option value="exhentai.org">exhentai.org</option></select> 下载原图 <sup>(9)</sup></label></div>					<div class="g2"' + (typeof crypto === "undefined" ? ' style="opacity: 0.5;" title="当前环境没有 Crypto API"' : "") + '><label><input type="checkbox" data-ehd-setting="checksum"> 校验已下载图片的校验和 <sup>(10)</sup></label></div>					<div class="g2"' + ((GM_info || {}).scriptHandler === "Tampermonkey" && compareVersions((GM_info || {}).version || "", "5.3.2") >= 0 ? ' style="opacity: 0.5;" title="该补丁仅适用于 Tampermonkey 5.3.2+"' : "") + '><label><input type="checkbox" data-ehd-setting="patch-tm-serialized-gm-xhr"> 为 Chrome Manifest v3 扩展修补 Tampermonkey 序列化请求 <sup>(11)</sup></label></div>					<div class="ehD-setting-note">						<div class="g2">							(1) 更高的压缩级别可以得到更小的文件且不损失数据，但更耗时。CPU 较好可设高一些；macOS 建议至少设为 1。						</div>						<div class="g2">							(2) 可降低内存占用，但部分解压软件可能不支持生成的 Zip。详见 <a href="https://stuk.github.io/jszip/documentation/api_jszip/generate_async.html" target="_blank" style="color: #ffffff;">JSZip 文档</a>。						</div>						<div class="g2">							(3) 启用后将不会从普通图床加载（相当于强制走 H@H）。这样可能节省浏览额度 <a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" style="color: #ffffff;">（见 Wiki）</a>，但也可能导致下载问题，尤其是网络连不上特定 H@H 节点时。						</div>						<div class="g2">							(4) 启用后可保存更大的 Zip（大约可达 1GB）。						</div>						<div class="g2">							(5) 启用后会播放静音音频，避免页面在后台时下载被冻结 <a href="https://github.com/ccloli/E-Hentai-Downloader/issues/65" target="_blank">（见相关议题）</a>。仅在遇到该问题时启用，因为播放图标可能比较碍眼。						</div>						<div class="g2">							(6) <a href="https://en.wikipedia.org/wiki/Comic_book_archive">Comic book archive</a> 是漫画图片压缩格式，可用 CDisplay/CDisplayEX 等阅读器打开，也可当 Zip 解压。为保持顺序，建议同时启用图片编号。						</div>						<div class="g2">							(7) 若无法下载原图，但已登录且账号未被封、额度也未用尽，可能是 Cookie 没有发给服务器。此功能会把当前 Cookie 附到下载请求上；请仅在完全无法下载原图时启用。						</div>						<div class="g2">							(8) 若实际已登录，但脚本检测为未登录，可启用此项跳过登录检查。如果其实并未登录，脚本可能无法按预期工作。						</div>						<div class="g2">							(9) 若在当前站点下载异常（例如会话错乱），可强制把原图下载链接转到另一域名。可能需要同时手动附带 Cookie。						</div>						<div class="g2">							(10) 下载后校验图片 SHA-1，以防服务器（多为 H@H）返回损坏文件或出现网络杂错。						</div>						<div class="g2">							(11) 启用后可能修复最新 Chrome（Manifest V3 扩展）+ Tampermonkey 5.3.2+ 的序列化请求问题，但下载进度、速度检测和超时中止可能失效 <a href="https://github.com/Tampermonkey/tampermonkey/issues/2215" target="_blank">（见相关议题）</a>。						</div>					</div>				</div>			</div>		</div>		<div class="ehD-setting-footer" style="text-align: center">			<button data-action="save">保存</button> <button data-action="cancel">取消</button>		</div>';
+    ehDownloadSettingPanel.innerHTML = '		<ul class="ehD-setting-tab">			<li data-target-setting="basic">基础</li>			<li data-target-setting="advanced">高级</li>		</ul>		<div class="ehD-feedback">			' + ehDownloadArrow + ' <strong>反馈</strong>			<a href="https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues" target="_blank">GitHub</a>		</div>		<div class="ehD-setting-main">			<div class="ehD-setting-wrapper">				<div data-setting-page="basic" class="ehD-setting-content">					<div class="g2"><label>同时下载 <input type="number" data-ehd-setting="thread-count" min="1" placeholder="5" style="width: 46px;"> 张图片（建议不超过 5）</label></div>					<div class="g2"><label>当前图片下载超过 <input type="number" data-ehd-setting="timeout" min="0" placeholder="300" style="width: 46px;"> 秒后中止（0 表示永不中止）</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="speed-detect"> 若速度连续 <input type="number" data-ehd-setting="speed-expired" min="1" placeholder="30" style="width: 46px;"> 秒低于 <input type="number" data-ehd-setting="speed-min" min="0" placeholder="5" style="width: 46px;"> KB/s，则中止当前图片</label></div>					<div class="g2"><label>重试 <input type="number" data-ehd-setting="retry-count" min="1" placeholder="3" style="width: 46px;"> 次后跳过当前图片</label></div>					<div class="g2"><label>请求下一张图片前延迟 <input type="number" data-ehd-setting="delay-request" min="0" placeholder="0" step="0.1" style="width: 46px;"> 秒</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-images"> 为图片编号（001：01.jpg, 002：01_theme.jpg...）（分隔符 <input type="text" data-ehd-setting="number-separator" style="width: 46px;" placeholder="：">）</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-real-index"> 设置了页码范围时，仍使用原始页码编号</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-auto-retry"> 图片下载失败时自动重试</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="auto-download-cancel"> 取消下载时自动保存已下载的图片</label></div>					<div class="g2"><label>文件夹名称设为 <input type="text" data-ehd-setting="dir-name" placeholder="{gid}_{token}" style="width: 110px;">（不想创建文件夹请填 "<code>/</code>"）*</label></div>					<div class="g2"><label>Zip 文件名设为 <input type="text" data-ehd-setting="file-name" placeholder="{title}" style="width: 110px;"> *</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="recheck-file-name"> 下载前显示输入框以确认文件名和文件夹名</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="ignore-torrent"> 有种子可用时不再提示</label></div>					<div class="g2"><label><select data-ehd-setting="status-in-title"><option value="never">从不</option><option value="blur">当前标签页未聚焦时</option><option value="always">始终</option></select> 在标题栏显示下载进度</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="hide-image-limits"> 不请求、不显示图片浏览额度</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="hide-estimated-cost"> 不预先计算额度消耗</label></div>					<!--<div class="g2"><label><input type="checkbox" data-ehd-setting="actions-sticky"> Pin download actions box at the top of the page</label></div>-->					<div class="ehD-setting-note">						<div class="g2">							* 可用模板： 							<span title="可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/"><code>{gid}</code> 画廊 GID</span> | 							<span title="可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/"><code>{token}</code> 画廊 token</span> | 							<span title="英文标题或拉丁转写，通常是标题第一行。"><code>{title}</code> 画廊标题</span> | 							<span title="原语言标题，通常是标题第二行。"><code>{subtitle}</code> 画廊副标题</span> | 							<span title="画廊分类名称，输出为大写。"><code>{tag}</code>、<code>{category}</code> 画廊分类</span> | 							<span title="可在画廊页面左侧找到。"><code>{uploader}</code> 上传者</span>						</div>					</div>				</div>				<div data-setting-page="advanced" class="ehD-setting-content">					<div class="g2"><label>压缩级别设为 <input type="number" data-ehd-setting="compression-level" min="0" max="9" placeholder="0" style="width: 46px;">（0 ~ 9，0 表示仅存储）</label><sup>(1)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="file-descriptor"> 以流式方式写入并使用文件描述符创建 Zip </label><sup>(2)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-resized"> 强制下载缩放图（从不下载原图）</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-new-url"> 下载失败时不再获取新的图片链接 </label><sup>(3)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-send-nl"> 获取新图片链接时不发送 "nl" 参数 </label><sup>(3)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-peak-hours"> 高峰时段不再弹出警告 </label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-limits"> 开始下载时若额度可能耗尽也不再警告</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-large-gallery"> 下载大型画廊（≥ 300 MB）时不再警告 </label></div>					<div class="g2"' + (requestFileSystem ? "" : ' style="opacity: 0.5;" title="仅 Chrome 支持此功能"') + '><label><input type="checkbox" data-ehd-setting="store-in-fs"> 使用 File System 处理大型 Zip</label> <label>当画廊大于 <input type="number" data-ehd-setting="fs-size" min="0" placeholder="200" style="width: 46px;"> MB 时启用（0 表示始终启用）</label><sup>(4)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="play-silent-music"> 下载过程中播放静音音频，避免后台冻结 </label><sup>(5)</sup></div>					<div class="g2"><label>将画廊信息保存为 <select data-ehd-setting="save-info"><option value="file">文件 info.txt</option><option value="comment">Zip 注释</option><option value="none">不保存</option></select></label></div>					<div class="g2">包含：<label><input type="checkbox" data-ehd-setting="save-info-list[]" value="title">标题和画廊链接</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="metas">元数据</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="tags">标签</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="uploader-comment">上传者评论</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="page-links">页面链接</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="replace-with-full-width"> 用全角字符替换非法字符，而不是用短横线 (-)</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-pause"> 暂停时强制丢弃正在下载的图片数据</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="save-as-cbz"> 保存为 CBZ（漫画压缩包）<sup>(6)</sup></label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="pass-cookies"> 下载图片时手动附带 Cookie <sup>(7)</sup></label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-as-login"> 强制视为已登录（实际登录状态：' + (meta.loggedIn ? "是" : "否") + "，uid：" + meta.apiuid + ') <sup>(8)</sup></label></div>					<div class="g2"><label>从 <select data-ehd-setting="original-download-domain"><option value="">当前站点</option><option value="e-hentai.org">e-hentai.org</option><option value="exhentai.org">exhentai.org</option></select> 下载原图 <sup>(9)</sup></label></div>					<div class="g2"' + (typeof crypto === "undefined" ? ' style="opacity: 0.5;" title="当前环境没有 Crypto API"' : "") + '><label><input type="checkbox" data-ehd-setting="checksum"> 校验已下载图片的校验和 <sup>(10)</sup></label></div>					<div class="g2"' + (gmInfo.scriptHandler === "Tampermonkey" && compareVersions(gmInfo.version || "", "5.3.2") >= 0 ? ' style="opacity: 0.5;" title="该补丁仅适用于 Tampermonkey 5.3.2+"' : "") + '><label><input type="checkbox" data-ehd-setting="patch-tm-serialized-gm-xhr"> 为 Chrome Manifest v3 扩展修补 Tampermonkey 序列化请求 <sup>(11)</sup></label></div>					<div class="ehD-setting-note">						<div class="g2">							(1) 更高的压缩级别可以得到更小的文件且不损失数据，但更耗时。CPU 较好可设高一些；macOS 建议至少设为 1。						</div>						<div class="g2">							(2) 可降低内存占用，但部分解压软件可能不支持生成的 Zip。详见 <a href="https://stuk.github.io/jszip/documentation/api_jszip/generate_async.html" target="_blank" style="color: #ffffff;">JSZip 文档</a>。						</div>						<div class="g2">							(3) 启用后将不会从普通图床加载（相当于强制走 H@H）。这样可能节省浏览额度 <a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" style="color: #ffffff;">（见 Wiki）</a>，但也可能导致下载问题，尤其是网络连不上特定 H@H 节点时。						</div>						<div class="g2">							(4) 启用后可保存更大的 Zip（大约可达 1GB）。						</div>						<div class="g2">							(5) 启用后会播放静音音频，避免页面在后台时下载被冻结 <a href="https://github.com/ccloli/E-Hentai-Downloader/issues/65" target="_blank">（见相关议题）</a>。仅在遇到该问题时启用，因为播放图标可能比较碍眼。						</div>						<div class="g2">							(6) <a href="https://en.wikipedia.org/wiki/Comic_book_archive">Comic book archive</a> 是漫画图片压缩格式，可用 CDisplay/CDisplayEX 等阅读器打开，也可当 Zip 解压。为保持顺序，建议同时启用图片编号。						</div>						<div class="g2">							(7) 若无法下载原图，但已登录且账号未被封、额度也未用尽，可能是 Cookie 没有发给服务器。此功能会把当前 Cookie 附到下载请求上；请仅在完全无法下载原图时启用。						</div>						<div class="g2">							(8) 若实际已登录，但脚本检测为未登录，可启用此项跳过登录检查。如果其实并未登录，脚本可能无法按预期工作。						</div>						<div class="g2">							(9) 若在当前站点下载异常（例如会话错乱），可强制把原图下载链接转到另一域名。可能需要同时手动附带 Cookie。						</div>						<div class="g2">							(10) 下载后校验图片 SHA-1，以防服务器（多为 H@H）返回损坏文件或出现网络杂错。						</div>						<div class="g2">							(11) 启用后可能修复最新 Chrome（Manifest V3 扩展）+ Tampermonkey 5.3.2+ 的序列化请求问题，但下载进度、速度检测和超时中止可能失效 <a href="https://github.com/Tampermonkey/tampermonkey/issues/2215" target="_blank">（见相关议题）</a>。						</div>					</div>				</div>			</div>		</div>		<div class="ehD-setting-footer" style="text-align: center">			<button data-action="save">保存</button> <button data-action="cancel">取消</button>		</div>';
     document.body.appendChild(ehDownloadSettingPanel);
     for (var i in setting) {
       if (setting[i] instanceof Array) {
@@ -10688,7 +10755,7 @@
               alert("撤销 GM_xhr 补丁失败，可能需要强制刷新页面后才会生效。");
             }
           }
-          GM_setValue("ehD-setting", JSON.stringify(setting));
+          saveSetting(JSON.stringify(setting));
         }
         document.body.removeChild(ehDownloadSettingPanel);
         if (document.querySelector(".ehD-box-extend")) {
@@ -10733,7 +10800,7 @@
     console.log("[EHD] Request Image Limits From " + host);
     limitsLoading = true;
     try {
-      GM_xmlhttpRequest({
+      gmXmlHttpRequest({
         method: "GET",
         url,
         timeout: 3e5,

@@ -1,8 +1,8 @@
 # E-Hentai Ultimate Downloader
 
-E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonkey）。
+E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts）。
 
-- **版本：** 1.36.2（与上游一致）
+- **版本：** 1.36.2.4（基于上游 1.36.2）
 - **脚本文件：** `e-hentai-ultimate-downloader.user.js`
 - **基于：** [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader) v1.36.2（作者 [864907600cc](https://github.com/ccloli)，GPL-3.0）
 - **本仓库：** 中文本地化版本，项目信息与发布地址改为 yuxic9894
@@ -13,7 +13,11 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
 
 ## 安装
 
-1. 安装 [Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/) 浏览器扩展。
+1. 安装以下任一用户脚本管理器：
+   - [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox / Safari）
+   - [Violentmonkey](https://violentmonkey.github.io/)（Chrome / Edge / Firefox）
+   - GreaseMonkey（Firefox）
+   - [Safari Userscripts](https://github.com/quoid/userscripts)（Safari，需 macOS / iOS 上的 Userscripts 扩展）
 2. 打开脚本安装地址，按扩展提示确认安装：
 
    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -21,6 +25,12 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
 3. 打开任意 E-Hentai / ExHentai 画廊页面，页面中会出现「E-Hentai 下载器」面板。
 
 也可以把本仓库的 `e-hentai-ultimate-downloader.user.js` 拖入扩展管理页面，或在扩展的「实用工具 → 导入文件」中导入。
+
+### Safari Userscripts 说明
+
+- 脚本通过特性检测兼容 Safari Userscripts 提供的异步 `GM.getValue` / `GM.setValue` / `GM.xmlHttpRequest` / `GM.info`，不依赖 `unsafeWindow` 或同步 `GM_getValue` / `GM_setValue`。
+- Safari Userscripts 需要在扩展设置中允许脚本访问以下域名（首次运行或下载时按提示授权）：`e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` 以及 Tor onion 站点。
+- 脚本的 `@connect` 已从 `*` 收窄到上述具体域名，不再请求任意域名的跨域权限；如无法加载图片或额度信息，请检查扩展的域名访问权限。
 
 ## 功能
 
@@ -35,7 +45,7 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
 
 ## 中文本地化说明
 
-本仓库相对上游 v1.36.2 的改动仅限界面与项目信息：
+本仓库基于上游 v1.36.2，除中文本地化外还包含后续的兼容性、正确性与工程化改动（详见 [CHANGELOG.md](./CHANGELOG.md)）。中文本地化部分包括：
 
 - 中文界面文案（约 230 行改动）。
 - 设置面板尺寸由 600×380 调整为 720×420。

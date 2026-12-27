@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
@@ -38,7 +38,7 @@ describe('built userscript smoke test', () => {
     w.console.log = () => {};
     w.console.info = () => {};
 
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.3' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.4' } };
     w.GM_getValue = () => JSON.stringify({ 'patch-tm-serialized-gm-xhr': true });
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = function () {
@@ -46,7 +46,7 @@ describe('built userscript smoke test', () => {
     };
     w.GM = {
       info: w.GM_info,
-      getValue: async () => undefined,
+      getValue: async () => JSON.stringify({ 'patch-tm-serialized-gm-xhr': true }),
       setValue: async () => {},
       xmlHttpRequest: w.GM_xmlhttpRequest,
     };
@@ -88,6 +88,66 @@ describe('built userscript smoke test', () => {
       expect(typeof w.GM.xmlHttpRequestOrig).toBe('function');
       expect(w.GM_xmlhttpRequest).not.toBe(w.GM_xmlhttpRequestOrig);
       expect(w.GM.xmlHttpRequest).not.toBe(w.GM.xmlHttpRequestOrig);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('initializes with only async GM.* API (Safari Userscripts)', async () => {
+    const dom = new JSDOM(galleryHtml, {
+      url: 'https://e-hentai.org/g/12345/abcdef0123/',
+      runScripts: 'dangerously',
+      pretendToBeVisual: true,
+    });
+    const w = dom.window;
+    const errors = [];
+    w.console.error = (...args) => errors.push(args.map(String).join(' '));
+    w.console.warn = () => {};
+    w.console.log = () => {};
+    w.console.info = () => {};
+
+    const getValue = vi.fn(async (key) => (key === 'ehD-setting' ? JSON.stringify({ 'number-images': true }) : undefined));
+    const setValue = vi.fn(async () => {});
+    const xmlHttpRequest = vi.fn(() => ({ abort() {} }));
+    w.GM = {
+      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '1.36.2.4' } },
+      getValue,
+      setValue,
+      xmlHttpRequest,
+    };
+    w.alert = () => {};
+    w.confirm = () => true;
+    w.open = () => ({ focus() {} });
+    w.TextDecoder = globalThis.TextDecoder;
+    class FakeXHR {
+      constructor() {
+        this.status = 0;
+        this.responseText = '';
+        this.timeout = 0;
+        this.onload = null;
+        this.onerror = null;
+        this.ontimeout = null;
+      }
+      open(method, url) {
+        this.method = method;
+        this.url = url;
+      }
+      send() {}
+      abort() {}
+    }
+    w.XMLHttpRequest = FakeXHR;
+
+    try {
+      w.eval(script);
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
+
+      expect(getValue).toHaveBeenCalledWith('ehD-setting');
+      expect(w.document.querySelector('.ehD-box')).not.toBeNull();
+      expect(w.document.querySelector('.ehD-dialog')).not.toBeNull();
+      expect(w.document.querySelector('.ehD-box input[type="checkbox"]').checked).toBe(true);
+      expect(xmlHttpRequest).toHaveBeenCalled();
+      expect(xmlHttpRequest.mock.calls.some(([details]) => /\/home\.php$/.test(details.url))).toBe(true);
       expect(errors).toEqual([]);
     } finally {
       w.close();

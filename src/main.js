@@ -22,25 +22,93 @@ console.log('[EHD] E-Hentai Ultimate Downloader is running.');
 console.log('[EHD] Bugs Report >', 'https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues');
 console.log('[EHD] To report a bug, it\'s recommended to provide the logs started with "[EHD]", thanks. =w=');
 
-// GreaseMonkey 4.x compatible
+// GM API compatibility shim: async GM.* (GreaseMonkey 4 / Safari Userscripts / Tampermonkey / Violentmonkey)
+// -> legacy sync GM_* (Tampermonkey / Violentmonkey / GreaseMonkey 3) -> localStorage fallback.
+var SETTING_KEY = 'ehD-setting';
+var gmInfo = (typeof GM_info !== 'undefined' && GM_info) || (typeof GM !== 'undefined' && GM.info) || {};
+var gmScript = gmInfo.script && typeof gmInfo.script === 'object' ? gmInfo.script : {};
+var hasAsyncGM = typeof GM !== 'undefined' && GM && typeof GM.getValue === 'function' && typeof GM.setValue === 'function' && typeof GM.xmlHttpRequest === 'function';
+var hasLegacyGM = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
 var loadSetting;
-if (typeof GM !== 'undefined' && ((GM.info || {}).scriptHandler || '').toLowerCase().indexOf('greasemonkey') >= 0) {
-	loadSetting = GM.getValue.bind(window, 'ehD-setting');
-	self.GM_setValue = GM.setValue;
-	self.GM_xmlhttpRequest = GM.xmlHttpRequest;
-	self.GM_info = GM.info;
+var saveSetting;
+var rawSaveSetting;
+
+if (hasAsyncGM) {
+	loadSetting = function () {
+		return Promise.resolve().then(function () {
+			return GM.getValue(SETTING_KEY);
+		});
+	};
+	rawSaveSetting = function (value) {
+		return GM.setValue(SETTING_KEY, value);
+	};
 }
-else {
+else if (hasLegacyGM) {
 	loadSetting = function () {
 		return new Promise(function (resolve, reject) {
 			try {
-				resolve(GM_getValue('ehD-setting'));
+				resolve(GM_getValue(SETTING_KEY));
 			}
 			catch (e) {
 				reject(e);
 			}
 		});
 	};
+	rawSaveSetting = function (value) {
+		return GM_setValue(SETTING_KEY, value);
+	};
+}
+else {
+	loadSetting = function () {
+		return new Promise(function (resolve, reject) {
+			try {
+				resolve(localStorage.getItem(SETTING_KEY));
+			}
+			catch (e) {
+				reject(e);
+			}
+		});
+	};
+	rawSaveSetting = function (value) {
+		localStorage.setItem(SETTING_KEY, value);
+	};
+}
+
+saveSetting = function (value) {
+	try {
+		return Promise.resolve(rawSaveSetting(value)).catch(function (e) {
+			console.error('[EHD] Failed to save setting.', e);
+		});
+	}
+	catch (e) {
+		console.error('[EHD] Failed to save setting.', e);
+		return Promise.resolve();
+	}
+};
+
+function gmXmlHttpRequest(details) {
+	var impl = null;
+	if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') {
+		impl = function (d) { return GM.xmlHttpRequest(d); };
+	}
+	else if (typeof GM_xmlhttpRequest === 'function') {
+		impl = function (d) { return GM_xmlhttpRequest(d); };
+	}
+	if (!impl) {
+		console.error('[EHD] GM_xmlhttpRequest is not available in this userscript manager.');
+		if (details && typeof details.onerror === 'function') {
+			setTimeout(function () {
+				try {
+					details.onerror({ error: 'GM_xmlhttpRequest is not available', readyState: 0, status: 0, statusText: '', finalUrl: details.url || '', responseHeaders: '' });
+				}
+				catch (e) {
+					console.error('[EHD] Failed to handle unavailable GM_xmlhttpRequest.', e);
+				}
+			}, 0);
+		}
+		return { abort: function () {} };
+	}
+	return impl(details);
 }
 
 // Opera 12- (Presto) doesn't support generating blob url, and if generate as data url, it may cause crashes.
@@ -57,18 +125,19 @@ else if (navigator.userAgent.indexOf('Trident') >= 0) {
 
 // GreaseMonkey 3.2 beta 1 and older version can't load content of GM_xhr.response, and this can't be fix.
 else if (
-	(!GM_info.scriptHandler || GM_info.scriptHandler.indexOf('GreaseMonkey') >= 0) && GM_info.version != null && (
-		GM_info.version.split('.')[0] - 0 < 3 || (
-			GM_info.version.split('.')[0] - 0 == 3 && (
-				GM_info.version.split('.')[1].split('beta')[0] - 0 <= 2 &&
-				GM_info.version.indexOf('beta') >= 0 && 
-				GM_info.version.split('beta')[1] - 0 < 2
+	(!gmInfo.scriptHandler || String(gmInfo.scriptHandler).indexOf('GreaseMonkey') >= 0) &&
+	typeof gmInfo.version === 'string' && (
+		gmInfo.version.split('.')[0] - 0 < 3 || (
+			gmInfo.version.split('.')[0] - 0 == 3 && (
+				(gmInfo.version.split('.')[1] || '').split('beta')[0] - 0 <= 2 &&
+				gmInfo.version.indexOf('beta') >= 0 &&
+				gmInfo.version.split('beta')[1] - 0 < 2
 			)
 		)
 	)
 ) {
 	alert('当前 GreaseMonkey 不支持 E-Hentai 下载器。最低支持版本为 GreaseMonkey 3.2 beta 2，请先升级。');
-	console.error('[EHD] GreaseMonkey doesn\'t support E-Hentai Ultimate Downloader. GreaseMonkey Version > ' + GM_info.version);
+	console.error('[EHD] GreaseMonkey doesn\'t support E-Hentai Ultimate Downloader. GreaseMonkey Version > ' + gmInfo.version);
 }
 
 var zip;
@@ -362,7 +431,7 @@ function initSetting() {
 		}
 		// remove config of get image limits from r.e-hentai.org
 		if (migrated.legacy.imageLimitsBoth) {
-			GM_setValue('ehD-setting', JSON.stringify(setting));
+			saveSetting(JSON.stringify(setting));
 		}
 		if (localStorage.getItem('ehd-image-limits-r.e-hentai.org')) {
 			localStorage.removeItem('ehd-image-limits-r.e-hentai.org');
@@ -373,7 +442,7 @@ function initSetting() {
 		// disable single-thread download
 		if (migrated.legacy.singleThread) {
 			alert('单线程下载已不可用，相关代码过旧，难以继续维护新功能。\n\n如果仍需要该功能，请回退到最后支持的版本 1.17.4。\n\n获取地址：\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions（需登录并开启成人内容）\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions');
-			GM_setValue('ehD-setting', JSON.stringify(setting));
+			saveSetting(JSON.stringify(setting));
 		}
 
 		if (setting['patch-tm-serialized-gm-xhr']) {
@@ -445,9 +514,9 @@ function hideCost() {
 
 // log information
 console.log('[EHD] UserAgent >', navigator.userAgent);
-console.log('[EHD] Script Handler >', GM_info.scriptHandler || (navigator.userAgent.indexOf('Firefox') >= 0 ? 'GreaseMonkey' : (navigator.userAgent.indexOf('Opera') >= 0 || navigator.userAgent.indexOf('Maxthon') >= 0) ? 'Violentmonkey' : undefined)); // (Only Tampermonkey supports GM_info.scriptHandler)
-console.log('[EHD] Script Handler Version >', GM_info.version);
-console.log('[EHD] E-Hentai Ultimate Downloader Version >', GM_info.script.version);
+console.log('[EHD] Script Handler >', gmInfo.scriptHandler || (navigator.userAgent.indexOf('Firefox') >= 0 ? 'GreaseMonkey' : (navigator.userAgent.indexOf('Opera') >= 0 || navigator.userAgent.indexOf('Maxthon') >= 0) ? 'Violentmonkey' : 'Unknown')); // (Only Tampermonkey supports GM_info.scriptHandler)
+console.log('[EHD] Script Handler Version >', gmInfo.version || 'Unknown');
+console.log('[EHD] E-Hentai Ultimate Downloader Version >', gmScript.version || 'Unknown');
 console.log('[EHD] Current URL >', window.location.href);
 console.log('[EHD] Is Logged In >', readGalleryMeta().loggedIn);
 
@@ -1200,7 +1269,7 @@ function fetchOriginalImage(index, nodeList) {
 		requestHeaders['Cache-Control'] = 'no-cache';
 	}
 
-	fetchThread[index] = GM_xmlhttpRequest({
+	fetchThread[index] = gmXmlHttpRequest({
 		method: 'GET',
 		url: requestURL,
 		responseType: 'arraybuffer',
@@ -2580,7 +2649,7 @@ function showSettings() {
 					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-as-login"> 强制视为已登录（实际登录状态：' + (meta.loggedIn ? '是' : '否') + '，uid：' + meta.apiuid + ') <sup>(8)</sup></label></div>\
 					<div class="g2"><label>从 <select data-ehd-setting="original-download-domain"><option value="">当前站点</option><option value="e-hentai.org">e-hentai.org</option><option value="exhentai.org">exhentai.org</option></select> 下载原图 <sup>(9)</sup></label></div>\
 					<div class="g2"' + (typeof crypto === 'undefined' ? ' style="opacity: 0.5;" title="当前环境没有 Crypto API"' : '') + '><label><input type="checkbox" data-ehd-setting="checksum"> 校验已下载图片的校验和 <sup>(10)</sup></label></div>\
-					<div class="g2"' + ((GM_info || {}).scriptHandler === 'Tampermonkey' && compareVersions((GM_info || {}).version || '', '5.3.2') >= 0 ? ' style="opacity: 0.5;" title="该补丁仅适用于 Tampermonkey 5.3.2+"' : '') + '><label><input type="checkbox" data-ehd-setting="patch-tm-serialized-gm-xhr"> 为 Chrome Manifest v3 扩展修补 Tampermonkey 序列化请求 <sup>(11)</sup></label></div>\
+					<div class="g2"' + (gmInfo.scriptHandler === 'Tampermonkey' && compareVersions(gmInfo.version || '', '5.3.2') >= 0 ? ' style="opacity: 0.5;" title="该补丁仅适用于 Tampermonkey 5.3.2+"' : '') + '><label><input type="checkbox" data-ehd-setting="patch-tm-serialized-gm-xhr"> 为 Chrome Manifest v3 扩展修补 Tampermonkey 序列化请求 <sup>(11)</sup></label></div>\
 					<div class="ehD-setting-note">\
 						<div class="g2">\
 							(1) 更高的压缩级别可以得到更小的文件且不损失数据，但更耗时。CPU 较好可设高一些；macOS 建议至少设为 1。\
@@ -2720,7 +2789,7 @@ function showSettings() {
 					}
 				}
 
-				GM_setValue('ehD-setting', JSON.stringify(setting));
+				saveSetting(JSON.stringify(setting));
 			}
 			document.body.removeChild(ehDownloadSettingPanel);
 
@@ -2778,7 +2847,7 @@ function loadImageLimits(forced, host){
 
 	limitsLoading = true;
 	try {
-		GM_xmlhttpRequest({
+		gmXmlHttpRequest({
 			method: 'GET',
 			url: url,
 			timeout: 300000,
