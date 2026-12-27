@@ -39,6 +39,39 @@ const minimalViewHtml = `<!DOCTYPE html><html><body>
 </table>
 </body></html>`;
 
+const liveThumbnailViewHtml = `<!DOCTYPE html><html><body>
+<div class="itg gld">
+<div class="gl1t">
+<a href="https://e-hentai.org/g/4436004/3e11107b4c/"><div class="gl4t glname glink">Thumbnail View Title</div></a>
+<div class="gl3t" style="height:340px;width:250px"><a href="https://e-hentai.org/g/4436004/3e11107b4c/"><img style="height:359px;width:250px;top:-9px" alt="Thumbnail View Title" title="Thumbnail View Title" src="https://ehgt.org/w/02/909/82989-qc1vwvk1.webp" /></a></div>
+<div class="gl5t"><div><div class="cs ct9" onclick="document.location='https://e-hentai.org/non-h'">Non-H</div><div id="posted_4436004">2026-12-27 14:28</div></div><div><div class="ir" style="background-position:-48px -21px"></div><div>43 pages</div><div class="gldown"><img src="https://ehgt.org/g/td.png" alt="T" title="No torrents available" /></div></div></div>
+</div>
+<div class="gl1t">
+<a href="https://e-hentai.org/g/4436003/222b534d34/"><div class="gl4t glname glink">Second Thumbnail Title</div></a>
+<div class="gl3t" style="height:188px;width:250px"><a href="https://e-hentai.org/g/4436003/222b534d34/"><img alt="Second Thumbnail Title" title="Second Thumbnail Title" src="data:image/gif;base64,R0lGOD" data-src="https://ehgt.org/w/02/909/83100-vecs82f6.webp" /></a></div>
+<div class="gl5t"><div><div class="cs ct2" onclick="document.location='https://e-hentai.org/doujinshi'">Doujinshi</div><div id="posted_4436003">2026-12-27 14:28</div></div><div><div class="ir"></div><div>1,237 pages</div><div class="gldown"></div></div></div>
+</div>
+</div>
+</body></html>`;
+
+const liveExtendedViewHtml = `<!DOCTYPE html><html><body>
+<table class="itg glte"><tr>
+<td class="gl1e" style="width:250px"><div style="height:340px;width:250px"><a href="https://e-hentai.org/g/4436004/3e11107b4c/"><img style="height:359px;width:250px;top:-9px" alt="Extended View Title" title="Extended View Title" src="https://ehgt.org/w/02/909/82989-qc1vwvk1.webp" /></a></div></td>
+<td class="gl2e"><div><div class="gl3e"><div class="cn ct9" onclick="document.location='https://e-hentai.org/non-h'">Non-H</div><div id="posted_4436004">2026-12-27 14:28</div><div class="ir"></div><div><a href="https://e-hentai.org/uploader/%E7%BA%AF%E5%B8%85%E5%93%A5">纯帅哥</a></div><div>43 pages</div><div class="gldown"></div></div><a href="https://e-hentai.org/g/4436004/3e11107b4c/"><div class="gl4e glname" style="min-height:348px"><div class="glink">Extended View Title</div><div><table><tr><td class="tc">language:</td><td><div class="gt" title="language:chinese">chinese</div></td></tr></table></div></div></a></div></td>
+</tr></table>
+</body></html>`;
+
+const liveMinimalViewHtml = `<!DOCTYPE html><html><body>
+<table class="itg gltm"><tr>
+<td class="gl1m glcat"><div class="cs ct9" onclick="document.location='https://e-hentai.org/non-h'">Non-H</div></td>
+<td class="gl2m"><div class="glcut" id="ic4436004"></div><div class="glthumb" id="it4436004" style="top:-21px;height:405px"><div><img style="height:359px;width:250px;top:-9px" alt="Minimal Live Title" title="Minimal Live Title" src="data:image/gif;base64,R0lGOD" data-src="https://ehgt.org/w/02/909/82989-qc1vwvk1.webp" /></div><div><div><div class="cs ct9">Non-H</div><div id="postedpop_4436004">2026-12-27 14:28</div></div><div><div class="ir"></div><div>43 pages</div></div></div></div><div id="posted_4436004">2026-12-27 14:28</div></td>
+<td class="gl6m"><div class="gldown"></div></td>
+<td class="gl3m glname"><a href="https://e-hentai.org/g/4436004/3e11107b4c/"><div class="glink">Minimal Live Title</div></a></td>
+<td class="gl4m"><div class="ir"></div></td>
+<td class="gl5m glhide"><div><a href="https://e-hentai.org/uploader/%E7%BA%AF%E5%B8%85%E5%93%A5">纯帅哥</a></div></td>
+</tr></table>
+</body></html>`;
+
 describe('parseListingRows', () => {
   it('parses thumbnail-view rows (table.itg gltc)', () => {
     const rows = parseListingRows(docFrom(thumbnailViewHtml), 'https://exhentai.org/');
@@ -96,6 +129,68 @@ describe('parseListingRows', () => {
 </table></body></html>`);
     const rows = parseListingRows(doc, 'https://e-hentai.org/');
     expect(rows.map((row) => row.title)).toEqual(['Title From Link', 'Alt Only']);
+  });
+
+  it('parses live-style thumbnail view items (div.itg.gld > div.gl1t)', () => {
+    const doc = docFrom(liveThumbnailViewHtml);
+    expect(isListingDoc(doc)).toBe(true);
+    const rows = parseListingRows(doc, 'https://e-hentai.org/');
+    expect(rows).toEqual([
+      {
+        gid: '4436004',
+        token: '3e11107b4c',
+        url: 'https://e-hentai.org/g/4436004/3e11107b4c/',
+        host: 'e-hentai.org',
+        title: 'Thumbnail View Title',
+        pages: 43,
+        category: 'Non-H',
+        uploader: '',
+        thumb: 'https://ehgt.org/w/02/909/82989-qc1vwvk1.webp',
+      },
+      {
+        gid: '4436003',
+        token: '222b534d34',
+        url: 'https://e-hentai.org/g/4436003/222b534d34/',
+        host: 'e-hentai.org',
+        title: 'Second Thumbnail Title',
+        pages: 1237,
+        category: 'Doujinshi',
+        uploader: '',
+        thumb: 'https://ehgt.org/w/02/909/83100-vecs82f6.webp',
+      },
+    ]);
+  });
+
+  it('parses live-style extended view rows (table.itg.glte)', () => {
+    const doc = docFrom(liveExtendedViewHtml);
+    expect(isListingDoc(doc)).toBe(true);
+    const rows = parseListingRows(doc, 'https://e-hentai.org/');
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toMatchObject({
+      gid: '4436004',
+      token: '3e11107b4c',
+      title: 'Extended View Title',
+      pages: 43,
+      category: 'Non-H',
+      uploader: '纯帅哥',
+      thumb: 'https://ehgt.org/w/02/909/82989-qc1vwvk1.webp',
+    });
+  });
+
+  it('parses live-style minimal view rows (table.itg.gltm with gl1m/gl2m/gl3m/gl5m)', () => {
+    const doc = docFrom(liveMinimalViewHtml);
+    expect(isListingDoc(doc)).toBe(true);
+    const rows = parseListingRows(doc, 'https://e-hentai.org/');
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toMatchObject({
+      gid: '4436004',
+      token: '3e11107b4c',
+      title: 'Minimal Live Title',
+      pages: 43,
+      category: 'Non-H',
+      uploader: '纯帅哥',
+      thumb: 'https://ehgt.org/w/02/909/82989-qc1vwvk1.webp',
+    });
   });
 
   it('returns an empty list for toplist tables (table.ttl)', () => {

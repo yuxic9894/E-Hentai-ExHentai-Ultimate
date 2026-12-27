@@ -73,7 +73,7 @@ describe('panel-current', () => {
   it('renders quota chips: limit, available, total, estimated cost and peak', () => {
     const dom = toDom(renderChips(baseCtx({ isPeak: true })));
     const chips = Array.from(dom.querySelectorAll('.ehD-chip')).map((chip) => chip.textContent);
-    expect(chips).toEqual(['额度 1,200/5,000', '可用额度 3,800', '总额度 5,000', '下载要用的额度 12', '高峰时段']);
+    expect(chips).toEqual(['额度 1,200/5,000', '可用额度 3,800', '总额度 5,000', '预计成本: 12', '高峰时段']);
     expect(dom.querySelector('.ehD-chip--warn')).not.toBeNull();
   });
 
@@ -118,21 +118,41 @@ describe('panel-current', () => {
     expect(inList.querySelector('.ehD-inline-note').textContent).toContain('已在清单中 · 等待中');
   });
 
-  it('renders options with range, numbering, file/folder inputs and template tokens', () => {
+  it('renders options with range and numbering only (file/folder fields live in settings)', () => {
     const dom = toDom(renderOptions(baseCtx({
       options: { range: '2-3', numberImages: true, fileName: 'my-{title}', dirName: 'dir-{gid}' },
-      optionsOutputName: 'dir-4435713/my-Sample Gallery.zip',
     })));
     expect(dom.querySelector('#ehd-range').value).toBe('2-3');
     expect(dom.querySelector('#ehd-number').checked).toBe(true);
-    expect(dom.querySelector('#ehd-filename').value).toBe('my-{title}');
-    expect(dom.querySelector('#ehd-dirname').value).toBe('dir-{gid}');
-    expect(dom.querySelector('.ehD-disclosure-summary').textContent).toBe('my-{title} · dir-{gid}');
-    expect(dom.querySelector('#ehd-output-preview').textContent).toContain('dir-4435713/my-Sample Gallery.zip');
-    const tokens = Array.from(dom.querySelectorAll('.ehD-token-list > span')).map((span) => span.textContent);
-    expect(tokens.length).toBe(6);
-    expect(tokens.join(' ')).toContain('{gid}');
-    expect(tokens.join(' ')).toContain('{category}');
+    expect(dom.querySelector('#ehd-filename')).toBeNull();
+    expect(dom.querySelector('#ehd-dirname')).toBeNull();
+    expect(dom.querySelector('.ehD-disclosure')).toBeNull();
+    expect(dom.querySelector('.ehD-token-list')).toBeNull();
+  });
+
+  it('renders sprite covers with scaled background-position thumbnails', () => {
+    const dom = toDom(renderCurrentTab(baseCtx({
+      gallery: {
+        gid: '4436003',
+        token: '222b534d34',
+        url: 'https://e-hentai.org/g/4436003/222b534d34/',
+        title: 'Sprite Cover Gallery',
+        category: 'Doujinshi',
+        uploader: 'FireStickX',
+        pages: 6,
+        thumb: 'https://ehgt.org/w/02/909/83100-vecs82f6.webp',
+        thumbSprite: { x: 0, y: 0, w: 236, h: 375 },
+      },
+    })));
+    const cover = dom.querySelector('.ehD-cover--sprite');
+    expect(cover).not.toBeNull();
+    const inner = cover.querySelector('.ehD-sprite-inner');
+    expect(inner).not.toBeNull();
+    const style = inner.getAttribute('style');
+    expect(style).toContain('background-image:url("https://ehgt.org/w/02/909/83100-vecs82f6.webp")');
+    expect(style).toContain('background-position:-0px -0px');
+    expect(style).toContain('width:236px;height:375px');
+    expect(style).toContain('transform:scale(0.2034)');
   });
 
   it('renders the task well with pause actions and page statuses', () => {
@@ -221,8 +241,8 @@ describe('panel-listing', () => {
     })));
     expect(dom.querySelector('.ehD-list-head .ehD-helper').textContent).toBe('检测到 2 个画廊 · 已加入 1 个 · 总额度 5,000 · 可用额度 3,800');
     const metas = Array.from(dom.querySelectorAll('.ehD-pick-meta')).map((el) => el.textContent);
-    expect(metas[0]).toBe('Doujinshi · 15 页 · 额度 123');
-    expect(metas[1]).toBe('Misc · 135 页 · 额度 456');
+    expect(metas[0]).toBe('Doujinshi · 15 页 · 预计成本: 123');
+    expect(metas[1]).toBe('Misc · 135 页 · 预计成本: 456');
     expect(dom.querySelectorAll('.ehD-add-toggle')[0].getAttribute('aria-pressed')).toBe('true');
     expect(dom.querySelectorAll('.ehD-add-toggle')[1].getAttribute('aria-pressed')).toBe('false');
     expect(dom.querySelector('[data-action="add-all"]').disabled).toBe(false);
@@ -297,12 +317,12 @@ describe('panel-list', () => {
       },
     })));
     expect(dom.querySelector('.ehD-list-head .ehD-helper').textContent).toBe('3 个画廊 · 共 114 页 · 总额度 5,000 · 可用额度 3,800');
-    expect(dom.querySelector('.ehD-list-chips').textContent).toContain('下载要用的额度 912');
+    expect(dom.querySelector('.ehD-list-chips').textContent).toContain('预计成本: 912');
     const items = dom.querySelectorAll('.ehD-queue-item');
     expect(items[0].className).toContain('is-active');
     expect(items[0].querySelector('.ehD-queue-output').textContent).toContain('dir/Sample Gallery.zip');
-    expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 15 页 · 额度 123');
-    expect(items[0].querySelector('.ehD-queue-cost').textContent).toBe('下载要用的额度 123');
+    expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 15 页 · 预计成本: 123');
+    expect(items[0].querySelector('.ehD-queue-cost').textContent).toBe('预计成本: 123');
     expect(items[0].querySelector('.ehD-state-pill').textContent).toBe('下载中 66%');
     expect(items[0].querySelector('.ehD-queue-detail').textContent).toBe('9/15 页 · 1.8 MB/s');
     expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('已完成');
@@ -356,7 +376,37 @@ describe('panel-list', () => {
     expect(dom.querySelector('[data-split-page="2"] input').checked).toBe(false);
     expect(dom.querySelector('[data-split-page="1"] input').checked).toBe(true);
     expect(dom.querySelector('.ehD-split-detail .ehD-queue-output').textContent).toContain('dir/Sample Gallery.zip');
-    expect(dom.querySelector('.ehD-split-detail .ehD-queue-cost').textContent).toContain('下载要用的额度 123');
+    expect(dom.querySelector('.ehD-split-detail .ehD-queue-cost').textContent).toContain('预计成本: 123');
+  });
+
+  it('renders sprite page thumbnails and placeholders for pages without parsed thumbnails', () => {
+    const queue = [item({ totalPages: 25 })];
+    const spriteUrl = 'https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp';
+    const pages = [
+      { index: 1, name: 'pageTitle_sketch.png', thumb: spriteUrl, sprite: { x: 0, y: 0, w: 189, h: 300 } },
+      { index: 2, name: 'page0_sketch.png', thumb: spriteUrl, sprite: { x: 200, y: 0, w: 189, h: 300 } },
+    ];
+    const dom = toDom(renderSplitDetail(baseCtx({
+      splitItem: queue[0],
+      splitPages: { loading: false, error: '', pages },
+      splitTotal: 25,
+      splitSelected: Array.from({ length: 25 }, (_, i) => i + 1),
+    })));
+    expect(dom.querySelectorAll('.ehD-split-page').length).toBe(25);
+    const first = dom.querySelector('[data-split-page="1"] .ehD-split-thumb');
+    expect(first.className).toContain('ehD-cover--sprite');
+    const inner = first.querySelector('.ehD-sprite-inner');
+    expect(inner).not.toBeNull();
+    const style = inner.getAttribute('style');
+    expect(style).toContain('background-image:url("' + spriteUrl + '")');
+    expect(style).toContain('background-position:-0px -0px');
+    expect(style).toContain('transform:scale(0.2667)');
+    const second = dom.querySelector('[data-split-page="2"] .ehD-sprite-inner').getAttribute('style');
+    expect(second).toContain('background-position:-200px -0px');
+    expect(dom.querySelector('[data-split-page="1"] .ehD-split-page-name').textContent).toBe('pageTitle_sketch.png');
+    const placeholder = dom.querySelector('[data-split-page="21"]');
+    expect(placeholder.querySelector('.ehD-split-thumb').children.length).toBe(0);
+    expect(placeholder.querySelector('.ehD-split-page-name').textContent).toBe('#21');
   });
 
   it('renders split detail loading, error and empty states', () => {

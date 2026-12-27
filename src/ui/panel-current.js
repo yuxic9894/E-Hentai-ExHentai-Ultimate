@@ -1,19 +1,12 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, fmtNum, formatSize, tp, galleryMetaText, formatDuration, formatCost } from './format.js';
+import { renderCoverThumb } from './thumb.js';
 import { PAGE_LIST_WINDOW, PAGE_LIST_WINDOW_ROWS } from '../core/constants.js';
 
 function pad2(n) {
 	var s = String(n);
 	return s.length < 2 ? '0' + s : s;
-}
-
-function renderCover(thumb, cls) {
-	var extra = cls ? ' ' + cls : '';
-	if (thumb) {
-		return '<span class="ehD-cover' + extra + '"><img src="' + esc(thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
-	}
-	return '<span class="ehD-cover' + extra + '"></span>';
 }
 
 function renderChips(ctx) {
@@ -62,7 +55,7 @@ function renderWarnings(ctx) {
 
 function renderGallerySummary(gallery) {
 	return '<div class="ehD-gallery">' +
-		renderCover(gallery.thumb) +
+		renderCoverThumb(gallery.thumb, gallery.thumbSprite, 48, 48) +
 		'<div class="ehD-gallery-copy">' +
 			'<div class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</div>' +
 			'<div class="ehD-gallery-meta">' + esc(galleryMetaText(gallery)) + '</div>' +
@@ -70,38 +63,15 @@ function renderGallerySummary(gallery) {
 	'</div>';
 }
 
-function renderTokenList() {
-	var keys = ['gid', 'token', 'title', 'subtitle', 'category', 'uploader'];
-	return '<div class="ehD-token-list">' + keys.map(function (key) {
-		return '<span title="' + esc(t('settings.template.' + key + '.title')) + '">' + t('settings.template.' + key) + '</span>';
-	}).join('') + '</div>';
-}
-
 function renderOptions(ctx) {
 	var options = ctx.options || {};
 	var rangeTitle = t('gallery.range.title');
-	var fileName = options.fileName || '';
-	var dirName = options.dirName || '';
-	var summary = (fileName || '{title}') + ' · ' + (dirName || '{gid}_{token}');
-	var outputLine = ctx.optionsOutputName ? '<p class="ehD-helper" id="ehd-output-preview">' + esc(t('list.output', { name: ctx.optionsOutputName })) + '</p>' : '';
-	return '<section class="ehD-options" aria-label="' + esc(t('gallery.files')) + '">' +
+	return '<section class="ehD-options" aria-label="' + esc(t('gallery.range')) + '">' +
 		'<div class="ehD-field">' +
 			'<div class="ehD-field-top"><label for="ehd-range">' + esc(t('gallery.range')) + '</label><button class="ehD-info-btn" type="button" data-action="noop" title="' + esc(rangeTitle) + '" aria-label="' + esc(rangeTitle) + '">' + icon('info') + '</button></div>' +
 			'<input class="ehD-text-input ehD-text-input--mono" id="ehd-range" type="text" data-option="range" value="' + esc(options.range || '') + '" placeholder="' + esc(t('gallery.range.placeholder')) + '" autocomplete="off" spellcheck="false">' +
 		'</div>' +
 		'<label class="ehD-check-row"><input class="ehD-input-check" id="ehd-number" type="checkbox" data-option="numberImages"' + (options.numberImages ? ' checked' : '') + '><span>' + esc(t('gallery.number')) + '</span></label>' +
-		'<div class="ehD-disclosure">' +
-			'<button class="ehD-disclosure-trigger" type="button" data-action="toggle-files" aria-expanded="' + (ctx.filesOpen ? 'true' : 'false') + '">' +
-				icon('folder') + '<span class="ehD-disclosure-label">' + esc(t('gallery.files')) + '</span>' +
-				'<span class="ehD-disclosure-summary">' + esc(summary) + '</span>' + icon('chevronDown', 'ehD-disclosure-chevron') +
-			'</button>' +
-			'<div class="ehD-disclosure-body"' + (ctx.filesOpen ? '' : ' hidden') + '>' +
-				'<div class="ehD-field"><label for="ehd-filename">' + esc(t('gallery.fileName')) + '</label><input class="ehD-text-input ehD-text-input--mono" id="ehd-filename" type="text" data-option="fileName" value="' + esc(fileName) + '" placeholder="{title}" autocomplete="off" spellcheck="false"></div>' +
-				'<div class="ehD-field"><label for="ehd-dirname">' + esc(t('gallery.dirName')) + '</label><input class="ehD-text-input ehD-text-input--mono" id="ehd-dirname" type="text" data-option="dirName" value="' + esc(dirName) + '" placeholder="{gid}_{token}" autocomplete="off" spellcheck="false"></div>' +
-				outputLine +
-				'<div class="ehD-setting-templates"><p class="ehD-helper">' + esc(t('settings.template.note')) + '</p>' + renderTokenList() + '</div>' +
-			'</div>' +
-		'</div>' +
 	'</section>';
 }
 
@@ -311,6 +281,5 @@ export {
 	renderPageList,
 	renderOptions,
 	renderChips,
-	renderWarnings,
-	renderTokenList
+	renderWarnings
 };

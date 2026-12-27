@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.1] - 2026-12-28
+
+- **CSS sprite 缩略图修复（封面 / 当前画廊 / 下载清单分栏视图）**：e-hentai 画廊页的封面（`#gd1 > div[style]`）与逐页缩略图（`#gdt a > div[title][style]`）不是 `<img>`，而是 CSS sprite 背景（`background:transparent url(...) -Xpx -Ypx no-repeat`，每页偏移 -200px，裁剪尺寸由 `width`/`height` 给出）。`src/core/gallery-context.js` 新增 `parseBackgroundThumb` / `parsePageTitleName` / `parseCoverThumb`：解析 sprite URL、背景偏移、裁剪宽高与 `Page N: filename` 文件名；`parseGalleryPages` 为 sprite 页返回 `sprite: { x, y, w, h }`（普通 `<img>` 页保持原结构），`createGalleryContext` 返回 `thumbSprite`（封面 sprite 几何）；`src/ui/thumb.js` 将 sprite 渲染为 `overflow:hidden` 容器 + `transform: scale()` 的内层背景 `<span>`（封面 cover 裁剪，分栏页缩略图 contain 完整显示）；下载清单项新增 `thumbSprite` 字段并持久化（`normalizeSprite`，`add` / `update` 均归一化），当前画廊封面、清单条目封面与分栏视图均正常显示。
+- **列表页四种视图解析与按钮注入**：`src/core/parse/listing.js` 的 `parseListingRows` 除 `table.itg` 行外，支持缩略图视图 `div.itg.gld > div.gl1t`（`.gl4t.glname` 标题、`.gl3t img` 缩略图、`.gl5t .cs` 分类、`N pages` 页数）、扩展视图 `table.itg.glte`（`td.gl1e` 缩略图、`td.gl2e .cn` 分类 / 上传者 / 页数、`.gl4e .glink` 标题）、紧凑视图 `table.itg.gltc` 与精简视图 `table.itg.gltm`（`td.gl1m .cs`、`td.gl2m img`、`td.gl3m .glink`、`td.gl5m` 上传者、`.glthumb` 页数）；`isListingDoc` 识别 `div.itg.gld`；`src/ui/listing-buttons.js` 在缩略图视图把「＋」注入 `.gl3t`（`.ehD-thumb-host` 绝对定位左上角，不嵌进 `<a>`）、扩展视图注入 `td.gl1e > div`、紧凑 / 精简视图注入 `td.gl3c` / `td.gl3m`；「添加本页全部 (N)」胶囊插入当前列表容器之前。
+- **当前画廊移除重复的文件名 / 文件夹名字段**：`renderOptions` 只保留页码范围与「为图片编号」；`dir-name` / `file-name` 与模板变量说明仅在设置页编辑；移除 `gallery.files` / `gallery.fileName` / `gallery.dirName` / `gallery.templates` i18n 键、`filesOpen` / `toggle-files` 状态与 `updateFilesSummary` / `updateOptionOutputPreview` 死代码。
+- **面板高度统一**：`.ehD-panel` 固定 `height: min(560px, calc(100% - 32px))`（≤ 520px 时 `calc(100% - 16px)`），切换「当前画廊 / 下载清单 / 设置」不再改变面板高度，内容区在 `.ehD-panel-scroll` 内滚动。
+- **分栏视图缩略图放大**：`.ehD-split-thumb` 从 30×40 放大到 64×80（`object-fit: contain`，sprite 使用 contain 缩放），`.ehD-split-pages` 最大高度 240px；`#gdt` 只包含当前页缩略图时，超出部分按总页数渲染占位行（`#NN`）。
+- **成本文案改为「预计成本: [数字]」**：`gallery.cost`、`gallery.quotaShort`、`list.cost` 的 zh-CN 文案改为 `预计成本: {cost}`、en 改为 `Estimated cost: {cost}`（当前画廊 chip、本页画廊条目、下载清单条目 / 分栏详情 / 清单合计 chip 均生效）；`gallery.cost.title` 改为「预计成本：…」；`额度 {cur}/{total}`、`可用额度`、`总额度`、`quota.summary` 等图片额度文案保持不变。
+- **工程与测试**：新增 `src/ui/thumb.js`；`styles.css` 移除与 `listing-style.css` 重复的列表页样式块（仅保留 `listing-style.css` 并在其中新增 `.ehD-thumb-host` 规则）；版本 2.0.1（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；新增/更新 `tests/{gallery-context,listing-parse,panels,widget,styles,i18n,download-list,userscript-smoke}.test.js`（sprite 解析与渲染、四视图解析、占位行、成本文案、面板高度、分栏缩略图尺寸、`thumbSprite` 持久化、缩略图视图与 sprite 画廊冒烟测试）；全量 44 个测试文件 / 609 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 38/38 项通过（截图见 `renders/EHEN-22/`）。
+- 版本 2.0.0 → 2.0.1。
+
 ## [2.0.0] - 2026-12-27
 
 - **全新悬浮组件 UI（Shadow DOM）**：丢弃 1.36.2.x 的内嵌下载框 / 模态进度对话框 / 状态栏 / Pawchive 卡片，改为右下角 40px 启动器胶囊 + 392px 悬浮面板（`#ehd-root` Shadow DOM，样式隔离，不污染宿主页面）；面板四个标签「当前画廊 / 本页画廊 / 下载清单 / 设置」，第一个标签随页面类型自适应（画廊页 → 当前画廊；列表页 → 本页画廊；其他页 → 当前画廊空状态）；`−` 或 `Esc` 最小化回启动器；Pixiv Ultimate Downloader 视觉语言（浅/深 token、分段标签、任务区、状态胶囊、6px 进度条、Toast）；进入 200ms / 退出 160ms / 启动器 180ms / Toast 220ms（`@starting-style` + `.is-leaving`，无 keyframes）；`prefers-reduced-motion` 仅透明度；`:focus-visible` 2px；重渲染后恢复焦点；`←/→` 切换标签。

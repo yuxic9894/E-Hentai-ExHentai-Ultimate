@@ -10,7 +10,7 @@ import { invertSelection, clearAllPages, applyRangeSelection, togglePageSelectio
 import { SPLIT_PAGE_WINDOW } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.0';
+var VERSION = '2.0.1';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -22,7 +22,6 @@ function mountWidget(deps) {
 		open: true,
 		tab: 'current',
 		settingsTab: 'basic',
-		filesOpen: true,
 		notesOpen: false,
 		confirmClearAll: false,
 		panelAnim: 'enter',
@@ -59,7 +58,6 @@ function mountWidget(deps) {
 		ctx = ctx || {};
 		ctx.tab = ui.tab;
 		ctx.settingsTab = ui.settingsTab;
-		ctx.filesOpen = ui.filesOpen;
 		ctx.notesOpen = ui.notesOpen;
 		ctx.confirmClearAll = ui.confirmClearAll;
 		ctx.splitMode = ui.splitMode;
@@ -277,16 +275,6 @@ function mountWidget(deps) {
 		}
 	}
 
-	function updateFilesSummary() {
-		var summary = shadow.querySelector('.ehD-disclosure-summary');
-		if (!summary) return;
-		var input = shadow.getElementById('ehd-filename');
-		var dirInput = shadow.getElementById('ehd-dirname');
-		if (input || dirInput) {
-			summary.textContent = ((input && input.value) || '{title}') + ' · ' + ((dirInput && dirInput.value) || '{gid}_{token}');
-		}
-	}
-
 	function currentSplitItem() {
 		if (!lastCtx) return null;
 		return lastCtx.splitItem || null;
@@ -326,11 +314,6 @@ function mountWidget(deps) {
 		}
 		if (action === 'settings-tab') {
 			ui.settingsTab = el.dataset.subtab === 'advanced' ? 'advanced' : 'basic';
-			render();
-			return true;
-		}
-		if (action === 'toggle-files') {
-			ui.filesOpen = !ui.filesOpen;
 			render();
 			return true;
 		}
@@ -517,7 +500,6 @@ function mountWidget(deps) {
 			var key = el.dataset.option;
 			var value = el.type === 'checkbox' ? !!el.checked : el.value;
 			if (typeof deps.onOptionChange === 'function') deps.onOptionChange(key, value);
-			if (key === 'fileName' || key === 'dirName') updateFilesSummary();
 			return;
 		}
 		if (el.dataset.splitRange !== undefined) {

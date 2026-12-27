@@ -25,6 +25,79 @@ function textOf(doc, selector) {
 	return node ? String(node.textContent || '').trim() : '';
 }
 
+function parsePx(value) {
+	if (value === undefined || value === null) return null;
+	var text = String(value).trim();
+	if (!text) return null;
+	var match = text.match(/^(-?\d+(?:\.\d+)?)px$/i);
+	if (match) return Number(match[1]);
+	if (/^-?0$/.test(text)) return 0;
+	return null;
+}
+
+function parseBackgroundThumb(styleText, baseUrl) {
+	var style = String(styleText || '');
+	if (!style) return null;
+	var urlMatch = style.match(/url\(\s*(['"]?)(.*?)\1\s*\)/i);
+	if (!urlMatch) return null;
+	var rawUrl = String(urlMatch[2] || '').trim();
+	if (!rawUrl || rawUrl.indexOf('data:') === 0) return null;
+	var widthMatch = style.match(/(?:^|;)\s*width\s*:\s*([^;]+)/i);
+	var heightMatch = style.match(/(?:^|;)\s*height\s*:\s*([^;]+)/i);
+	var w = parsePx(widthMatch && widthMatch[1]);
+	var h = parsePx(heightMatch && heightMatch[1]);
+	var x = 0;
+	var y = 0;
+	var posMatch = style.match(/(?:^|;)\s*background-position\s*:\s*([^;]+)/i);
+	var posText = posMatch ? posMatch[1] : '';
+	if (!posText) {
+		var afterUrl = style.slice(urlMatch.index + urlMatch[0].length);
+		var tokens = afterUrl.split(/\s+/);
+		var pxTokens = [];
+		for (var i = 0; i < tokens.length && pxTokens.length < 2; i++) {
+			var token = tokens[i].replace(/;+$/, '');
+			if (!token) continue;
+			if (/^-?\d+(?:\.\d+)?px$/i.test(token) || /^-?0$/.test(token)) pxTokens.push(token);
+			else if (pxTokens.length > 0) break;
+		}
+		posText = pxTokens.join(' ');
+	}
+	var posTokens = posText.trim().split(/\s+/).filter(Boolean);
+	if (posTokens.length >= 1) {
+		var px = parsePx(posTokens[0]);
+		if (px !== null) x = Math.abs(px);
+	}
+	if (posTokens.length >= 2) {
+		var py = parsePx(posTokens[1]);
+		if (py !== null) y = Math.abs(py);
+	}
+	return {
+		url: resolveUrl(rawUrl, baseUrl),
+		x: x,
+		y: y,
+		w: w && w > 0 ? w : 0,
+		h: h && h > 0 ? h : 0
+	};
+}
+
+function parsePageTitleName(title) {
+	var text = String(title || '').trim();
+	if (!text) return '';
+	var match = text.match(/^Page\s+\d+\s*:\s*(.+)$/i);
+	if (match) return match[1].trim();
+	if (/^Page\s+\d+$/i.test(text)) return '';
+	return text;
+}
+
+function pickImgSrc(img) {
+	if (!img) return '';
+	var dataSrc = img.getAttribute('data-src');
+	var src = img.getAttribute('src');
+	if (dataSrc && dataSrc.indexOf('data:') !== 0) return dataSrc;
+	if (src && src.indexOf('data:') !== 0) return src;
+	return '';
+}
+
 function parseGalleryPages(doc, baseUrl) {
 	if (!doc || typeof doc.querySelectorAll !== 'function') return [];
 	var links = doc.querySelectorAll('#gdt a[href]');
@@ -35,29 +108,67 @@ function parseGalleryPages(doc, baseUrl) {
 		if (!href || href === '#' || /^javascript:/i.test(href)) continue;
 		var img = a.querySelector('img');
 		var thumb = '';
+		var sprite = null;
+		var name = '';
 		if (img) {
-			var dataSrc = img.getAttribute('data-src');
-			var src = img.getAttribute('src');
-			thumb = dataSrc && dataSrc.indexOf('data:') !== 0 ? dataSrc : (src && src.indexOf('data:') !== 0 ? src : '');
+			thumb = pickImgSrc(img);
+			name = String(img.getAttribute('alt') || img.getAttribute('title') || '').trim();
 		}
 		if (!thumb) {
-			var bgNode = a.querySelector('[style*="background-image"]');
-			if (bgNode) {
-				var bgMatch = (bgNode.getAttribute('style') || '').match(/url\((['"]?)(.*?)\1\)/);
-				if (bgMatch) thumb = bgMatch[2];
+			var styled = a.querySelectorAll('[style]');
+			for (var s = 0; s < styled.length; s++) {
+				var parsed = parseBackgroundThumb(styled[s].getAttribute('style'), baseUrl);
+				if (!parsed || !parsed.url) continue;
+				thumb = parsed.url;
+				if (parsed.w > 0 && parsed.h > 0) {
+					sprite = { x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h };
+				}
+				if (!name) name = parsePageTitleName(styled[s].getAttribute('title'));
+				break;
 			}
 		}
-		var name = '';
-		if (img) name = String(img.getAttribute('alt') || img.getAttribute('title') || '').trim();
-		if (!name) name = String(a.getAttribute('title') || '').trim();
-		pages.push({
+		if (!name) name = parsePageTitleName(a.getAttribute('title'));
+		var page = {
 			index: pages.length + 1,
 			name: name,
 			thumb: thumb ? resolveUrl(thumb, baseUrl) : '',
 			url: resolveUrl(href, baseUrl)
-		});
+		};
+		if (sprite) page.sprite = sprite;
+		pages.push(page);
 	}
 	return pages;
+}
+
+function parseCoverThumb(doc, baseUrl) {
+	if (!doc || typeof doc.querySelector !== 'function') return { thumb: '', sprite: null };
+	var gd1 = doc.querySelector('#gd1');
+	if (gd1) {
+		var styled = gd1.querySelectorAll('[style]');
+		for (var i = 0; i < styled.length; i++) {
+			var parsed = parseBackgroundThumb(styled[i].getAttribute('style'), baseUrl);
+			if (!parsed || !parsed.url) continue;
+			if (parsed.w > 0 && parsed.h > 0) {
+				return { thumb: parsed.url, sprite: { x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h } };
+			}
+			return { thumb: parsed.url, sprite: null };
+		}
+		var coverImg = gd1.querySelector('img');
+		if (coverImg) {
+			var picked = pickImgSrc(coverImg);
+			if (picked) return { thumb: resolveUrl(picked, baseUrl), sprite: null };
+		}
+	}
+	var pages = parseGalleryPages(doc, baseUrl);
+	if (pages.length && pages[0].thumb) {
+		return { thumb: pages[0].thumb, sprite: pages[0].sprite || null };
+	}
+	var gdtImg = doc.querySelector('#gdt img');
+	if (gdtImg) {
+		var gdtPicked = pickImgSrc(gdtImg);
+		if (gdtPicked) return { thumb: resolveUrl(gdtPicked, baseUrl), sprite: null };
+	}
+	return { thumb: '', sprite: null };
 }
 
 function readTags(doc) {
@@ -83,15 +194,7 @@ function createGalleryContext(doc, ref) {
 	var fileInfo = parseFileSizeAndLength(gdd ? gdd.textContent : '', gpc ? gpc.textContent : '');
 	var pageList = parseGalleryPages(doc, ref.url);
 	var pageCount = fileInfo.page || pageList.length || 0;
-	var coverImg = doc && typeof doc.querySelector === 'function'
-		? (doc.querySelector('#gd1 img') || doc.querySelector('#gdt img'))
-		: null;
-	var thumb = '';
-	if (coverImg) {
-		var dataSrc = coverImg.getAttribute('data-src');
-		var src = coverImg.getAttribute('src');
-		thumb = dataSrc && dataSrc.indexOf('data:') !== 0 ? dataSrc : (src && src.indexOf('data:') !== 0 ? src : '');
-	}
+	var cover = parseCoverThumb(doc, ref.url);
 	var mpvUrl = '';
 	if (ref.url) {
 		try {
@@ -119,7 +222,8 @@ function createGalleryContext(doc, ref) {
 		fileSizeKB: fileInfo.sizeKB,
 		fileSizeMB: fileInfo.sizeMB,
 		size: fileInfo.size,
-		thumb: thumb ? resolveUrl(thumb, ref.url) : '',
+		thumb: cover.thumb,
+		thumbSprite: cover.sprite,
 		mpvUrl: mpvUrl
 	};
 }
@@ -170,7 +274,11 @@ function loadGalleryContext(ref, deps) {
 
 export {
 	createContextError,
+	parsePx,
+	parseBackgroundThumb,
+	parsePageTitleName,
 	parseGalleryPages,
+	parseCoverThumb,
 	createGalleryContext,
 	loadGalleryContext
 };

@@ -51,9 +51,14 @@ function mountListingButtons(deps) {
 		}
 	}
 
-	function ensureBar(table) {
+	function ensureBar(container) {
 		var existing = doc.querySelector('.ehD-listing-bar');
-		if (existing) return existing;
+		if (existing) {
+			if (container && container.parentNode && existing.nextElementSibling !== container) {
+				container.parentNode.insertBefore(existing, container);
+			}
+			return existing;
+		}
 		var bar = doc.createElement('div');
 		bar.className = 'ehD-page-scope ehD-listing-bar';
 		var btn = doc.createElement('button');
@@ -61,8 +66,39 @@ function mountListingButtons(deps) {
 		btn.className = 'ehD-page-addall';
 		btn.setAttribute('data-ehd-addall', '');
 		bar.appendChild(btn);
-		if (table && table.parentNode) table.parentNode.insertBefore(bar, table);
+		if (container && container.parentNode) container.parentNode.insertBefore(bar, container);
 		return bar;
+	}
+
+	function findContainer() {
+		return doc.querySelector('table.itg, div.itg.gld, div.itg');
+	}
+
+	function findItemLink(item) {
+		return item.querySelector('td.gl3c.glname a[href*="/g/"]') ||
+			item.querySelector('td.gl3c a[href*="/g/"]') ||
+			item.querySelector('td.gl3m.glname a[href*="/g/"]') ||
+			item.querySelector('td.gl3m a[href*="/g/"]') ||
+			item.querySelector('.gl4e a[href*="/g/"]') ||
+			item.querySelector('.gl4t a[href*="/g/"]') ||
+			item.querySelector('.gl3t a[href*="/g/"]') ||
+			item.querySelector('a[href*="/g/"]');
+	}
+
+	function findButtonHost(item, link) {
+		if (item.classList && item.classList.contains('gl1t')) {
+			var thumb = item.querySelector('.gl3t');
+			if (thumb) {
+				thumb.classList.add('ehD-thumb-host');
+				return thumb;
+			}
+		}
+		var thumbCell = item.querySelector('td.gl1e > div');
+		if (thumbCell) {
+			thumbCell.classList.add('ehD-thumb-host');
+			return thumbCell;
+		}
+		return link.closest('td.gl3c, td.gl3m') || link.parentNode;
 	}
 
 	function syncBar() {
@@ -90,33 +126,33 @@ function mountListingButtons(deps) {
 
 	function mount() {
 		if (destroyed) return;
-		var table = doc.querySelector('table.itg');
-		if (!table) return;
+		var container = findContainer();
+		if (!container) return;
 		ensureStyle();
-		ensureBar(table);
+		ensureBar(container);
 		var refs = getRefs();
 		var refByGid = {};
 		refs.forEach(function (ref) { refByGid[ref.gid] = ref; });
-		var rows = table.querySelectorAll('tr');
-		for (var i = 0; i < rows.length; i++) {
-			var row = rows[i];
-			var link = row.querySelector('td.gl3c.glname a[href*="/g/"]') || row.querySelector('td.gl3c a[href*="/g/"]');
+		var items = container.querySelectorAll('tr, .gl1t');
+		for (var i = 0; i < items.length; i++) {
+			var item = items[i];
+			var link = findItemLink(item);
 			if (!link) continue;
 			var href = link.getAttribute('href') || '';
 			var match = href.match(/\/g\/(\d+)\/([0-9a-f]{10})\/?/i);
 			if (!match) continue;
 			var gid = match[1];
 			if (!refByGid[gid]) continue;
-			var cell = link.closest('td.gl3c') || link.parentNode;
-			if (!cell) continue;
-			var existing = cell.querySelector('[data-ehd-add]');
+			var host = findButtonHost(item, link);
+			if (!host) continue;
+			var existing = host.querySelector('[data-ehd-add]');
 			if (existing) {
 				syncButton(existing, gid);
 				continue;
 			}
 			var btn = createAddButton(gid);
 			syncButton(btn, gid);
-			cell.insertBefore(btn, cell.firstChild);
+			host.insertBefore(btn, host.firstChild);
 		}
 		syncBar();
 		if (typeof deps.onMount === 'function') deps.onMount();
@@ -168,6 +204,8 @@ function mountListingButtons(deps) {
 		}
 		var bar = doc.querySelector('.ehD-listing-bar');
 		if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+		var hosts = doc.querySelectorAll('.ehD-thumb-host');
+		for (var j = 0; j < hosts.length; j++) hosts[j].classList.remove('ehD-thumb-host');
 		var style = doc.getElementById('ehd-listing-style');
 		if (style && style.parentNode) style.parentNode.removeChild(style);
 	}

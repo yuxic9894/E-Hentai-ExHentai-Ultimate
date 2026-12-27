@@ -2,18 +2,11 @@ import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, fmtNum, summaryText, itemMeta, overallPercent, statusLabel, statusPillClass, itemDetail, formatCost } from './format.js';
 import { quotaSummaryText } from './panel-listing.js';
+import { renderCoverThumb, spriteInnerHtml, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
 
 function pad2(n) {
 	var s = String(n);
 	return s.length < 2 ? '0' + s : s;
-}
-
-function renderCover(thumb, cls) {
-	var extra = cls ? ' ' + cls : '';
-	if (thumb) {
-		return '<span class="ehD-cover' + extra + '"><img src="' + esc(thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
-	}
-	return '<span class="ehD-cover' + extra + '"></span>';
 }
 
 function itemCostText(ctx, item) {
@@ -60,7 +53,7 @@ function renderQueueItem(ctx, item) {
 		? '<div class="ehD-queue-cost">' + esc(t('list.cost', { cost: costText })) + '</div>'
 		: '';
 	return '<article class="ehD-queue-item' + activeCls + '" data-item-id="' + esc(item.id) + '">' +
-		renderCover(item.thumb) +
+		renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) +
 		'<div class="ehD-queue-body">' +
 			'<div class="ehD-queue-top">' +
 				'<div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div>' +
@@ -132,23 +125,35 @@ function renderSplitDetail(ctx) {
 	}
 	else {
 		var windowSize = Number(ctx.splitPageWindow) || 150;
-		var visible = pages.slice(0, windowSize);
-		var rows = visible.map(function (page) {
-			var index = page.index;
+		var pageByIndex = {};
+		pages.forEach(function (page) { pageByIndex[page.index] = page; });
+		var totalRows = Math.max(total, pages.length);
+		var visibleCount = Math.min(totalRows, windowSize);
+		var rows = '';
+		for (var idx = 1; idx <= visibleCount; idx++) {
+			var page = pageByIndex[idx] || { index: idx, name: '', thumb: '' };
+			var index = idx;
 			var isSelected = selectedSet.has(index);
 			var name = page.name || ('#' + pad2(index));
-			var thumb = page.thumb
-				? '<span class="ehD-split-thumb"><img src="' + esc(page.thumb) + '" alt="' + esc(t('list.split.thumbAlt', { n: index })) + '" loading="lazy" referrerpolicy="no-referrer"></span>'
-				: '<span class="ehD-split-thumb"></span>';
-			return '<label class="ehD-split-page' + (isSelected ? '' : ' is-excluded') + '" data-split-page="' + index + '">' +
+			var thumb;
+			if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
+				thumb = '<span class="ehD-split-thumb ehD-cover--sprite">' + spriteInnerHtml(page.thumb, page.sprite, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT, 'contain') + '</span>';
+			}
+			else if (page.thumb) {
+				thumb = '<span class="ehD-split-thumb"><img src="' + esc(page.thumb) + '" alt="' + esc(t('list.split.thumbAlt', { n: index })) + '" loading="lazy" referrerpolicy="no-referrer"></span>';
+			}
+			else {
+				thumb = '<span class="ehD-split-thumb"></span>';
+			}
+			rows += '<label class="ehD-split-page' + (isSelected ? '' : ' is-excluded') + '" data-split-page="' + index + '">' +
 				'<input class="ehD-input-check" type="checkbox" data-action="split-toggle-page" data-page="' + index + '"' + (isSelected ? ' checked' : '') + ' aria-label="' + esc(t('list.split.page', { n: index })) + '">' +
 				thumb +
 				'<span class="ehD-split-page-idx">#' + pad2(index) + '</span>' +
 				'<span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
 			'</label>';
-		}).join('');
-		if (pages.length > visible.length) {
-			rows += '<div class="ehD-split-more"><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="split-more">' + esc(t('list.split.more', { n: fmtNum(pages.length - visible.length) })) + '</button></div>';
+		}
+		if (totalRows > visibleCount) {
+			rows += '<div class="ehD-split-more"><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="split-more">' + esc(t('list.split.more', { n: fmtNum(totalRows - visibleCount) })) + '</button></div>';
 		}
 		body = '<div class="ehD-split-pages">' + rows + '</div>';
 	}

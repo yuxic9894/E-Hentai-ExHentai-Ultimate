@@ -3,6 +3,7 @@ import {
   normalizeList,
   normalizeItem,
   normalizeOptions,
+  normalizeSprite,
   resolveSelectedPages,
   togglePageSelection,
   selectAllPages,
@@ -119,6 +120,25 @@ describe('normalizeList / normalizeItem', () => {
       excludedPages: [5],
     });
     expect(normalizeOptions(null)).toEqual({ range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [] });
+  });
+
+  it('normalizes sprite thumbnail geometry and persists it on items', () => {
+    expect(normalizeSprite({ x: 0, y: 0, w: 236, h: 375 })).toEqual({ x: 0, y: 0, w: 236, h: 375 });
+    expect(normalizeSprite({ x: -10, y: '5', w: '200', h: '150' })).toEqual({ x: 0, y: 5, w: 200, h: 150 });
+    expect(normalizeSprite({ x: 0, y: 0, w: 0, h: 150 })).toBeNull();
+    expect(normalizeSprite({ x: 'bad', y: 0, w: 10, h: 10 })).toBeNull();
+    expect(normalizeSprite(null)).toBeNull();
+
+    const storage = createMemoryStorage();
+    const list = createDownloadList({ storage, now: () => 1000 });
+    const added = list.add(makeRef({ thumbSprite: { x: 0, y: 0, w: 236, h: 375 } }));
+    expect(added.ok).toBe(true);
+    expect(added.item.thumbSprite).toEqual({ x: 0, y: 0, w: 236, h: 375 });
+    expect(JSON.parse(storage.data['ehD-download-list']).items[0].thumbSprite).toEqual({ x: 0, y: 0, w: 236, h: 375 });
+    list.update(added.item.id, { thumbSprite: { x: 200, y: 0, w: 189, h: 300 } });
+    expect(list.getItem(added.item.id).thumbSprite).toEqual({ x: 200, y: 0, w: 189, h: 300 });
+    list.update(added.item.id, { thumbSprite: null });
+    expect(list.getItem(added.item.id).thumbSprite).toBeNull();
   });
 });
 

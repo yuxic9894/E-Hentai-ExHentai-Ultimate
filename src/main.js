@@ -1458,7 +1458,10 @@ function startGalleryDownload(item, opts) {
 			patch.pages = ctx.pages;
 			patch.totalPages = ctx.pages;
 		}
-		if (ctx.thumb) patch.thumb = ctx.thumb;
+		if (ctx.thumb) {
+			patch.thumb = ctx.thumb;
+			patch.thumbSprite = ctx.thumbSprite || null;
+		}
 		if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
 		if (ctx.posted) patch.posted = ctx.posted;
 		if (Object.keys(patch).length) downloadList.update(item.id, patch);
@@ -1549,6 +1552,7 @@ function addGalleryFromRef(ref, options) {
 		uploader: ref.uploader,
 		pages: ref.pages,
 		thumb: ref.thumb,
+		thumbSprite: ref.thumbSprite || null,
 		options: options || undefined
 	});
 	if (!result.ok) {
@@ -1585,7 +1589,8 @@ function toggleGallery(gid) {
 				category: ctx.category,
 				uploader: ctx.uploader,
 				pages: ctx.pages,
-				thumb: ctx.thumb
+				thumb: ctx.thumb,
+				thumbSprite: ctx.thumbSprite || null
 			} : {});
 		}
 	}
@@ -1624,7 +1629,10 @@ function requestSplitPages(itemId, opts) {
 			patch.pages = ctx.pages;
 			patch.totalPages = ctx.pages;
 		}
-		if (ctx.thumb) patch.thumb = ctx.thumb;
+		if (ctx.thumb) {
+			patch.thumb = ctx.thumb;
+			patch.thumbSprite = ctx.thumbSprite || null;
+		}
 		if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
 		if (ctx.posted) patch.posted = ctx.posted;
 		if (Object.keys(patch).length) downloadList.update(itemId, patch);
@@ -1651,18 +1659,6 @@ function onOptionChange(key, value) {
 	else {
 		currentDraftOptions[key] = value;
 	}
-	updateOptionOutputPreview();
-}
-
-function updateOptionOutputPreview() {
-	if (!widget) return;
-	var el = widget.getShadow().getElementById('ehd-output-preview');
-	if (!el) return;
-	var ctx = currentContext || getCurrentGalleryContext();
-	if (!ctx) return;
-	var options = getCurrentOptions();
-	var output = computeOutputName(ctx, options, setting);
-	el.textContent = t('list.output', { name: output.outputName });
 }
 
 function handleAction(action, payload) {
@@ -1681,7 +1677,8 @@ function handleAction(action, payload) {
 			category: currentContext.category,
 			uploader: currentContext.uploader,
 			pages: currentContext.pages,
-			thumb: currentContext.thumb
+			thumb: currentContext.thumb,
+			thumbSprite: currentContext.thumbSprite || null
 		});
 		var added = addGalleryFromRef(ref, currentDraftOptions);
 		if (added) toast(t('gallery.addedToast', { title: added.title }));
@@ -1702,7 +1699,8 @@ function handleAction(action, payload) {
 				category: currentContext.category,
 				uploader: currentContext.uploader,
 				pages: currentContext.pages,
-				thumb: currentContext.thumb
+				thumb: currentContext.thumb,
+				thumbSprite: currentContext.thumbSprite || null
 			});
 			item = addGalleryFromRef(galleryRef, currentDraftOptions);
 		}
@@ -1867,7 +1865,6 @@ function getViewModel(ui) {
 		}
 	}
 	var options = gallery ? getCurrentOptions() : { range: '', numberImages: false, fileName: '', dirName: '' };
-	var optionsOutputName = gallery ? computeOutputName(gallery, options, setting).outputName : '';
 	var queueByGid = {};
 	var itemCosts = {};
 	var itemOutputs = {};
@@ -1915,7 +1912,6 @@ function getViewModel(ui) {
 		} : null,
 		currentStatusLabel: currentStatusLabel,
 		options: options,
-		optionsOutputName: optionsOutputName,
 		limits: limits,
 		cost: cost,
 		isPeak: isInPeakHours(),

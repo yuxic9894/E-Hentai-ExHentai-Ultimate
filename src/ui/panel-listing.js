@@ -1,6 +1,7 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, fmtNum, itemMeta, detectedText, formatCost } from './format.js';
+import { renderCoverThumb } from './thumb.js';
 
 function quotaSummaryText(limits) {
 	if (!limits || limits.suspended || limits.ipBanned) return '';
@@ -34,9 +35,7 @@ function renderListingTab(ctx) {
 		if (cost && cost.cost !== undefined && cost.cost !== null) {
 			meta += (meta ? ' · ' : '') + t('gallery.quotaShort', { cost: formatCost(cost.cost) });
 		}
-		var cover = g.thumb
-			? '<span class="ehD-cover"><img src="' + esc(g.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>'
-			: '<span class="ehD-cover"></span>';
+		var cover = renderCoverThumb(g.thumb, g.thumbSprite, 36, 36);
 		return '<div class="ehD-pick-row">' +
 			cover +
 			'<div class="ehD-pick-copy"><div class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</div><div class="ehD-pick-meta">' + esc(meta) + '</div></div>' +

@@ -35,6 +35,17 @@ function normalizeOptions(raw) {
 	};
 }
 
+function normalizeSprite(raw) {
+	if (!raw || typeof raw !== 'object') return null;
+	var x = Number(raw.x);
+	var y = Number(raw.y);
+	var w = Number(raw.w);
+	var h = Number(raw.h);
+	if (!isFinite(x) || !isFinite(y) || !isFinite(w) || !isFinite(h)) return null;
+	if (w <= 0 || h <= 0) return null;
+	return { x: Math.max(0, x), y: Math.max(0, y), w: w, h: h };
+}
+
 function normalizeItem(raw) {
 	if (!raw || typeof raw !== 'object') return null;
 	var gid = raw.gid != null ? String(raw.gid) : '';
@@ -62,6 +73,7 @@ function normalizeItem(raw) {
 		uploader: typeof raw.uploader === 'string' ? raw.uploader : '',
 		pages: pages,
 		thumb: typeof raw.thumb === 'string' ? raw.thumb : '',
+		thumbSprite: normalizeSprite(raw.thumbSprite),
 		addedAt: Number(raw.addedAt) || 0,
 		status: status,
 		progress: progress,
@@ -341,6 +353,7 @@ function createDownloadList(deps) {
 			uploader: ref.uploader,
 			pages: ref.pages,
 			thumb: ref.thumb,
+			thumbSprite: ref.thumbSprite,
 			addedAt: now(),
 			status: 'queued',
 			options: ref.options
@@ -394,6 +407,10 @@ function createDownloadList(deps) {
 					return;
 				}
 				if (field === 'excludedPages') return;
+				if (field === 'thumbSprite') {
+					item.thumbSprite = normalizeSprite(patch.thumbSprite);
+					return;
+				}
 				item[field] = patch[field];
 			});
 		}
@@ -472,6 +489,7 @@ function createDownloadList(deps) {
 export {
 	ITEM_STATUSES,
 	normalizeOptions,
+	normalizeSprite,
 	normalizeItem,
 	normalizeList,
 	resolveSelectedPages,

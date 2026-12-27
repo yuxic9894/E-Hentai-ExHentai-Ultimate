@@ -2,14 +2,14 @@
 
 E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts）。
 
-- **版本：** 2.0.0（基于上游 1.36.2）
+- **版本：** 2.0.1（基于上游 1.36.2）
 - **脚本文件：** `e-hentai-ultimate-downloader.user.js`
 - **基于：** [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader) v1.36.2（作者 [864907600cc](https://github.com/ccloli)，GPL-3.0）
 - **本仓库：** 中文本地化与持续维护版本，项目信息与发布地址改为 yuxic9894
 
 ## 简介
 
-在 E-Hentai / ExHentai 全站（画廊页、首页与列表页等）注入右下角悬浮启动器与面板：把画廊加入持久化下载清单，按顺序逐个下载并打包为 Zip 保存到本地；列表页（含缩略图视图）可直接给每个画廊点「＋」或「添加本页全部」。本仓库基于上游 v1.36.2，保留原有下载流程与 GPL-3.0 署名，并在此基础上做了中文本地化 / 双语界面、Safari Userscripts 兼容、流式保存、安全修复、模块化重构与 v2.0.0 悬浮组件 / 下载清单重设计，详见 [CHANGELOG.md](./CHANGELOG.md)。
+在 E-Hentai / ExHentai 全站（画廊页、首页与列表页等）注入右下角悬浮启动器与面板：把画廊加入持久化下载清单，按顺序逐个下载并打包为 Zip 保存到本地；列表页（缩略图 / 扩展 / 紧凑 / 精简四种视图）可直接给每个画廊点「＋」或「添加本页全部」。本仓库基于上游 v1.36.2，保留原有下载流程与 GPL-3.0 署名，并在此基础上做了中文本地化 / 双语界面、Safari Userscripts 兼容、流式保存、安全修复、模块化重构、v2.0.0 悬浮组件 / 下载清单重设计与 v2.0.1 缩略图 / 列表页修复，详见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 安装
 
@@ -34,12 +34,13 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
 
 ## 功能
 
-- **悬浮组件**：右下角 40px 启动器胶囊（显示下载中百分比 / 已暂停 / 队列数 / 失败数）→ 点击展开 392px 悬浮面板；`−` 或 `Esc` 最小化回启动器；面板四标签「当前画廊 / 本页画廊 / 下载清单 / 设置」，第一个标签随页面类型自适应。
+- **悬浮组件**：右下角 40px 启动器胶囊（显示下载中百分比 / 已暂停 / 队列数 / 失败数）→ 点击展开 392px 悬浮面板；`−` 或 `Esc` 最小化回启动器；面板四标签「当前画廊 / 本页画廊 / 下载清单 / 设置」，第一个标签随页面类型自适应；面板高度固定（`min(560px, calc(100% - 32px))`），切换标签不再改变高度。
 - **持久化下载清单**：任意页面把画廊加入清单，清单跨刷新 / 跨页面 / 跨标签页保留（`ehD-download-list`，最多 200 项）；支持开始 / 暂停 / 继续 / 重试 / 移除 / 清除已完成 / 清空（两步确认）；队列按顺序逐个下载（一次一个画廊，画廊内按 `thread-count` 并发）。
-- **列表页支持（含缩略图视图）**：首页、搜索、标签等 `table.itg` 列表页（缩略图视图与精简视图）每行注入「＋」按钮、列表上方注入「添加本页全部 (N)」胶囊；面板「本页画廊」与页面按钮即时同步；跨域抓取画廊页走 `GM_xmlhttpRequest`（携带登录 cookie）。
-- **下载清单分栏模式**：清单标签可切换分栏视图——左侧队列项，右侧所选画廊的图片列表（页码、图片名、缩略图、复选框）；支持逐张勾选、页码范围输入、全选 / 反选 / 取消选择；选择按清单项持久化并只下载所选页。
-- **输出文件名预览**：清单项显示按 `dir-name` / `file-name` 模板（或清单项自定义）计算出的输出路径。
-- **额度与消耗**：当前画廊显示额度 / 可用额度 / 总额度 / 下载要用的额度 / 高峰时段；「本页画廊」与「下载清单」摘要行显示总额度与可用额度，每个画廊条目显示预估额度消耗。
+- **列表页支持（四种视图）**：首页、搜索、标签等列表页的缩略图视图（`div.itg.gld`）、扩展视图（`table.itg.glte`）、紧凑视图（`table.itg.gltc`）与精简视图（`table.itg.gltm`）均可解析：每个画廊注入「＋」按钮、列表上方注入「添加本页全部 (N)」胶囊；面板「本页画廊」与页面按钮即时同步；跨域抓取画廊页走 `GM_xmlhttpRequest`（携带登录 cookie）。
+- **缩略图（CSS sprite）**：e-hentai 画廊页封面（`#gd1`）与逐页缩略图（`#gdt`）是 CSS sprite 背景 div，脚本解析 sprite URL、偏移与裁剪尺寸，按显示框缩放渲染（封面 cover、分栏页 contain）；当前画廊封面、下载清单条目封面与分栏视图均正常显示。
+- **下载清单分栏模式**：清单标签可切换分栏视图——左侧队列项，右侧所选画廊的图片列表（页码、图片名、64×80 缩略图、复选框）；支持逐张勾选、页码范围输入、全选 / 反选 / 取消选择；选择按清单项持久化并只下载所选页；`#gdt` 只含当前页缩略图时，其余页按总页数显示占位行。
+- **输出文件名预览**：清单项显示按 `dir-name` / `file-name` 模板（或清单项自定义）计算出的输出路径；当前画廊标签不再重复显示文件名 / 文件夹名输入框（统一在设置中编辑）。
+- **额度与预计成本**：当前画廊显示 `额度 {cur}/{total}` / `可用额度` / `总额度` / `预计成本: [数字]` / 高峰时段；「本页画廊」与「下载清单」摘要行显示总额度与可用额度，每个画廊条目显示 `预计成本: [数字]`（下载清单顶部显示待下载项合计预计成本）。
 - **打包下载**：并发下载全部（或所选）图片并打包为 Zip；支持页码范围（`-10`、`14-20`、`!8`、`30-40/2`、`70-` 等）与逐页排除。
 - **并发与重试**：可设置同时下载的图片数量、超时时间、低速中止、重试次数；失败页自动重试一次，网络错误重试会重新抓取 `/s/` 页面换取新的 H@H 节点。
 - **图片编号与命名**：可选为图片编号并自定义分隔符；文件夹名与 Zip 文件名支持 `{gid}`、`{token}`、`{title}`、`{subtitle}`、`{tag}`、`{category}`、`{uploader}` 模板（设置页列出模板变量说明）。
@@ -61,6 +62,7 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
   - 正确性与安全修复（取消/暂停竞态、404 处理、Zip Slip、HTML 转义、JSON 解析保护等）。
   - 模块化重构：`src/core/`、`src/ui/`、`src/i18n/`、`src/vendor/`，esbuild 构建、ESLint、Vitest 与 GitHub Actions CI；图片页解析优先使用 DOMParser 并保留正则回退。
   - v2.0.0 界面重设计：右下角悬浮启动器 / Shadow DOM 悬浮面板（当前画廊 / 本页画廊 / 下载清单 / 设置）、持久化下载清单与顺序队列、列表页（含缩略图视图）注入、分栏图片选择、设置裁剪与模板变量说明；1.36.2.13 的 Pawchive 卡片式界面已退役。
+  - v2.0.1 修复：CSS sprite 缩略图解析与渲染（封面 / 分栏视图）、列表页四种视图解析与按钮注入、当前画廊移除重复的文件名 / 文件夹名字段、面板高度统一、分栏缩略图放大到 64×80、成本文案改为「预计成本: [数字]」。
 - **如何跟进上游**：本地仓库已配置 `upstream` remote（仅本地配置，不推送）：
 
   ```bash
@@ -80,7 +82,7 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
 
 ## 界面与主题
 
-- **悬浮组件**：右下角 40px 启动器胶囊（`EH 下载器` + 状态 meta）与 392px 悬浮面板（`right:16px; bottom:16px; width:min(392px, calc(100% - 32px))`）；面板头部 48px（品牌标 + 标题 + `v2.0.0` + `−`）、分段标签栏、可滚动内容区与固定页脚（设置页脚 / 下载清单控制栏）。组件挂载在 `#ehd-root` 的 Shadow DOM 中，样式完全隔离；列表页注入的「＋」/「添加本页全部」在 light DOM 中通过 `.ehD-page-scope` 作用域隔离。
+- **悬浮组件**：右下角 40px 启动器胶囊（`EH 下载器` + 状态 meta）与 392px 悬浮面板（`right:16px; bottom:16px; width:min(392px, calc(100% - 32px))`；高度固定 `height:min(560px, calc(100% - 32px))`，≤ 520px 时 `calc(100% - 16px)`）；面板头部 48px（品牌标 + 标题 + `v2.0.1` + `−`）、分段标签栏、可滚动内容区与固定页脚（设置页脚 / 下载清单控制栏）。组件挂载在 `#ehd-root` 的 Shadow DOM 中，样式完全隔离；列表页注入的「＋」/「添加本页全部」在 light DOM 中通过 `.ehD-page-scope` 作用域隔离（样式位于 `src/ui/listing-style.css`）。
 - **下载清单固定控制栏**：下载清单的「清除已完成 / 清空清单」位于面板底部固定 footer（不随列表滚动）；重渲染时保留面板与逐页列表的滚动位置，点击清单操作不会让长清单跳回顶部。
 - **浅色 / 深色主题**：`theme` 设置支持 `auto`（跟随系统 `prefers-color-scheme`）、`light`、`dark`；`html[data-ehd-theme]` 控制列表页注入控件，Shadow host 的 `data-theme` 控制面板。
 - **动效**：面板进入 200ms / 退出 160ms、启动器 180ms、Toast 220ms（`@starting-style` + `.is-leaving`）、按钮按压 `scale(0.97)`；悬停位移仅在 `@media (hover: hover) and (pointer: fine)` 下生效；`prefers-reduced-motion` 下仅保留透明度过渡。
@@ -127,7 +129,8 @@ src/
   ui/
     widget.js          Shadow DOM host、面板/启动器、标签、Toast、滚动与焦点恢复
     panel-current.js / panel-listing.js / panel-list.js / panel-settings.js
-    listing-buttons.js 列表页 light DOM 注入
+    listing-buttons.js 列表页 light DOM 注入（四种视图）
+    thumb.js           CSS sprite 缩略图与封面渲染
     icons.js / format.js / progress-table.js / styles.css / listing-style.css
   i18n/                zh-CN / en 语言表
   vendor/              Tampermonkey 序列化请求补丁

@@ -86,7 +86,7 @@ function getShadow(w) {
 describe('built userscript smoke test', () => {
   it('loads in jsdom, mounts the shadow widget, exposes JSZip/getzip, and applies the TM patch', async () => {
     const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.0' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.1' } };
     w.GM_getValue = () => JSON.stringify({ 'thread-count': 3 });
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = function () {
@@ -113,7 +113,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.0');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.1');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -138,7 +138,7 @@ describe('built userscript smoke test', () => {
     const setValue = vi.fn(async () => {});
     const xmlHttpRequest = vi.fn(() => ({ abort() {} }));
     w.GM = {
-      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '2.0.0' } },
+      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '2.0.1' } },
       getValue,
       setValue,
       xmlHttpRequest,
@@ -166,7 +166,7 @@ describe('built userscript smoke test', () => {
 
   it('does not mount on skipped pages such as /mpv/', async () => {
     const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/mpv/12345/abcdef0123/');
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.0' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.1' } };
     w.GM_getValue = () => undefined;
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = () => ({ abort() {} });
@@ -189,7 +189,7 @@ describe('built userscript smoke test', () => {
   it('injects + buttons and the add-all bar on thumbnail-view listing pages', async () => {
     const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.0' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.1' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => {
       stored[key] = value;
@@ -239,6 +239,152 @@ describe('built userscript smoke test', () => {
       const savedAll = JSON.parse(stored['ehD-download-list']);
       expect(savedAll.items.length).toBe(2);
       expect(bar.querySelector('.ehD-page-addall').disabled).toBe(true);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('injects + buttons and the add-all bar on div.itg.gld thumbnail-view listing pages', async () => {
+    const thumbnailListingHtml = `<!DOCTYPE html><html><head><title>Front Page</title></head><body>
+<div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>
+<div class="itg gld">
+<div class="gl1t">
+<a href="https://e-hentai.org/g/4436004/3e11107b4c/"><div class="gl4t glname glink">Thumbnail View Gallery</div></a>
+<div class="gl3t" style="height:340px;width:250px"><a href="https://e-hentai.org/g/4436004/3e11107b4c/"><img alt="Thumbnail View Gallery" title="Thumbnail View Gallery" src="https://ehgt.org/w/02/909/82989-qc1vwvk1.webp" /></a></div>
+<div class="gl5t"><div><div class="cs ct9">Non-H</div><div id="posted_4436004">2026-12-27 14:28</div></div><div><div class="ir"></div><div>43 pages</div><div class="gldown"></div></div></div>
+</div>
+<div class="gl1t">
+<a href="https://e-hentai.org/g/4436003/222b534d34/"><div class="gl4t glname glink">Second Thumbnail Gallery</div></a>
+<div class="gl3t" style="height:188px;width:250px"><a href="https://e-hentai.org/g/4436003/222b534d34/"><img alt="Second Thumbnail Gallery" title="Second Thumbnail Gallery" src="https://ehgt.org/w/02/909/83100-vecs82f6.webp" /></a></div>
+<div class="gl5t"><div><div class="cs ct2">Doujinshi</div><div id="posted_4436003">2026-12-27 14:28</div></div><div><div class="ir"></div><div>6 pages</div><div class="gldown"></div></div></div>
+</div>
+</div>
+</body></html>`;
+    const { w, errors } = createWindow(thumbnailListingHtml, 'https://e-hentai.org/');
+    const stored = {};
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.1' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
+    w.GM_setValue = (key, value) => {
+      stored[key] = value;
+    };
+    w.GM_xmlhttpRequest = () => ({ abort() {} });
+    w.GM = {
+      info: w.GM_info,
+      getValue: async (key) => w.GM_getValue(key),
+      setValue: async (key, value) => w.GM_setValue(key, value),
+      xmlHttpRequest: w.GM_xmlhttpRequest,
+    };
+
+    try {
+      w.eval(script);
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 60));
+
+      const buttons = w.document.querySelectorAll('.ehD-add-btn');
+      expect(buttons.length).toBe(2);
+      expect(buttons[0].getAttribute('data-ehd-add')).toBe('4436004');
+      expect(buttons[0].closest('a')).toBeNull();
+      expect(buttons[0].parentElement.className).toContain('gl3t');
+      expect(buttons[0].parentElement.className).toContain('ehD-thumb-host');
+      expect(buttons[1].getAttribute('data-ehd-add')).toBe('4436003');
+
+      const bar = w.document.querySelector('.ehD-listing-bar');
+      expect(bar).not.toBeNull();
+      expect(bar.nextElementSibling.className).toContain('itg');
+      expect(bar.querySelector('.ehD-page-addall').textContent).toContain('添加本页全部 (2)');
+
+      const shadow = getShadow(w);
+      expect(shadow.querySelector('.ehD-tab[data-tab="current"]').textContent).toContain('本页画廊');
+      expect(shadow.querySelectorAll('.ehD-pick-row').length).toBe(2);
+      expect(shadow.querySelector('.ehD-pick-list').textContent).toContain('Thumbnail View Gallery');
+      expect(shadow.querySelector('.ehD-pick-list').textContent).toContain('Non-H · 43 页');
+      expect(shadow.querySelector('.ehD-pick-list').textContent).toContain('预计成本:');
+
+      buttons[0].dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
+      expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+      expect(bar.querySelector('.ehD-page-addall').textContent).toContain('添加本页全部 (1)');
+      const saved = JSON.parse(stored['ehD-download-list']);
+      expect(saved.items.length).toBe(1);
+      expect(saved.items[0].gid).toBe('4436004');
+      expect(saved.items[0].title).toBe('Thumbnail View Gallery');
+      expect(saved.items[0].pages).toBe(43);
+      expect(saved.items[0].thumb).toBe('https://ehgt.org/w/02/909/82989-qc1vwvk1.webp');
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('renders sprite cover and split-view page thumbnails from a live-style gallery page', async () => {
+    const spriteGalleryHtml = `<!DOCTYPE html><html><head><title>Sprite Gallery</title></head><body>
+<div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>
+<div id="gd1"><div style="width:236px; height:375px; background:transparent url(https://ehgt.org/w/02/909/83100-vecs82f6.webp) 0 0 no-repeat"></div></div>
+<div id="gdd"><table>
+<tr><td class="gdt1">File Size:</td><td class="gdt2">12.34 MiB</td></tr>
+<tr><td class="gdt1">Length:</td><td class="gdt2">25 pages</td></tr>
+<tr><td class="gdt1">Posted:</td><td class="gdt2">2026-12-01 12:34</td></tr>
+</table></div>
+<div class="gpc">Showing 1 - 3 of 25 images</div>
+<h1 id="gn">Sprite Gallery Title</h1>
+<h2 id="gj">Sprite Subtitle</h2>
+<div id="gdc"><div class="cs">Doujinshi</div></div>
+<div id="gdn">uploader</div>
+<div id="rating_label">Average: 4.74</div>
+<div id="taglist"><table><tr><td>artist:</td><td><a href="#">someone</a></td></tr></table></div>
+<div id="gd5"><a onclick="gallerytorrents.php">Torrents: 0</a></div>
+<div id="gdt" class="gt200">
+<a href="https://e-hentai.org/s/f8e82aaecc/4436003-1"><div title="Page 1: pageTitle_sketch.png" style="width:189px;height:300px;background:transparent url(https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp) -0px 0 no-repeat"></div></a>
+<a href="https://e-hentai.org/s/a32ee974f8/4436003-2"><div title="Page 2: page0_sketch.png" style="width:189px;height:300px;background:transparent url(https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp) -200px 0 no-repeat"></div></a>
+<a href="https://e-hentai.org/s/de8256f01b/4436003-3"><div title="Page 3: page1_sketch.png" style="width:189px;height:300px;background:transparent url(https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp) -400px 0 no-repeat"></div></a>
+</div>
+</body></html>`;
+    const { w, errors } = createWindow(spriteGalleryHtml, 'https://e-hentai.org/g/4436003/222b534d34/');
+    const stored = {};
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.1' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
+    w.GM_setValue = (key, value) => {
+      stored[key] = value;
+    };
+    w.GM_xmlhttpRequest = () => ({ abort() {} });
+    w.GM = {
+      info: w.GM_info,
+      getValue: async (key) => w.GM_getValue(key),
+      setValue: async (key, value) => w.GM_setValue(key, value),
+      xmlHttpRequest: w.GM_xmlhttpRequest,
+    };
+
+    try {
+      w.eval(script);
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 60));
+
+      const shadow = getShadow(w);
+      const cover = shadow.querySelector('.ehD-gallery .ehD-cover--sprite');
+      expect(cover).not.toBeNull();
+      expect(cover.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/02/909/83100-vecs82f6.webp")');
+      expect(shadow.querySelector('.ehD-gallery .ehD-cover img')).toBeNull();
+
+      shadow.querySelector('[data-action="collect-current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
+      const saved = JSON.parse(stored['ehD-download-list']);
+      expect(saved.items.length).toBe(1);
+      expect(saved.items[0].thumb).toBe('https://ehgt.org/w/02/909/83100-vecs82f6.webp');
+      expect(saved.items[0].thumbSprite).toEqual({ x: 0, y: 0, w: 236, h: 375 });
+
+      shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      shadow.querySelector('[data-action="toggle-split"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 40));
+
+      const rows = shadow.querySelectorAll('.ehD-split-page');
+      expect(rows.length).toBe(25);
+      const firstThumb = rows[0].querySelector('.ehD-split-thumb');
+      expect(firstThumb.className).toContain('ehD-cover--sprite');
+      expect(firstThumb.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('background-position:-0px -0px');
+      expect(rows[1].querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('background-position:-200px -0px');
+      expect(rows[2].querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('background-position:-400px -0px');
+      expect(rows[0].querySelector('.ehD-split-page-name').textContent).toBe('pageTitle_sketch.png');
+      expect(rows[3].querySelector('.ehD-split-thumb').children.length).toBe(0);
+      expect(rows[3].querySelector('.ehD-split-page-name').textContent).toBe('#04');
       expect(errors).toEqual([]);
     } finally {
       w.close();

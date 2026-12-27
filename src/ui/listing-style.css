@@ -88,6 +88,8 @@ html[data-ehd-theme="dark"] .ehD-page-scope {
 .ehD-add-btn:active { transform: scale(0.97); }
 .ehD-add-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ehD-add-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ehD-thumb-host { position: relative; }
+.ehD-thumb-host > .ehD-add-btn { position: absolute; top: 6px; left: 6px; float: none; margin: 0; z-index: 2; }
 @media (prefers-reduced-motion: reduce) {
   .ehD-add-btn:active, .ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: none; }
   @media (hover: hover) and (pointer: fine) { .ehD-add-btn:hover { transform: none; } }

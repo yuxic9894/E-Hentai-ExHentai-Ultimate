@@ -58,6 +58,7 @@ describe('i18n tables', () => {
       's.fs-size', 's.play-silent-music', 's.save-info', 's.save-info-list',
       's.replace-with-full-width', 's.force-pause', 's.save-as-cbz', 's.pass-cookies',
       's.force-as-login', 's.original-download-domain', 's.checksum', 's.patch-tm',
+      'gallery.files', 'gallery.fileName', 'gallery.dirName', 'gallery.templates',
     ]) {
       expect(zhCN[key], `removed ${key}`).toBeUndefined();
       expect(en[key], `removed ${key}`).toBeUndefined();
@@ -69,6 +70,24 @@ describe('i18n tables', () => {
     expect(t('s.number-images', { input: '[ ]' })).toBe('为图片编号添加分隔符 [ ]');
     setLanguage('en');
     expect(t('s.number-images', { input: '[ ]' })).toBe('Add separator to image numbering [ ]');
+  });
+
+  it('labels per-gallery cost as 预计成本 / Estimated cost and keeps limit wording', () => {
+    setLanguage('zh-CN');
+    expect(t('gallery.cost', { cost: 424 })).toBe('预计成本: 424');
+    expect(t('gallery.quotaShort', { cost: 424 })).toBe('预计成本: 424');
+    expect(t('list.cost', { cost: 424 })).toBe('预计成本: 424');
+    expect(t('gallery.limit', { cur: '1,200', total: '5,000' })).toBe('额度 1,200/5,000');
+    expect(t('gallery.available', { available: '3,800' })).toBe('可用额度 3,800');
+    expect(t('gallery.total', { total: '5,000' })).toBe('总额度 5,000');
+    expect(t('quota.summary', { total: '5,000', available: '3,800' })).toBe('总额度 5,000 · 可用额度 3,800');
+    setLanguage('en');
+    expect(t('gallery.cost', { cost: 424 })).toBe('Estimated cost: 424');
+    expect(t('gallery.quotaShort', { cost: 424 })).toBe('Estimated cost: 424');
+    expect(t('list.cost', { cost: 424 })).toBe('Estimated cost: 424');
+    expect(t('gallery.limit', { cur: '1,200', total: '5,000' })).toBe('Limit 1,200/5,000');
+    expect(t('gallery.available', { available: '3,800' })).toBe('Available 3,800');
+    expect(t('gallery.total', { total: '5,000' })).toBe('Total 5,000');
   });
 });
 

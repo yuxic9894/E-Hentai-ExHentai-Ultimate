@@ -184,7 +184,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.0');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.1');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -496,7 +496,7 @@ describe('tabs and actions', () => {
     expect(chips).toContain('额度 1,200/5,000');
     expect(chips).toContain('可用额度 3,800');
     expect(chips).toContain('总额度 5,000');
-    expect(chips).toContain('下载要用的额度 12');
+    expect(chips).toContain('预计成本: 12');
     expect(shadow.querySelector('.ehD-inline-note--warn').textContent).toContain('Peak hours warning');
     click(shadow, '[data-action="collect-current"]');
     click(shadow, '[data-action="start-current"]');
@@ -571,15 +571,15 @@ describe('tabs and actions', () => {
     expect(items.length).toBe(3);
     expect(items[0].className).toContain('is-active');
     expect(items[0].querySelector('.ehD-queue-output').textContent).toContain('dir/Gallery 1.zip');
-    expect(items[0].querySelector('.ehD-queue-meta').textContent).toContain('Doujinshi · 15 页 · 额度 12');
-    expect(items[0].querySelector('.ehD-queue-cost').textContent).toContain('下载要用的额度 12');
+    expect(items[0].querySelector('.ehD-queue-meta').textContent).toContain('Doujinshi · 15 页 · 预计成本: 12');
+    expect(items[0].querySelector('.ehD-queue-cost').textContent).toContain('预计成本: 12');
     expect(items[0].querySelector('.ehD-state-pill').textContent).toBe('下载中 66%');
     expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('已完成');
     expect(items[1].querySelector('.ehD-queue-detail').textContent).toContain('86.2 MB');
     expect(items[2].querySelector('.ehD-queue-detail').textContent).toContain('网络错误');
     expect(shadow.querySelector('.ehD-list-head .ehD-helper').textContent).toContain('3 个画廊 · 共 114 页');
     expect(shadow.querySelector('.ehD-list-head .ehD-helper').textContent).toContain('总额度 5,000 · 可用额度 3,800');
-    expect(shadow.querySelector('.ehD-list-chips').textContent).toContain('下载要用的额度 24');
+    expect(shadow.querySelector('.ehD-list-chips').textContent).toContain('预计成本: 24');
     click(shadow, '[data-action="pause-item"]');
     click(shadow, '[data-action="remove-item"]');
     click(shadow, '[data-action="open-split"]');
@@ -607,17 +607,37 @@ describe('tabs and actions', () => {
     expect(notes[1]).toContain('后面还有 12,299 页');
   });
 
-  it('forwards option edits from the current tab', () => {
+  it('forwards option edits from the current tab and keeps file/folder fields out of it', () => {
     const { shadow, optionChanges } = createHarness();
+    expect(shadow.getElementById('ehd-filename')).toBeNull();
+    expect(shadow.getElementById('ehd-dirname')).toBeNull();
     input(shadow, '#ehd-range', '2-3');
     const checkbox = shadow.getElementById('ehd-number');
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event('change', { bubbles: true }));
-    input(shadow, '#ehd-filename', 'my-file');
     expect(optionChanges).toEqual([
       { key: 'range', value: '2-3' },
       { key: 'numberImages', value: true },
-      { key: 'fileName', value: 'my-file' },
     ]);
+  });
+
+  it('renders a sprite cover thumbnail in the current gallery tab', () => {
+    const { shadow } = createHarness({
+      gallery: {
+        gid: '4436003',
+        token: '222b534d34',
+        url: 'https://e-hentai.org/g/4436003/222b534d34/',
+        title: 'Sprite Cover Gallery',
+        subtitle: '',
+        category: 'Doujinshi',
+        uploader: 'uploader',
+        pages: 6,
+        thumb: 'https://ehgt.org/w/02/909/83100-vecs82f6.webp',
+        thumbSprite: { x: 0, y: 0, w: 236, h: 375 },
+      },
+    });
+    const cover = shadow.querySelector('.ehD-gallery .ehD-cover--sprite');
+    expect(cover).not.toBeNull();
+    expect(cover.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/02/909/83100-vecs82f6.webp")');
   });
 });

@@ -53,81 +53,124 @@ function isGalleryUrl(url) {
 
 function isListingDoc(doc) {
 	if (!doc || typeof doc.querySelector !== 'function') return false;
-	return !!doc.querySelector('table.itg');
+	return !!doc.querySelector('table.itg, div.itg.gld, div.itg');
+}
+
+function pickImgSrc(img) {
+	if (!img) return '';
+	var dataSrc = img.getAttribute('data-src');
+	var src = img.getAttribute('src');
+	if (dataSrc && dataSrc.indexOf('data:') !== 0) return dataSrc;
+	if (src && src.indexOf('data:') !== 0) return src;
+	return '';
+}
+
+function findGalleryLink(item) {
+	return item.querySelector('td.gl3c.glname a[href*="/g/"]') ||
+		item.querySelector('td.gl3c a[href*="/g/"]') ||
+		item.querySelector('td.gl3m.glname a[href*="/g/"]') ||
+		item.querySelector('td.gl3m a[href*="/g/"]') ||
+		item.querySelector('.gl4e a[href*="/g/"]') ||
+		item.querySelector('.gl4t a[href*="/g/"]') ||
+		item.querySelector('.gl3t a[href*="/g/"]') ||
+		item.querySelector('a[href*="/g/"]');
+}
+
+function findTitle(item, link) {
+	var titleNode = item.querySelector('td.gl3c .glink') ||
+		item.querySelector('.gl4e .glink') ||
+		item.querySelector('.gl4t.glname') ||
+		item.querySelector('.glink');
+	var title = trimText(titleNode && titleNode.textContent);
+	if (!title) title = trimText(link.getAttribute('title'));
+	if (!title) {
+		var img = item.querySelector('img[alt]');
+		if (img) title = trimText(img.getAttribute('alt'));
+	}
+	return title;
+}
+
+function findPages(item) {
+	var divs = item.querySelectorAll('div');
+	for (var i = 0; i < divs.length; i++) {
+		var text = trimText(divs[i].textContent);
+		var match = text.match(PAGES_RE);
+		if (match) {
+			var pages = Number(match[1].replace(/,/g, ''));
+			return isFinite(pages) ? pages : null;
+		}
+	}
+	return null;
+}
+
+function findCategory(item) {
+	var node = item.querySelector('td.gl1c .cn') ||
+		item.querySelector('td.gl1c .cs') ||
+		item.querySelector('td.gl1m .cs') ||
+		item.querySelector('td.gl1m .cn') ||
+		item.querySelector('td.gl2e .cn') ||
+		item.querySelector('td.gl2e .cs') ||
+		item.querySelector('.gl5t .cs') ||
+		item.querySelector('.gl5t .cn') ||
+		item.querySelector('.cn') ||
+		item.querySelector('.cs');
+	return trimText(node && node.textContent);
+}
+
+function findUploader(item) {
+	var node = item.querySelector('td.gl4c a[href*="/uploader/"]') ||
+		item.querySelector('td.gl5m a[href*="/uploader/"]') ||
+		item.querySelector('td.gl2e a[href*="/uploader/"]') ||
+		item.querySelector('a[href*="/uploader/"]');
+	return trimText(node && node.textContent);
+}
+
+function findThumb(item, baseUrl) {
+	var img = item.querySelector('td.gl2c img[data-src], td.gl2c img[src], td.gl2m img[data-src], td.gl2m img[src], td.gl1e img[data-src], td.gl1e img[src], .gl3t img[data-src], .gl3t img[src]') ||
+		item.querySelector('img[data-src], img[src]');
+	var candidate = pickImgSrc(img);
+	return candidate ? resolveUrl(candidate, baseUrl) : '';
+}
+
+function parseListingItem(item, baseUrl, seen, result) {
+	var link = findGalleryLink(item);
+	if (!link) return;
+	var href = link.getAttribute('href') || '';
+	var match = href.match(GALLERY_HREF_RE);
+	if (!match) return;
+	var gid = match[1];
+	var token = match[2].toLowerCase();
+	if (seen[gid]) return;
+	var title = findTitle(item, link);
+	if (!title) return;
+	var url = resolveUrl(href, baseUrl);
+	var ref = parseGalleryRefFromUrl(url);
+	if (ref) url = ref.url;
+	seen[gid] = true;
+	result.push({
+		gid: gid,
+		token: token,
+		url: url,
+		host: hostOf(url),
+		title: title,
+		pages: findPages(item),
+		category: findCategory(item),
+		uploader: findUploader(item),
+		thumb: findThumb(item, baseUrl)
+	});
 }
 
 function parseListingRows(doc, baseUrl) {
 	if (!doc || typeof doc.querySelectorAll !== 'function') return [];
-	var rows = doc.querySelectorAll('table.itg tr');
 	var result = [];
 	var seen = {};
+	var rows = doc.querySelectorAll('table.itg tr');
 	for (var i = 0; i < rows.length; i++) {
-		var row = rows[i];
-		var link = row.querySelector('td.gl3c.glname a[href*="/g/"]') || row.querySelector('td.gl3c a[href*="/g/"]');
-		if (!link) continue;
-		var href = link.getAttribute('href') || '';
-		var match = href.match(GALLERY_HREF_RE);
-		if (!match) continue;
-		var gid = match[1];
-		var token = match[2].toLowerCase();
-		if (seen[gid]) continue;
-
-		var titleNode = row.querySelector('td.gl3c .glink');
-		var title = trimText(titleNode && titleNode.textContent);
-		if (!title) title = trimText(link.getAttribute('title'));
-		if (!title) {
-			var img = row.querySelector('td.gl3c img[alt]');
-			if (img) title = trimText(img.getAttribute('alt'));
-		}
-		if (!title) continue;
-
-		var pages = null;
-		var metaCell = row.querySelector('td.gl4c');
-		if (metaCell) {
-			var divs = metaCell.querySelectorAll('div');
-			for (var d = 0; d < divs.length; d++) {
-				var text = trimText(divs[d].textContent);
-				var pagesMatch = text.match(PAGES_RE);
-				if (pagesMatch) {
-					pages = Number(pagesMatch[1].replace(/,/g, ''));
-					if (!isFinite(pages)) pages = null;
-					break;
-				}
-			}
-		}
-
-		var uploaderNode = row.querySelector('td.gl4c a[href*="/uploader/"]');
-		var uploader = trimText(uploaderNode && uploaderNode.textContent);
-
-		var categoryNode = row.querySelector('td.gl1c .cn');
-		var category = trimText(categoryNode && categoryNode.textContent);
-
-		var thumb = '';
-		var thumbImg = row.querySelector('td.gl2c img[data-src], td.gl2c img[src]');
-		if (thumbImg) {
-			var dataSrc = thumbImg.getAttribute('data-src');
-			var src = thumbImg.getAttribute('src');
-			var candidate = dataSrc && dataSrc.indexOf('data:') !== 0 ? dataSrc : (src && src.indexOf('data:') !== 0 ? src : '');
-			if (candidate) thumb = resolveUrl(candidate, baseUrl);
-		}
-
-		var url = resolveUrl(href, baseUrl);
-		var ref = parseGalleryRefFromUrl(url);
-		if (ref) {
-			url = ref.url;
-		}
-		seen[gid] = true;
-		result.push({
-			gid: gid,
-			token: token,
-			url: url,
-			host: hostOf(url),
-			title: title,
-			pages: pages,
-			category: category,
-			uploader: uploader,
-			thumb: thumb
-		});
+		parseListingItem(rows[i], baseUrl, seen, result);
+	}
+	var items = doc.querySelectorAll('div.itg.gld > div.gl1t, div.itg > div.gl1t');
+	for (var j = 0; j < items.length; j++) {
+		parseListingItem(items[j], baseUrl, seen, result);
 	}
 	return result;
 }

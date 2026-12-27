@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { createGalleryContext, loadGalleryContext, parseGalleryPages } from '../src/core/gallery-context.js';
+import {
+  createGalleryContext,
+  loadGalleryContext,
+  parseGalleryPages,
+  parseBackgroundThumb,
+  parsePageTitleName,
+} from '../src/core/gallery-context.js';
 
 const galleryHtml = `<!DOCTYPE html><html><head><title>Gallery</title></head><body>
 <div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>
@@ -21,6 +27,21 @@ const galleryHtml = `<!DOCTYPE html><html><head><title>Gallery</title></head><bo
 <a href="https://e-hentai.org/s/aaa0/12345-1"><img src="https://ehgt.org/t/1.jpg" alt="001.jpg" /></a>
 <a href="https://e-hentai.org/s/aaa1/12345-2"><img data-src="https://ehgt.org/t/2.jpg" src="data:image/gif;base64,R0lGOD" title="002.jpg" /></a>
 <a href="https://e-hentai.org/s/aaa2/12345-3" title="003.jpg"><div style="background-image:url('https://ehgt.org/t/3.jpg')"></div></a>
+</div>
+</body></html>`;
+
+const spriteGalleryHtml = `<!DOCTYPE html><html><head><title>Gallery</title></head><body>
+<div id="gd1"><div style="width:236px; height:375px; background:transparent url(https://ehgt.org/w/02/909/83100-vecs82f6.webp) 0 0 no-repeat"></div></div>
+<div id="gdd"><table>
+<tr><td class="gdt1">File Size:</td><td class="gdt2">12.34 MiB</td></tr>
+<tr><td class="gdt1">Length:</td><td class="gdt2">3 pages</td></tr>
+</table></div>
+<div class="gpc">Showing 1 - 3 of 3 images</div>
+<h1 id="gn">Sprite Gallery</h1>
+<div id="gdt" class="gt200">
+<a href="https://e-hentai.org/s/f8e82aaecc/4436003-1"><div title="Page 1: pageTitle_sketch.png" style="width:189px;height:300px;background:transparent url(https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp) -0px 0 no-repeat"></div></a>
+<a href="https://e-hentai.org/s/a32ee974f8/4436003-2"><div title="Page 2: page0_sketch.png" style="width:189px;height:300px;background:transparent url(https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp) -200px 0 no-repeat"></div></a>
+<a href="https://e-hentai.org/s/de8256f01b/4436003-3"><div title="Page 3: page1_sketch.png" style="width:189px;height:300px;background:transparent url(https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp) -400px 0 no-repeat"></div></a>
 </div>
 </body></html>`;
 
@@ -75,6 +96,72 @@ describe('createGalleryContext', () => {
     expect(pages).toEqual([
       { index: 1, name: '', thumb: 'https://e-hentai.org/t/1.jpg', url: 'https://e-hentai.org/s/aaa0/12345-1' },
     ]);
+  });
+
+  it('parses CSS sprite page thumbnails and the sprite cover from a live-style gallery page', () => {
+    const doc = makeDoc(spriteGalleryHtml);
+    const ctx = createGalleryContext(doc, ref);
+    expect(ctx.thumb).toBe('https://ehgt.org/w/02/909/83100-vecs82f6.webp');
+    expect(ctx.thumbSprite).toEqual({ x: 0, y: 0, w: 236, h: 375 });
+    const spriteUrl = 'https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp';
+    expect(ctx.pageList).toEqual([
+      { index: 1, name: 'pageTitle_sketch.png', thumb: spriteUrl, url: 'https://e-hentai.org/s/f8e82aaecc/4436003-1', sprite: { x: 0, y: 0, w: 189, h: 300 } },
+      { index: 2, name: 'page0_sketch.png', thumb: spriteUrl, url: 'https://e-hentai.org/s/a32ee974f8/4436003-2', sprite: { x: 200, y: 0, w: 189, h: 300 } },
+      { index: 3, name: 'page1_sketch.png', thumb: spriteUrl, url: 'https://e-hentai.org/s/de8256f01b/4436003-3', sprite: { x: 400, y: 0, w: 189, h: 300 } },
+    ]);
+  });
+
+  it('falls back to the first sprite page thumbnail when no cover exists', () => {
+    const doc = makeDoc(`<!DOCTYPE html><html><body><h1 id="gn">T</h1><div id="gdt">
+<a href="/s/a/1-1"><div title="Page 1: 001.png" style="width:200px;height:150px;background:url(https://ehgt.org/sprite.webp) -200px 0 no-repeat"></div></a>
+</div></body></html>`);
+    const ctx = createGalleryContext(doc, ref);
+    expect(ctx.thumb).toBe('https://ehgt.org/sprite.webp');
+    expect(ctx.thumbSprite).toEqual({ x: 200, y: 0, w: 200, h: 150 });
+    expect(ctx.pages).toBe(1);
+  });
+});
+
+describe('parseBackgroundThumb / parsePageTitleName', () => {
+  it('parses background shorthand and background-position variants', () => {
+    expect(parseBackgroundThumb('width:200px;height:150px;background:transparent url(https://ehgt.org/s.webp) -200px 0 no-repeat', 'https://e-hentai.org/')).toEqual({
+      url: 'https://ehgt.org/s.webp',
+      x: 200,
+      y: 0,
+      w: 200,
+      h: 150,
+    });
+    expect(parseBackgroundThumb('width: 250px; height: 188px; background: url("https://ehgt.org/c.webp") no-repeat 0 -40px', 'https://e-hentai.org/')).toEqual({
+      url: 'https://ehgt.org/c.webp',
+      x: 0,
+      y: 40,
+      w: 250,
+      h: 188,
+    });
+    expect(parseBackgroundThumb("background-image:url('https://ehgt.org/t.jpg'); background-position: -400px -10px; width:189px; height:300px", 'https://e-hentai.org/')).toEqual({
+      url: 'https://ehgt.org/t.jpg',
+      x: 400,
+      y: 10,
+      w: 189,
+      h: 300,
+    });
+    expect(parseBackgroundThumb('background-image:url(https://ehgt.org/plain.jpg)', 'https://e-hentai.org/')).toEqual({
+      url: 'https://ehgt.org/plain.jpg',
+      x: 0,
+      y: 0,
+      w: 0,
+      h: 0,
+    });
+    expect(parseBackgroundThumb('background:url(data:image/gif;base64,R0lGOD)', 'https://e-hentai.org/')).toBeNull();
+    expect(parseBackgroundThumb('color:red', 'https://e-hentai.org/')).toBeNull();
+  });
+
+  it('extracts page names from title attributes', () => {
+    expect(parsePageTitleName('Page 1: so_0001.png')).toBe('so_0001.png');
+    expect(parsePageTitleName('Page 12: 001.jpg')).toBe('001.jpg');
+    expect(parsePageTitleName('Page 3')).toBe('');
+    expect(parsePageTitleName('plain-name.png')).toBe('plain-name.png');
+    expect(parsePageTitleName('')).toBe('');
   });
 });
 

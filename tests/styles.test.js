@@ -30,8 +30,9 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toContain('--shadow-control:');
   });
 
-  it('keeps the panel geometry and fixed footer outside the scroll area', () => {
+  it('keeps the panel geometry, uniform height and fixed footer outside the scroll area', () => {
     expect(css).toContain('width: min(392px, calc(100% - 32px));');
+    expect(css).toContain('height: min(560px, calc(100% - 32px));');
     expect(css).toContain('max-height: calc(100% - 32px);');
     expect(css).toMatch(/\.ehD-panel-scroll\s*\{[^}]*overflow-y:\s*auto/);
     expect(css).toMatch(/\.ehD-list-foot\s*\{[^}]*flex:\s*none/);
@@ -68,10 +69,13 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     ]);
   });
 
-  it('includes the split view, token list and quota styles', () => {
-    for (const selector of ['.ehD-split', '.ehD-split-list', '.ehD-split-detail', '.ehD-split-pages', '.ehD-split-page', '.ehD-token-list', '.ehD-queue-output', '.ehD-queue-cost', '.ehD-list-chips']) {
+  it('includes the split view, token list, sprite thumbnail and quota styles', () => {
+    for (const selector of ['.ehD-split', '.ehD-split-list', '.ehD-split-detail', '.ehD-split-pages', '.ehD-split-page', '.ehD-token-list', '.ehD-queue-output', '.ehD-queue-cost', '.ehD-list-chips', '.ehD-sprite-inner']) {
       expect(css, selector).toContain(selector);
     }
+    expect(css).toMatch(/\.ehD-split-thumb\s*\{[^}]*width:\s*64px;\s*height:\s*80px/);
+    expect(css).toMatch(/\.ehD-split-thumb img\s*\{[^}]*object-fit:\s*contain/);
+    expect(css).toMatch(/\.ehD-sprite-inner\s*\{[^}]*transform-origin:\s*top left/);
   });
 
   it('scopes listing-page styles to .ehD-page-scope in a separate stylesheet', () => {
@@ -79,10 +83,12 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(listingCss).toContain('.ehD-add-btn');
     expect(listingCss).toContain('.ehD-page-addall');
     expect(listingCss).toContain('.ehD-listing-bar');
+    expect(listingCss).toContain('.ehD-thumb-host');
     expect(listingCss).toContain('html[data-ehd-theme="dark"] .ehD-page-scope');
     expect(listingCss).toContain('@media (prefers-color-scheme: dark)');
     expect(listingCss).toContain('html:not([data-ehd-theme="light"]) .ehD-page-scope');
     expect(listingCss).not.toMatch(/transition:\s*all/);
     expect(listingCss).not.toMatch(/-(moz|ms|o)-/i);
+    expect(css).not.toContain('.ehD-page-scope');
   });
 });
