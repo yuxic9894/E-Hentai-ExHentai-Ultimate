@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2.11
+// @version      1.36.2.12
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -40,7 +40,7 @@
 // ==/UserScript==
 
 // Based on E-Hentai Downloader by 864907600cc (https://github.com/ccloli/E-Hentai-Downloader), licensed under GPL-3.0.
-// Modified by yuxic9894 (https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader): Chinese localization and project metadata updates.
+// Modified by yuxic9894 (https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader): Chinese localization / i18n, Safari Userscripts compatibility, streaming save, security fixes and modular refactor.
 
 // This script uses JSZip.
 
@@ -8165,18 +8165,88 @@
   }
 
   // src/core/parse/image-page.js
-  function parseImagePage(html, opts) {
+  function appendNL(imageURL, opts) {
+    if (ehDownloadRegex.originalImagePattern.test(imageURL)) {
+      imageURL = imageURL + (opts.prevNextNL && !opts.neverSendNL ? (imageURL.indexOf("?") >= 0 ? "&" : "?") + "nl=" + opts.prevNextNL : "");
+    }
+    return imageURL;
+  }
+  function findOriginalImageLink(doc) {
+    var links = doc.querySelectorAll("a[href]");
+    for (var i = 0; i < links.length; i++) {
+      var href = links[i].getAttribute("href");
+      if (href && !/\s/.test(href) && ehDownloadRegex.originalImagePattern.test(href)) return href;
+    }
+    return null;
+  }
+  function findPreviewImageLink(doc) {
+    var img = doc.getElementById("img");
+    if (!img) return null;
+    var src = img.getAttribute("src");
+    if (!src || /\s/.test(src)) return null;
+    return src;
+  }
+  function findFileName(doc) {
+    var containers = [doc.getElementById("i6"), doc.getElementById("i3")];
+    for (var i = 0; i < containers.length; i++) {
+      var container = containers[i];
+      if (!container) continue;
+      var info = container.nextElementSibling;
+      if (!info) continue;
+      var html = info.innerHTML || "";
+      var index = html.indexOf(" :: ");
+      if (index > 0) return html.slice(0, index);
+    }
+    return null;
+  }
+  function findNextNL(doc) {
+    var scripts = doc.querySelectorAll("script");
+    for (var i = 0; i < scripts.length; i++) {
+      var match = (scripts[i].textContent || "").match(ehDownloadRegex.nl);
+      if (match) return match[1];
+    }
+    return null;
+  }
+  function parseImagePageWithDom(html, opts) {
+    opts = opts || {};
+    if (typeof DOMParser === "undefined") return null;
+    var doc;
+    try {
+      doc = new DOMParser().parseFromString(html, "text/html");
+    } catch (error) {
+      return null;
+    }
+    if (!doc) return null;
+    var imageURL = null;
+    if ((opts.isLoggedIn || opts.forceAsLogin) && !opts.forceResized) {
+      imageURL = findOriginalImageLink(doc);
+    }
+    if (!imageURL) imageURL = findPreviewImageLink(doc);
+    if (!imageURL) return null;
+    imageURL = appendNL(replaceHTMLEntites(imageURL), opts);
+    var fileName = findFileName(doc);
+    if (fileName === null) return null;
+    fileName = replaceHTMLEntites(fileName);
+    var nextNL = findNextNL(doc);
+    if (nextNL === null) {
+      nextNL = ehDownloadRegex.nl.test(html) ? html.match(ehDownloadRegex.nl)[1] : null;
+    }
+    return { imageURL, fileName, nextNL };
+  }
+  function parseImagePageWithRegex(html, opts) {
     opts = opts || {};
     var responseText = html;
     var imageURL = replaceHTMLEntites(
       (opts.isLoggedIn || opts.forceAsLogin) && ehDownloadRegex.imageURL[0].test(responseText) && !opts.forceResized ? responseText.match(ehDownloadRegex.imageURL[0])[1] : responseText.indexOf('id="img"') > -1 ? responseText.match(ehDownloadRegex.imageURL[1])[1] : responseText.match(ehDownloadRegex.imageURL[2])[1]
     );
-    if (ehDownloadRegex.originalImagePattern.test(imageURL)) {
-      imageURL = imageURL + (opts.prevNextNL && !opts.neverSendNL ? (imageURL.indexOf("?") >= 0 ? "&" : "?") + "nl=" + opts.prevNextNL : "");
-    }
+    imageURL = appendNL(imageURL, opts);
     var fileName = replaceHTMLEntites(responseText.match(ehDownloadRegex.fileName)[1]);
     var nextNL = ehDownloadRegex.nl.test(responseText) ? responseText.match(ehDownloadRegex.nl)[1] : null;
     return { imageURL, fileName, nextNL };
+  }
+  function parseImagePage(html, opts) {
+    opts = opts || {};
+    return parseImagePageWithDom(html, opts) || parseImagePageWithRegex(html, opts);
   }
 
   // src/core/constants.js

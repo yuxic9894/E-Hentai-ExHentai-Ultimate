@@ -38,7 +38,7 @@ describe('built userscript smoke test', () => {
     w.console.log = () => {};
     w.console.info = () => {};
 
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.11' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.12' } };
     w.GM_getValue = () => JSON.stringify({ 'patch-tm-serialized-gm-xhr': true });
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = function () {
@@ -115,7 +115,7 @@ describe('built userscript smoke test', () => {
     const setValue = vi.fn(async () => {});
     const xmlHttpRequest = vi.fn(() => ({ abort() {} }));
     w.GM = {
-      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '1.36.2.11' } },
+      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '1.36.2.12' } },
       getValue,
       setValue,
       xmlHttpRequest,

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.36.2.12] - 2026-12-27
+
+- 图片页解析（P1-2）：`parseImagePage` 优先使用 `DOMParser` 解析 `/s/` 页面（`#img` 原图/缩放图链接、`#i3`/`#i6` 文件名、`nl(...)` 脚本），解析失败、`DOMParser` 不可用或元素缺失时回退现有正则；抽出 `parseImagePageWithDom` / `parseImagePageWithRegex` 便于测试，登录/未登录、`forceAsLogin`、`forceResized`、`prevNextNL`、`neverSendNL` 组合行为与正则路径保持一致。
+- 上游跟进（EHEN-3 P1-10）：本地仓库新增 `upstream` remote（`ccloli/E-Hentai-Downloader`，基线 `upstream/master` v1.36.2 / `48ce04f`）；README 新增「与上游的关系 / 跟进上游」小节，记录上游基线、本地改动概览与跟进流程（`git fetch upstream` → 对比/移植或 `cherry-pick` / `merge --allow-unrelated-histories` → 冲突点 → 每季度一次）。
+- 文档：README 更新功能列表（界面语言切换、File System Access API 流式保存、取消下载、并行抓页、Safari Userscripts 等），修正过时表述（不再声称「下载逻辑与上游保持一致」），新增开发小节（npm 命令、项目结构、构建产物由 esbuild 生成且不要手改）；版本 1.36.2.11 → 1.36.2.12。
+- 测试：`tests/parse-image-page.test.js` 新增 11 项 DOMParser 路径与一致性测试（含 fixtures × 选项组合逐项对比、实体解码、`#i3` 文件名回退、属性顺序差异、`DOMParser` 不可用/抛错回退），全量 494 项测试通过。
+- 版本 1.36.2.11 → 1.36.2.12。
+
 ## [1.36.2.11] - 2026-12-27
 
 - 设置面板 schema 化（P1-12）：新增 `src/ui/settings-panel.js`，以 `SETTINGS_SCHEMA` 描述基础页与高级页全部设置项（数字/文本/下拉/checkbox/`save-info-list` 复选框组及内联子项），渲染、回填、读取、数字 min/max clamp、默认值与编号脚注均由 schema 驱动；标签/说明复用现有 i18n key（`t()`），保存后统一 `normalizeSetting` + `setLanguage`，`showSettings` 从约 230 行降至约 35 行；设置项 key、默认值、文案与保存行为保持不变。
