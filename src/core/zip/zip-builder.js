@@ -29,4 +29,15 @@ function clearZip(zip) {
 	});
 }
 
-export { createGenerateConfig, buildZipStream, clearZip };
+function normalizeZipData(data) {
+	if (typeof data === 'string') return data;
+	if (ArrayBuffer.isView(data)) {
+		return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+	}
+	var tag = Object.prototype.toString.call(data);
+	if (tag === '[object ArrayBuffer]') return new Uint8Array(data);
+	if (tag === '[object Blob]' || tag === '[object File]') return data;
+	return null;
+}
+
+export { createGenerateConfig, buildZipStream, clearZip, normalizeZipData };

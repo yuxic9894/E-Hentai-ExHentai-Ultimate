@@ -36,6 +36,7 @@ export default {
 	'progress.verifying': 'Verifying...',
 	'progress.failed.lowSpeed': 'Failed! (Low Speed)',
 	'progress.failed.empty': 'Failed! (Empty Response)',
+	'progress.failed.missingData': 'Failed! (Missing Data)',
 	'progress.failed.403': 'Failed! (Error 403)',
 	'progress.failed.quota': 'Failed! (Exceed Limits/GPs)',
 	'progress.failed.ipBanned': 'Failed! (IP banned)',

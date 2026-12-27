@@ -2,7 +2,7 @@
 
 E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts）。
 
-- **版本：** 1.36.2.13（基于上游 1.36.2）
+- **版本：** 1.36.2.14（基于上游 1.36.2）
 - **脚本文件：** `e-hentai-ultimate-downloader.user.js`
 - **基于：** [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader) v1.36.2（作者 [864907600cc](https://github.com/ccloli)，GPL-3.0）
 - **本仓库：** 中文本地化与持续维护版本，项目信息与发布地址改为 yuxic9894
@@ -56,7 +56,7 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
   - Safari Userscripts 兼容层（异步 `GM.*` → 同步 `GM_*` → `localStorage` 回退，移除 `unsafeWindow` 依赖）。
   - `@connect` 从 `*` 收窄为 7 个具体域名；`pass-cookies` 仅对 e-hentai.org / exhentai.org 及其子域名生效。
   - File System Access API 流式保存（Chrome / Edge）+ Blob 回退；移除已废弃的 FileSystem API 与 FileSaver.js。
-  - JSZip 3.10.1（npm 依赖，由 esbuild 打包）与 Tampermonkey 序列化请求补丁。
+  - JSZip 3.10.2（npm 依赖，由 esbuild 打包）与 Tampermonkey 序列化请求补丁。
   - 正确性与安全修复（取消/暂停竞态、404 处理、Zip Slip、HTML 转义、JSON 解析保护等）。
   - 模块化重构：`src/core/`、`src/ui/`、`src/i18n/`、`src/vendor/`，esbuild 构建、ESLint、Vitest 与 GitHub Actions CI；图片页解析优先使用 DOMParser 并保留正则回退。
   - 界面重设计：沿用 Pawchive Ultimate Downloader 的设计语言（设计 token、浅色 / 深色主题、`theme` 设置、卡片式下载框 / 进度对话框 / 设置面板 / 状态栏 / Toast），保持原有功能与 DOM 钩子不变。
@@ -105,7 +105,7 @@ npm run lint    # ESLint
 npm run check   # lint + test + build + 元数据校验 + 产物一致性检查
 ```
 
-- 构建产物 `e-hentai-ultimate-downloader.user.js` 由 `esbuild.config.mjs` 从 `src/main.js` 打包生成，元数据块来自 `src/meta.js`，JSZip 3.10.1 从 npm 依赖打包；**不要手改产物**，修改源码后运行 `npm run build` 并提交产物。
+- 构建产物 `e-hentai-ultimate-downloader.user.js` 由 `esbuild.config.mjs` 从 `src/main.js` 打包生成，元数据块来自 `src/meta.js`，JSZip 3.10.2 从 npm 依赖打包；**不要手改产物**，修改源码后运行 `npm run build` 并提交产物。
 - `npm run check` 会运行 `scripts/check-userscript.mjs` 校验元数据（`@version` 与 `package.json` 一致、`@connect` 7 条且不含 `*`、`@compatible safari`、GPL 署名与许可头等），并检查构建产物与源码一致。
 
 ### 项目结构
@@ -136,7 +136,7 @@ e-hentai-ultimate-downloader.user.js   构建产物（勿手改）
 ## 致谢
 
 - 原作者 [864907600cc](https://github.com/ccloli)，上游项目：[ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader)。
-- 脚本内置 [JSZip](https://github.com/Stuk/jszip) v3.10.1（通过 esbuild 打包）；文件保存使用原生 `downloadBlob` 与 File System Access API。
+- 脚本内置 [JSZip](https://github.com/Stuk/jszip) v3.10.2（通过 esbuild 打包）；文件保存使用原生 `downloadBlob` 与 File System Access API。
 - 下载面板部分参考了 [JingJang/E-Hentai-Downloader](https://github.com/JingJang/E-Hentai-Downloader)。
 
 ## 许可证

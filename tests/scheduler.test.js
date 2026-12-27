@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import vm from 'node:vm';
 import { state, resetDownloadState } from '../src/core/state.js';
 import { createPendingQueue, createScheduler } from '../src/core/download/scheduler.js';
 
@@ -167,7 +168,7 @@ describe('queue scheduler', () => {
     expect(state.inFlight.size).toBe(0);
   });
 
-  it('retries failed images by requeueing them without re-fetching the page', () => {
+  it('retries failed images by re-fetching the page for a fresh image URL', () => {
     const { scheduler, deps } = createHarness({ setting: { 'thread-count': 1, 'retry-count': 2 } });
     startDownload(1, []);
     state.inFlight.add(0);
@@ -183,9 +184,54 @@ describe('queue scheduler', () => {
     expect(state.retryCount[0]).toBe(1);
     expect(state.failedCount).toBe(0);
     expect(state.failed.size).toBe(0);
+    expect(deps.getPageData).toHaveBeenCalledWith(0);
+    expect(deps.fetchOriginalImage).not.toHaveBeenCalled();
+    expect(state.pendingQueue).toEqual([]);
+    expect(state.inFlight.has(0)).toBe(true);
+  });
+
+  it('retries failed images directly when never-new-url is enabled', () => {
+    const { scheduler, deps } = createHarness({
+      setting: { 'thread-count': 1, 'retry-count': 2, 'never-new-url': true },
+    });
+    startDownload(1, []);
+    state.inFlight.add(0);
+    state.retryCount[0] = 0;
+    state.imageList[0] = { realIndex: 1, imageName: 'a.jpg', imageURL: 'https://img.example/a.jpg' };
+    state.fetchThread[0] = { abort: vi.fn() };
+    const nodeList = createNodeList();
+
+    scheduler.failedFetching(0, nodeList, false);
+
+    expect(state.retryCount[0]).toBe(1);
     expect(deps.fetchOriginalImage).toHaveBeenCalledWith(0);
     expect(deps.getPageData).not.toHaveBeenCalled();
     expect(state.inFlight.has(0)).toBe(true);
+  });
+
+  it('stops page re-fetch retries once retry-count is exhausted', () => {
+    const { scheduler, deps } = createHarness({ setting: { 'thread-count': 1, 'retry-count': 2, 'auto-download-cancel': false } });
+    startDownload(1, []);
+    state.inFlight.add(0);
+    state.retryCount[0] = 0;
+    state.imageList[0] = { realIndex: 1, imageName: 'a.jpg' };
+    state.fetchThread[0] = { abort: vi.fn() };
+    const nodeList = createNodeList();
+
+    scheduler.failedFetching(0, nodeList, false);
+    expect(state.retryCount[0]).toBe(1);
+    expect(deps.getPageData).toHaveBeenCalledTimes(1);
+
+    scheduler.failedFetching(0, nodeList, false);
+    expect(state.retryCount[0]).toBe(2);
+    expect(deps.getPageData).toHaveBeenCalledTimes(2);
+
+    scheduler.failedFetching(0, nodeList, false);
+    expect(state.retryCount[0]).toBe(2);
+    expect(deps.getPageData).toHaveBeenCalledTimes(2);
+    expect(state.failedCount).toBe(1);
+    expect(state.failed.has(0)).toBe(true);
+    expect(deps.insertCloseButton).toHaveBeenCalledTimes(1);
   });
 
   it('releases the slot and requeues a page fetch when retrying while paused', () => {
@@ -349,5 +395,87 @@ describe('queue scheduler', () => {
     expect(deps.generateZip).toHaveBeenCalledTimes(1);
     expect(state.isDownloading).toBe(false);
     expect(deps.loadImageLimits).toHaveBeenCalledWith(true);
+  });
+
+  it('normalizes cross-realm ArrayBuffers before adding them to the zip', async () => {
+    const { scheduler, deps } = createHarness({ setting: { 'thread-count': 1 } });
+    const crossBuffer = vm.runInNewContext('new ArrayBuffer(4)');
+    new Uint8Array(crossBuffer).set([1, 2, 3, 4]);
+    state.isDownloading = true;
+    state.totalCount = 1;
+    state.downloadedCount = 1;
+    state.failedCount = 0;
+    state.dirName = 'dir';
+    state.imageList = [{ realIndex: 1, imageName: '001.jpg', _imageName: '001.jpg' }];
+    state.results.set(0, crossBuffer);
+    scheduler.checkFailed();
+    expect(deps.generateZip).toHaveBeenCalledTimes(1);
+    const entry = state.zip.file('dir/001.jpg');
+    expect(entry).not.toBeNull();
+    expect(Array.from(await entry.async('uint8array'))).toEqual([1, 2, 3, 4]);
+  });
+
+  it('treats missing or unsupported results as failed instead of adding empty zip entries', () => {
+    const row = createNodeList();
+    const { scheduler, deps } = createHarness({
+      setting: { 'thread-count': 2, 'auto-download-cancel': true },
+      deps: { getProgressRow: (index) => (index === 1 ? row : null) },
+    });
+    state.isDownloading = true;
+    state.totalCount = 2;
+    state.downloadedCount = 2;
+    state.failedCount = 0;
+    state.dirName = 'dir';
+    state.imageList = [
+      { realIndex: 1, imageName: '001.jpg', _imageName: '001.jpg' },
+      { realIndex: 2, imageName: '002.jpg', _imageName: '002.jpg' },
+    ];
+    state.results.set(0, new ArrayBuffer(4));
+    state.results.set(1, { not: 'supported' });
+    scheduler.checkFailed();
+    expect(state.failed.has(1)).toBe(true);
+    expect(state.failedCount).toBe(1);
+    expect(state.downloadedCount).toBe(1);
+    expect(state.results.has(1)).toBe(false);
+    expect(state.results.has(0)).toBe(true);
+    expect(row.current.className).toBe('ehD-pt-item ehD-pt-failed');
+    expect(row.statusText.textContent).toBe('失败！(数据缺失)');
+    expect(deps.pushDialog).toHaveBeenCalledWith(expect.stringContaining('失败页：2'));
+    expect(deps.saveDownloaded).toHaveBeenCalledTimes(1);
+    expect(deps.generateZip).not.toHaveBeenCalled();
+    expect(state.zip.file('dir/001.jpg')).toBeNull();
+    expect(state.zip.file('dir/002.jpg')).toBeNull();
+    expect(state.isDownloading).toBe(false);
+    expect(deps.loadImageLimits).toHaveBeenCalledWith(true);
+  });
+
+  it('retries missing-data indices when number-auto-retry is enabled', () => {
+    const { scheduler, deps } = createHarness({
+      setting: { 'thread-count': 2, 'number-auto-retry': true },
+    });
+    state.isDownloading = true;
+    state.totalCount = 2;
+    state.downloadedCount = 2;
+    state.failedCount = 0;
+    state.dirName = 'dir';
+    state.imageList = [
+      { realIndex: 1, imageName: '001.jpg', _imageName: '001.jpg' },
+      { realIndex: 2, imageName: '002.jpg', _imageName: '002.jpg' },
+    ];
+    state.results.set(0, new ArrayBuffer(4));
+    state.results.set(1, undefined);
+    state.retryCount = [1, 2];
+    scheduler.checkFailed();
+    expect(deps.initProgressTable).toHaveBeenCalledTimes(1);
+    expect(state.failed.size).toBe(0);
+    expect(state.failedCount).toBe(0);
+    expect(state.downloadedCount).toBe(1);
+    expect(state.retryCount[1]).toBe(0);
+    expect(state.retryCount[0]).toBe(1);
+    expect(deps.getPageData.mock.calls.map((call) => call[0])).toEqual([1]);
+    expect(Array.from(state.inFlight)).toEqual([1]);
+    expect(deps.generateZip).not.toHaveBeenCalled();
+    expect(state.zip.file('dir/001.jpg')).toBeNull();
+    expect(state.zip.file('dir/002.jpg')).toBeNull();
   });
 });

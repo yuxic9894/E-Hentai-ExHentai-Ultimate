@@ -2,6 +2,7 @@ import { state, isActive } from '../state.js';
 import { renameImages, sanitizeZipPath, sanitizeZipFileName } from '../filename.js';
 import { t } from '../../i18n/index.js';
 import { updateProgress } from './helpers.js';
+import { normalizeZipData } from '../zip/zip-builder.js';
 
 function createPendingQueue(totalCount) {
 	var queue = [];
@@ -31,6 +32,7 @@ function createScheduler(deps) {
 	var pushDialog = deps.pushDialog || function () {};
 	var confirmDialog = deps.confirm || function () { return false; };
 	var initProgressTable = deps.initProgressTable || function () {};
+	var getProgressRow = deps.getProgressRow || function () { return null; };
 
 	function requeueFront(entry) {
 		if (entry.mode === 'image') {
@@ -105,7 +107,7 @@ function createScheduler(deps) {
 				return;
 			}
 			state.inFlight.delete(index);
-			requeueFront({ index: index, mode: 'image' });
+			requeueFront({ index: index, mode: 'page' });
 			requestDownload();
 			return;
 		}
@@ -157,17 +159,49 @@ function createScheduler(deps) {
 			}
 		}
 		else {
+			var normalized = [];
+			var missing = [];
+			for (var n = 0; n < state.totalCount; n++) {
+				var data = normalizeZipData(state.results.get(n));
+				if (data === null) {
+					missing.push(n);
+				}
+				else {
+					normalized[n] = data;
+				}
+			}
+			if (missing.length > 0) {
+				for (var m = 0; m < missing.length; m++) {
+					markMissingDataFailed(missing[m]);
+				}
+				updateTotalStatus();
+				checkFailed();
+				return;
+			}
 			renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting['number-separator'] });
 			var safeDirName = sanitizeZipPath(state.dirName);
 			var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
 			for (var k = 0; k < state.totalCount; k++) {
-				target.file(sanitizeZipFileName(state.imageList[k]['imageName']), state.results.get(k));
+				target.file(sanitizeZipFileName(state.imageList[k]['imageName']), normalized[k]);
 				state.results.delete(k);
 			}
 			generateZip();
 			state.isDownloading = false;
 			loadImageLimits(true);
 		}
+	}
+
+	function markMissingDataFailed(index) {
+		state.results.delete(index);
+		state.failed.add(index);
+		state.failedCount++;
+		state.downloadedCount--;
+		updateProgress(getProgressRow(index), {
+			status: t('progress.failed.missingData'),
+			progress: '0',
+			progressText: '',
+			class: 'ehD-pt-failed'
+		});
 	}
 
 	function retryAllFailed() {

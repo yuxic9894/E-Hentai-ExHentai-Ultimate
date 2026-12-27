@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2.13
+// @version      1.36.2.14
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -87,7 +87,7 @@
     "node_modules/jszip/dist/jszip.js"(exports, module) {
       /*!
       
-      JSZip v3.10.1 - A JavaScript class for generating and reading zip files
+      JSZip v3.10.2 - A JavaScript class for generating and reading zip files
       <http://stuartk.com/jszip>
       
       (c) 2009-2016 Stuart Knightley <stuart [at] stuartk.com>
@@ -722,7 +722,7 @@
           JSZip3.prototype.loadAsync = require2("./load");
           JSZip3.support = require2("./support");
           JSZip3.defaults = require2("./defaults");
-          JSZip3.version = "3.10.1";
+          JSZip3.version = "3.10.2";
           JSZip3.loadAsync = function(content, options) {
             return new JSZip3().loadAsync(content, options);
           };
@@ -2401,16 +2401,17 @@
             if (typeof input === "string") {
               return "string";
             }
-            if (Object.prototype.toString.call(input) === "[object Array]") {
+            var proto = Object.prototype.toString.call(input);
+            if (proto === "[object Array]") {
               return "array";
             }
             if (support.nodebuffer && nodejsUtils.isBuffer(input)) {
               return "nodebuffer";
             }
-            if (support.uint8array && input instanceof Uint8Array) {
+            if (support.uint8array && proto === "[object Uint8Array]") {
               return "uint8array";
             }
-            if (support.arraybuffer && input instanceof ArrayBuffer) {
+            if (support.arraybuffer && proto === "[object ArrayBuffer]") {
               return "arraybuffer";
             }
           };
@@ -2455,20 +2456,27 @@
           exports3.prepareContent = function(name, inputData, isBinary, isOptimizedBinaryString, isBase64) {
             var promise = external.Promise.resolve(inputData).then(function(data) {
               var isBlob = support.blob && (data instanceof Blob || ["[object File]", "[object Blob]"].indexOf(Object.prototype.toString.call(data)) !== -1);
-              if (isBlob && typeof FileReader !== "undefined") {
-                return new external.Promise(function(resolve, reject) {
-                  var reader = new FileReader();
-                  reader.onload = function(e) {
-                    resolve(e.target.result);
-                  };
-                  reader.onerror = function(e) {
-                    reject(e.target.error);
-                  };
-                  reader.readAsArrayBuffer(data);
-                });
-              } else {
-                return data;
+              if (isBlob) {
+                if (typeof Blob.prototype.arrayBuffer !== "undefined") {
+                  return data.arrayBuffer();
+                } else if (typeof FileReader !== "undefined") {
+                  return new external.Promise(function(resolve, reject) {
+                    var reader = new FileReader();
+                    reader.onload = function(e) {
+                      resolve(e.target.result);
+                    };
+                    reader.onerror = function(e) {
+                      reject(e.target.error);
+                    };
+                    reader.readAsArrayBuffer(data);
+                  });
+                } else {
+                  return external.Promise.reject(
+                    new Error(name + " is a Blob, but we have no way of reading it.")
+                  );
+                }
               }
+              return data;
             });
             return promise.then(function(data) {
               var dataType = exports3.getTypeOf(data);
@@ -8489,6 +8497,7 @@
     "progress.verifying": "校验中...",
     "progress.failed.lowSpeed": "失败！(速度过低)",
     "progress.failed.empty": "失败！(空响应)",
+    "progress.failed.missingData": "失败！(数据缺失)",
     "progress.failed.403": "失败！(错误 403)",
     "progress.failed.quota": "失败！(额度/GP 不足)",
     "progress.failed.ipBanned": "失败！(IP 被封)",
@@ -8697,6 +8706,7 @@
     "progress.verifying": "Verifying...",
     "progress.failed.lowSpeed": "Failed! (Low Speed)",
     "progress.failed.empty": "Failed! (Empty Response)",
+    "progress.failed.missingData": "Failed! (Missing Data)",
     "progress.failed.403": "Failed! (Error 403)",
     "progress.failed.quota": "Failed! (Exceed Limits/GPs)",
     "progress.failed.ipBanned": "Failed! (IP banned)",
@@ -9224,6 +9234,16 @@ Are you sure to continue downloading?`,
     zip.file(/.*/).forEach(function(elem) {
       zip.remove(elem.name);
     });
+  }
+  function normalizeZipData(data) {
+    if (typeof data === "string") return data;
+    if (ArrayBuffer.isView(data)) {
+      return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    }
+    var tag = Object.prototype.toString.call(data);
+    if (tag === "[object ArrayBuffer]") return new Uint8Array(data);
+    if (tag === "[object Blob]" || tag === "[object File]") return data;
+    return null;
   }
 
   // src/core/fs/file-system-access.js
@@ -10681,6 +10701,9 @@ Are you sure to continue downloading?`,
     };
     var initProgressTable2 = deps.initProgressTable || function() {
     };
+    var getProgressRow = deps.getProgressRow || function() {
+      return null;
+    };
     function requeueFront(entry) {
       if (entry.mode === "image") {
         state.pendingQueue.unshift(entry);
@@ -10748,7 +10771,7 @@ Are you sure to continue downloading?`,
           return;
         }
         state.inFlight.delete(index);
-        requeueFront({ index, mode: "image" });
+        requeueFront({ index, mode: "page" });
         requestDownload2();
         return;
       }
@@ -10794,17 +10817,47 @@ Are you sure to continue downloading?`,
           }
         }
       } else {
+        var normalized = [];
+        var missing = [];
+        for (var n = 0; n < state.totalCount; n++) {
+          var data = normalizeZipData(state.results.get(n));
+          if (data === null) {
+            missing.push(n);
+          } else {
+            normalized[n] = data;
+          }
+        }
+        if (missing.length > 0) {
+          for (var m = 0; m < missing.length; m++) {
+            markMissingDataFailed(missing[m]);
+          }
+          updateTotalStatus2();
+          checkFailed2();
+          return;
+        }
         renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting2["number-separator"] });
         var safeDirName = sanitizeZipPath(state.dirName);
         var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
         for (var k = 0; k < state.totalCount; k++) {
-          target.file(sanitizeZipFileName(state.imageList[k]["imageName"]), state.results.get(k));
+          target.file(sanitizeZipFileName(state.imageList[k]["imageName"]), normalized[k]);
           state.results.delete(k);
         }
         generateZip2();
         state.isDownloading = false;
         loadImageLimits2(true);
       }
+    }
+    function markMissingDataFailed(index) {
+      state.results.delete(index);
+      state.failed.add(index);
+      state.failedCount++;
+      state.downloadedCount--;
+      updateProgress(getProgressRow(index), {
+        status: t("progress.failed.missingData"),
+        progress: "0",
+        progressText: "",
+        class: "ehD-pt-failed"
+      });
     }
     function retryAllFailed() {
       initProgressTable2();
@@ -13496,6 +13549,7 @@ html[data-ehd-theme="dark"] .ehD-force-download-tips {
   }
   function storeRes(res, index) {
     if (!state.isDownloading) return;
+    if (state.results.has(index)) return;
     state.results.set(index, res);
     state.failed.delete(index);
     state.inFlight.delete(index);
@@ -13730,7 +13784,12 @@ html[data-ehd-theme="dark"] .ehD-force-download-tips {
     var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
     for (var j = 0; j < state.totalCount; j++) {
       if (state.results.has(j)) {
-        target.file(sanitizeZipFileName(state.imageList[j]["imageName"]), state.results.get(j));
+        var data = normalizeZipData(state.results.get(j));
+        if (data === null) {
+          state.results.delete(j);
+          continue;
+        }
+        target.file(sanitizeZipFileName(state.imageList[j]["imageName"]), data);
         if (!forced) state.results.delete(j);
       }
     }
@@ -13784,7 +13843,10 @@ html[data-ehd-theme="dark"] .ehD-force-download-tips {
     confirm: function(message) {
       return confirm(message);
     },
-    initProgressTable
+    initProgressTable,
+    getProgressRow: function(index) {
+      return progressTableController.getCachedRow(index);
+    }
   });
   var requestDownload = scheduler.requestDownload;
   var checkFailed = scheduler.checkFailed;

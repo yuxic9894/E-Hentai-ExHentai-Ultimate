@@ -17,7 +17,7 @@ import { normalizeSetting, migrateSetting, applySetting as applySettingCore, loa
 import { readGalleryMeta, isRecentGallery, isAncientGallery, isDonator, isGPRequired, isGPRequiredFrom, invalidateDonatorCache } from './core/gallery-meta.js';
 import { isInPeakHours } from './core/time.js';
 import { getSha1Checksum } from './core/checksum.js';
-import { createGenerateConfig, buildZipStream, clearZip as clearZipEntries } from './core/zip/zip-builder.js';
+import { createGenerateConfig, buildZipStream, clearZip as clearZipEntries, normalizeZipData } from './core/zip/zip-builder.js';
 import { downloadBlob, saveWithFileSystemAccess } from './core/zip/save.js';
 import { isFileSystemAccessSupported, pickSaveFileHandle } from './core/fs/file-system-access.js';
 import { t, setLanguage } from './i18n/index.js';
@@ -289,6 +289,7 @@ function PageData(pageURL, imageURL, imageName, nextNL, realIndex, imageNumber) 
 // Updated on 1.19: Now the index argument is the page's number - 1 (original is page's number)
 function storeRes(res, index) {
 	if (!state.isDownloading) return;
+	if (state.results.has(index)) return;
 	state.results.set(index, res);
 	state.failed.delete(index);
 	state.inFlight.delete(index);
@@ -545,7 +546,12 @@ function saveDownloaded(forced){
 
 	for (var j = 0; j < state.totalCount; j++) {
 		if (state.results.has(j)) {
-			target.file(sanitizeZipFileName(state.imageList[j]['imageName']), state.results.get(j));
+			var data = normalizeZipData(state.results.get(j));
+			if (data === null) {
+				state.results.delete(j);
+				continue;
+			}
+			target.file(sanitizeZipFileName(state.imageList[j]['imageName']), data);
 			if (!forced) state.results.delete(j);
 		}
 	}
@@ -596,7 +602,8 @@ var scheduler = createScheduler({
 	updateTotalStatus: updateTotalStatus,
 	pushDialog: pushDialogText,
 	confirm: function (message) { return confirm(message); },
-	initProgressTable: initProgressTable
+	initProgressTable: initProgressTable,
+	getProgressRow: function (index) { return progressTableController.getCachedRow(index); }
 });
 var requestDownload = scheduler.requestDownload;
 var checkFailed = scheduler.checkFailed;

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
+import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import JSZip from 'jszip';
 
@@ -143,7 +144,7 @@ function createEnv(options = {}) {
     }, 0);
     return { abort() {} };
   });
-  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.13' } };
+  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.14' } };
   w.GM_getValue = vi.fn(() => settingsJson);
   w.GM_setValue = vi.fn();
   w.GM_xmlhttpRequest = xmlHttpRequest;
@@ -581,8 +582,16 @@ describe('fetchOriginalImage response branch smoke test', () => {
     }
   });
 
-  it('retries network errors using the updated final URL', async () => {
+  it('re-fetches the page and uses the fresh image URL on network errors', async () => {
+    let pageCalls = 0;
     const env = createEnv({
+      imagePageHtml: () => {
+        pageCalls++;
+        return imagePageHtml.replace(
+          'https://e-hentai.org/fullimg.php?gid=12345&amp;page=1&amp;key=abc123',
+          `https://e-hentai.org/fullimg.php?gid=12345&amp;page=1&amp;key=node${pageCalls}`
+        );
+      },
       respond: ({ details }) => {
         details.onerror({
           status: 0,
@@ -599,12 +608,72 @@ describe('fetchOriginalImage response branch smoke test', () => {
       await waitFor(() => env.clickedDownloads.length > 0);
 
       expect(env.imageRequests.length).toBe(2);
-      expect(env.imageRequests[0]).toContain('fullimg.php');
-      expect(env.imageRequests[1]).toBe('https://cdn.example/001.jpg');
+      expect(env.imagePageRequests.length).toBe(2);
+      expect(env.imageRequests[0]).toContain('key=node1');
+      expect(env.imageRequests[1]).toContain('key=node2');
       expect(statusText(env.w)).toBe('失败！(网络错误)');
       expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
       expect(env.logs.log.some((line) => line.includes('Network Error'))).toBe(true);
       expectOnlyFailureLogs(env);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('builds the zip from cross-realm ArrayBuffer responses', async () => {
+    const crossRealmBytes = vm.runInNewContext('new Uint8Array(100)');
+    for (let i = 0; i < crossRealmBytes.length; i++) crossRealmBytes[i] = i % 251;
+    const env = createEnv({
+      respond: ({ details }) => {
+        details.onload({
+          status: 200,
+          statusText: 'OK',
+          readyState: 4,
+          finalUrl: 'https://e-hentai.org/fullimg.php?gid=12345&page=1&key=abc123',
+          responseHeaders: 'content-type: image/webp',
+          response: crossRealmBytes.buffer,
+        });
+      },
+    });
+    try {
+      await wait(20);
+      clickDownload(env.w);
+      await waitFor(() => env.clickedDownloads.length > 0);
+
+      expect(statusText(env.w)).toBe('成功！');
+      expect(env.logs.error).toEqual([]);
+      const zip = await loadZip(env.createdBlobs[0]);
+      const entry = zip.file('12345_abcdef0123/001.jpg');
+      expect(entry).not.toBeNull();
+      expect(Array.from(new Uint8Array(await entry.async('arraybuffer')))).toEqual(Array.from(crossRealmBytes));
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('does not double count when the same image response is stored twice', async () => {
+    const expectedBytes = new Uint8Array(100);
+    for (let i = 0; i < expectedBytes.length; i++) expectedBytes[i] = i % 251;
+    const sha1 = createHash('sha1').update(Buffer.from(expectedBytes)).digest('hex');
+    const env = createEnv({
+      withCrypto: true,
+      settings: { checksum: true },
+      galleryPageResponse: () => galleryPageResponse(`https://e-hentai.org/s/${sha1.slice(0, 10)}/12345-1`),
+      respond: ({ details, w, imageBytes }) => {
+        details.onload(makeResponse(w, imageBytes));
+        details.onload(makeResponse(w, imageBytes));
+      },
+    });
+    try {
+      await wait(20);
+      clickDownload(env.w);
+      await waitFor(() => env.clickedDownloads.length > 0);
+      await wait(30);
+
+      expect(statusText(env.w)).toBe('成功！');
+      expect(env.w.document.querySelector('.ehD-status').textContent).toContain('成功：1');
+      expect(env.clickedDownloads.length).toBe(1);
+      expect(env.logs.error).toEqual([]);
     } finally {
       env.dom.window.close();
     }

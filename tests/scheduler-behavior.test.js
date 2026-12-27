@@ -459,6 +459,7 @@ describe('download scheduler behavior (baseline)', () => {
     env.fail(env.imageRequests[2]);
     await flush();
     expect(env.imageRequests.length).toBe(3);
+    expect(env.imagePageRequests().length).toBe(3);
     expect(rowClass(0)).toBe('ehD-pt-item ehD-pt-failed');
     expect(dialogText()).toContain('获取图片失败');
     expect(dialogText()).toContain('失败页：1');
@@ -479,6 +480,7 @@ describe('download scheduler behavior (baseline)', () => {
     env.fail(env.imageRequests[0]);
     await flush();
     expect(env.imageRequests.length).toBe(2);
+    expect(env.imagePageRequests().length).toBe(2);
 
     env.respondSuccess(env.imageRequests[1]);
     await flush();
@@ -487,6 +489,41 @@ describe('download scheduler behavior (baseline)', () => {
     expect(env.imageRequests.length).toBe(2);
     expect(rowStatus(0)).toBe('成功！');
     expect(rowClass(0)).toBe('ehD-pt-item ehD-pt-succeed');
+    expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    const zip = await loadZip(env.createdBlobs[0]);
+    expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
+  });
+
+  it('re-fetches the /s/ page on image network error and uses the fresh image URL', async () => {
+    let pageCalls = 0;
+    const env = createEnv({
+      pageCount: 1,
+      parseImagePage: () => {
+        pageCalls++;
+        return {
+          imageURL: `https://node${pageCalls}.hath.network/h/fullimg.php?page=${pageCalls}`,
+          fileName: 'page-1.jpg',
+          nextNL: null,
+        };
+      },
+    });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(env.imagePageRequests().length).toBe(1);
+    expect(env.imageRequests.length).toBe(1);
+    expect(env.imageRequests[0].url).toBe('https://node1.hath.network/h/fullimg.php?page=1');
+
+    env.fail(env.imageRequests[0]);
+    await flush();
+    expect(env.imagePageRequests().length).toBe(2);
+    expect(env.imageRequests.length).toBe(2);
+    expect(env.imageRequests[1].url).toBe('https://node2.hath.network/h/fullimg.php?page=2');
+
+    env.respondSuccess(env.imageRequests[1]);
+    await flush();
+    await flushAll();
+    expect(rowStatus(0)).toBe('成功！');
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
     const zip = await loadZip(env.createdBlobs[0]);
     expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
@@ -777,7 +814,7 @@ describe('download scheduler behavior (baseline)', () => {
     await flush();
 
     expect(env.imageRequests.length).toBe(4);
-    expect(env.imagePageRequests().length).toBe(3);
+    expect(env.imagePageRequests().length).toBe(4);
     expect(env.imageRequestForPage(2)).toBeTruthy();
     expect(statusText()).toContain('失败：0');
 

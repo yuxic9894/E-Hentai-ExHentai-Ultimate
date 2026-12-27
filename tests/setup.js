@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 globalThis.GM_info = {
   scriptHandler: 'Tampermonkey',
   version: '5.3.2',
-  script: { version: '1.36.2.13' },
+  script: { version: '1.36.2.14' },
 };
 
 globalThis.GM_getValue = vi.fn((key, fallback) => fallback);

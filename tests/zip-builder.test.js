@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import vm from 'node:vm';
 import JSZip from 'jszip';
-import { createGenerateConfig, buildZipStream, clearZip } from '../src/core/zip/zip-builder.js';
+import { createGenerateConfig, buildZipStream, clearZip, normalizeZipData } from '../src/core/zip/zip-builder.js';
 
 const originalDateDescriptor = Object.getOwnPropertyDescriptor(JSZip.defaults, 'date');
 
@@ -96,7 +97,76 @@ describe('clearZip', () => {
   });
 });
 
-describe('JSZip 3.10.1 zip generation', () => {
+describe('normalizeZipData', () => {
+  it('keeps strings, Blobs and Files as-is', () => {
+    expect(normalizeZipData('hello')).toBe('hello');
+    const blob = new Blob(['abc'], { type: 'image/jpeg' });
+    expect(normalizeZipData(blob)).toBe(blob);
+    const file = new File(['abc'], '001.jpg', { type: 'image/jpeg' });
+    expect(normalizeZipData(file)).toBe(file);
+  });
+
+  it('converts ArrayBuffers and typed array views to Uint8Array', () => {
+    const buffer = new Uint8Array([1, 2, 3, 4]).buffer;
+    const fromBuffer = normalizeZipData(buffer);
+    expect(fromBuffer).toBeInstanceOf(Uint8Array);
+    expect(Array.from(fromBuffer)).toEqual([1, 2, 3, 4]);
+
+    const backing = new Uint8Array([9, 8, 7, 6, 5]);
+    const view = new Uint8Array(backing.buffer, 1, 3);
+    const fromView = normalizeZipData(view);
+    expect(fromView).toBeInstanceOf(Uint8Array);
+    expect(Array.from(fromView)).toEqual([8, 7, 6]);
+
+    const dataView = new DataView(backing.buffer, 2, 2);
+    expect(Array.from(normalizeZipData(dataView))).toEqual([7, 6]);
+  });
+
+  it('converts cross-realm ArrayBuffers and typed arrays', () => {
+    const crossBuffer = vm.runInNewContext('new ArrayBuffer(4)');
+    new Uint8Array(crossBuffer).set([10, 20, 30, 40]);
+    expect(crossBuffer instanceof ArrayBuffer).toBe(false);
+    const normalizedBuffer = normalizeZipData(crossBuffer);
+    expect(normalizedBuffer).toBeInstanceOf(Uint8Array);
+    expect(Array.from(normalizedBuffer)).toEqual([10, 20, 30, 40]);
+
+    const crossView = vm.runInNewContext('new Uint8Array([5, 6, 7])');
+    expect(crossView instanceof Uint8Array).toBe(false);
+    const normalizedView = normalizeZipData(crossView);
+    expect(normalizedView).toBeInstanceOf(Uint8Array);
+    expect(Array.from(normalizedView)).toEqual([5, 6, 7]);
+  });
+
+  it('returns null for missing or unsupported values', () => {
+    expect(normalizeZipData(undefined)).toBeNull();
+    expect(normalizeZipData(null)).toBeNull();
+    expect(normalizeZipData(42)).toBeNull();
+    expect(normalizeZipData({})).toBeNull();
+    expect(normalizeZipData([1, 2, 3])).toBeNull();
+    expect(normalizeZipData(true)).toBeNull();
+  });
+});
+
+describe('JSZip 3.10.2 zip generation', () => {
+  it('adds cross-realm ArrayBuffers and typed arrays and generates a zip', async () => {
+    const crossBuffer = vm.runInNewContext('new ArrayBuffer(8)');
+    new Uint8Array(crossBuffer).set([1, 2, 3, 4, 5, 6, 7, 8]);
+    const crossView = vm.runInNewContext('new Uint8Array([9, 10, 11])');
+    expect(crossBuffer instanceof ArrayBuffer).toBe(false);
+    expect(crossView instanceof Uint8Array).toBe(false);
+
+    const zip = new JSZip();
+    zip.file('cross-buffer.bin', crossBuffer);
+    zip.file('cross-view.bin', crossView);
+    zip.file('normalized.bin', normalizeZipData(crossBuffer));
+
+    const ab = await zip.generateAsync(createGenerateConfig({ 'compression-level': 0 }, ''));
+    const loaded = await JSZip.loadAsync(ab);
+    expect(Array.from(await loaded.file('cross-buffer.bin').async('uint8array'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(Array.from(await loaded.file('cross-view.bin').async('uint8array'))).toEqual([9, 10, 11]);
+    expect(Array.from(await loaded.file('normalized.bin').async('uint8array'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
   it('generates STORE and DEFLATE archives with matching content', async () => {
     const zip = new JSZip();
     const content = 'hello world '.repeat(200);

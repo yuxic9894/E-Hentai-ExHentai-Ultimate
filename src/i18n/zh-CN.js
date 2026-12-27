@@ -36,6 +36,7 @@ export default {
 	'progress.verifying': '校验中...',
 	'progress.failed.lowSpeed': '失败！(速度过低)',
 	'progress.failed.empty': '失败！(空响应)',
+	'progress.failed.missingData': '失败！(数据缺失)',
 	'progress.failed.403': '失败！(错误 403)',
 	'progress.failed.quota': '失败！(额度/GP 不足)',
 	'progress.failed.ipBanned': '失败！(IP 被封)',

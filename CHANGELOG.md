@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.36.2.14] - 2026-12-27
+
+- Zip 数据类型修复（Safari Userscripts 跨 realm ArrayBuffer）：升级 JSZip 3.10.1 → 3.10.2（`utils.getTypeOf` 改用 `Object.prototype.toString.call` 检测类型，修复跨 realm `ArrayBuffer` / `Uint8Array` 被判定为不支持类型导致的 `Can't read the data of '...'` 打包错误）；`src/core/zip/zip-builder.js` 新增 `normalizeZipData`（`ArrayBuffer.isView` → `Uint8Array` 视图、`[object ArrayBuffer]` → `new Uint8Array`、字符串 / `Blob` / `File` 原样返回、其他返回 `null`），`scheduler.checkFailed` 全量完成分支与 `main.saveDownloaded` 在 `zip.file()` 前统一归一化。
+- 缺失/不支持数据保护：`checkFailed` 全量完成分支若发现结果缺失或类型不支持，不再静默写入空 Zip 条目，而是将该索引计入失败（`state.failed` / `failedCount++` / `downloadedCount--`、进度行标记为「失败！(数据缺失)」）并走既有失败流程（`number-auto-retry` 或确认后 `retryAllFailed`，否则失败页提示 + `saveDownloaded` / 关闭）；`saveDownloaded` 跳过无效数据；`storeRes` 增加 `state.results.has(index)` 防重复计数保护。
+- 网络错误重试换节点：`failedFetching` 在 `retryCount < retry-count` 时改为重新入队 `{ index, mode: 'page' }`，重试会重新抓取 `/s/` 页面获取新的图片 URL（新的 H@H 节点），不再重复请求同一个失效节点；`forced`（403/404）仍不重试，`never-new-url` 仍由 `requestDownload` 的 `directImage` 判断保持直接重试；`retryCount` 与 `getPageData` 的 `remainingRetries` 共用同一重试预算，不会无限循环。
+- 测试：`tests/zip-builder.test.js` 新增 `normalizeZipData` 与跨 realm `ArrayBuffer` / `Uint8Array` 打包测试；`tests/scheduler.test.js` 更新重试入队断言并新增 `never-new-url`、重试上限、跨 realm 打包、缺失数据失败 / 自动重试测试；`tests/scheduler-behavior.test.js` 与 `tests/image-fetch-smoke.test.js` 新增 `/s/` 页面重抓换新 URL、跨 realm ArrayBuffer 响应打包与 `storeRes` 防重复计数冒烟测试；全量测试通过。
+- 版本 1.36.2.13 → 1.36.2.14。
+
 ## [1.36.2.13] - 2026-12-27
 
 - UI 重设计（Pawchive 设计语言）：移植 Pawchive Ultimate Downloader 的设计 token（浅色默认 + 暗色 + `@media (prefers-color-scheme: dark)` + `html[data-ehd-theme]` 手动覆盖）、字体栈（`--font-sans` / `--font-mono`，13px 基准、1.45 行高）、按钮 / 输入框 / 下拉 / checkbox / 卡片 / chip / 进度条 / tab / task-row / setting-row 等组件样式；所有选择器限定在 `.ehD-*` 作用域内并做必要 reset，不污染 E-Hentai 页面。
