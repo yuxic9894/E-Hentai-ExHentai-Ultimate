@@ -1,0 +1,126 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const root = process.cwd();
+const artifactPath = resolve(root, 'e-hentai-ultimate-downloader.user.js');
+const metaPath = resolve(root, 'src/meta.js');
+const packagePath = resolve(root, 'package.json');
+
+const artifact = readFileSync(artifactPath, 'utf8');
+const meta = readFileSync(metaPath, 'utf8');
+const pkg = JSON.parse(readFileSync(packagePath, 'utf8'));
+
+const errors = [];
+function check(condition, message) {
+  if (!condition) errors.push(message);
+}
+
+function parseMetadata(text, label) {
+  const lines = text.split('\n');
+  if (lines[0] !== '// ==UserScript==') {
+    errors.push(`${label}: first line must be "// ==UserScript=="`);
+  }
+  const end = lines.indexOf('// ==/UserScript==');
+  if (end < 0) {
+    errors.push(`${label}: missing "// ==/UserScript=="`);
+    return {};
+  }
+  const fields = {};
+  for (const line of lines.slice(1, end)) {
+    const match = line.match(/^\/\/\s+@(\S+)\s+(.*)$/);
+    if (!match) continue;
+    const key = match[1];
+    const value = match[2].trim();
+    if (!fields[key]) fields[key] = [];
+    fields[key].push(value);
+  }
+  return fields;
+}
+
+const artifactMeta = parseMetadata(artifact, 'artifact');
+const sourceMeta = parseMetadata(meta, 'src/meta.js');
+
+const requiredFields = [
+  'name',
+  'namespace',
+  'homepageURL',
+  'supportURL',
+  'version',
+  'icon',
+  'updateURL',
+  'downloadURL',
+  'description',
+  'author',
+  'license',
+  'include',
+  'connect',
+  'grant',
+];
+for (const field of requiredFields) {
+  check(artifactMeta[field] && artifactMeta[field].length > 0, `artifact: missing @${field}`);
+  check(sourceMeta[field] && sourceMeta[field].length > 0, `src/meta.js: missing @${field}`);
+}
+
+const version = artifactMeta.version && artifactMeta.version[0];
+check(version === pkg.version, `artifact @version (${version}) must match package.json (${pkg.version})`);
+check(
+  sourceMeta.version && sourceMeta.version[0] === pkg.version,
+  `src/meta.js @version (${sourceMeta.version && sourceMeta.version[0]}) must match package.json (${pkg.version})`
+);
+
+const rawMainUrl =
+  'https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js';
+check(
+  artifactMeta.updateURL && artifactMeta.updateURL[0] === rawMainUrl,
+  `artifact @updateURL must be ${rawMainUrl}`
+);
+check(
+  artifactMeta.downloadURL && artifactMeta.downloadURL[0] === rawMainUrl,
+  `artifact @downloadURL must be ${rawMainUrl}`
+);
+check(
+  artifactMeta.license && artifactMeta.license[0] === 'GPL-3.0',
+  'artifact @license must be GPL-3.0'
+);
+
+for (const connect of ['e-hentai.org', 'exhentai.org', 'hath.network', '*']) {
+  check(
+    artifactMeta.connect && artifactMeta.connect.includes(connect),
+    `artifact: missing @connect ${connect}`
+  );
+}
+for (const grant of [
+  'GM_getValue',
+  'GM_setValue',
+  'GM_xmlhttpRequest',
+  'GM_info',
+  'GM.getValue',
+  'GM.setValue',
+  'GM.xmlHttpRequest',
+  'GM.info',
+]) {
+  check(artifactMeta.grant && artifactMeta.grant.includes(grant), `artifact: missing @grant ${grant}`);
+}
+
+check(
+  artifact.includes('Based on E-Hentai Downloader by 864907600cc'),
+  'artifact: missing GPL attribution comment'
+);
+check(artifact.includes('JSZip v3.1.5'), 'artifact: missing JSZip license header');
+check(artifact.includes('FileSaver.js'), 'artifact: missing FileSaver.js license header');
+check(
+  artifact.includes('gh_2215_make_GM_xhr_more_parallel_again.js'),
+  'artifact: missing Tampermonkey patch header'
+);
+check(artifact.includes('License: MIT'), 'artifact: missing FileSaver MIT license text');
+
+if (errors.length) {
+  console.error('Userscript metadata check failed:');
+  for (const error of errors) console.error(' - ' + error);
+  process.exit(1);
+}
+
+console.log(
+  `Userscript metadata OK: @name="${artifactMeta.name[0]}", @version=${version}, ` +
+    `${artifactMeta.include.length} @include, ${artifactMeta.connect.length} @connect, ${artifactMeta.grant.length} @grant`
+);

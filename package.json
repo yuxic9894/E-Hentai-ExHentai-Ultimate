@@ -1,0 +1,22 @@
+{
+  "name": "e-hentai-ultimate-downloader",
+  "version": "1.36.2.3",
+  "private": true,
+  "type": "module",
+  "description": "E-Hentai Ultimate Downloader userscript (Chinese localization based on ccloli/E-Hentai-Downloader)",
+  "license": "GPL-3.0",
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run lint && npm test && npm run build && node scripts/check-userscript.mjs && git diff --exit-code -- e-hentai-ultimate-downloader.user.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "jsdom": "31.3.0",
+    "vitest": "5.1.2"
+  }
+}

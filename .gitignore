@@ -10,3 +10,9 @@ Desktop.ini
 # IDE
 .idea/
 .vscode/
+
+# Node
+node_modules/
+coverage/
+.vitest/
+npm-debug.log*

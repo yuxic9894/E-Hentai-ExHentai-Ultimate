@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Verify userscript syntax
+        run: node --check e-hentai-ultimate-downloader.user.js
+      - name: Verify userscript metadata
+        run: node scripts/check-userscript.mjs
+      - name: Verify committed userscript matches source
+        run: git diff --exit-code -- e-hentai-ultimate-downloader.user.js

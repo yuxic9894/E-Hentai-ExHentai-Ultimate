@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.2.3] - 2026-12-27
+
+- 工程化基线：新增 `package.json`、`esbuild.config.mjs`、`eslint.config.mjs`、`vitest.config.mjs`、`scripts/check-userscript.mjs` 与 GitHub Actions CI；构建产物仍为单文件未压缩 userscript，保留 JSZip/FileSaver/Tampermonkey 补丁许可头与元数据块。
+- 源码拆分：业务逻辑迁入 `src/main.js`，元数据块独立为 `src/meta.js`；JSZip 3.1.5、FileSaver.js、Tampermonkey gh_2215 补丁移入 `src/vendor/`；纯函数抽到 `src/core/`（`constants`、`regex`、`html-entities`、`filename`、`settings`、`time`、`checksum` 与 `parse/*`）。
+- 单元测试：新增 Vitest + jsdom 测试，覆盖页码范围、图片 URL、文件名、HTML 实体、文件大小、图片页解析、响应分类、MPV、额度/分辨率、预估消耗、时间判断、设置归一化/迁移、SHA-1 校验与 zip 路径清理；使用真实页面片段 fixtures。
+- 行为保持不变：未改动下载/暂停/取消/保存逻辑与 UI 文案；`@connect`/`@grant`/`@include` 不变；`@version` 1.36.2.2 → 1.36.2.3。
+
 ## [1.36.2.2] - 2026-12-27
 
 - 取消/暂停状态机：取消或停止后统一 `abortAllRequests()` 中止全部在途请求，并为 `requestDownload`/`checkFailed`/`storeRes`/`getPageData`/`fetchOriginalImage`/MPV/页面抓取补 `isDownloading` 守卫，修复取消后下载「复活」；非强制暂停时失败重试释放槽位并保留重试计数，修复槽位泄漏导致的永久卡死；强制暂停释放所有活跃槽位。
