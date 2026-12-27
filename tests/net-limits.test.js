@@ -1,0 +1,376 @@
+import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { JSDOM } from 'jsdom';
+import { LIMITS_MAX_RETRIES, RESOLUTION_MAX_RETRIES } from '../src/core/constants.js';
+
+const script = readFileSync(resolve(process.cwd(), 'e-hentai-ultimate-downloader.user.js'), 'utf8');
+const uconfigHtml = readFileSync(resolve(process.cwd(), 'tests/fixtures/uconfig.html'), 'utf8');
+const homeLimitsHtml = readFileSync(resolve(process.cwd(), 'tests/fixtures/home-limits.html'), 'utf8');
+
+const galleryHtml = `<!DOCTYPE html><html><head><title>Gallery</title></head><body>
+<div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>
+<div id="asm"></div>
+<div id="gdd"><table>
+<tr><td class="gdt1">File Size:</td><td class="gdt2">12.34 MiB</td></tr>
+<tr><td class="gdt1">Length:</td><td class="gdt2">25 pages</td></tr>
+<tr><td class="gdt1">Posted:</td><td class="gdt2">2026-12-01 12:34</td></tr>
+</table></div>
+<div class="gpc">Showing 1 - 40 of 120 images</div>
+<h1 id="gn">Sample Gallery Title</h1>
+<h2 id="gj">Sample Subtitle</h2>
+<div id="gdc"><div class="cs">Doujinshi</div></div>
+<div id="gdn">uploader</div>
+<div id="rating_label">Average: 4.74</div>
+<div id="taglist"><table><tr><td>artist:</td><td><a href="#">someone</a></td></tr></table></div>
+<div id="comment_0">A comment<br>with a break</div>
+<div id="gd5"><a onclick="gallerytorrents.php">Torrents: 0</a></div>
+</body></html>`;
+
+function wait(ms = 20) {
+  return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
+}
+
+function createEnv(options = {}) {
+  const dom = new JSDOM(options.html || galleryHtml, {
+    url: 'https://e-hentai.org/g/12345/abcdef0123/',
+    runScripts: 'dangerously',
+    pretendToBeVisual: true,
+  });
+  const w = dom.window;
+  const logs = { log: [], warn: [], error: [], info: [] };
+  w.console.log = (...args) => logs.log.push(args.map(String).join(' '));
+  w.console.warn = (...args) => logs.warn.push(args.map(String).join(' '));
+  w.console.error = (...args) => logs.error.push(args.map(String).join(' '));
+  w.console.info = (...args) => logs.info.push(args.map(String).join(' '));
+  w.alert = vi.fn();
+  w.confirm = vi.fn(() => true);
+  w.open = vi.fn(() => ({ focus() {} }));
+  w.TextDecoder = globalThis.TextDecoder;
+
+  const settings = {
+    'hide-estimated-cost': true,
+    'never-warn-peak-hours': true,
+    'never-warn-limits': true,
+    ...(options.settings || {}),
+  };
+  const settingsJson = JSON.stringify(settings);
+  Object.keys(options.storage || {}).forEach((key) => {
+    w.localStorage.setItem(key, options.storage[key]);
+  });
+
+  const gmRequests = [];
+  const gmAborts = [];
+  const gmXmlHttpRequest = vi.fn((details) => {
+    gmRequests.push(details);
+    const abort = vi.fn();
+    gmAborts.push(abort);
+    if (typeof options.onGmRequest === 'function') {
+      options.onGmRequest(details, abort);
+    } else if (options.autoLimits !== false && /\/home\.php$/.test(details.url)) {
+      setTimeout(() => {
+        if (typeof details.onload === 'function') {
+          details.onload({ status: 200, responseText: homeLimitsHtml });
+        }
+      }, 0);
+    }
+    return { abort };
+  });
+
+  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.7' } };
+  w.GM_getValue = vi.fn(() => settingsJson);
+  w.GM_setValue = vi.fn();
+  w.GM_xmlhttpRequest = gmXmlHttpRequest;
+  w.GM = {
+    info: w.GM_info,
+    getValue: vi.fn(async () => settingsJson),
+    setValue: vi.fn(async () => {}),
+    xmlHttpRequest: gmXmlHttpRequest,
+  };
+
+  const xhrInstances = [];
+  class FakeXHR {
+    constructor() {
+      this.status = 0;
+      this.responseText = '';
+      this.responseURL = '';
+      this.timeout = 0;
+      this.onload = null;
+      this.onerror = null;
+      this.ontimeout = null;
+      this.onabort = null;
+      this.method = null;
+      this.url = null;
+      this.aborted = false;
+      xhrInstances.push(this);
+    }
+    open(method, url) {
+      this.method = method;
+      this.url = url;
+    }
+    setRequestHeader() {}
+    send() {
+      if (typeof options.onXhrSend === 'function') options.onXhrSend(this);
+    }
+    abort() {
+      this.aborted = true;
+      if (typeof this.onabort === 'function') this.onabort();
+    }
+    respond(status, responseText) {
+      this.status = status;
+      this.responseText = responseText;
+      if (typeof this.onload === 'function') this.onload();
+    }
+    fail() {
+      if (typeof this.onerror === 'function') this.onerror();
+    }
+    timeoutOut() {
+      if (typeof this.ontimeout === 'function') this.ontimeout();
+    }
+  }
+  w.XMLHttpRequest = FakeXHR;
+
+  const intervals = [];
+  w.setInterval = vi.fn((fn, ms) => {
+    intervals.push({ fn, ms });
+    return intervals.length;
+  });
+  w.clearInterval = vi.fn();
+
+  w.eval(script);
+  return { dom, w, logs, gmRequests, gmAborts, xhrInstances, intervals, settingsJson };
+}
+
+function openSettingsAndSave(w) {
+  const links = Array.from(w.document.querySelectorAll('.ehD-box .g2 a'));
+  const settingsLink = links.find((link) => link.textContent.trim() === '设置');
+  if (!settingsLink) throw new Error('settings link not found');
+  settingsLink.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const panel = w.document.querySelector('.ehD-setting');
+  if (!panel) throw new Error('settings panel not found');
+  const saveButton = panel.querySelector('button[data-action="save"]');
+  saveButton.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+}
+
+describe('resolution setting cache and error handling', () => {
+  it('does not request /uconfig.php when cached resolution is fresh', async () => {
+    const env = createEnv({
+      storage: {
+        'ehd-resolution': JSON.stringify({ timestamp: Date.now(), resolution: 2, mpvAvailable: false }),
+      },
+      settings: { 'hide-image-limits': false },
+    });
+    try {
+      await wait(30);
+      expect(env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php').length).toBe(0);
+      expect(env.gmRequests.some((request) => /\/home\.php$/.test(request.url))).toBe(true);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('requests /uconfig.php when cached resolution is stale and stores the result', async () => {
+    const env = createEnv({
+      storage: {
+        'ehd-resolution': JSON.stringify({ timestamp: 0, resolution: 0, mpvAvailable: false }),
+      },
+      settings: { 'hide-image-limits': false },
+    });
+    try {
+      await wait(20);
+      const requests = env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php');
+      expect(requests.length).toBe(1);
+      requests[0].respond(200, uconfigHtml);
+      await wait(20);
+      const saved = JSON.parse(env.w.localStorage.getItem('ehd-resolution'));
+      expect(saved).toMatchObject({
+        withoutHentaiAtHome: 1,
+        resolution: 2,
+        originalImages: 1,
+        mpvAvailable: true,
+      });
+      expect(saved.timestamp).toBeGreaterThan(0);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('forces /uconfig.php refresh when saving settings', async () => {
+    const env = createEnv({
+      storage: {
+        'ehd-resolution': JSON.stringify({ timestamp: Date.now(), resolution: 2, mpvAvailable: false }),
+      },
+      settings: { 'hide-image-limits': false },
+    });
+    try {
+      await wait(20);
+      expect(env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php').length).toBe(0);
+      openSettingsAndSave(env.w);
+      await wait(20);
+      const requests = env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php');
+      expect(requests.length).toBe(1);
+      requests[0].respond(200, uconfigHtml);
+      await wait(10);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('does not start overlapping resolution requests', async () => {
+    const env = createEnv({
+      storage: {
+        'ehd-resolution': JSON.stringify({ timestamp: 0 }),
+      },
+      settings: { 'hide-image-limits': false },
+    });
+    try {
+      await wait(20);
+      expect(env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php').length).toBe(1);
+      openSettingsAndSave(env.w);
+      await wait(20);
+      expect(env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php').length).toBe(1);
+      env.xhrInstances.find((xhr) => xhr.url === '/uconfig.php').respond(200, uconfigHtml);
+      await wait(10);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('logs resolution errors, caps retries, and avoids unhandled rejections', async () => {
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    const env = createEnv({
+      storage: {
+        'ehd-resolution': JSON.stringify({ timestamp: 0 }),
+      },
+      settings: { 'hide-image-limits': false },
+      onXhrSend: (xhr) => {
+        if (xhr.url === '/uconfig.php') setTimeout(() => xhr.fail(), 0);
+      },
+    });
+    try {
+      await wait(80);
+      const requests = env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php');
+      expect(requests.length).toBe(1 + RESOLUTION_MAX_RETRIES);
+      expect(
+        env.logs.warn.filter((line) => line.includes('Failed to load resolution setting')).length
+      ).toBe(1 + RESOLUTION_MAX_RETRIES);
+      await wait(20);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+      env.dom.window.close();
+    }
+  });
+
+  it('logs resolution timeouts and caps retries', async () => {
+    const env = createEnv({
+      storage: {
+        'ehd-resolution': JSON.stringify({ timestamp: 0 }),
+      },
+      settings: { 'hide-image-limits': false },
+      onXhrSend: (xhr) => {
+        if (xhr.url === '/uconfig.php') setTimeout(() => xhr.timeoutOut(), 0);
+      },
+    });
+    try {
+      await wait(80);
+      const requests = env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php');
+      expect(requests.length).toBe(1 + RESOLUTION_MAX_RETRIES);
+      expect(
+        env.logs.warn.filter((line) => line.includes('Failed to load resolution setting')).length
+      ).toBe(1 + RESOLUTION_MAX_RETRIES);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+});
+
+describe('image limits request guard and error handling', () => {
+  it('prevents overlapping loadImageLimits requests and allows a later request', async () => {
+    const env = createEnv({
+      settings: { 'hide-image-limits': false },
+      autoLimits: false,
+    });
+    try {
+      await wait(20);
+      const homeRequests = () => env.gmRequests.filter((request) => /\/home\.php$/.test(request.url));
+      expect(homeRequests().length).toBe(1);
+      expect(env.intervals.length).toBe(1);
+
+      env.intervals[0].fn();
+      await wait(10);
+      expect(homeRequests().length).toBe(1);
+
+      homeRequests()[0].onload({ status: 200, responseText: '' });
+      await wait(10);
+      env.intervals[0].fn();
+      await wait(10);
+      expect(homeRequests().length).toBe(2);
+
+      homeRequests()[1].onload({ status: 200, responseText: '' });
+      await wait(10);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('stores parsed image limits and updates donator cache', async () => {
+    const env = createEnv({
+      settings: { 'hide-image-limits': false },
+    });
+    try {
+      await wait(40);
+      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      expect(saved).toMatchObject({ cur: 1234, total: 5000, donatorPower: 12.5 });
+      expect(saved.timestamp).toBeGreaterThan(0);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('logs image limits errors and caps retries', async () => {
+    const env = createEnv({
+      settings: { 'hide-image-limits': false },
+      autoLimits: false,
+      onGmRequest: (details) => {
+        if (/\/home\.php$/.test(details.url)) {
+          setTimeout(() => details.onerror({ error: 'network', status: 0 }), 0);
+        }
+      },
+    });
+    try {
+      await wait(80);
+      const homeRequests = env.gmRequests.filter((request) => /\/home\.php$/.test(request.url));
+      expect(homeRequests.length).toBe(1 + LIMITS_MAX_RETRIES);
+      expect(
+        env.logs.warn.filter((line) => line.includes('Failed to load image limits')).length
+      ).toBe(1 + LIMITS_MAX_RETRIES);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('logs image limits timeouts and caps retries', async () => {
+    const env = createEnv({
+      settings: { 'hide-image-limits': false },
+      autoLimits: false,
+      onGmRequest: (details) => {
+        if (/\/home\.php$/.test(details.url)) {
+          setTimeout(() => details.ontimeout({ error: 'timeout', status: 0 }), 0);
+        }
+      },
+    });
+    try {
+      await wait(80);
+      const homeRequests = env.gmRequests.filter((request) => /\/home\.php$/.test(request.url));
+      expect(homeRequests.length).toBe(1 + LIMITS_MAX_RETRIES);
+      expect(
+        env.logs.warn.filter((line) => line.includes('Timeout loading image limits')).length
+      ).toBe(1 + LIMITS_MAX_RETRIES);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+});

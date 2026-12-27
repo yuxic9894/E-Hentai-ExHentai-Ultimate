@@ -118,7 +118,7 @@ async function setupGallery(options = {}) {
   };
   const settingsJson = JSON.stringify(settings);
 
-  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.6' } };
+  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.7' } };
   w.GM_getValue = () => settingsJson;
   w.GM_setValue = () => {};
 

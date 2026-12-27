@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.36.2.7] - 2026-12-27
+
+- 网络层模块化：新增 `src/core/net/gm-request.js`（`gmXmlHttpRequest` GM API 兼容映射 + `gmRequest(details)` Promise 化助手，支持 `onprogress`/`onload`/`onerror`/`ontimeout`/`onabort`、超时与 abort 清理，保留 Tampermonkey gh_2215 补丁生效）与 `src/core/net/fetch-page.js`（同源 XHR `fetchPage`、`fetchPageWithRetry` 重试/校验、`fetchPagesPool` 并发池，支持 abort 与顺序结果）。
+- 并行抓页池（P1-1）：`getAllPagesURL` 改为先抓 `?p=0` 解析页数，再以默认并发 3（`PAGE_FETCH_CONCURRENCY`）并行抓取其余页面，结果按页序拼接；单页失败保留每页重试与失败提示并中止其余在途请求；`abortAllRequests` 可中止在途页面/MPV 请求；`getPagesURLFromMPV` 与 `getAllPagesURL` 的重复 `wrongPages` 逻辑收敛为 `finalizePages()`。
+- 页面抓取迁移：`getPagesURLFromMPV`、`getPageData` 改用 `fetchPageWithRetry`（保留 `isDownloading`/`isPausing` 守卫、重试计数、进度状态与 abort 语义）；`getPageData` 仍使用现有 `parseImagePage` 解析。
+- 额度/分辨率请求（P1-19）：`getResolutionSetting` 尊重 1 小时缓存 TTL（`forced` 仅设置保存时使用，页面加载不再强制请求 `/uconfig.php`），分辨率设置增加内存缓存（`readResolutionSetting`/`writeResolutionSetting`，`isMPVAvailable`/`preCalculateCost` 复用）；`loadImageLimits` 保留 `limitsLoading` 防重入与 `onerror`/`ontimeout` 日志，两者均增加重试上限（`LIMITS_MAX_RETRIES`/`RESOLUTION_MAX_RETRIES`）并避免未捕获 Promise 拒绝；`stopLimitsPolling` 中止在途额度请求。
+- 测试：新增 `tests/gm-request.test.js`、`tests/fetch-page.test.js`、`tests/net-limits.test.js`、`tests/page-pool-smoke.test.js`，覆盖 GM 请求回调/超时/abort/不可用、XHR 页面抓取与重试、并发池并发上限/顺序/部分失败/abort、额度与分辨率缓存 TTL/防重入/错误重试上限，以及并行抓页与取消中止冒烟。
+- 版本 1.36.2.6 → 1.36.2.7。
+
 ## [1.36.2.6] - 2026-12-27
 
 - 国际化（i18n）：新增 `src/i18n/zh-CN.js`、`src/i18n/en.js` 与 `src/i18n/index.js`，提供 `t(key, params)`（`{name}` 插值）、`setLanguage` / `getLanguage` 与 `LANGUAGES`；默认 `zh-CN`，缺失键回退 `zh-CN`；`src/main.js` 中全部界面文案改由 `t()` 提供（`main.js` 不再包含中文字符串）；设置面板新增界面语言选择，保存后通过 `refreshUiText` 即时更新静态标签、状态、额度链接与提示文案；中文界面输出与上一版本保持一致（仅「附带 Cookie」标签/说明因域名限制更新，并新增语言选项）。

@@ -23,6 +23,9 @@ import { downloadBlob, saveWithFileSystemAccess } from './core/zip/save.js';
 import { isFileSystemAccessSupported, pickSaveFileHandle } from './core/fs/file-system-access.js';
 import { t, setLanguage } from './i18n/index.js';
 import { shouldPassCookies } from './core/security.js';
+import { gmRequest, gmXmlHttpRequest } from './core/net/gm-request.js';
+import { fetchPage, fetchPageWithRetry, fetchPagesPool, PAGE_FETCH_CONCURRENCY, isAbortError } from './core/net/fetch-page.js';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES } from './core/constants.js';
 
 window.JSZip = JSZip;
 
@@ -33,31 +36,6 @@ console.log('[EHD] To report a bug, it\'s recommended to provide the logs starte
 // GM API compatibility shim (loadSetting/saveSetting) lives in core/settings.js.
 var gmInfo = (typeof GM_info !== 'undefined' && GM_info) || (typeof GM !== 'undefined' && GM.info) || {};
 var gmScript = gmInfo.script && typeof gmInfo.script === 'object' ? gmInfo.script : {};
-
-function gmXmlHttpRequest(details) {
-	var impl = null;
-	if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') {
-		impl = function (d) { return GM.xmlHttpRequest(d); };
-	}
-	else if (typeof GM_xmlhttpRequest === 'function') {
-		impl = function (d) { return GM_xmlhttpRequest(d); };
-	}
-	if (!impl) {
-		console.error('[EHD] GM_xmlhttpRequest is not available in this userscript manager.');
-		if (details && typeof details.onerror === 'function') {
-			setTimeout(function () {
-				try {
-					details.onerror({ error: 'GM_xmlhttpRequest is not available', readyState: 0, status: 0, statusText: '', finalUrl: details.url || '', responseHeaders: '' });
-				}
-				catch (e) {
-					console.error('[EHD] Failed to handle unavailable GM_xmlhttpRequest.', e);
-				}
-			}, 0);
-		}
-		return { abort: function () {} };
-	}
-	return impl(details);
-}
 
 // Opera 12- (Presto) doesn't support generating blob url, and if generate as data url, it may cause crashes.
 if (navigator.userAgent.indexOf('Presto') >= 0) {
@@ -120,6 +98,9 @@ var peakHint = null;
 var ancientHint = null;
 var limitsTimer = null;
 var limitsLoading = false;
+var limitsRequestHandle = null;
+var resolutionSettingCache = null;
+var resolutionLoading = false;
 var sharedTextDecoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
 var fetchCount = 0;
 var downloadedCount = 0;
@@ -144,7 +125,7 @@ var delayTime = 0;
 var visibleState = true;
 var serializedRequestPatched = false;
 var isTor = location.hostname === 'exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion';
-var fetchPagesXHR = new XMLHttpRequest();
+var fetchPagesHandle = null;
 var emptyAudio;
 var emptyAudioFile = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU3LjcxLjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAAEAAABVgANTU1NTU1Q0NDQ0NDUFBQUFBQXl5eXl5ea2tra2tra3l5eXl5eYaGhoaGhpSUlJSUlKGhoaGhoaGvr6+vr6+8vLy8vLzKysrKysrX19fX19fX5eXl5eXl8vLy8vLy////////AAAAAExhdmM1Ny44OQAAAAAAAAAAAAAAACQCgAAAAAAAAAVY82AhbwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAALACwAAP/AADwQKVE9YWDGPkQWpT66yk4+zIiYPoTUaT3tnU487uNhOvEmQDaCm1Yz1c6DPjbs6zdZVBk0pdGpMzxF/+MYxA8L0DU0AP+0ANkwmYaAMkOKDDjmYoMtwNMyDxMzDHE/MEsLow9AtDnBlQgDhTx+Eye0GgMHoCyDC8gUswJcMVMABBGj/+MYxBoK4DVpQP8iAtVmDk7LPgi8wvDzI4/MWAwK1T7rxOQwtsItMMQBazAowc4wZMC5MF4AeQAGDpruNuMEzyfjLBJhACU+/+MYxCkJ4DVcAP8MAO9J9THVg6oxRMGNMIqCCTAEwzwwBkINOPAs/iwjgBnMepYyId0PhWo+80PXMVsBFzD/AiwwfcKGMEJB/+MYxDwKKDVkAP8eAF8wMwIxMlpU/OaDPLpNKkEw4dRoBh6qP2FC8jCJQFcweQIPMHOBtTBoAVcwOoCNMYDI0u0Dd8ANTIsy/+MYxE4KUDVsAP8eAFBVpgVVPjdGeTEWQr0wdcDtMCeBgDBkgRgwFYB7Pv/zqx0yQQMCCgKNgonHKj6RRVkxM0GwML0AhDAN/+MYxF8KCDVwAP8MAIHZMDDA3DArAQo3K+TF5WOBDQw0lgcKQUJxhT5sxRcwQQI+EIPWMA7AVBoTABgTgzfBN+ajn3c0lZMe/+MYxHEJyDV0AP7MAA4eEwsqP/PDmzC/gNcwXUGaMBVBIwMEsmB6gaxhVuGkpoqMZMQjooTBwM0+S8FTMC0BcjBTgPwwOQDm/+MYxIQKKDV4AP8WADAzAKQwI4CGPhWOEwCFAiBAYQnQMT+uwXUeGzjBWQVkwTcENMBzA2zAGgFEJfSPkPSZzPXgqFy2h0xB/+MYxJYJCDV8AP7WAE0+7kK7MQrATDAvQRIwOADKMBuA9TAYQNM3AiOSPjGxowgHMKFGcBNMQU1FMy45OS41VVU/31eYM4sK/+MYxKwJaDV8AP7SAI4y1Yq0MmOIADGwBZwwlgIJMztCM0qU5TQPG/MSkn8yEROzCdAxECVMQU1FMy45OS41VTe7Ohk+Pqcx/+MYxMEJMDWAAP6MADVLDFUx+4J6Mq7NsjN2zXo8V5fjVJCXNOhwM0vTCDAxFpMYYQU+RlVMQU1FMy45OS41VVVVVVVVVVVV/+MYxNcJADWAAP7EAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxOsJwDWEAP7SAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPMLoDV8AP+eAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPQL0DVcAP+0AFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
 
@@ -275,7 +256,7 @@ function initSetting() {
 
 		if (setting['recheck-file-name']) toggleFilenameConfirmInput();
 		initVisibilityListener();
-		applySetting(true);
+		applySetting(false);
 
 		// if (setting['actions-sticky'] !== false) {
 		// 	ehDownloadBox.classList.add('ehD-box-sticky');
@@ -284,7 +265,7 @@ function initSetting() {
 		console.error('[EHD] Failed to load setting, fallback to default.', e);
 		setting = normalizeSetting({});
 		setLanguage(setting['language']);
-		applySetting(true);
+		applySetting(false);
 	});
 }
 
@@ -316,6 +297,11 @@ function stopLimitsPolling() {
 		clearInterval(limitsTimer);
 		limitsTimer = null;
 	}
+	if (limitsRequestHandle && typeof limitsRequestHandle.abort === 'function') {
+		limitsRequestHandle.abort();
+		limitsRequestHandle = null;
+	}
+	limitsLoading = false;
 }
 
 function hideCost() {
@@ -334,7 +320,7 @@ console.log('[EHD] Is Logged In >', readGalleryMeta().loggedIn);
 
 
 function isMPVAvailable() {
-	var curData = readJson('ehd-resolution', { timestamp: 0 });
+	var curData = readResolutionSetting();
 	return !!curData.mpvAvailable;
 }
 
@@ -1414,84 +1400,79 @@ function insertCloseButton(handle) {
 	if (ehDownloadDialog.contains(forceDownloadTips)) ehDownloadDialog.removeChild(forceDownloadTips);
 }
 
+function finalizePages() {
+	var wrongPages = pagesRange.filter(function (elem) { return elem > pageURLsList.length; });
+	if (wrongPages.length !== 0) {
+		pagesRange = pagesRange.filter(function (elem) { return elem <= pageURLsList.length; });
+		pushDialog(t('dialog.wrongPages', { pages: wrongPages.join(', ') }));
+		if (pagesRange.length === 0) {
+			pushDialog(t('dialog.noMatchingPages'));
+			alert(t('dialog.noMatchingPages'));
+			isDownloading = false;
+			if (emptyAudio) {
+				emptyAudio.pause();
+			}
+			insertCloseButton();
+			return;
+		}
+	}
+	totalCount = pagesRange.length || pageURLsList.length;
+	pushDialog('\n\n');
+	initProgressTable();
+	requestDownload();
+}
+
+function handlePagesFetchFailure(error) {
+	if (!isDownloading) return;
+	if (isAbortError(error)) return;
+	var isParse = !!(error && error.kind === 'parse');
+	var failMessage = isParse ? t('dialog.parsePagesFailed') : t('dialog.fetchPagesFailed');
+	pushDialog(t('dialog.failedPrefix', { failMessage: failMessage }));
+	isDownloading = false;
+	if (!isParse) alert(failMessage);
+}
+
 function getPagesURLFromMPV() {
 	var meta = readGalleryMeta();
 	var mpvURL = location.origin + '/mpv/' + meta.gid + '/' + meta.token + '/';
+	pushDialog(t('dialog.fetchingFromMpv'));
 
-	var retryCount = 0;
-
-	var xhr = new XMLHttpRequest();
-	var retryOrFail = function (failMessage, showAlert) {
-		if (retryCount < setting['retry-count']) {
+	var handle = fetchPageWithRetry(mpvURL, {
+		timeout: 30000,
+		maxRetries: setting['retry-count'],
+		isActive: function () { return isDownloading; },
+		onRetry: function () {
 			pushDialog(t('dialog.retrying'));
-			retryCount++;
-			xhr.open('GET', mpvURL);
-			xhr.timeout = 30000;
-			xhr.send();
+		},
+		validate: function (res) {
+			var parsedMpv = parseMpvResponse(res.responseText);
+			if (parsedMpv.jsonError) {
+				console.warn('[EHD] Failed to parse MPV response as JSON, fallback to regex.', parsedMpv.jsonError);
+			}
+			if (parsedMpv.error) {
+				console.error('[EHD] Response content is incorrect!');
+				var error = new Error('Response content is incorrect');
+				error.kind = 'parse';
+				throw error;
+			}
+			return parsedMpv.list;
 		}
-		else {
-			pushDialog(t('dialog.failedPrefix', { failMessage: failMessage }));
-			isDownloading = false;
-			if (showAlert) alert(failMessage);
-		}
-	};
-	xhr.onload = function () {
+	});
+	fetchPagesHandle = handle;
+	handle.promise.then(function (list) {
+		if (fetchPagesHandle === handle) fetchPagesHandle = null;
 		if (!isDownloading) return;
-		var responseText = xhr.responseText;
-		if (xhr.status !== 200 || !responseText) {
-			retryOrFail(t('dialog.fetchPagesFailed'), true);
-			return;
-		}
-
-		var parsedMpv = parseMpvResponse(responseText);
-		if (parsedMpv.jsonError) {
-			console.warn('[EHD] Failed to parse MPV response as JSON, fallback to regex.', parsedMpv.jsonError);
-		}
-		if (parsedMpv.error) {
-			console.error('[EHD] Response content is incorrect!');
-			retryOrFail(t('dialog.parsePagesFailed'), false);
-			return;
-		}
-		var list = parsedMpv.list;
-
 		list.forEach(function (elem, index) {
 			var curURL = location.origin + '/s/' + elem.k + '/' + meta.gid + '-' + (index + 1);
 			pageURLsList.push(curURL);
 		});
 		pushDialog(t('dialog.succeed'));
-
-
-		// copied from getAllPagesURL(), THAT's UGLY!!!
-		// so when will 2.0 comes out /_\
 		getAllPagesURLFin = true;
-		var wrongPages = pagesRange.filter(function (elem) { return elem > pageURLsList.length; });
-		if (wrongPages.length !== 0) {
-			pagesRange = pagesRange.filter(function (elem) { return elem <= pageURLsList.length; });
-			pushDialog(t('dialog.wrongPages', { pages: wrongPages.join(', ') }));
-			if (pagesRange.length === 0) {
-				pushDialog(t('dialog.noMatchingPages'));
-				alert(t('dialog.noMatchingPages'));
-				isDownloading = false;
-				if (emptyAudio) {
-					emptyAudio.pause();
-				}
-				insertCloseButton();
-				return;
-			}
-		}
-		totalCount = pagesRange.length || pageURLsList.length;
-		pushDialog('\n\n');
-		initProgressTable();
-		requestDownload();
-	};
-	xhr.onerror = xhr.ontimeout = function () {
-		if (!isDownloading) return;
-		retryOrFail(t('dialog.fetchPagesFailed'), true);
-	};
-	xhr.open('GET', mpvURL);
-	xhr.timeout = 30000;
-	xhr.send();
-	pushDialog(t('dialog.fetchingFromMpv'));
+		finalizePages();
+	}, function (error) {
+		if (fetchPagesHandle === handle) fetchPagesHandle = null;
+		handlePagesFetchFailure(error);
+	});
 }
 
 
@@ -1505,142 +1486,138 @@ function parsePagesRangeInput() {
 	return result;
 }
 
-// /*if pages range is set, then*/ get all pages URL to select needed pages
-function getAllPagesURL() {
-	var retryCount = 0;
-
-	ehDownloadDialog.style.display = 'block';
-	if (!getAllPagesURLFin) {
-		pageURLsList = [];
-
-		if (isMPVAvailable()) {
-			console.log('[EHD] MPV is available, use MPV to fetch all pages');
-			pushDialog(t('dialog.mpvAvailable'));
-			return getPagesURLFromMPV();
-		}
-
-		var pagesLength = 0;
-		try { // in case pages has been modified like #56
-			pagesLength = [].reduce.call(document.querySelectorAll('.ptt td'), function(x, y){
-				var i = Number(y.textContent);
-				if (!isNaN(i)) return x > i ? x : i;
-				else return x;
-			}, 0);
-		}
-		catch (error) {}
-		var curPage = 0;
-
-		var xhr = fetchPagesXHR;
-		var retryOrFail = function (failMessage, showAlert) {
-			if (retryCount < setting['retry-count']) {
-				pushDialog(t('dialog.retrying'));
-				retryCount++;
-				xhr.open('GET', location.origin + location.pathname + '?p=' + curPage);
-				xhr.timeout = 30000;
-				xhr.send();
-			}
-			else {
-				pushDialog(t('dialog.failedPrefix', { failMessage: failMessage }));
-				isDownloading = false;
-				if (showAlert) alert(failMessage);
-			}
-		};
-		xhr.onload = function(){
-			if (!isDownloading) return;
-			var responseText = xhr.responseText;
-			if (xhr.status !== 200 || !responseText) {
-				retryOrFail(t('dialog.fetchPagesFailed'), true);
-				return;
-			}
-
+function fetchGalleryPage(pageIndex) {
+	var url = location.origin + location.pathname + '?p=' + pageIndex;
+	var handle = fetchPageWithRetry(url, {
+		timeout: 30000,
+		maxRetries: setting['retry-count'],
+		isActive: function () { return isDownloading; },
+		onRetry: function () {
+			pushDialog(t('dialog.retrying'));
+		},
+		validate: function (res) {
+			var responseText = res.responseText;
 			var gdtStart = responseText.indexOf('<div id="gdt"');
 			if (gdtStart < 0) {
 				console.error('[EHD] Response content is incorrect!');
-				retryOrFail(t('dialog.parsePagesFailed'), false);
-				return;
+				var gdtError = new Error('Response content is incorrect');
+				gdtError.kind = 'parse';
+				throw gdtError;
 			}
 			var gdtEnd = responseText.indexOf('<div class="gtb"', gdtStart);
 			var gdtHtml = responseText.slice(gdtStart, gdtEnd >= 0 ? gdtEnd : undefined);
 			var pagesURL = gdtHtml.match(ehDownloadRegex.pagesURL);
 			if (!pagesURL) {
 				console.error('[EHD] Response content is incorrect!');
-				retryOrFail(t('dialog.parsePagesFailed'), false);
-				return;
+				var parseError = new Error('Response content is incorrect');
+				parseError.kind = 'parse';
+				throw parseError;
 			}
-
 			if (pagesURL[0].indexOf('/mpv/') >= 0) {
-				console.log('[EHD] Page 1 URL > ' + pagesURL[0] + ' , use MPV fetch');
-				pushDialog(t('dialog.mpvLink'));
-
-				getPagesURLFromMPV();
-				return;
+				return { mpv: true, mpvURL: pagesURL[0] };
 			}
-
+			var urls = [];
 			for (var i = 0; i < pagesURL.length; i++) {
-				pageURLsList.push(replaceHTMLEntites(pagesURL[i].split('"')[1]));
+				urls.push(replaceHTMLEntites(pagesURL[i].split('"')[1]));
 			}
-			pushDialog(t('dialog.succeed'));
-
-			curPage++;
-			
-			if (!pagesLength) { // can't get pagesLength correctly before
-				var pagesLengthMatch = responseText.match(ehDownloadRegex.pagesLength);
-				pagesLength = pagesLengthMatch ? Number(pagesLengthMatch[1]) : curPage;
-			}
-		
-			if (curPage === pagesLength) {
-				getAllPagesURLFin = true;
-				var wrongPages = pagesRange.filter(function(elem){ return elem > pageURLsList.length; });
-				if (wrongPages.length !== 0) {
-					pagesRange = pagesRange.filter(function(elem){ return elem <= pageURLsList.length; });
-					pushDialog(t('dialog.wrongPages', { pages: wrongPages.join(', ') }));
-					if (pagesRange.length === 0) {
-						pushDialog(t('dialog.noMatchingPages'));
-						alert(t('dialog.noMatchingPages'));
-						isDownloading = false;
-						insertCloseButton();
-						return;
-					}
-				}
-				totalCount = pagesRange.length || pageURLsList.length;
-				pushDialog('\n\n');
-				initProgressTable();
-				requestDownload();
-			}
-			else {
-				xhr.open('GET', location.origin + location.pathname + '?p=' + curPage);
-				xhr.send();
-				pushDialog(t('dialog.fetchingPages', { current: curPage + 1, total: pagesLength }));
-			}
-		};
-		xhr.ontimeout = xhr.onerror = function(){
-			if (!isDownloading) return;
-			retryOrFail(t('dialog.fetchPagesFailed'), true);
-		};
-		xhr.open('GET', location.origin + location.pathname + '?p=' + curPage);
-		xhr.timeout = 30000;
-		xhr.send();
-		pushDialog(t('dialog.fetchingPages', { current: curPage + 1, total: pagesLength || '?' }));
-	}
-	else {
-		var wrongPages = pagesRange.filter(function(elem){ return elem > pageURLsList.length; });
-		if (wrongPages.length !== 0) {
-			pagesRange = pagesRange.filter(function(elem){ return elem <= pageURLsList.length; });
-			pushDialog(t('dialog.wrongPages', { pages: wrongPages.join(', ') }));
-			if (pagesRange.length === 0) {
-				pushDialog(t('dialog.noMatchingPages'));
-				alert(t('dialog.noMatchingPages'));
-				isDownloading = false;
-				insertCloseButton();
-				return;
-			}
+			var pagesLengthMatch = responseText.match(ehDownloadRegex.pagesLength);
+			return {
+				mpv: false,
+				urls: urls,
+				pagesLength: pagesLengthMatch ? Number(pagesLengthMatch[1]) : null
+			};
 		}
+	});
+	return {
+		promise: handle.promise.then(function (result) {
+			if (!result.mpv) pushDialog(t('dialog.succeed'));
+			return result;
+		}),
+		abort: handle.abort
+	};
+}
 
-		totalCount = pagesRange.length || pageURLsList.length;
-		pushDialog('\n\n');
-		initProgressTable();
-		requestDownload();
+// /*if pages range is set, then*/ get all pages URL to select needed pages
+function getAllPagesURL() {
+	ehDownloadDialog.style.display = 'block';
+	if (getAllPagesURLFin) {
+		finalizePages();
+		return;
 	}
+
+	pageURLsList = [];
+
+	if (isMPVAvailable()) {
+		console.log('[EHD] MPV is available, use MPV to fetch all pages');
+		pushDialog(t('dialog.mpvAvailable'));
+		return getPagesURLFromMPV();
+	}
+
+	var pagesLength = 0;
+	try { // in case pages has been modified like #56
+		pagesLength = [].reduce.call(document.querySelectorAll('.ptt td'), function (x, y) {
+			var i = Number(y.textContent);
+			if (!isNaN(i)) return x > i ? x : i;
+			else return x;
+		}, 0);
+	}
+	catch (error) {}
+
+	pushDialog(t('dialog.fetchingPages', { current: 1, total: pagesLength || '?' }));
+
+	var page0Handle = fetchGalleryPage(0);
+	fetchPagesHandle = page0Handle;
+	page0Handle.promise.then(function (firstPage) {
+		if (fetchPagesHandle === page0Handle) fetchPagesHandle = null;
+		if (!isDownloading) return;
+		if (firstPage.mpv) {
+			console.log('[EHD] Page 1 URL > ' + firstPage.mpvURL + ' , use MPV fetch');
+			pushDialog(t('dialog.mpvLink'));
+			getPagesURLFromMPV();
+			return;
+		}
+		for (var i = 0; i < firstPage.urls.length; i++) {
+			pageURLsList.push(firstPage.urls[i]);
+		}
+		if (!pagesLength) {
+			pagesLength = firstPage.pagesLength || 1;
+		}
+		if (pagesLength <= 1) {
+			getAllPagesURLFin = true;
+			finalizePages();
+			return;
+		}
+		var remaining = pagesLength - 1;
+		var poolHandle = fetchPagesPool(remaining, function (offset) {
+			var pageIndex = offset + 1;
+			pushDialog(t('dialog.fetchingPages', { current: pageIndex + 1, total: pagesLength }));
+			return fetchGalleryPage(pageIndex);
+		}, { concurrency: PAGE_FETCH_CONCURRENCY });
+		fetchPagesHandle = poolHandle;
+		poolHandle.promise.then(function (pages) {
+			if (fetchPagesHandle === poolHandle) fetchPagesHandle = null;
+			if (!isDownloading) return;
+			for (var i = 0; i < pages.length; i++) {
+				if (pages[i].mpv) {
+					console.log('[EHD] Page ' + (i + 2) + ' URL > ' + pages[i].mpvURL + ' , use MPV fetch');
+					pushDialog(t('dialog.mpvLink'));
+					getPagesURLFromMPV();
+					return;
+				}
+				for (var j = 0; j < pages[i].urls.length; j++) {
+					pageURLsList.push(pages[i].urls[j]);
+				}
+			}
+			getAllPagesURLFin = true;
+			finalizePages();
+		}, function (error) {
+			if (fetchPagesHandle === poolHandle) fetchPagesHandle = null;
+			handlePagesFetchFailure(error);
+		});
+	}, function (error) {
+		if (fetchPagesHandle === page0Handle) fetchPagesHandle = null;
+		handlePagesFetchFailure(error);
+	});
 }
 
 function abortAllRequests() {
@@ -1648,7 +1625,8 @@ function abortAllRequests() {
 		if (fetchThread[i] && typeof fetchThread[i].abort === 'function') fetchThread[i].abort();
 	}
 	fetchThread = [];
-	if (fetchPagesXHR && typeof fetchPagesXHR.abort === 'function') fetchPagesXHR.abort();
+	if (fetchPagesHandle && typeof fetchPagesHandle.abort === 'function') fetchPagesHandle.abort();
+	fetchPagesHandle = null;
 }
 
 function resolveFileNames() {
@@ -1930,91 +1908,48 @@ function getPageData(index) {
 		)
 	) : pageURLsList[realIndex - 1])/*.replace(/^https?:/, '')*/;
 
-	// assign to fetchThread, so that we can abort them and all GM_xhr by one command fetchThread[i].abort()
-	var xhr = fetchThread[index] = new XMLHttpRequest();
-	xhr.onload = function() {
-		if (!isDownloading || (isPausing && setting['force-pause'])) return;
-		var responseText = xhr.responseText;
-		if (xhr.status !== 200 || !responseText) {
-			if (retryCount[index] < setting['retry-count']) {
-				retryCount[index]++;
-
-				updateProgress(nodeList, {
-					status: t('progress.retryingPage', { current: retryCount[index], max: setting['retry-count'] }),
-					progress: '',
-					progressText: '',
-					class: 'ehD-pt-warning'
-				});
-
-				xhr.open('GET', fetchURL);
-				xhr.timeout = 30000;
-				xhr.send();
-			}
-			else {
-				failedCount++;
-				fetchCount--;
-
-				console.error('[EHD] #' + realIndex + ': Failed getting image URL');
-				updateProgress(nodeList, {
-					status: t('progress.failed.fetchUrl'),
-					progress: '0',
-					progressText: '',
-					class: 'ehD-pt-failed'
-				});
-				updateTotalStatus();
-
-				checkFailed();
-			}
-
-			return;
-		}
-
-		try {
-			var parsedPage = parseImagePage(responseText, {
-				isLoggedIn: readGalleryMeta().loggedIn,
-				forceAsLogin: setting['force-as-login'],
-				forceResized: setting['force-resized'],
-				neverSendNL: setting['never-send-nl'],
-				prevNextNL: imageList[index] && imageList[index]['nextNL']
+	var isActive = function () {
+		return isDownloading && !(isPausing && setting['force-pause']);
+	};
+	var remainingRetries = Math.max(0, setting['retry-count'] - retryCount[index]);
+	var handle = fetchPageWithRetry(fetchURL, {
+		timeout: 30000,
+		maxRetries: remainingRetries,
+		isActive: isActive,
+		onRetry: function () {
+			retryCount[index]++;
+			updateProgress(nodeList, {
+				status: t('progress.retryingPage', { current: retryCount[index], max: setting['retry-count'] }),
+				progress: '',
+				progressText: '',
+				class: 'ehD-pt-warning'
 			});
-			var imageURL = parsedPage.imageURL;
-			var fileName = parsedPage.fileName;
-			var nextNL = parsedPage.nextNL;
-		}
-		catch (error) {
-			console.error('[EHD] Response content is not correct!', error);
-			if (retryCount[index] < setting['retry-count']) {
-				retryCount[index]++;
-
-				updateProgress(nodeList, {
-					status: t('progress.retryingPage', { current: retryCount[index], max: setting['retry-count'] }),
-					progress: '',
-					progressText: '',
-					class: 'ehD-pt-warning'
+		},
+		validate: function (res) {
+			try {
+				return parseImagePage(res.responseText, {
+					isLoggedIn: readGalleryMeta().loggedIn,
+					forceAsLogin: setting['force-as-login'],
+					forceResized: setting['force-resized'],
+					neverSendNL: setting['never-send-nl'],
+					prevNextNL: imageList[index] && imageList[index]['nextNL']
 				});
-
-				xhr.open('GET', fetchURL);
-				xhr.timeout = 30000;
-				xhr.send();
 			}
-			else {
-				failedCount++;
-				fetchCount--;
-
-				console.error('[EHD] #' + realIndex + ': Can\'t get request content from response content');
-				updateProgress(nodeList, {
-					status: t('progress.failed.response'),
-					progress: '0',
-					progressText: '',
-					class: 'ehD-pt-failed'
-				});
-				updateTotalStatus();
-				//alert('We can\'t get request content from response content. It\'s possible that E-Hentai changes source code format so that we can\'t find them, or your ISP modifies (or say hijacks) the page content. If it\'s sure that you can access to any pages of E-Hentai, including current page: ' + fetchURL + ' , please report a bug.');
-
-				checkFailed();
+			catch (error) {
+				console.error('[EHD] Response content is not correct!', error);
+				if (error && typeof error === 'object') error.kind = 'parse';
+				throw error;
 			}
-			return;
 		}
+	});
+	// assign to fetchThread, so that we can abort them and all GM_xhr by one command fetchThread[i].abort()
+	fetchThread[index] = handle;
+
+	handle.promise.then(function (parsedPage) {
+		if (!isActive()) return;
+		var imageURL = parsedPage.imageURL;
+		var fileName = parsedPage.fileName;
+		var nextNL = parsedPage.nextNL;
 
 		var imageNumber = formatImageNumber({
 			enabled: needNumberImages,
@@ -2033,39 +1968,32 @@ function getPageData(index) {
 				name: '#' + realIndex + ': ' + fileName,
 				status: t('progress.autoPaused'),
 				progress: '',
-				progressText: '', 
+				progressText: '',
 				class: 'ehD-pt-failed'
 			});
 			fetchCount--;
 			imageData[index] = null;
-			
+
 			updateTotalStatus();
 		}
 		else {
 			fetchOriginalImage(index, nodeList);
 		}
-
-	};
-	xhr.onerror = xhr.ontimeout = function() {
-		if (!isDownloading || (isPausing && setting['force-pause'])) return;
-		if (retryCount[index] < setting['retry-count']) {
-			retryCount[index]++;
-
+	}, function (error) {
+		if (!isActive()) return;
+		if (isAbortError(error)) return;
+		failedCount++;
+		fetchCount--;
+		if (error && error.kind === 'parse') {
+			console.error('[EHD] #' + realIndex + ': Can\'t get request content from response content');
 			updateProgress(nodeList, {
-				status: t('progress.retryingPage', { current: retryCount[index], max: setting['retry-count'] }),
-				progress: '',
+				status: t('progress.failed.response'),
+				progress: '0',
 				progressText: '',
-				class: 'ehD-pt-warning'
+				class: 'ehD-pt-failed'
 			});
-
-			xhr.open('GET', fetchURL);
-			xhr.timeout = 30000;
-			xhr.send();
 		}
 		else {
-			failedCount++;
-			fetchCount--;
-
 			console.error('[EHD] #' + realIndex + ': Failed getting image URL');
 			updateProgress(nodeList, {
 				status: t('progress.failed.fetchUrl'),
@@ -2073,15 +2001,10 @@ function getPageData(index) {
 				progressText: '',
 				class: 'ehD-pt-failed'
 			});
-			updateTotalStatus();
-
-			checkFailed();
 		}
-	};
-	
-	xhr.open('GET', fetchURL);
-	xhr.timeout = 30000;
-	xhr.send();
+		updateTotalStatus();
+		checkFailed();
+	});
 
 	if (nodeList.abort.dataset.initedAbort !== '1') {
 		nodeList.abort.addEventListener('click', function () {
@@ -2320,7 +2243,7 @@ function showSettings() {
 
 			// ehDownloadBox.classList[setting['actions-sticky'] ? 'add' : 'remove']('ehD-box-sticky');
 
-			applySetting();
+			applySetting(true);
 		}
 	});
 
@@ -2357,58 +2280,81 @@ function loadImageLimits(forced, host){
 	var url = 'https://' + host + '/home.php';
 
 	var preData = getImageLimits();
-	if (!forced && new Date() - preData.timestamp < 30000) {
+	if (!forced && new Date() - preData.timestamp < LIMITS_CACHE_TTL) {
 		return showImageLimits();
 	}
 
 	console.log('[EHD] Request Image Limits From ' + host);
 
 	limitsLoading = true;
-	try {
-		gmXmlHttpRequest({
+	var attempt = 0;
+	var request = function () {
+		var handle = gmRequest({
 			method: 'GET',
 			url: url,
-			timeout: 300000,
-			onload: function(res) {
-				limitsLoading = false;
-				var responseText = res.responseText;
-				if (!responseText) return;
-				preData.timestamp = new Date().getTime();
-				var parsedLimits = parseImageLimits(responseText);
-				if (!parsedLimits) return;
-				if (parsedLimits.suspended) {
-					preData.suspended = true;
-				}
-				else if (parsedLimits.ipBanned) {
-					preData.ipBanned = true;
-				}
-				else {
-					preData.cur = parsedLimits.cur;
-					preData.total = parsedLimits.total;
-					if (!parsedLimits.complete) return;
-					preData.donatorPower = parsedLimits.donatorPower;
-					delete preData.suspended;
-					delete preData.ipBanned;
-				}
-				console.log('[EHD] Image Limits >', JSON.stringify(preData));
-				localStorage.setItem('ehd-image-limits-' + host, JSON.stringify(preData));
-				invalidateDonatorCache();
-				showImageLimits();
-			},
-			onerror: function(res) {
-				limitsLoading = false;
-				console.warn('[EHD] Failed to load image limits.', res);
-			},
-			ontimeout: function(res) {
-				limitsLoading = false;
-				console.warn('[EHD] Timeout loading image limits.', res);
-			}
+			timeout: 300000
 		});
-	}
-	catch (e) {
-		limitsLoading = false;
-		console.warn('[EHD] Failed to request image limits.', e);
-	}
+		limitsRequestHandle = handle;
+		handle.promise.then(function (res) {
+			limitsRequestHandle = null;
+			limitsLoading = false;
+			var responseText = res.responseText;
+			if (!responseText) return;
+			preData.timestamp = new Date().getTime();
+			var parsedLimits = parseImageLimits(responseText);
+			if (!parsedLimits) return;
+			if (parsedLimits.suspended) {
+				preData.suspended = true;
+			}
+			else if (parsedLimits.ipBanned) {
+				preData.ipBanned = true;
+			}
+			else {
+				preData.cur = parsedLimits.cur;
+				preData.total = parsedLimits.total;
+				if (!parsedLimits.complete) return;
+				preData.donatorPower = parsedLimits.donatorPower;
+				delete preData.suspended;
+				delete preData.ipBanned;
+			}
+			console.log('[EHD] Image Limits >', JSON.stringify(preData));
+			try {
+				localStorage.setItem('ehd-image-limits-' + host, JSON.stringify(preData));
+			}
+			catch (e) {
+				console.warn('[EHD] Failed to save image limits.', e);
+			}
+			invalidateDonatorCache();
+			showImageLimits();
+		}, function (error) {
+			limitsRequestHandle = null;
+			if (isAbortError(error)) {
+				limitsLoading = false;
+				return;
+			}
+			var res = error && error.response;
+			if (error && error.kind === 'request') {
+				console.warn('[EHD] Failed to request image limits.', res || error);
+			}
+			else if (error && error.kind === 'timeout') {
+				console.warn('[EHD] Timeout loading image limits.', res || error);
+			}
+			else {
+				console.warn('[EHD] Failed to load image limits.', res || error);
+			}
+			if (error && error.retryable === false) {
+				limitsLoading = false;
+				return;
+			}
+			if (attempt < LIMITS_MAX_RETRIES) {
+				attempt++;
+				request();
+				return;
+			}
+			limitsLoading = false;
+		});
+	};
+	request();
 }
 
 function showImageLimits(){
@@ -2504,53 +2450,89 @@ function toggleFilenameConfirmInput(hide){
 	}
 }
 
+function readResolutionSetting() {
+	if (!resolutionSettingCache) {
+		resolutionSettingCache = readJson('ehd-resolution', { timestamp: 0 });
+	}
+	return resolutionSettingCache;
+}
+
+function writeResolutionSetting(data) {
+	resolutionSettingCache = data;
+	try {
+		localStorage.setItem('ehd-resolution', JSON.stringify(data));
+	}
+	catch (e) {
+		console.warn('[EHD] Failed to save resolution setting.', e);
+	}
+}
+
 function getResolutionSetting(forced){
 	var url = '/uconfig.php';
 
-	var preData = readJson('ehd-resolution', { timestamp: 0 });
-	if (!forced && new Date() - preData.timestamp < 3600e3) {
+	var preData = readResolutionSetting();
+	if (!forced && new Date() - preData.timestamp < RESOLUTION_CACHE_TTL) {
+		return;
+	}
+	if (resolutionLoading) {
 		return;
 	}
 
 	// tor site don't have original image feature
 	if (isTor) {
-		localStorage.setItem('ehd-resolution', JSON.stringify({
+		writeResolutionSetting({
 			withoutHentaiAtHome: 0,
 			resolution: 0,
 			timestamp: Date.now()
-		}));
+		});
 		return;
 	}
 
 	console.log('[EHD] Request Resolution Setting');
 
-	var xhr = new XMLHttpRequest();
-	xhr.onload = function() {
-		var responseText = xhr.responseText;
-		if (!responseText) return;
-		var parsedResolution = parseResolutionSetting(responseText);
-		var preData = {
-			withoutHentaiAtHome: parsedResolution.withoutHentaiAtHome,
-			resolution: parsedResolution.resolution,
-			originalImages: parsedResolution.originalImages,
-			mpvAvailable: parsedResolution.mpvAvailable,
-			timestamp: Date.now()
-		};
-		console.log('[EHD] Resolution Setting >', JSON.stringify(preData));
-		localStorage.setItem('ehd-resolution', JSON.stringify(preData));
-		if (!setting['hide-estimated-cost']) {
-			try {
-				showPreCalcCost();
+	resolutionLoading = true;
+	var attempt = 0;
+	var request = function () {
+		var handle = fetchPage(url, { timeout: 30000 });
+		handle.promise.then(function (res) {
+			resolutionLoading = false;
+			var responseText = res.responseText;
+			if (!responseText) return;
+			var parsedResolution = parseResolutionSetting(responseText);
+			var nextData = {
+				withoutHentaiAtHome: parsedResolution.withoutHentaiAtHome,
+				resolution: parsedResolution.resolution,
+				originalImages: parsedResolution.originalImages,
+				mpvAvailable: parsedResolution.mpvAvailable,
+				timestamp: Date.now()
+			};
+			console.log('[EHD] Resolution Setting >', JSON.stringify(nextData));
+			writeResolutionSetting(nextData);
+			if (!setting['hide-estimated-cost']) {
+				try {
+					showPreCalcCost();
+				}
+				catch (e) { }
 			}
-			catch (e) { }
-		}
+		}, function (error) {
+			if (isAbortError(error)) {
+				resolutionLoading = false;
+				return;
+			}
+			console.warn('[EHD] Failed to load resolution setting.', error);
+			if (attempt < RESOLUTION_MAX_RETRIES) {
+				attempt++;
+				request();
+				return;
+			}
+			resolutionLoading = false;
+		});
 	};
-	xhr.open('GET', url);
-	xhr.send();
+	request();
 }
 
 function preCalculateCost(){
-	var resolutionSetting = readJson('ehd-resolution', { timestamp: 0 });
+	var resolutionSetting = readResolutionSetting();
 	var info = getFileSizeAndLength();
 	var isUsingOriginal = !setting['force-resized'] && !isTor;
 	var result = preCalculateCostPure({
@@ -2852,7 +2834,12 @@ window.getzip = function(){
 
 initSetting();
 
-window.addEventListener('storage', showImageLimits);
+window.addEventListener('storage', function (event) {
+	if (event && event.key === 'ehd-resolution') {
+		resolutionSettingCache = null;
+	}
+	showImageLimits();
+});
 
 window.addEventListener('beforeunload', function(event){
 	function clearRubbish(){

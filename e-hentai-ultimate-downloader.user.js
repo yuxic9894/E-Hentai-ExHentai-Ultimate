@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2.6
+// @version      1.36.2.7
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8311,6 +8311,10 @@
   var DAY_MS = 24 * 60 * 60 * 1e3;
   var RECENT_GALLERY_DAYS = 90;
   var ANCIENT_GALLERY_DAYS = 365;
+  var LIMITS_CACHE_TTL = 3e4;
+  var LIMITS_MAX_RETRIES = 1;
+  var RESOLUTION_CACHE_TTL = 36e5;
+  var RESOLUTION_MAX_RETRIES = 1;
 
   // src/core/parse/response.js
   function classifyImageResponse(res, responseText, mime) {
@@ -9323,24 +9327,22 @@ Are you sure to continue downloading?`,
     }
   }
 
-  // src/main.js
-  window.JSZip = import_jszip.default;
-  console.log("[EHD] E-Hentai Ultimate Downloader is running.");
-  console.log("[EHD] Bugs Report >", "https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues");
-  console.log(`[EHD] To report a bug, it's recommended to provide the logs started with "[EHD]", thanks. =w=`);
-  var gmInfo = typeof GM_info !== "undefined" && GM_info || typeof GM !== "undefined" && GM.info || {};
-  var gmScript = gmInfo.script && typeof gmInfo.script === "object" ? gmInfo.script : {};
-  function gmXmlHttpRequest(details) {
-    var impl = null;
+  // src/core/net/gm-request.js
+  function resolveGmXmlHttpRequest() {
     if (typeof GM !== "undefined" && GM && typeof GM.xmlHttpRequest === "function") {
-      impl = function(d) {
-        return GM.xmlHttpRequest(d);
-      };
-    } else if (typeof GM_xmlhttpRequest === "function") {
-      impl = function(d) {
-        return GM_xmlhttpRequest(d);
+      return function(details) {
+        return GM.xmlHttpRequest(details);
       };
     }
+    if (typeof GM_xmlhttpRequest === "function") {
+      return function(details) {
+        return GM_xmlhttpRequest(details);
+      };
+    }
+    return null;
+  }
+  function gmXmlHttpRequest(details) {
+    var impl = resolveGmXmlHttpRequest();
     if (!impl) {
       console.error("[EHD] GM_xmlhttpRequest is not available in this userscript manager.");
       if (details && typeof details.onerror === "function") {
@@ -9357,6 +9359,474 @@ Are you sure to continue downloading?`,
     }
     return impl(details);
   }
+  function createRequestError(message, kind, extra) {
+    var error = new Error(message);
+    error.name = kind === "abort" ? "AbortError" : kind === "timeout" ? "TimeoutError" : "GMRequestError";
+    error.kind = kind;
+    if (extra) {
+      Object.keys(extra).forEach(function(key) {
+        error[key] = extra[key];
+      });
+    }
+    return error;
+  }
+  function gmRequest(details) {
+    details = details || {};
+    var settled = false;
+    var timer = null;
+    var request = null;
+    var resolvePromise;
+    var rejectPromise;
+    var promise = new Promise(function(resolve, reject) {
+      resolvePromise = resolve;
+      rejectPromise = reject;
+    });
+    function clearTimer() {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    }
+    function settle(handler, value) {
+      if (settled) return;
+      settled = true;
+      clearTimer();
+      handler(value);
+    }
+    function callCallback(name, arg) {
+      if (typeof details[name] === "function") {
+        try {
+          details[name](arg);
+        } catch (e) {
+          console.error("[EHD] Error in GM request " + name + " handler.", e);
+        }
+      }
+    }
+    function syntheticResponse(error) {
+      return {
+        error,
+        readyState: 0,
+        status: 0,
+        statusText: "",
+        finalUrl: details.url || "",
+        responseHeaders: ""
+      };
+    }
+    var wrapped = {};
+    Object.keys(details).forEach(function(key) {
+      wrapped[key] = details[key];
+    });
+    wrapped.onprogress = function(res) {
+      if (settled) return;
+      callCallback("onprogress", res);
+    };
+    wrapped.onload = function(res) {
+      if (settled) return;
+      callCallback("onload", res);
+      settle(resolvePromise, res);
+    };
+    wrapped.onerror = function(res) {
+      if (settled) return;
+      var unavailable = !!(res && res.error === "GM_xmlhttpRequest is not available");
+      var error = createRequestError(res && res.error || "GM request failed", "error", {
+        response: res,
+        retryable: !unavailable
+      });
+      settle(rejectPromise, error);
+      callCallback("onerror", res);
+    };
+    wrapped.ontimeout = function(res) {
+      if (settled) return;
+      var error = createRequestError("GM request timed out", "timeout", { response: res });
+      settle(rejectPromise, error);
+      callCallback("ontimeout", res);
+    };
+    wrapped.onabort = function(res) {
+      if (settled) return;
+      var error = createRequestError("GM request aborted", "abort", { response: res });
+      settle(rejectPromise, error);
+      callCallback("onabort", res);
+    };
+    var timeout = Number(details.timeout);
+    if (isFinite(timeout) && timeout > 0) {
+      timer = setTimeout(function() {
+        timer = null;
+        if (settled) return;
+        var res = syntheticResponse("timeout");
+        var error = createRequestError("GM request timed out", "timeout", { response: res });
+        settle(rejectPromise, error);
+        callCallback("ontimeout", res);
+        if (request && typeof request.abort === "function") {
+          try {
+            request.abort();
+          } catch (e) {
+          }
+        }
+      }, timeout);
+    }
+    try {
+      request = gmXmlHttpRequest(wrapped);
+    } catch (e) {
+      var requestError = createRequestError(e && e.message || String(e), "request", {
+        cause: e,
+        retryable: false
+      });
+      settle(rejectPromise, requestError);
+      callCallback("onerror", syntheticResponse(e && e.message || String(e)));
+      return { promise, abort: function() {
+      } };
+    }
+    function abort() {
+      if (settled) return;
+      var res = syntheticResponse("aborted");
+      var error = createRequestError("GM request aborted", "abort", { response: res });
+      settle(rejectPromise, error);
+      callCallback("onabort", res);
+      if (request && typeof request.abort === "function") {
+        try {
+          request.abort();
+        } catch (e) {
+        }
+      }
+    }
+    return { promise, abort };
+  }
+
+  // src/core/net/fetch-page.js
+  var PAGE_FETCH_TIMEOUT = 3e4;
+  var PAGE_FETCH_CONCURRENCY = 3;
+  function createAbortError(message) {
+    var error = new Error(message || "Request aborted");
+    error.name = "AbortError";
+    error.kind = "abort";
+    return error;
+  }
+  function createTimeoutError(timeout) {
+    var error = new Error("Request timed out after " + timeout + "ms");
+    error.name = "TimeoutError";
+    error.kind = "timeout";
+    return error;
+  }
+  function isAbortError(error) {
+    return !!error && (error.kind === "abort" || error.name === "AbortError");
+  }
+  function fetchPage(url, options) {
+    options = options || {};
+    var method = options.method || "GET";
+    var timeout = options.timeout === void 0 ? PAGE_FETCH_TIMEOUT : Number(options.timeout);
+    if (!isFinite(timeout) || timeout < 0) timeout = 0;
+    var xhr = new XMLHttpRequest();
+    var settled = false;
+    var timer = null;
+    var resolvePromise;
+    var rejectPromise;
+    var promise = new Promise(function(resolve, reject) {
+      resolvePromise = resolve;
+      rejectPromise = reject;
+    });
+    function cleanup() {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      xhr.onload = null;
+      xhr.onerror = null;
+      xhr.ontimeout = null;
+      xhr.onabort = null;
+    }
+    function settle(handler, value) {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      handler(value);
+    }
+    function createHttpError(status, responseText) {
+      var error = new Error("Failed to fetch page: HTTP " + status);
+      error.name = "FetchPageError";
+      error.kind = "http";
+      error.status = status;
+      error.responseText = responseText;
+      error.url = url;
+      return error;
+    }
+    xhr.onload = function() {
+      if (settled) return;
+      var status = xhr.status;
+      var responseText = xhr.responseText;
+      if (status !== 200 || !responseText) {
+        settle(rejectPromise, createHttpError(status, responseText));
+        return;
+      }
+      settle(resolvePromise, {
+        status,
+        responseText,
+        responseURL: xhr.responseURL || url,
+        url
+      });
+    };
+    xhr.onerror = function() {
+      if (settled) return;
+      var error = new Error("Network error while fetching page");
+      error.name = "FetchPageError";
+      error.kind = "network";
+      error.url = url;
+      settle(rejectPromise, error);
+    };
+    xhr.ontimeout = function() {
+      if (settled) return;
+      var error = createTimeoutError(timeout);
+      error.url = url;
+      settle(rejectPromise, error);
+    };
+    xhr.onabort = function() {
+      if (settled) return;
+      settle(rejectPromise, createAbortError());
+    };
+    function abort() {
+      if (settled) return;
+      var error = createAbortError();
+      error.url = url;
+      settle(rejectPromise, error);
+      try {
+        xhr.abort();
+      } catch (e) {
+      }
+    }
+    try {
+      xhr.open(method, url, true);
+      if (options.headers && typeof xhr.setRequestHeader === "function") {
+        Object.keys(options.headers).forEach(function(name) {
+          xhr.setRequestHeader(name, options.headers[name]);
+        });
+      }
+      if (timeout > 0) {
+        xhr.timeout = timeout;
+        timer = setTimeout(function() {
+          timer = null;
+          if (settled) return;
+          var error = createTimeoutError(timeout);
+          error.url = url;
+          settle(rejectPromise, error);
+          try {
+            xhr.abort();
+          } catch (e) {
+          }
+        }, timeout);
+      }
+      xhr.send(options.body === void 0 ? null : options.body);
+    } catch (e) {
+      var requestError = e instanceof Error ? e : new Error(String(e));
+      requestError.kind = requestError.kind || "request";
+      requestError.retryable = false;
+      requestError.url = url;
+      settle(rejectPromise, requestError);
+    }
+    return { promise, abort };
+  }
+  function fetchPageWithRetry(url, options) {
+    options = options || {};
+    var maxRetries = options.maxRetries === void 0 ? 0 : Math.max(0, Number(options.maxRetries) || 0);
+    var attempt = 0;
+    var current2 = null;
+    var stopped = false;
+    var settled = false;
+    var resolvePromise;
+    var rejectPromise;
+    var promise = new Promise(function(resolve, reject) {
+      resolvePromise = resolve;
+      rejectPromise = reject;
+    });
+    function isActive() {
+      if (stopped) return false;
+      if (typeof options.isActive === "function") {
+        try {
+          return !!options.isActive();
+        } catch (e) {
+          return false;
+        }
+      }
+      return true;
+    }
+    function finishResolve(value) {
+      if (settled) return;
+      settled = true;
+      resolvePromise(value);
+    }
+    function finishReject(error) {
+      if (settled) return;
+      settled = true;
+      rejectPromise(error);
+    }
+    function handleError(error) {
+      if (settled || stopped) return;
+      if (isAbortError(error)) {
+        stopped = true;
+        finishReject(error);
+        return;
+      }
+      if (!isActive()) {
+        stopped = true;
+        finishReject(createAbortError());
+        return;
+      }
+      if (attempt < maxRetries && !(error && error.retryable === false)) {
+        attempt++;
+        if (typeof options.onRetry === "function") {
+          try {
+            options.onRetry(attempt, error);
+          } catch (e) {
+            console.error("[EHD] Error in page retry handler.", e);
+          }
+        }
+        start();
+        return;
+      }
+      finishReject(error);
+    }
+    function start() {
+      if (settled || stopped) return;
+      if (!isActive()) {
+        finishReject(createAbortError());
+        return;
+      }
+      var handle = fetchPage(url, options);
+      current2 = handle;
+      handle.promise.then(function(res) {
+        if (current2 === handle) current2 = null;
+        if (settled || stopped) return;
+        if (!isActive()) {
+          finishReject(createAbortError());
+          return;
+        }
+        var value;
+        try {
+          value = typeof options.validate === "function" ? options.validate(res) : res;
+        } catch (error) {
+          handleError(error);
+          return;
+        }
+        finishResolve(value);
+      }, function(error) {
+        if (current2 === handle) current2 = null;
+        if (settled || stopped) return;
+        handleError(error);
+      });
+    }
+    function abort() {
+      if (settled) return;
+      stopped = true;
+      var handle = current2;
+      current2 = null;
+      if (handle && typeof handle.abort === "function") {
+        try {
+          handle.abort();
+        } catch (e) {
+        }
+      }
+      finishReject(createAbortError());
+    }
+    start();
+    return { promise, abort };
+  }
+  function fetchPagesPool(count, fetchOne, options) {
+    options = options || {};
+    count = Math.max(0, Number(count) || 0);
+    var concurrency = Math.max(1, Math.min(Number(options.concurrency) || PAGE_FETCH_CONCURRENCY, count || 1));
+    var results = new Array(count);
+    var next = 0;
+    var stopped = false;
+    var settled = false;
+    var active = /* @__PURE__ */ new Set();
+    var resolvePool;
+    var rejectPool;
+    var promise = new Promise(function(resolve, reject) {
+      resolvePool = resolve;
+      rejectPool = reject;
+    });
+    function abortActive() {
+      active.forEach(function(handle) {
+        if (handle && typeof handle.abort === "function") {
+          try {
+            handle.abort();
+          } catch (e) {
+          }
+        }
+      });
+      active.clear();
+    }
+    function fail(error) {
+      if (settled) return;
+      stopped = true;
+      settled = true;
+      abortActive();
+      rejectPool(error);
+    }
+    function abort() {
+      if (settled) return;
+      stopped = true;
+      settled = true;
+      abortActive();
+      rejectPool(createAbortError());
+    }
+    function worker() {
+      if (stopped || settled) return Promise.resolve();
+      var index = next++;
+      if (index >= count) return Promise.resolve();
+      var result;
+      try {
+        result = fetchOne(index);
+      } catch (error) {
+        fail(error);
+        return Promise.resolve();
+      }
+      var handle = null;
+      var pagePromise;
+      if (result && typeof result.then === "function") {
+        pagePromise = result;
+      } else if (result && result.promise && typeof result.promise.then === "function") {
+        handle = result;
+        pagePromise = result.promise;
+      } else {
+        pagePromise = Promise.resolve(result);
+      }
+      if (handle) active.add(handle);
+      return Promise.resolve(pagePromise).then(function(value) {
+        if (handle) active.delete(handle);
+        if (stopped || settled) return;
+        results[index] = value;
+        return worker();
+      }, function(error) {
+        if (handle) active.delete(handle);
+        if (stopped || settled) return;
+        fail(error);
+      });
+    }
+    if (count === 0) {
+      settled = true;
+      resolvePool(results);
+      return { promise, abort };
+    }
+    var workers = [];
+    for (var i = 0; i < concurrency; i++) {
+      workers.push(worker());
+    }
+    Promise.all(workers).then(function() {
+      if (settled) return;
+      settled = true;
+      resolvePool(results);
+    }, function(error) {
+      fail(error);
+    });
+    return { promise, abort };
+  }
+
+  // src/main.js
+  window.JSZip = import_jszip.default;
+  console.log("[EHD] E-Hentai Ultimate Downloader is running.");
+  console.log("[EHD] Bugs Report >", "https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues");
+  console.log(`[EHD] To report a bug, it's recommended to provide the logs started with "[EHD]", thanks. =w=`);
+  var gmInfo = typeof GM_info !== "undefined" && GM_info || typeof GM !== "undefined" && GM.info || {};
+  var gmScript = gmInfo.script && typeof gmInfo.script === "object" ? gmInfo.script : {};
   if (navigator.userAgent.indexOf("Presto") >= 0) {
     alert(t("alert.opera"));
     console.error("[EHD] Opera 12- (Presto) doesn't support E-Hentai Ultimate Downloader. UserAgent > " + navigator.userAgent);
@@ -9396,6 +9866,9 @@ Are you sure to continue downloading?`,
   var ancientHint = null;
   var limitsTimer = null;
   var limitsLoading = false;
+  var limitsRequestHandle = null;
+  var resolutionSettingCache = null;
+  var resolutionLoading = false;
   var sharedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
   var fetchCount = 0;
   var downloadedCount = 0;
@@ -9420,7 +9893,7 @@ Are you sure to continue downloading?`,
   var visibleState = true;
   var serializedRequestPatched = false;
   var isTor = location.hostname === "exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion";
-  var fetchPagesXHR = new XMLHttpRequest();
+  var fetchPagesHandle = null;
   var emptyAudio;
   var emptyAudioFile = "data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU3LjcxLjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAAEAAABVgANTU1NTU1Q0NDQ0NDUFBQUFBQXl5eXl5ea2tra2tra3l5eXl5eYaGhoaGhpSUlJSUlKGhoaGhoaGvr6+vr6+8vLy8vLzKysrKysrX19fX19fX5eXl5eXl8vLy8vLy////////AAAAAExhdmM1Ny44OQAAAAAAAAAAAAAAACQCgAAAAAAAAAVY82AhbwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAALACwAAP/AADwQKVE9YWDGPkQWpT66yk4+zIiYPoTUaT3tnU487uNhOvEmQDaCm1Yz1c6DPjbs6zdZVBk0pdGpMzxF/+MYxA8L0DU0AP+0ANkwmYaAMkOKDDjmYoMtwNMyDxMzDHE/MEsLow9AtDnBlQgDhTx+Eye0GgMHoCyDC8gUswJcMVMABBGj/+MYxBoK4DVpQP8iAtVmDk7LPgi8wvDzI4/MWAwK1T7rxOQwtsItMMQBazAowc4wZMC5MF4AeQAGDpruNuMEzyfjLBJhACU+/+MYxCkJ4DVcAP8MAO9J9THVg6oxRMGNMIqCCTAEwzwwBkINOPAs/iwjgBnMepYyId0PhWo+80PXMVsBFzD/AiwwfcKGMEJB/+MYxDwKKDVkAP8eAF8wMwIxMlpU/OaDPLpNKkEw4dRoBh6qP2FC8jCJQFcweQIPMHOBtTBoAVcwOoCNMYDI0u0Dd8ANTIsy/+MYxE4KUDVsAP8eAFBVpgVVPjdGeTEWQr0wdcDtMCeBgDBkgRgwFYB7Pv/zqx0yQQMCCgKNgonHKj6RRVkxM0GwML0AhDAN/+MYxF8KCDVwAP8MAIHZMDDA3DArAQo3K+TF5WOBDQw0lgcKQUJxhT5sxRcwQQI+EIPWMA7AVBoTABgTgzfBN+ajn3c0lZMe/+MYxHEJyDV0AP7MAA4eEwsqP/PDmzC/gNcwXUGaMBVBIwMEsmB6gaxhVuGkpoqMZMQjooTBwM0+S8FTMC0BcjBTgPwwOQDm/+MYxIQKKDV4AP8WADAzAKQwI4CGPhWOEwCFAiBAYQnQMT+uwXUeGzjBWQVkwTcENMBzA2zAGgFEJfSPkPSZzPXgqFy2h0xB/+MYxJYJCDV8AP7WAE0+7kK7MQrATDAvQRIwOADKMBuA9TAYQNM3AiOSPjGxowgHMKFGcBNMQU1FMy45OS41VVU/31eYM4sK/+MYxKwJaDV8AP7SAI4y1Yq0MmOIADGwBZwwlgIJMztCM0qU5TQPG/MSkn8yEROzCdAxECVMQU1FMy45OS41VTe7Ohk+Pqcx/+MYxMEJMDWAAP6MADVLDFUx+4J6Mq7NsjN2zXo8V5fjVJCXNOhwM0vTCDAxFpMYYQU+RlVMQU1FMy45OS41VVVVVVVVVVVV/+MYxNcJADWAAP7EAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxOsJwDWEAP7SAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPMLoDV8AP+eAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPQL0DVcAP+0AFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
   var dateOffset = (/* @__PURE__ */ new Date()).getTimezoneOffset() * 6e4;
@@ -9461,12 +9934,12 @@ Are you sure to continue downloading?`,
       }
       if (setting["recheck-file-name"]) toggleFilenameConfirmInput();
       initVisibilityListener();
-      applySetting2(true);
+      applySetting2(false);
     }).catch(function(e) {
       console.error("[EHD] Failed to load setting, fallback to default.", e);
       setting = normalizeSetting({});
       setLanguage(setting["language"]);
-      applySetting2(true);
+      applySetting2(false);
     });
   }
   function applySetting2(forceResolution) {
@@ -9495,6 +9968,11 @@ Are you sure to continue downloading?`,
       clearInterval(limitsTimer);
       limitsTimer = null;
     }
+    if (limitsRequestHandle && typeof limitsRequestHandle.abort === "function") {
+      limitsRequestHandle.abort();
+      limitsRequestHandle = null;
+    }
+    limitsLoading = false;
   }
   function hideCost() {
     var costNode = ehDownloadBox.getElementsByClassName("ehD-box-cost")[0];
@@ -9507,7 +9985,7 @@ Are you sure to continue downloading?`,
   console.log("[EHD] Current URL >", window.location.href);
   console.log("[EHD] Is Logged In >", readGalleryMeta().loggedIn);
   function isMPVAvailable() {
-    var curData = readJson("ehd-resolution", { timestamp: 0 });
+    var curData = readResolutionSetting();
     return !!curData.mpvAvailable;
   }
   function createBlob(abdata, config) {
@@ -10361,79 +10839,82 @@ Are you sure to continue downloading?`,
     ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
     if (ehDownloadDialog.contains(forceDownloadTips)) ehDownloadDialog.removeChild(forceDownloadTips);
   }
+  function finalizePages() {
+    var wrongPages = pagesRange.filter(function(elem) {
+      return elem > pageURLsList.length;
+    });
+    if (wrongPages.length !== 0) {
+      pagesRange = pagesRange.filter(function(elem) {
+        return elem <= pageURLsList.length;
+      });
+      pushDialog(t("dialog.wrongPages", { pages: wrongPages.join(", ") }));
+      if (pagesRange.length === 0) {
+        pushDialog(t("dialog.noMatchingPages"));
+        alert(t("dialog.noMatchingPages"));
+        isDownloading = false;
+        if (emptyAudio) {
+          emptyAudio.pause();
+        }
+        insertCloseButton();
+        return;
+      }
+    }
+    totalCount = pagesRange.length || pageURLsList.length;
+    pushDialog("\n\n");
+    initProgressTable();
+    requestDownload();
+  }
+  function handlePagesFetchFailure(error) {
+    if (!isDownloading) return;
+    if (isAbortError(error)) return;
+    var isParse = !!(error && error.kind === "parse");
+    var failMessage = isParse ? t("dialog.parsePagesFailed") : t("dialog.fetchPagesFailed");
+    pushDialog(t("dialog.failedPrefix", { failMessage }));
+    isDownloading = false;
+    if (!isParse) alert(failMessage);
+  }
   function getPagesURLFromMPV() {
     var meta = readGalleryMeta();
     var mpvURL = location.origin + "/mpv/" + meta.gid + "/" + meta.token + "/";
-    var retryCount2 = 0;
-    var xhr = new XMLHttpRequest();
-    var retryOrFail = function(failMessage, showAlert) {
-      if (retryCount2 < setting["retry-count"]) {
+    pushDialog(t("dialog.fetchingFromMpv"));
+    var handle = fetchPageWithRetry(mpvURL, {
+      timeout: 3e4,
+      maxRetries: setting["retry-count"],
+      isActive: function() {
+        return isDownloading;
+      },
+      onRetry: function() {
         pushDialog(t("dialog.retrying"));
-        retryCount2++;
-        xhr.open("GET", mpvURL);
-        xhr.timeout = 3e4;
-        xhr.send();
-      } else {
-        pushDialog(t("dialog.failedPrefix", { failMessage }));
-        isDownloading = false;
-        if (showAlert) alert(failMessage);
+      },
+      validate: function(res) {
+        var parsedMpv = parseMpvResponse(res.responseText);
+        if (parsedMpv.jsonError) {
+          console.warn("[EHD] Failed to parse MPV response as JSON, fallback to regex.", parsedMpv.jsonError);
+        }
+        if (parsedMpv.error) {
+          console.error("[EHD] Response content is incorrect!");
+          var error = new Error("Response content is incorrect");
+          error.kind = "parse";
+          throw error;
+        }
+        return parsedMpv.list;
       }
-    };
-    xhr.onload = function() {
+    });
+    fetchPagesHandle = handle;
+    handle.promise.then(function(list) {
+      if (fetchPagesHandle === handle) fetchPagesHandle = null;
       if (!isDownloading) return;
-      var responseText = xhr.responseText;
-      if (xhr.status !== 200 || !responseText) {
-        retryOrFail(t("dialog.fetchPagesFailed"), true);
-        return;
-      }
-      var parsedMpv = parseMpvResponse(responseText);
-      if (parsedMpv.jsonError) {
-        console.warn("[EHD] Failed to parse MPV response as JSON, fallback to regex.", parsedMpv.jsonError);
-      }
-      if (parsedMpv.error) {
-        console.error("[EHD] Response content is incorrect!");
-        retryOrFail(t("dialog.parsePagesFailed"), false);
-        return;
-      }
-      var list = parsedMpv.list;
       list.forEach(function(elem, index) {
         var curURL = location.origin + "/s/" + elem.k + "/" + meta.gid + "-" + (index + 1);
         pageURLsList.push(curURL);
       });
       pushDialog(t("dialog.succeed"));
       getAllPagesURLFin = true;
-      var wrongPages = pagesRange.filter(function(elem) {
-        return elem > pageURLsList.length;
-      });
-      if (wrongPages.length !== 0) {
-        pagesRange = pagesRange.filter(function(elem) {
-          return elem <= pageURLsList.length;
-        });
-        pushDialog(t("dialog.wrongPages", { pages: wrongPages.join(", ") }));
-        if (pagesRange.length === 0) {
-          pushDialog(t("dialog.noMatchingPages"));
-          alert(t("dialog.noMatchingPages"));
-          isDownloading = false;
-          if (emptyAudio) {
-            emptyAudio.pause();
-          }
-          insertCloseButton();
-          return;
-        }
-      }
-      totalCount = pagesRange.length || pageURLsList.length;
-      pushDialog("\n\n");
-      initProgressTable();
-      requestDownload();
-    };
-    xhr.onerror = xhr.ontimeout = function() {
-      if (!isDownloading) return;
-      retryOrFail(t("dialog.fetchPagesFailed"), true);
-    };
-    xhr.open("GET", mpvURL);
-    xhr.timeout = 3e4;
-    xhr.send();
-    pushDialog(t("dialog.fetchingFromMpv"));
+      finalizePages();
+    }, function(error) {
+      if (fetchPagesHandle === handle) fetchPagesHandle = null;
+      handlePagesFetchFailure(error);
+    });
   }
   function parsePagesRangeInput() {
     var input = ehDownloadRange.querySelector("input");
@@ -10444,141 +10925,141 @@ Are you sure to continue downloading?`,
     }
     return result;
   }
-  function getAllPagesURL() {
-    var retryCount2 = 0;
-    ehDownloadDialog.style.display = "block";
-    if (!getAllPagesURLFin) {
-      pageURLsList = [];
-      if (isMPVAvailable()) {
-        console.log("[EHD] MPV is available, use MPV to fetch all pages");
-        pushDialog(t("dialog.mpvAvailable"));
-        return getPagesURLFromMPV();
-      }
-      var pagesLength = 0;
-      try {
-        pagesLength = [].reduce.call(document.querySelectorAll(".ptt td"), function(x, y) {
-          var i = Number(y.textContent);
-          if (!isNaN(i)) return x > i ? x : i;
-          else return x;
-        }, 0);
-      } catch (error) {
-      }
-      var curPage = 0;
-      var xhr = fetchPagesXHR;
-      var retryOrFail = function(failMessage, showAlert) {
-        if (retryCount2 < setting["retry-count"]) {
-          pushDialog(t("dialog.retrying"));
-          retryCount2++;
-          xhr.open("GET", location.origin + location.pathname + "?p=" + curPage);
-          xhr.timeout = 3e4;
-          xhr.send();
-        } else {
-          pushDialog(t("dialog.failedPrefix", { failMessage }));
-          isDownloading = false;
-          if (showAlert) alert(failMessage);
-        }
-      };
-      xhr.onload = function() {
-        if (!isDownloading) return;
-        var responseText = xhr.responseText;
-        if (xhr.status !== 200 || !responseText) {
-          retryOrFail(t("dialog.fetchPagesFailed"), true);
-          return;
-        }
+  function fetchGalleryPage(pageIndex) {
+    var url = location.origin + location.pathname + "?p=" + pageIndex;
+    var handle = fetchPageWithRetry(url, {
+      timeout: 3e4,
+      maxRetries: setting["retry-count"],
+      isActive: function() {
+        return isDownloading;
+      },
+      onRetry: function() {
+        pushDialog(t("dialog.retrying"));
+      },
+      validate: function(res) {
+        var responseText = res.responseText;
         var gdtStart = responseText.indexOf('<div id="gdt"');
         if (gdtStart < 0) {
           console.error("[EHD] Response content is incorrect!");
-          retryOrFail(t("dialog.parsePagesFailed"), false);
-          return;
+          var gdtError = new Error("Response content is incorrect");
+          gdtError.kind = "parse";
+          throw gdtError;
         }
         var gdtEnd = responseText.indexOf('<div class="gtb"', gdtStart);
         var gdtHtml = responseText.slice(gdtStart, gdtEnd >= 0 ? gdtEnd : void 0);
         var pagesURL = gdtHtml.match(ehDownloadRegex.pagesURL);
         if (!pagesURL) {
           console.error("[EHD] Response content is incorrect!");
-          retryOrFail(t("dialog.parsePagesFailed"), false);
-          return;
+          var parseError = new Error("Response content is incorrect");
+          parseError.kind = "parse";
+          throw parseError;
         }
         if (pagesURL[0].indexOf("/mpv/") >= 0) {
-          console.log("[EHD] Page 1 URL > " + pagesURL[0] + " , use MPV fetch");
-          pushDialog(t("dialog.mpvLink"));
-          getPagesURLFromMPV();
-          return;
+          return { mpv: true, mpvURL: pagesURL[0] };
         }
+        var urls = [];
         for (var i = 0; i < pagesURL.length; i++) {
-          pageURLsList.push(replaceHTMLEntites(pagesURL[i].split('"')[1]));
+          urls.push(replaceHTMLEntites(pagesURL[i].split('"')[1]));
         }
-        pushDialog(t("dialog.succeed"));
-        curPage++;
-        if (!pagesLength) {
-          var pagesLengthMatch = responseText.match(ehDownloadRegex.pagesLength);
-          pagesLength = pagesLengthMatch ? Number(pagesLengthMatch[1]) : curPage;
-        }
-        if (curPage === pagesLength) {
-          getAllPagesURLFin = true;
-          var wrongPages2 = pagesRange.filter(function(elem) {
-            return elem > pageURLsList.length;
-          });
-          if (wrongPages2.length !== 0) {
-            pagesRange = pagesRange.filter(function(elem) {
-              return elem <= pageURLsList.length;
-            });
-            pushDialog(t("dialog.wrongPages", { pages: wrongPages2.join(", ") }));
-            if (pagesRange.length === 0) {
-              pushDialog(t("dialog.noMatchingPages"));
-              alert(t("dialog.noMatchingPages"));
-              isDownloading = false;
-              insertCloseButton();
-              return;
-            }
-          }
-          totalCount = pagesRange.length || pageURLsList.length;
-          pushDialog("\n\n");
-          initProgressTable();
-          requestDownload();
-        } else {
-          xhr.open("GET", location.origin + location.pathname + "?p=" + curPage);
-          xhr.send();
-          pushDialog(t("dialog.fetchingPages", { current: curPage + 1, total: pagesLength }));
-        }
-      };
-      xhr.ontimeout = xhr.onerror = function() {
-        if (!isDownloading) return;
-        retryOrFail(t("dialog.fetchPagesFailed"), true);
-      };
-      xhr.open("GET", location.origin + location.pathname + "?p=" + curPage);
-      xhr.timeout = 3e4;
-      xhr.send();
-      pushDialog(t("dialog.fetchingPages", { current: curPage + 1, total: pagesLength || "?" }));
-    } else {
-      var wrongPages = pagesRange.filter(function(elem) {
-        return elem > pageURLsList.length;
-      });
-      if (wrongPages.length !== 0) {
-        pagesRange = pagesRange.filter(function(elem) {
-          return elem <= pageURLsList.length;
-        });
-        pushDialog(t("dialog.wrongPages", { pages: wrongPages.join(", ") }));
-        if (pagesRange.length === 0) {
-          pushDialog(t("dialog.noMatchingPages"));
-          alert(t("dialog.noMatchingPages"));
-          isDownloading = false;
-          insertCloseButton();
-          return;
-        }
+        var pagesLengthMatch = responseText.match(ehDownloadRegex.pagesLength);
+        return {
+          mpv: false,
+          urls,
+          pagesLength: pagesLengthMatch ? Number(pagesLengthMatch[1]) : null
+        };
       }
-      totalCount = pagesRange.length || pageURLsList.length;
-      pushDialog("\n\n");
-      initProgressTable();
-      requestDownload();
+    });
+    return {
+      promise: handle.promise.then(function(result) {
+        if (!result.mpv) pushDialog(t("dialog.succeed"));
+        return result;
+      }),
+      abort: handle.abort
+    };
+  }
+  function getAllPagesURL() {
+    ehDownloadDialog.style.display = "block";
+    if (getAllPagesURLFin) {
+      finalizePages();
+      return;
     }
+    pageURLsList = [];
+    if (isMPVAvailable()) {
+      console.log("[EHD] MPV is available, use MPV to fetch all pages");
+      pushDialog(t("dialog.mpvAvailable"));
+      return getPagesURLFromMPV();
+    }
+    var pagesLength = 0;
+    try {
+      pagesLength = [].reduce.call(document.querySelectorAll(".ptt td"), function(x, y) {
+        var i = Number(y.textContent);
+        if (!isNaN(i)) return x > i ? x : i;
+        else return x;
+      }, 0);
+    } catch (error) {
+    }
+    pushDialog(t("dialog.fetchingPages", { current: 1, total: pagesLength || "?" }));
+    var page0Handle = fetchGalleryPage(0);
+    fetchPagesHandle = page0Handle;
+    page0Handle.promise.then(function(firstPage) {
+      if (fetchPagesHandle === page0Handle) fetchPagesHandle = null;
+      if (!isDownloading) return;
+      if (firstPage.mpv) {
+        console.log("[EHD] Page 1 URL > " + firstPage.mpvURL + " , use MPV fetch");
+        pushDialog(t("dialog.mpvLink"));
+        getPagesURLFromMPV();
+        return;
+      }
+      for (var i = 0; i < firstPage.urls.length; i++) {
+        pageURLsList.push(firstPage.urls[i]);
+      }
+      if (!pagesLength) {
+        pagesLength = firstPage.pagesLength || 1;
+      }
+      if (pagesLength <= 1) {
+        getAllPagesURLFin = true;
+        finalizePages();
+        return;
+      }
+      var remaining = pagesLength - 1;
+      var poolHandle = fetchPagesPool(remaining, function(offset) {
+        var pageIndex = offset + 1;
+        pushDialog(t("dialog.fetchingPages", { current: pageIndex + 1, total: pagesLength }));
+        return fetchGalleryPage(pageIndex);
+      }, { concurrency: PAGE_FETCH_CONCURRENCY });
+      fetchPagesHandle = poolHandle;
+      poolHandle.promise.then(function(pages) {
+        if (fetchPagesHandle === poolHandle) fetchPagesHandle = null;
+        if (!isDownloading) return;
+        for (var i2 = 0; i2 < pages.length; i2++) {
+          if (pages[i2].mpv) {
+            console.log("[EHD] Page " + (i2 + 2) + " URL > " + pages[i2].mpvURL + " , use MPV fetch");
+            pushDialog(t("dialog.mpvLink"));
+            getPagesURLFromMPV();
+            return;
+          }
+          for (var j = 0; j < pages[i2].urls.length; j++) {
+            pageURLsList.push(pages[i2].urls[j]);
+          }
+        }
+        getAllPagesURLFin = true;
+        finalizePages();
+      }, function(error) {
+        if (fetchPagesHandle === poolHandle) fetchPagesHandle = null;
+        handlePagesFetchFailure(error);
+      });
+    }, function(error) {
+      if (fetchPagesHandle === page0Handle) fetchPagesHandle = null;
+      handlePagesFetchFailure(error);
+    });
   }
   function abortAllRequests() {
     for (var i = 0; i < fetchThread.length; i++) {
       if (fetchThread[i] && typeof fetchThread[i].abort === "function") fetchThread[i].abort();
     }
     fetchThread = [];
-    if (fetchPagesXHR && typeof fetchPagesXHR.abort === "function") fetchPagesXHR.abort();
+    if (fetchPagesHandle && typeof fetchPagesHandle.abort === "function") fetchPagesHandle.abort();
+    fetchPagesHandle = null;
   }
   function resolveFileNames() {
     var nextDirName;
@@ -10798,76 +11279,45 @@ Are you sure to continue downloading?`,
     };
     if (retryCount[index] === void 0) retryCount[index] = 0;
     var fetchURL = replaceHTMLEntites(imageList[index] ? imageList[index]["pageURL"] + (!setting["never-send-nl"] && imageList[index]["nextNL"] ? (imageList[index]["pageURL"].indexOf("?") >= 0 ? "&" : "?") + "nl=" + imageList[index]["nextNL"] : "") : pageURLsList[realIndex - 1]);
-    var xhr = fetchThread[index] = new XMLHttpRequest();
-    xhr.onload = function() {
-      if (!isDownloading || isPausing && setting["force-pause"]) return;
-      var responseText = xhr.responseText;
-      if (xhr.status !== 200 || !responseText) {
-        if (retryCount[index] < setting["retry-count"]) {
-          retryCount[index]++;
-          updateProgress(nodeList, {
-            status: t("progress.retryingPage", { current: retryCount[index], max: setting["retry-count"] }),
-            progress: "",
-            progressText: "",
-            class: "ehD-pt-warning"
-          });
-          xhr.open("GET", fetchURL);
-          xhr.timeout = 3e4;
-          xhr.send();
-        } else {
-          failedCount++;
-          fetchCount--;
-          console.error("[EHD] #" + realIndex + ": Failed getting image URL");
-          updateProgress(nodeList, {
-            status: t("progress.failed.fetchUrl"),
-            progress: "0",
-            progressText: "",
-            class: "ehD-pt-failed"
-          });
-          updateTotalStatus();
-          checkFailed();
-        }
-        return;
-      }
-      try {
-        var parsedPage = parseImagePage(responseText, {
-          isLoggedIn: readGalleryMeta().loggedIn,
-          forceAsLogin: setting["force-as-login"],
-          forceResized: setting["force-resized"],
-          neverSendNL: setting["never-send-nl"],
-          prevNextNL: imageList[index] && imageList[index]["nextNL"]
+    var isActive = function() {
+      return isDownloading && !(isPausing && setting["force-pause"]);
+    };
+    var remainingRetries = Math.max(0, setting["retry-count"] - retryCount[index]);
+    var handle = fetchPageWithRetry(fetchURL, {
+      timeout: 3e4,
+      maxRetries: remainingRetries,
+      isActive,
+      onRetry: function() {
+        retryCount[index]++;
+        updateProgress(nodeList, {
+          status: t("progress.retryingPage", { current: retryCount[index], max: setting["retry-count"] }),
+          progress: "",
+          progressText: "",
+          class: "ehD-pt-warning"
         });
-        var imageURL = parsedPage.imageURL;
-        var fileName2 = parsedPage.fileName;
-        var nextNL = parsedPage.nextNL;
-      } catch (error) {
-        console.error("[EHD] Response content is not correct!", error);
-        if (retryCount[index] < setting["retry-count"]) {
-          retryCount[index]++;
-          updateProgress(nodeList, {
-            status: t("progress.retryingPage", { current: retryCount[index], max: setting["retry-count"] }),
-            progress: "",
-            progressText: "",
-            class: "ehD-pt-warning"
+      },
+      validate: function(res) {
+        try {
+          return parseImagePage(res.responseText, {
+            isLoggedIn: readGalleryMeta().loggedIn,
+            forceAsLogin: setting["force-as-login"],
+            forceResized: setting["force-resized"],
+            neverSendNL: setting["never-send-nl"],
+            prevNextNL: imageList[index] && imageList[index]["nextNL"]
           });
-          xhr.open("GET", fetchURL);
-          xhr.timeout = 3e4;
-          xhr.send();
-        } else {
-          failedCount++;
-          fetchCount--;
-          console.error("[EHD] #" + realIndex + ": Can't get request content from response content");
-          updateProgress(nodeList, {
-            status: t("progress.failed.response"),
-            progress: "0",
-            progressText: "",
-            class: "ehD-pt-failed"
-          });
-          updateTotalStatus();
-          checkFailed();
+        } catch (error) {
+          console.error("[EHD] Response content is not correct!", error);
+          if (error && typeof error === "object") error.kind = "parse";
+          throw error;
         }
-        return;
       }
+    });
+    fetchThread[index] = handle;
+    handle.promise.then(function(parsedPage) {
+      if (!isActive()) return;
+      var imageURL = parsedPage.imageURL;
+      var fileName2 = parsedPage.fileName;
+      var nextNL = parsedPage.nextNL;
       var imageNumber = formatImageNumber({
         enabled: needNumberImages,
         index,
@@ -10891,23 +11341,20 @@ Are you sure to continue downloading?`,
       } else {
         fetchOriginalImage(index, nodeList);
       }
-    };
-    xhr.onerror = xhr.ontimeout = function() {
-      if (!isDownloading || isPausing && setting["force-pause"]) return;
-      if (retryCount[index] < setting["retry-count"]) {
-        retryCount[index]++;
+    }, function(error) {
+      if (!isActive()) return;
+      if (isAbortError(error)) return;
+      failedCount++;
+      fetchCount--;
+      if (error && error.kind === "parse") {
+        console.error("[EHD] #" + realIndex + ": Can't get request content from response content");
         updateProgress(nodeList, {
-          status: t("progress.retryingPage", { current: retryCount[index], max: setting["retry-count"] }),
-          progress: "",
+          status: t("progress.failed.response"),
+          progress: "0",
           progressText: "",
-          class: "ehD-pt-warning"
+          class: "ehD-pt-failed"
         });
-        xhr.open("GET", fetchURL);
-        xhr.timeout = 3e4;
-        xhr.send();
       } else {
-        failedCount++;
-        fetchCount--;
         console.error("[EHD] #" + realIndex + ": Failed getting image URL");
         updateProgress(nodeList, {
           status: t("progress.failed.fetchUrl"),
@@ -10915,13 +11362,10 @@ Are you sure to continue downloading?`,
           progressText: "",
           class: "ehD-pt-failed"
         });
-        updateTotalStatus();
-        checkFailed();
       }
-    };
-    xhr.open("GET", fetchURL);
-    xhr.timeout = 3e4;
-    xhr.send();
+      updateTotalStatus();
+      checkFailed();
+    });
     if (nodeList.abort.dataset.initedAbort !== "1") {
       nodeList.abort.addEventListener("click", function() {
         if (!isDownloading || imageData[index] instanceof ArrayBuffer) return;
@@ -11131,7 +11575,7 @@ Are you sure to continue downloading?`,
         } else {
           toggleFilenameConfirmInput(!setting["recheck-file-name"]);
         }
-        applySetting2();
+        applySetting2(true);
       }
     });
     Array.prototype.forEach.call(ehDownloadSettingPanel.getElementsByClassName("ehD-setting-content"), function(elem) {
@@ -11162,53 +11606,74 @@ Are you sure to continue downloading?`,
     }
     var url = "https://" + host + "/home.php";
     var preData = getImageLimits();
-    if (!forced && /* @__PURE__ */ new Date() - preData.timestamp < 3e4) {
+    if (!forced && /* @__PURE__ */ new Date() - preData.timestamp < LIMITS_CACHE_TTL) {
       return showImageLimits();
     }
     console.log("[EHD] Request Image Limits From " + host);
     limitsLoading = true;
-    try {
-      gmXmlHttpRequest({
+    var attempt = 0;
+    var request = function() {
+      var handle = gmRequest({
         method: "GET",
         url,
-        timeout: 3e5,
-        onload: function(res) {
-          limitsLoading = false;
-          var responseText = res.responseText;
-          if (!responseText) return;
-          preData.timestamp = (/* @__PURE__ */ new Date()).getTime();
-          var parsedLimits = parseImageLimits(responseText);
-          if (!parsedLimits) return;
-          if (parsedLimits.suspended) {
-            preData.suspended = true;
-          } else if (parsedLimits.ipBanned) {
-            preData.ipBanned = true;
-          } else {
-            preData.cur = parsedLimits.cur;
-            preData.total = parsedLimits.total;
-            if (!parsedLimits.complete) return;
-            preData.donatorPower = parsedLimits.donatorPower;
-            delete preData.suspended;
-            delete preData.ipBanned;
-          }
-          console.log("[EHD] Image Limits >", JSON.stringify(preData));
-          localStorage.setItem("ehd-image-limits-" + host, JSON.stringify(preData));
-          invalidateDonatorCache();
-          showImageLimits();
-        },
-        onerror: function(res) {
-          limitsLoading = false;
-          console.warn("[EHD] Failed to load image limits.", res);
-        },
-        ontimeout: function(res) {
-          limitsLoading = false;
-          console.warn("[EHD] Timeout loading image limits.", res);
-        }
+        timeout: 3e5
       });
-    } catch (e) {
-      limitsLoading = false;
-      console.warn("[EHD] Failed to request image limits.", e);
-    }
+      limitsRequestHandle = handle;
+      handle.promise.then(function(res) {
+        limitsRequestHandle = null;
+        limitsLoading = false;
+        var responseText = res.responseText;
+        if (!responseText) return;
+        preData.timestamp = (/* @__PURE__ */ new Date()).getTime();
+        var parsedLimits = parseImageLimits(responseText);
+        if (!parsedLimits) return;
+        if (parsedLimits.suspended) {
+          preData.suspended = true;
+        } else if (parsedLimits.ipBanned) {
+          preData.ipBanned = true;
+        } else {
+          preData.cur = parsedLimits.cur;
+          preData.total = parsedLimits.total;
+          if (!parsedLimits.complete) return;
+          preData.donatorPower = parsedLimits.donatorPower;
+          delete preData.suspended;
+          delete preData.ipBanned;
+        }
+        console.log("[EHD] Image Limits >", JSON.stringify(preData));
+        try {
+          localStorage.setItem("ehd-image-limits-" + host, JSON.stringify(preData));
+        } catch (e) {
+          console.warn("[EHD] Failed to save image limits.", e);
+        }
+        invalidateDonatorCache();
+        showImageLimits();
+      }, function(error) {
+        limitsRequestHandle = null;
+        if (isAbortError(error)) {
+          limitsLoading = false;
+          return;
+        }
+        var res = error && error.response;
+        if (error && error.kind === "request") {
+          console.warn("[EHD] Failed to request image limits.", res || error);
+        } else if (error && error.kind === "timeout") {
+          console.warn("[EHD] Timeout loading image limits.", res || error);
+        } else {
+          console.warn("[EHD] Failed to load image limits.", res || error);
+        }
+        if (error && error.retryable === false) {
+          limitsLoading = false;
+          return;
+        }
+        if (attempt < LIMITS_MAX_RETRIES) {
+          attempt++;
+          request();
+          return;
+        }
+        limitsLoading = false;
+      });
+    };
+    request();
   }
   function showImageLimits() {
     var list = Object.keys(localStorage).filter(function(elem) {
@@ -11287,47 +11752,80 @@ Are you sure to continue downloading?`,
       extendNodes.getElementsByClassName("ehD-box-extend-dirname")[0].value = dirName;
     }
   }
+  function readResolutionSetting() {
+    if (!resolutionSettingCache) {
+      resolutionSettingCache = readJson("ehd-resolution", { timestamp: 0 });
+    }
+    return resolutionSettingCache;
+  }
+  function writeResolutionSetting(data) {
+    resolutionSettingCache = data;
+    try {
+      localStorage.setItem("ehd-resolution", JSON.stringify(data));
+    } catch (e) {
+      console.warn("[EHD] Failed to save resolution setting.", e);
+    }
+  }
   function getResolutionSetting(forced) {
     var url = "/uconfig.php";
-    var preData = readJson("ehd-resolution", { timestamp: 0 });
-    if (!forced && /* @__PURE__ */ new Date() - preData.timestamp < 36e5) {
+    var preData = readResolutionSetting();
+    if (!forced && /* @__PURE__ */ new Date() - preData.timestamp < RESOLUTION_CACHE_TTL) {
+      return;
+    }
+    if (resolutionLoading) {
       return;
     }
     if (isTor) {
-      localStorage.setItem("ehd-resolution", JSON.stringify({
+      writeResolutionSetting({
         withoutHentaiAtHome: 0,
         resolution: 0,
         timestamp: Date.now()
-      }));
+      });
       return;
     }
     console.log("[EHD] Request Resolution Setting");
-    var xhr = new XMLHttpRequest();
-    xhr.onload = function() {
-      var responseText = xhr.responseText;
-      if (!responseText) return;
-      var parsedResolution = parseResolutionSetting(responseText);
-      var preData2 = {
-        withoutHentaiAtHome: parsedResolution.withoutHentaiAtHome,
-        resolution: parsedResolution.resolution,
-        originalImages: parsedResolution.originalImages,
-        mpvAvailable: parsedResolution.mpvAvailable,
-        timestamp: Date.now()
-      };
-      console.log("[EHD] Resolution Setting >", JSON.stringify(preData2));
-      localStorage.setItem("ehd-resolution", JSON.stringify(preData2));
-      if (!setting["hide-estimated-cost"]) {
-        try {
-          showPreCalcCost();
-        } catch (e) {
+    resolutionLoading = true;
+    var attempt = 0;
+    var request = function() {
+      var handle = fetchPage(url, { timeout: 3e4 });
+      handle.promise.then(function(res) {
+        resolutionLoading = false;
+        var responseText = res.responseText;
+        if (!responseText) return;
+        var parsedResolution = parseResolutionSetting(responseText);
+        var nextData = {
+          withoutHentaiAtHome: parsedResolution.withoutHentaiAtHome,
+          resolution: parsedResolution.resolution,
+          originalImages: parsedResolution.originalImages,
+          mpvAvailable: parsedResolution.mpvAvailable,
+          timestamp: Date.now()
+        };
+        console.log("[EHD] Resolution Setting >", JSON.stringify(nextData));
+        writeResolutionSetting(nextData);
+        if (!setting["hide-estimated-cost"]) {
+          try {
+            showPreCalcCost();
+          } catch (e) {
+          }
         }
-      }
+      }, function(error) {
+        if (isAbortError(error)) {
+          resolutionLoading = false;
+          return;
+        }
+        console.warn("[EHD] Failed to load resolution setting.", error);
+        if (attempt < RESOLUTION_MAX_RETRIES) {
+          attempt++;
+          request();
+          return;
+        }
+        resolutionLoading = false;
+      });
     };
-    xhr.open("GET", url);
-    xhr.send();
+    request();
   }
   function preCalculateCost2() {
-    var resolutionSetting = readJson("ehd-resolution", { timestamp: 0 });
+    var resolutionSetting = readResolutionSetting();
     var info = getFileSizeAndLength();
     var isUsingOriginal = !setting["force-resized"] && !isTor;
     var result = preCalculateCost({
@@ -11580,7 +12078,12 @@ Are you sure to continue downloading?`,
     saveDownloaded(true);
   };
   initSetting();
-  window.addEventListener("storage", showImageLimits);
+  window.addEventListener("storage", function(event) {
+    if (event && event.key === "ehd-resolution") {
+      resolutionSettingCache = null;
+    }
+    showImageLimits();
+  });
   window.addEventListener("beforeunload", function(event) {
     function clearRubbish() {
       for (var i = 0; i < fetchThread.length; i++) {
