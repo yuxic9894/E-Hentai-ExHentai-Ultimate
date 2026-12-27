@@ -7,7 +7,6 @@ import { ehDownloadRegex } from './core/regex.js';
 import { replaceHTMLEntites, escapeHTML } from './core/html-entities.js';
 import { getSafeName as getSafeNamePure, getReplacedName as getReplacedNamePure, renameImages, formatImageNumber, sanitizeZipPath, sanitizeZipFileName } from './core/filename.js';
 import { parsePagesRange } from './core/parse/pages-range.js';
-import { parseImageUrl } from './core/parse/image-url.js';
 import { parseFileSizeAndLength } from './core/parse/file-size.js';
 import { parseImagePage } from './core/parse/image-page.js';
 import { classifyImageResponse } from './core/parse/response.js';
@@ -25,6 +24,8 @@ import { t, setLanguage } from './i18n/index.js';
 import { shouldPassCookies } from './core/security.js';
 import { gmRequest, gmXmlHttpRequest } from './core/net/gm-request.js';
 import { fetchPage, fetchPageWithRetry, fetchPagesPool, PAGE_FETCH_CONCURRENCY, isAbortError } from './core/net/fetch-page.js';
+import { createDownloadHelpers, updateProgress } from './core/download/helpers.js';
+import { createImageResponseHandlers } from './core/download/image-fetcher.js';
 import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES } from './core/constants.js';
 
 window.JSZip = JSZip;
@@ -579,15 +580,6 @@ function generateZip(isRetry, forced){
 	}
 }
 
-// update progress table info
-function updateProgress(nodeList, data) {
-	if (data.name !== undefined) nodeList.fileName.textContent = data.name;
-	if (data.progress !== undefined && !Number.isNaN(data.progress)) nodeList.progress.value = data.progress;
-	if (data.progressText !== undefined) nodeList.progressText.textContent = data.progressText;
-	if (data.status !== undefined) nodeList.statusText.textContent = data.status;
-	if (data.class !== undefined) nodeList.current.className = ['ehD-pt-item', data.class].join(' ').trim();
-}
-
 // update ehDownloadStatus
 function updateTotalStatus(){
 	ehDownloadStatus.textContent = t('status.total', { total: totalCount, fetching: fetchCount, success: downloadedCount, failed: failedCount });
@@ -694,6 +686,54 @@ function checkFailed() {
 	}
 }
 
+var downloadHelpers = createDownloadHelpers({
+	getImageList: function () { return imageList; },
+	getSetting: function () { return setting; },
+	getRetryCount: function () { return retryCount; },
+	getDialog: function () { return ehDownloadDialog; },
+	getPauseButton: function () { return ehDownloadPauseBtn; }
+});
+var logImage = downloadHelpers.logImage;
+var markFailed = downloadHelpers.markFailed;
+var markSucceeded = downloadHelpers.markSucceeded;
+var updateFinalURL = downloadHelpers.updateFinalURL;
+var retryPageFetch = downloadHelpers.retryPageFetch;
+var showPauseActions = downloadHelpers.showPauseActions;
+
+var imageResponseHandlers = createImageResponseHandlers({
+	getImageList: function () { return imageList; },
+	getSetting: function () { return setting; },
+	getIsPausing: function () { return isPausing; },
+	setIsDownloading: function (value) { isDownloading = value; },
+	setIsPausing: function (value) { isPausing = value; },
+	incrementFailedCount: function () { failedCount++; },
+	decrementFetchCount: function () { fetchCount--; },
+	getEmptyAudio: function () { return emptyAudio; },
+	logImage: logImage,
+	markFailed: markFailed,
+	markSucceeded: markSucceeded,
+	updateProgress: updateProgress,
+	releaseResponse: releaseResponse,
+	failedFetching: failedFetching,
+	storeRes: storeRes,
+	getPageData: getPageData,
+	saveDownloaded: saveDownloaded,
+	insertCloseButton: insertCloseButton,
+	abortAllRequests: abortAllRequests,
+	loadImageLimits: loadImageLimits,
+	updateTotalStatus: updateTotalStatus,
+	pushDialog: pushDialog,
+	initProgressTable: initProgressTable,
+	checkFailed: checkFailed,
+	showPauseActions: showPauseActions,
+	confirm: function (message) { return confirm(message); },
+	alert: function (message) { alert(message); },
+	openWindow: function (url) { return window.open(url); },
+	getSafeName: getSafeName,
+	getSha1Checksum: getSha1Checksum,
+	hasCrypto: function () { return typeof crypto !== 'undefined'; }
+});
+
 // Updated on 1.19: Now the index argument is the page's number - 1 (original is page's number)
 function fetchOriginalImage(index, nodeList) {
 	// GM_xhr started supporting responseType for ArrayBuffer responses in GreaseMonkey 2.3 / 2.4
@@ -752,14 +792,7 @@ function fetchOriginalImage(index, nodeList) {
 
 	var zeroSpeedHandler = function(res){
 		if (imageData[index] instanceof ArrayBuffer) { // Has already downloaded
-			updateProgress(nodeList, {
-				name: '#' + imageList[index]['realIndex'] + ': ' + imageList[index]['imageName'],
-				status: t('progress.success'),
-				progress: '1',
-				progressText: '100%',
-				class: 'ehD-pt-succeed'
-			});
-
+			markSucceeded(nodeList, index);
 			return;
 		}
 		if (!isDownloading) return; // Temporarily fixes #31
@@ -774,14 +807,7 @@ function fetchOriginalImage(index, nodeList) {
 
 	var expiredSpeedHandler = function(res){
 		if (imageData[index] instanceof ArrayBuffer) { // Has already downloaded
-			updateProgress(nodeList, {
-				name: '#' + imageList[index]['realIndex'] + ': ' + imageList[index]['imageName'],
-				status: t('progress.success'),
-				progress: '1',
-				progressText: '100%',
-				class: 'ehD-pt-succeed'
-			});
-
+			markSucceeded(nodeList, index);
 			return;
 		}
 		if (!isDownloading) return; // Temporarily fixes #31
@@ -789,20 +815,10 @@ function fetchOriginalImage(index, nodeList) {
 
 		if (typeof fetchThread[index] !== 'undefined' && 'abort' in fetchThread[index]) fetchThread[index].abort();
 
-		console.log('[EHD] #' + (index + 1) + ': Speed Too Low');
-		console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
+		logImage(index, 'Speed Too Low', res, requestURL);
 
-		updateProgress(nodeList, {
-			status: t('progress.failed.lowSpeed'),
-			progress: '0',
-			progressText: '',
-			class: 'ehD-pt-warning'
-		});
-
-		if (ehDownloadRegex.originalImagePattern.test(imageList[index]['imageURL']) && imageList[index]['imageURL'] !== res.finalUrl) {
-			imageList[index]['imageFinalURL'] = res.finalUrl;
-		}
-
+		markFailed(nodeList, t('progress.failed.lowSpeed'), 'ehD-pt-warning');
+		updateFinalURL(index, res);
 		releaseResponse(res);
 
 		failedFetching(index, nodeList);
@@ -882,9 +898,7 @@ function fetchOriginalImage(index, nodeList) {
 				}
 			}
 
-			if (ehDownloadRegex.originalImagePattern.test(imageList[index]['imageURL']) && imageList[index]['imageURL'] !== res.finalUrl) {
-				imageList[index]['imageFinalURL'] = res.finalUrl;
-			}
+			updateFinalURL(index, res);
 		},
 		onload: function(res) {
 			try {
@@ -896,7 +910,7 @@ function fetchOriginalImage(index, nodeList) {
 				// now store progress just spent ~1s instead of ~8s
 				var response = res.response;
 				var responseHeaders = res.responseHeaders;
-				
+
 				// use regex to fixed compatibility with http/2, as its headers are lower case (at least fixed with Yandex Turbo)
 				var mimeMatch = (responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
 				var mime = mimeMatch ? mimeMatch[1].trim().split('/') : ['', ''];
@@ -908,409 +922,32 @@ function fetchOriginalImage(index, nodeList) {
 				}
 
 				var classification = classifyImageResponse(res, responseText, mime);
-				if (classification.kind === 'empty') {
-					console.log('[EHD] #' + (index + 1) + ': Empty Response (See: https://github.com/ccloli/E-Hentai-Downloader/issues/16 )');
-					console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-
-					updateProgress(nodeList, {
-						status: t('progress.failed.empty'),
-						progress: '0',
-						progressText: '',
-						class: 'ehD-pt-warning'
-					});
-
-					releaseResponse(res);
-					return failedFetching(index, nodeList);
-
-					// res.response polyfill is useless, so it has been removed
-				}
-				if (classification.kind === 'forbidden') {
-					if (classification.reason === 'access-denied') {
-						// GM_xhr only support abort()
-						console.log('[EHD] #' + (index + 1) + ': 403 Access Denied');
-						console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-
-						updateProgress(nodeList, {
-							status: t('progress.failed.403'),
-							progress: '0',
-							progressText: '',
-							class: 'ehD-pt-warning'
-						});
-
-						releaseResponse(res);
-						return failedFetching(index, nodeList, true);
-					}
-					else {
-						console.log('[EHD] #' + (index + 1) + ': An error has occurred. (403)');
-						console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-					
-						updateProgress(nodeList, {
-							status: t('progress.failed.403'),
-							progress: '0',
-							progressText: '',
-							class: 'ehD-pt-warning'
-						});
-
-						releaseResponse(res);
-						return failedFetching(index, nodeList, true);
-					}
-				}
-				if (classification.kind === 'quota') {
-					// thought exceed the limits, downloading image is still accessable
-					/*for (var i = 0; i < fetchThread.length; i++) {
-						if (typeof fetchThread[i] !== 'undefined' && 'abort' in fetchThread[i]) fetchThread[i].abort();
-					}*/
-					console.log('[EHD] #' + (index + 1) + ': Exceed Image Viewing Limits / 509 Bandwidth Exceeded');
-					console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-
-					updateProgress(nodeList, {
-						status: t('progress.failed.quota'),
-						progress: '0',
-						progressText: '',
-						class: 'ehD-pt-failed'
-					});
-
-					releaseResponse(res);
-
-					failedCount++;
-					fetchCount--;
-					updateTotalStatus();
-
-					if (isPausing) return;
-
-					pushDialog(t('dialog.quotaExceeded'));
-					isPausing = true;
-					updateTotalStatus();
-					if (emptyAudio) {
-						emptyAudio.pause();
-					}
-
-					if (ehDownloadDialog.contains(ehDownloadPauseBtn)) {
-						ehDownloadDialog.removeChild(ehDownloadPauseBtn);
-					}
-
-					if (confirm(t('dialog.quotaConfirm'))) {
-						window.open('https://e-hentai.org/home.php');
-					}
-
-					var resetButton = document.createElement('a');
-					resetButton.innerHTML = '<button>' + escapeHTML(t('dialog.resetLimits')) + '</button>';
-					resetButton.setAttribute('href', 'https://e-hentai.org/home.php');
-					resetButton.setAttribute('target', '_blank');
-					ehDownloadDialog.appendChild(resetButton);
-
-					var continueButton = document.createElement('button');
-					continueButton.textContent = t('dialog.continueDownload');
-					continueButton.addEventListener('click', function(){
-						//fetchCount = 0;
-						ehDownloadDialog.removeChild(resetButton);
-						ehDownloadDialog.removeChild(continueButton);
-						ehDownloadDialog.removeChild(cancelButton);
-						ehDownloadDialog.appendChild(ehDownloadPauseBtn);
-
-						isPausing = false;
-						initProgressTable();
-						checkFailed();
-					});
-					ehDownloadDialog.appendChild(continueButton);
-
-					var cancelButton = document.createElement('button');
-					cancelButton.textContent = t('dialog.cancelDownload');
-					cancelButton.addEventListener('click', function(){
-						ehDownloadDialog.removeChild(resetButton);
-						ehDownloadDialog.removeChild(continueButton);
-						ehDownloadDialog.removeChild(cancelButton);
-
-						isPausing = false;
-						isDownloading = false;
-						abortAllRequests();
-						if (setting['auto-download-cancel'] || confirm(t('dialog.quotaCancelConfirm'))) {
-							saveDownloaded();
-						}
-						else {
-							insertCloseButton();
-						}
-
-						loadImageLimits(true);
-					});
-					ehDownloadDialog.appendChild(cancelButton);
-
-					return;
-				}
-				if (classification.kind === 'ip-banned') {
-					console.log('[EHD] #' + (index + 1) + ': IP address banned');
-					console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-
-					updateProgress(nodeList, {
-						status: t('progress.failed.ipBanned'),
-						progress: '0',
-						progressText: '',
-						class: 'ehD-pt-failed'
-					});
-
-					releaseResponse(res);
-
-					failedCount++;
-					fetchCount--;
-					updateTotalStatus();
-
-					if (isPausing) return;
-
-					pushDialog(t('dialog.ipBanned'));
-					isPausing = true;
-					updateTotalStatus();
-					if (emptyAudio) {
-						emptyAudio.pause();
-					}
-
-					if (ehDownloadDialog.contains(ehDownloadPauseBtn)) {
-						ehDownloadDialog.removeChild(ehDownloadPauseBtn);
-					}
-
-					var expiredTime = classification.expires;
-
-					alert(t('dialog.ipBannedAlert') + (expiredTime ? '\n' + expiredTime[0] : ''));
-
-					continueButton = document.createElement('button');
-					continueButton.textContent = t('dialog.continueDownload');
-					continueButton.addEventListener('click', function () {
-						//fetchCount = 0;
-						ehDownloadDialog.removeChild(continueButton);
-						ehDownloadDialog.removeChild(cancelButton);
-						ehDownloadDialog.appendChild(ehDownloadPauseBtn);
-
-						isPausing = false;
-						initProgressTable();
-						checkFailed();
-					});
-					ehDownloadDialog.appendChild(continueButton);
-
-					cancelButton = document.createElement('button');
-					cancelButton.textContent = t('dialog.cancelDownload');
-					cancelButton.addEventListener('click', function () {
-						ehDownloadDialog.removeChild(continueButton);
-						ehDownloadDialog.removeChild(cancelButton);
-
-						isPausing = false;
-						isDownloading = false;
-						abortAllRequests();
-						if (setting['auto-download-cancel'] || confirm(t('dialog.saveDownloadedConfirm'))) {
-							saveDownloaded();
-						}
-						else {
-							insertCloseButton();
-						}
-
-						loadImageLimits(true);
-					});
-					ehDownloadDialog.appendChild(cancelButton);
-
-					return;
-				}
-				if (classification.kind === 'suspended') {
-					console.log('[EHD] #' + (index + 1) + ': Account Suspended');
-					console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-
-					updateProgress(nodeList, {
-						status: t('progress.failed.suspended'),
-						progress: '0',
-						progressText: '',
-						class: 'ehD-pt-failed'
-					});
-
-					releaseResponse(res);
-					
-					if (setting['force-resized'] || confirm(t('dialog.suspendedConfirm'))) {
-						setting['force-resized'] = true;
-						getPageData(index);
-						return;
-					}
-
-					isDownloading = false;
-					abortAllRequests();
-					if (setting['auto-download-cancel'] || confirm(t('dialog.saveDownloadedConfirm'))) {
-						saveDownloaded();
-					}
-					else {
-						insertCloseButton();
-					}
-
-					loadImageLimits(true);
-					return;
-				}
-				if (classification.kind === 'bad-status') {
-					console.log('[EHD] #' + (index + 1) + ': Wrong Response Status (' + res.status + ')');
-					console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-
-					updateProgress(nodeList, {
-						status: t('progress.failed.status', { status: res.status }),
-						progress: '0',
-						progressText: '',
-						class: 'ehD-pt-warning'
-					});
-
-					releaseResponse(res);
-					return failedFetching(index, nodeList, res.status === 404);
-				}
-				if (classification.kind === 'bad-mime') {
-					console.log('[EHD] #' + (index + 1) + ': Wrong Content-Type');
-					console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-
-					updateProgress(nodeList, {
-						status: t('progress.failed.mime'),
-						progress: '0',
-						progressText: '',
-						class: 'ehD-pt-warning'
-					});
-
-					releaseResponse(res);
-					return failedFetching(index, nodeList);
-				}
-
-				// logs in #80 shows sometimes it didn't match the regex, but cannot reproduce right now
-				try {
-					var imageName = imageList[index]['imageName'];
-					if (ehDownloadRegex.resFileName.test(res.responseHeaders)) {
-						imageName = getSafeName(res.responseHeaders.match(ehDownloadRegex.resFileName)[1].trim())
-					} else {
-						var fileNameFromUrl = (res.finalUrl || requestURL).split('/').pop().split('?').shift();
-						// TODO: enum all image file extensions? at least blocks fullimg.php
-						if (fileNameFromUrl.indexOf('.') > 0 && fileNameFromUrl.indexOf('.php') < 0) {
-							imageName = getSafeName(fileNameFromUrl);
-						} else {
-							imageName = imageList[index]['imageName'];
-						}
-					}
-					imageList[index]['_imageName'] = imageList[index]['imageName'] = imageName;
-				}
-				catch (error) {
-					console.log('[EHD] #' + (index + 1) + ': Parse file name failed');
-					console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-
-					imageList[index]['_imageName'] = imageList[index]['imageName'];
-				}
-
-				if (setting['checksum'] && typeof crypto !== 'undefined') {
-					var parsedImageUrl = parseImageUrl(res.finalUrl || requestURL);
-					// full sha1
-					var checksum = parsedImageUrl.sha1;
-					if (!checksum) {
-						var parsedPageUrl = imageList[index]['pageURL'].match(ehDownloadRegex.pageUrlParse) || [];
-						// segment sha1, only has the first 10 chars
-						checksum = parsedPageUrl[1];
-					}
-
-					if (checksum) {
-						updateProgress(nodeList, {
-							name: '#' + imageList[index]['realIndex'] + ': ' + imageList[index]['imageName'],
-							status: t('progress.verifying'),
-							progress: '1',
-							progressText: '100%',
-						});
-
-						getSha1Checksum(response).then((hash) => {
-							// required to be matched at start
-							// hash may be null, which may because the browser doesn't support it
-							if (!hash) {
-								console.log('[EHD] #' + (index + 1) + ': Checksum is empty');
-								console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-								console.log('[EHD] #' + (index + 1) + ': Expected Checksum >', checksum, ' | Actual Checksum >', hash);
-								// do not throw error for such case?
-							} else if (hash.indexOf(checksum) !== 0) {
-								console.log('[EHD] #' + (index + 1) + ': Checksum mismatch');
-								console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-								console.log('[EHD] #' + (index + 1) + ': Expected Checksum >', checksum, ' | Actual Checksum >', hash);
-
-								updateProgress(nodeList, {
-									status: t('progress.failed.checksumMismatch'),
-									progress: '0',
-									progressText: '',
-									class: 'ehD-pt-warning'
-								});
-
-								releaseResponse(res);
-								response = null;
-								return failedFetching(index, nodeList);
-							}
-
-							updateProgress(nodeList, {
-								name: '#' + imageList[index]['realIndex'] + ': ' + imageList[index]['imageName'],
-								status: t('progress.success'),
-								progress: '1',
-								progressText: '100%',
-								class: 'ehD-pt-succeed'
-							});
-
-							storeRes(response, index);
-
-							releaseResponse(res);
-							response = null;
-						}).catch(function (error) {
-							console.log('[EHD] #' + (index + 1) + ': Checksum failed');
-							console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-							console.error(error);
-
-							updateProgress(nodeList, {
-								status: t('progress.failed.checksumError'),
-								progress: '0',
-								progressText: '',
-								class: 'ehD-pt-failed'
-							});
-
-							releaseResponse(res);
-							return failedFetching(index, nodeList);
-						});
-						return;
-					}
-				}
-
-				updateProgress(nodeList, {
-					name: '#' + imageList[index]['realIndex'] + ': ' + imageList[index]['imageName'],
-					status: t('progress.success'),
-					progress: '1',
-					progressText: '100%',
-					class: 'ehD-pt-succeed'
+				return imageResponseHandlers.handle(classification, {
+					index: index,
+					nodeList: nodeList,
+					res: res,
+					requestURL: requestURL,
+					response: response,
+					responseText: responseText,
+					mime: mime
 				});
-
-				storeRes(response, index);
-
-				releaseResponse(res);
-				response = null;
 			}
 			catch (error) {
-				console.log('[EHD] #' + (index + 1) + ': Unknown Error (Please send feedback)');
-				console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-				console.error(error);
-
-				updateProgress(nodeList, {
-					status: t('progress.failed.unknown'),
-					progress: '0',
-					progressText: '',
-					class: 'ehD-pt-failed'
-				});
-
-				releaseResponse(res);
-				return failedFetching(index, nodeList);
+				return imageResponseHandlers.handleUnknownError({
+					index: index,
+					nodeList: nodeList,
+					res: res,
+					requestURL: requestURL
+				}, error);
 			}
 		},
 		onerror: function(res){
 			removeTimerHandler();
 			if (!isDownloading || (isPausing && setting['force-pause']) || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
 
-			console.log('[EHD] #' + (index + 1) + ': Network Error');
-			console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-
-			updateProgress(nodeList, {
-				status: t('progress.failed.network'),
-				progress: '0',
-				progressText: '',
-				class: 'ehD-pt-warning'
-			});
-
-			if (ehDownloadRegex.originalImagePattern.test(imageList[index]['imageURL']) && imageList[index]['imageURL'] !== res.finalUrl) {
-				imageList[index]['imageFinalURL'] = res.finalUrl;
-			}
-
+			logImage(index, 'Network Error', res, requestURL);
+			markFailed(nodeList, t('progress.failed.network'), 'ehD-pt-warning');
+			updateFinalURL(index, res);
 			releaseResponse(res);
 
 			failedFetching(index, nodeList);
@@ -1319,21 +956,9 @@ function fetchOriginalImage(index, nodeList) {
 			removeTimerHandler();
 			if (!isDownloading || (isPausing && setting['force-pause']) || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
 
-			console.log('[EHD] #' + (index + 1) + ': Timed Out');
-			console.log('[EHD] #' + (index + 1) + ': RealIndex >', imageList[index]['realIndex'], ' | ReadyState >', res.readyState, ' | Status >', res.status, ' | StatusText >', res.statusText + '\nRequest URL >', requestURL, '\nFinal URL >', res.finalUrl, '\nResposeHeaders >' + res.responseHeaders);
-
-			updateProgress(nodeList, {
-				status: t('progress.failed.timeout'),
-				progress: '0',
-				progressText: '',
-				class: 'ehD-pt-warning'
-			});
-
-			if (ehDownloadRegex.originalImagePattern.test(imageList[index]['imageURL']) && imageList[index]['imageURL'] !== res.finalUrl) {
-				imageList[index]['imageFinalURL'] = res.finalUrl;
-			}
-
-
+			logImage(index, 'Timed Out', res, requestURL);
+			markFailed(nodeList, t('progress.failed.timeout'), 'ehD-pt-warning');
+			updateFinalURL(index, res);
 			releaseResponse(res);
 
 			failedFetching(index, nodeList);
@@ -1917,13 +1542,7 @@ function getPageData(index) {
 		maxRetries: remainingRetries,
 		isActive: isActive,
 		onRetry: function () {
-			retryCount[index]++;
-			updateProgress(nodeList, {
-				status: t('progress.retryingPage', { current: retryCount[index], max: setting['retry-count'] }),
-				progress: '',
-				progressText: '',
-				class: 'ehD-pt-warning'
-			});
+			retryPageFetch(nodeList, index);
 		},
 		validate: function (res) {
 			try {
@@ -1986,21 +1605,11 @@ function getPageData(index) {
 		fetchCount--;
 		if (error && error.kind === 'parse') {
 			console.error('[EHD] #' + realIndex + ': Can\'t get request content from response content');
-			updateProgress(nodeList, {
-				status: t('progress.failed.response'),
-				progress: '0',
-				progressText: '',
-				class: 'ehD-pt-failed'
-			});
+			markFailed(nodeList, t('progress.failed.response'), 'ehD-pt-failed');
 		}
 		else {
 			console.error('[EHD] #' + realIndex + ': Failed getting image URL');
-			updateProgress(nodeList, {
-				status: t('progress.failed.fetchUrl'),
-				progress: '0',
-				progressText: '',
-				class: 'ehD-pt-failed'
-			});
+			markFailed(nodeList, t('progress.failed.fetchUrl'), 'ehD-pt-failed');
 		}
 		updateTotalStatus();
 		checkFailed();
@@ -2013,12 +1622,7 @@ function getPageData(index) {
 			if (typeof fetchThread[index] !== 'undefined' && 'abort' in fetchThread[index]) fetchThread[index].abort();
 
 			console.log('[EHD] #' + (index + 1) + ': Force Aborted By User');
-			updateProgress(nodeList, {
-				status: t('progress.failed.aborted'),
-				progress: '0',
-				progressText: '',
-				class: 'ehD-pt-warning'
-			});
+			markFailed(nodeList, t('progress.failed.aborted'), 'ehD-pt-warning');
 
 			failedFetching(index, nodeList);
 		});

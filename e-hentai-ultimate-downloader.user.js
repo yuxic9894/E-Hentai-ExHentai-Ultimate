@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2.7
+// @version      1.36.2.8
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8150,61 +8150,6 @@
     }), error: null };
   }
 
-  // src/core/parse/image-url.js
-  function parseImageUrl(url) {
-    var result = {};
-    if (url.includes("/om/")) {
-      result.serverType = "om";
-    } else if (url.includes("/h/")) {
-      result.serverType = "h";
-    }
-    if (result.serverType === "h") {
-      var pattern = url.match(ehDownloadRegex.imageUrlParse.h);
-      if (!pattern) {
-        return result;
-      }
-      var signature = pattern[1], params = pattern[2], fileName2 = pattern[3];
-      var parsedParams = params.split(";").reduce(function(res, item) {
-        var i = item.split("=");
-        res[i[0]] = i[1];
-        return res;
-      }, {});
-      var parsedSignature = signature.match(ehDownloadRegex.imageUrlParse.signature) || [];
-      result.sha1 = parsedSignature[1];
-      result.fileSize = parsedSignature[2];
-      result.width = parsedSignature[3];
-      result.height = parsedSignature[4];
-      result.fileType = parsedSignature[5];
-      result.fileIndex = parsedParams.fileindex;
-      result.xres = parsedParams.xres === "org" ? "0" : parsedParams.xres;
-      result.fileName = fileName2;
-    } else if (result.serverType === "om") {
-      pattern = url.match(ehDownloadRegex.imageUrlParse.om);
-      if (!pattern) {
-        return result;
-      }
-      var fileIndex = pattern[1], originalSignature = pattern[2], xres = pattern[4];
-      signature = pattern[3];
-      fileName2 = pattern[5];
-      var parsedOriginalSignature = originalSignature.match(ehDownloadRegex.imageUrlParse.signature) || [];
-      parsedSignature = signature === "x" ? parsedOriginalSignature : signature.match(ehDownloadRegex.imageUrlParse.signature) || [];
-      result.sha1 = parsedSignature[1];
-      result.fileSize = parsedSignature[2];
-      result.width = parsedSignature[3];
-      result.height = parsedSignature[4];
-      result.fileType = parsedSignature[5];
-      result.originalSha1 = parsedOriginalSignature[1];
-      result.originalFileSize = parsedOriginalSignature[2];
-      result.originalWidth = parsedOriginalSignature[3];
-      result.originalHeight = parsedOriginalSignature[4];
-      result.originalFileType = parsedOriginalSignature[5];
-      result.fileIndex = fileIndex;
-      result.xres = xres;
-      result.fileName = fileName2;
-    }
-    return result;
-  }
-
   // src/core/parse/file-size.js
   function parseFileSizeAndLength(gddText, gpcText) {
     var sizeText = (((gddText || "").split("File Size:")[1] || "").split("Length:")[0] || "").trim();
@@ -9820,6 +9765,493 @@ Are you sure to continue downloading?`,
     return { promise, abort };
   }
 
+  // src/core/download/helpers.js
+  function updateProgress(nodeList, data) {
+    if (data.name !== void 0) nodeList.fileName.textContent = data.name;
+    if (data.progress !== void 0 && !Number.isNaN(data.progress)) nodeList.progress.value = data.progress;
+    if (data.progressText !== void 0) nodeList.progressText.textContent = data.progressText;
+    if (data.status !== void 0) nodeList.statusText.textContent = data.status;
+    if (data.class !== void 0) nodeList.current.className = ["ehD-pt-item", data.class].join(" ").trim();
+  }
+  function createDownloadHelpers(deps) {
+    deps = deps || {};
+    var getImageList = deps.getImageList || function() {
+      return [];
+    };
+    var getSetting = deps.getSetting || function() {
+      return {};
+    };
+    var getRetryCount = deps.getRetryCount || function() {
+      return [];
+    };
+    var getDialog = deps.getDialog || function() {
+      return null;
+    };
+    var getPauseButton = deps.getPauseButton || function() {
+      return null;
+    };
+    function logImage2(index, tag, res, requestURL) {
+      var item = getImageList()[index] || {};
+      console.log("[EHD] #" + (index + 1) + ": " + tag);
+      console.log("[EHD] #" + (index + 1) + ": RealIndex >", item["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
+    }
+    function markFailed2(nodeList, text, cls) {
+      updateProgress(nodeList, {
+        status: text,
+        progress: "0",
+        progressText: "",
+        class: cls || "ehD-pt-warning"
+      });
+    }
+    function markSucceeded2(nodeList, index) {
+      var item = getImageList()[index] || {};
+      updateProgress(nodeList, {
+        name: "#" + item["realIndex"] + ": " + item["imageName"],
+        status: t("progress.success"),
+        progress: "1",
+        progressText: "100%",
+        class: "ehD-pt-succeed"
+      });
+    }
+    function updateFinalURL2(index, res) {
+      var list = getImageList();
+      if (ehDownloadRegex.originalImagePattern.test(list[index]["imageURL"]) && list[index]["imageURL"] !== res.finalUrl) {
+        list[index]["imageFinalURL"] = res.finalUrl;
+      }
+    }
+    function retryPageFetch2(nodeList, index) {
+      var counts = getRetryCount();
+      counts[index]++;
+      updateProgress(nodeList, {
+        status: t("progress.retryingPage", { current: counts[index], max: getSetting()["retry-count"] }),
+        progress: "",
+        progressText: "",
+        class: "ehD-pt-warning"
+      });
+    }
+    function showPauseActions2(options) {
+      options = options || {};
+      var dialog = getDialog();
+      var pauseButton = getPauseButton();
+      if (dialog.contains(pauseButton)) {
+        dialog.removeChild(pauseButton);
+      }
+      var actionNodes = [];
+      var resetButton = null;
+      if (options.resetLink) {
+        resetButton = document.createElement("a");
+        resetButton.innerHTML = "<button>" + escapeHTML(t("dialog.resetLimits")) + "</button>";
+        resetButton.setAttribute("href", options.resetLink);
+        resetButton.setAttribute("target", "_blank");
+        dialog.appendChild(resetButton);
+        actionNodes.push(resetButton);
+      }
+      var continueButton = document.createElement("button");
+      continueButton.textContent = t("dialog.continueDownload");
+      continueButton.addEventListener("click", function() {
+        actionNodes.forEach(function(node) {
+          if (dialog.contains(node)) dialog.removeChild(node);
+        });
+        dialog.appendChild(pauseButton);
+        if (typeof options.onContinue === "function") options.onContinue();
+      });
+      dialog.appendChild(continueButton);
+      actionNodes.push(continueButton);
+      var cancelButton = document.createElement("button");
+      cancelButton.textContent = t("dialog.cancelDownload");
+      cancelButton.addEventListener("click", function() {
+        actionNodes.forEach(function(node) {
+          if (dialog.contains(node)) dialog.removeChild(node);
+        });
+        if (typeof options.onCancel === "function") options.onCancel();
+      });
+      dialog.appendChild(cancelButton);
+      actionNodes.push(cancelButton);
+      return {
+        resetButton,
+        continueButton,
+        cancelButton
+      };
+    }
+    return {
+      logImage: logImage2,
+      markFailed: markFailed2,
+      markSucceeded: markSucceeded2,
+      updateFinalURL: updateFinalURL2,
+      retryPageFetch: retryPageFetch2,
+      showPauseActions: showPauseActions2
+    };
+  }
+
+  // src/core/parse/image-url.js
+  function parseImageUrl(url) {
+    var result = {};
+    if (url.includes("/om/")) {
+      result.serverType = "om";
+    } else if (url.includes("/h/")) {
+      result.serverType = "h";
+    }
+    if (result.serverType === "h") {
+      var pattern = url.match(ehDownloadRegex.imageUrlParse.h);
+      if (!pattern) {
+        return result;
+      }
+      var signature = pattern[1], params = pattern[2], fileName2 = pattern[3];
+      var parsedParams = params.split(";").reduce(function(res, item) {
+        var i = item.split("=");
+        res[i[0]] = i[1];
+        return res;
+      }, {});
+      var parsedSignature = signature.match(ehDownloadRegex.imageUrlParse.signature) || [];
+      result.sha1 = parsedSignature[1];
+      result.fileSize = parsedSignature[2];
+      result.width = parsedSignature[3];
+      result.height = parsedSignature[4];
+      result.fileType = parsedSignature[5];
+      result.fileIndex = parsedParams.fileindex;
+      result.xres = parsedParams.xres === "org" ? "0" : parsedParams.xres;
+      result.fileName = fileName2;
+    } else if (result.serverType === "om") {
+      pattern = url.match(ehDownloadRegex.imageUrlParse.om);
+      if (!pattern) {
+        return result;
+      }
+      var fileIndex = pattern[1], originalSignature = pattern[2], xres = pattern[4];
+      signature = pattern[3];
+      fileName2 = pattern[5];
+      var parsedOriginalSignature = originalSignature.match(ehDownloadRegex.imageUrlParse.signature) || [];
+      parsedSignature = signature === "x" ? parsedOriginalSignature : signature.match(ehDownloadRegex.imageUrlParse.signature) || [];
+      result.sha1 = parsedSignature[1];
+      result.fileSize = parsedSignature[2];
+      result.width = parsedSignature[3];
+      result.height = parsedSignature[4];
+      result.fileType = parsedSignature[5];
+      result.originalSha1 = parsedOriginalSignature[1];
+      result.originalFileSize = parsedOriginalSignature[2];
+      result.originalWidth = parsedOriginalSignature[3];
+      result.originalHeight = parsedOriginalSignature[4];
+      result.originalFileType = parsedOriginalSignature[5];
+      result.fileIndex = fileIndex;
+      result.xres = xres;
+      result.fileName = fileName2;
+    }
+    return result;
+  }
+
+  // src/core/download/image-fetcher.js
+  function createImageResponseHandlers(deps) {
+    deps = deps || {};
+    var getImageList = deps.getImageList || function() {
+      return [];
+    };
+    var getSetting = deps.getSetting || function() {
+      return {};
+    };
+    var getIsPausing = deps.getIsPausing || function() {
+      return false;
+    };
+    var setIsDownloading = deps.setIsDownloading || function() {
+    };
+    var setIsPausing = deps.setIsPausing || function() {
+    };
+    var incrementFailedCount = deps.incrementFailedCount || function() {
+    };
+    var decrementFetchCount = deps.decrementFetchCount || function() {
+    };
+    var getEmptyAudio = deps.getEmptyAudio || function() {
+      return null;
+    };
+    var logImage2 = deps.logImage || function() {
+    };
+    var markFailed2 = deps.markFailed || function() {
+    };
+    var markSucceeded2 = deps.markSucceeded || function() {
+    };
+    var updateProgress2 = deps.updateProgress || function() {
+    };
+    var releaseResponse2 = deps.releaseResponse || function() {
+    };
+    var failedFetching2 = deps.failedFetching || function() {
+    };
+    var storeRes2 = deps.storeRes || function() {
+    };
+    var getPageData2 = deps.getPageData || function() {
+    };
+    var saveDownloaded2 = deps.saveDownloaded || function() {
+    };
+    var insertCloseButton2 = deps.insertCloseButton || function() {
+    };
+    var abortAllRequests2 = deps.abortAllRequests || function() {
+    };
+    var loadImageLimits2 = deps.loadImageLimits || function() {
+    };
+    var updateTotalStatus2 = deps.updateTotalStatus || function() {
+    };
+    var pushDialog2 = deps.pushDialog || function() {
+    };
+    var initProgressTable2 = deps.initProgressTable || function() {
+    };
+    var checkFailed2 = deps.checkFailed || function() {
+    };
+    var showPauseActions2 = deps.showPauseActions || function() {
+    };
+    var confirmDialog = deps.confirm || function() {
+      return false;
+    };
+    var alertDialog = deps.alert || function() {
+    };
+    var openWindow = deps.openWindow || function() {
+    };
+    var getSafeName3 = deps.getSafeName || function(name) {
+      return name;
+    };
+    var getSha1Checksum2 = deps.getSha1Checksum || getSha1Checksum;
+    var hasCrypto = deps.hasCrypto || function() {
+      return typeof crypto !== "undefined";
+    };
+    function handleEmpty(ctx) {
+      var res = ctx.res;
+      logImage2(ctx.index, "Empty Response (See: https://github.com/ccloli/E-Hentai-Downloader/issues/16 )", res, ctx.requestURL);
+      markFailed2(ctx.nodeList, t("progress.failed.empty"), "ehD-pt-warning");
+      releaseResponse2(res);
+      return failedFetching2(ctx.index, ctx.nodeList);
+    }
+    function handleForbidden(ctx, classification) {
+      var res = ctx.res;
+      var tag = classification.reason === "access-denied" ? "403 Access Denied" : "An error has occurred. (403)";
+      logImage2(ctx.index, tag, res, ctx.requestURL);
+      markFailed2(ctx.nodeList, t("progress.failed.403"), "ehD-pt-warning");
+      releaseResponse2(res);
+      return failedFetching2(ctx.index, ctx.nodeList, true);
+    }
+    function handleQuota(ctx) {
+      var res = ctx.res;
+      var index = ctx.index;
+      var nodeList = ctx.nodeList;
+      logImage2(index, "Exceed Image Viewing Limits / 509 Bandwidth Exceeded", res, ctx.requestURL);
+      markFailed2(nodeList, t("progress.failed.quota"), "ehD-pt-failed");
+      releaseResponse2(res);
+      incrementFailedCount();
+      decrementFetchCount();
+      updateTotalStatus2();
+      if (getIsPausing()) return;
+      pushDialog2(t("dialog.quotaExceeded"));
+      setIsPausing(true);
+      updateTotalStatus2();
+      var emptyAudio2 = getEmptyAudio();
+      if (emptyAudio2) {
+        emptyAudio2.pause();
+      }
+      if (confirmDialog(t("dialog.quotaConfirm"))) {
+        openWindow("https://e-hentai.org/home.php");
+      }
+      showPauseActions2({
+        resetLink: "https://e-hentai.org/home.php",
+        onContinue: function() {
+          setIsPausing(false);
+          initProgressTable2();
+          checkFailed2();
+        },
+        onCancel: function() {
+          setIsPausing(false);
+          setIsDownloading(false);
+          abortAllRequests2();
+          if (getSetting()["auto-download-cancel"] || confirmDialog(t("dialog.quotaCancelConfirm"))) {
+            saveDownloaded2();
+          } else {
+            insertCloseButton2();
+          }
+          loadImageLimits2(true);
+        }
+      });
+    }
+    function handleIpBanned(ctx, classification) {
+      var res = ctx.res;
+      var index = ctx.index;
+      var nodeList = ctx.nodeList;
+      logImage2(index, "IP address banned", res, ctx.requestURL);
+      markFailed2(nodeList, t("progress.failed.ipBanned"), "ehD-pt-failed");
+      releaseResponse2(res);
+      incrementFailedCount();
+      decrementFetchCount();
+      updateTotalStatus2();
+      if (getIsPausing()) return;
+      pushDialog2(t("dialog.ipBanned"));
+      setIsPausing(true);
+      updateTotalStatus2();
+      var emptyAudio2 = getEmptyAudio();
+      if (emptyAudio2) {
+        emptyAudio2.pause();
+      }
+      var expiredTime = classification.expires;
+      alertDialog(t("dialog.ipBannedAlert") + (expiredTime ? "\n" + expiredTime[0] : ""));
+      showPauseActions2({
+        onContinue: function() {
+          setIsPausing(false);
+          initProgressTable2();
+          checkFailed2();
+        },
+        onCancel: function() {
+          setIsPausing(false);
+          setIsDownloading(false);
+          abortAllRequests2();
+          if (getSetting()["auto-download-cancel"] || confirmDialog(t("dialog.saveDownloadedConfirm"))) {
+            saveDownloaded2();
+          } else {
+            insertCloseButton2();
+          }
+          loadImageLimits2(true);
+        }
+      });
+    }
+    function handleSuspended(ctx) {
+      var res = ctx.res;
+      var index = ctx.index;
+      var nodeList = ctx.nodeList;
+      logImage2(index, "Account Suspended", res, ctx.requestURL);
+      markFailed2(nodeList, t("progress.failed.suspended"), "ehD-pt-failed");
+      releaseResponse2(res);
+      if (getSetting()["force-resized"] || confirmDialog(t("dialog.suspendedConfirm"))) {
+        getSetting()["force-resized"] = true;
+        getPageData2(index);
+        return;
+      }
+      setIsDownloading(false);
+      abortAllRequests2();
+      if (getSetting()["auto-download-cancel"] || confirmDialog(t("dialog.saveDownloadedConfirm"))) {
+        saveDownloaded2();
+      } else {
+        insertCloseButton2();
+      }
+      loadImageLimits2(true);
+    }
+    function handleBadStatus(ctx) {
+      var res = ctx.res;
+      logImage2(ctx.index, "Wrong Response Status (" + res.status + ")", res, ctx.requestURL);
+      markFailed2(ctx.nodeList, t("progress.failed.status", { status: res.status }), "ehD-pt-warning");
+      releaseResponse2(res);
+      return failedFetching2(ctx.index, ctx.nodeList, res.status === 404);
+    }
+    function handleBadMime(ctx) {
+      var res = ctx.res;
+      logImage2(ctx.index, "Wrong Content-Type", res, ctx.requestURL);
+      markFailed2(ctx.nodeList, t("progress.failed.mime"), "ehD-pt-warning");
+      releaseResponse2(res);
+      return failedFetching2(ctx.index, ctx.nodeList);
+    }
+    function handleOk(ctx) {
+      var index = ctx.index;
+      var nodeList = ctx.nodeList;
+      var res = ctx.res;
+      var requestURL = ctx.requestURL;
+      var response = ctx.response;
+      var imageList2 = getImageList();
+      var setting2 = getSetting();
+      try {
+        var imageName = imageList2[index]["imageName"];
+        if (ehDownloadRegex.resFileName.test(res.responseHeaders)) {
+          imageName = getSafeName3(res.responseHeaders.match(ehDownloadRegex.resFileName)[1].trim());
+        } else {
+          var fileNameFromUrl = (res.finalUrl || requestURL).split("/").pop().split("?").shift();
+          if (fileNameFromUrl.indexOf(".") > 0 && fileNameFromUrl.indexOf(".php") < 0) {
+            imageName = getSafeName3(fileNameFromUrl);
+          } else {
+            imageName = imageList2[index]["imageName"];
+          }
+        }
+        imageList2[index]["_imageName"] = imageList2[index]["imageName"] = imageName;
+      } catch (error) {
+        logImage2(index, "Parse file name failed", res, requestURL);
+        imageList2[index]["_imageName"] = imageList2[index]["imageName"];
+      }
+      if (setting2["checksum"] && hasCrypto()) {
+        var parsedImageUrl = parseImageUrl(res.finalUrl || requestURL);
+        var checksum = parsedImageUrl.sha1;
+        if (!checksum) {
+          var parsedPageUrl = imageList2[index]["pageURL"].match(ehDownloadRegex.pageUrlParse) || [];
+          checksum = parsedPageUrl[1];
+        }
+        if (checksum) {
+          updateProgress2(nodeList, {
+            name: "#" + imageList2[index]["realIndex"] + ": " + imageList2[index]["imageName"],
+            status: t("progress.verifying"),
+            progress: "1",
+            progressText: "100%"
+          });
+          getSha1Checksum2(response).then(function(hash) {
+            if (!hash) {
+              logImage2(index, "Checksum is empty", res, requestURL);
+              console.log("[EHD] #" + (index + 1) + ": Expected Checksum >", checksum, " | Actual Checksum >", hash);
+            } else if (hash.indexOf(checksum) !== 0) {
+              logImage2(index, "Checksum mismatch", res, requestURL);
+              console.log("[EHD] #" + (index + 1) + ": Expected Checksum >", checksum, " | Actual Checksum >", hash);
+              markFailed2(nodeList, t("progress.failed.checksumMismatch"), "ehD-pt-warning");
+              releaseResponse2(res);
+              response = null;
+              return failedFetching2(index, nodeList);
+            }
+            markSucceeded2(nodeList, index);
+            storeRes2(response, index);
+            releaseResponse2(res);
+            response = null;
+          }).catch(function(error) {
+            logImage2(index, "Checksum failed", res, requestURL);
+            console.error(error);
+            markFailed2(nodeList, t("progress.failed.checksumError"), "ehD-pt-failed");
+            releaseResponse2(res);
+            return failedFetching2(index, nodeList);
+          });
+          return;
+        }
+      }
+      markSucceeded2(nodeList, index);
+      storeRes2(response, index);
+      releaseResponse2(res);
+      response = null;
+    }
+    function handleUnknownError(ctx, error) {
+      var res = ctx.res;
+      logImage2(ctx.index, "Unknown Error (Please send feedback)", res, ctx.requestURL);
+      console.error(error);
+      markFailed2(ctx.nodeList, t("progress.failed.unknown"), "ehD-pt-failed");
+      releaseResponse2(res);
+      return failedFetching2(ctx.index, ctx.nodeList);
+    }
+    function handle(classification, ctx) {
+      switch (classification.kind) {
+        case "empty":
+          return handleEmpty(ctx);
+        case "forbidden":
+          return handleForbidden(ctx, classification);
+        case "quota":
+          return handleQuota(ctx);
+        case "ip-banned":
+          return handleIpBanned(ctx, classification);
+        case "suspended":
+          return handleSuspended(ctx);
+        case "bad-status":
+          return handleBadStatus(ctx);
+        case "bad-mime":
+          return handleBadMime(ctx);
+        case "ok":
+        default:
+          return handleOk(ctx);
+      }
+    }
+    return {
+      handle,
+      handleEmpty,
+      handleForbidden,
+      handleQuota,
+      handleIpBanned,
+      handleSuspended,
+      handleBadStatus,
+      handleBadMime,
+      handleOk,
+      handleUnknownError
+    };
+  }
+
   // src/main.js
   window.JSZip = import_jszip.default;
   console.log("[EHD] E-Hentai Ultimate Downloader is running.");
@@ -10195,13 +10627,6 @@ Are you sure to continue downloading?`,
       errorHandler(error);
     }
   }
-  function updateProgress(nodeList, data) {
-    if (data.name !== void 0) nodeList.fileName.textContent = data.name;
-    if (data.progress !== void 0 && !Number.isNaN(data.progress)) nodeList.progress.value = data.progress;
-    if (data.progressText !== void 0) nodeList.progressText.textContent = data.progressText;
-    if (data.status !== void 0) nodeList.statusText.textContent = data.status;
-    if (data.class !== void 0) nodeList.current.className = ["ehD-pt-item", data.class].join(" ").trim();
-  }
   function updateTotalStatus() {
     ehDownloadStatus.textContent = t("status.total", { total: totalCount, fetching: fetchCount, success: downloadedCount, failed: failedCount });
     if (needTitleStatus) document.title = "[" + (isPausing ? "❙❙" : downloadedCount < totalCount ? "↓ " + downloadedCount + "/" + totalCount : totalCount === 0 ? "↓" : "√") + "] " + pretitle;
@@ -10290,6 +10715,86 @@ Are you sure to continue downloading?`,
       loadImageLimits(true);
     }
   }
+  var downloadHelpers = createDownloadHelpers({
+    getImageList: function() {
+      return imageList;
+    },
+    getSetting: function() {
+      return setting;
+    },
+    getRetryCount: function() {
+      return retryCount;
+    },
+    getDialog: function() {
+      return ehDownloadDialog;
+    },
+    getPauseButton: function() {
+      return ehDownloadPauseBtn;
+    }
+  });
+  var logImage = downloadHelpers.logImage;
+  var markFailed = downloadHelpers.markFailed;
+  var markSucceeded = downloadHelpers.markSucceeded;
+  var updateFinalURL = downloadHelpers.updateFinalURL;
+  var retryPageFetch = downloadHelpers.retryPageFetch;
+  var showPauseActions = downloadHelpers.showPauseActions;
+  var imageResponseHandlers = createImageResponseHandlers({
+    getImageList: function() {
+      return imageList;
+    },
+    getSetting: function() {
+      return setting;
+    },
+    getIsPausing: function() {
+      return isPausing;
+    },
+    setIsDownloading: function(value) {
+      isDownloading = value;
+    },
+    setIsPausing: function(value) {
+      isPausing = value;
+    },
+    incrementFailedCount: function() {
+      failedCount++;
+    },
+    decrementFetchCount: function() {
+      fetchCount--;
+    },
+    getEmptyAudio: function() {
+      return emptyAudio;
+    },
+    logImage,
+    markFailed,
+    markSucceeded,
+    updateProgress,
+    releaseResponse,
+    failedFetching,
+    storeRes,
+    getPageData,
+    saveDownloaded,
+    insertCloseButton,
+    abortAllRequests,
+    loadImageLimits,
+    updateTotalStatus,
+    pushDialog,
+    initProgressTable,
+    checkFailed,
+    showPauseActions,
+    confirm: function(message) {
+      return confirm(message);
+    },
+    alert: function(message) {
+      alert(message);
+    },
+    openWindow: function(url) {
+      return window.open(url);
+    },
+    getSafeName: getSafeName2,
+    getSha1Checksum,
+    hasCrypto: function() {
+      return typeof crypto !== "undefined";
+    }
+  });
   function fetchOriginalImage(index, nodeList) {
     if (!isDownloading || isPausing) return;
     if (retryCount[index] === void 0) retryCount[index] = 0;
@@ -10328,13 +10833,7 @@ Are you sure to continue downloading?`,
     }
     var zeroSpeedHandler = function(res) {
       if (imageData[index] instanceof ArrayBuffer) {
-        updateProgress(nodeList, {
-          name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
-          status: t("progress.success"),
-          progress: "1",
-          progressText: "100%",
-          class: "ehD-pt-succeed"
-        });
+        markSucceeded(nodeList, index);
         return;
       }
       if (!isDownloading) return;
@@ -10346,29 +10845,15 @@ Are you sure to continue downloading?`,
     };
     var expiredSpeedHandler = function(res) {
       if (imageData[index] instanceof ArrayBuffer) {
-        updateProgress(nodeList, {
-          name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
-          status: t("progress.success"),
-          progress: "1",
-          progressText: "100%",
-          class: "ehD-pt-succeed"
-        });
+        markSucceeded(nodeList, index);
         return;
       }
       if (!isDownloading) return;
       if (isPausing && setting["force-pause"]) return;
       if (typeof fetchThread[index] !== "undefined" && "abort" in fetchThread[index]) fetchThread[index].abort();
-      console.log("[EHD] #" + (index + 1) + ": Speed Too Low");
-      console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-      updateProgress(nodeList, {
-        status: t("progress.failed.lowSpeed"),
-        progress: "0",
-        progressText: "",
-        class: "ehD-pt-warning"
-      });
-      if (ehDownloadRegex.originalImagePattern.test(imageList[index]["imageURL"]) && imageList[index]["imageURL"] !== res.finalUrl) {
-        imageList[index]["imageFinalURL"] = res.finalUrl;
-      }
+      logImage(index, "Speed Too Low", res, requestURL);
+      markFailed(nodeList, t("progress.failed.lowSpeed"), "ehD-pt-warning");
+      updateFinalURL(index, res);
       releaseResponse(res);
       failedFetching(index, nodeList);
     };
@@ -10432,9 +10917,7 @@ Are you sure to continue downloading?`,
             console.log("[EHD] Speed detect handler is inited for", index + 1, "!");
           }
         }
-        if (ehDownloadRegex.originalImagePattern.test(imageList[index]["imageURL"]) && imageList[index]["imageURL"] !== res.finalUrl) {
-          imageList[index]["imageFinalURL"] = res.finalUrl;
-        }
+        updateFinalURL(index, res);
       },
       onload: function(res) {
         try {
@@ -10450,340 +10933,39 @@ Are you sure to continue downloading?`,
             responseText = sharedTextDecoder.decode(new DataView(response));
           }
           var classification = classifyImageResponse(res, responseText, mime);
-          if (classification.kind === "empty") {
-            console.log("[EHD] #" + (index + 1) + ": Empty Response (See: https://github.com/ccloli/E-Hentai-Downloader/issues/16 )");
-            console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-            updateProgress(nodeList, {
-              status: t("progress.failed.empty"),
-              progress: "0",
-              progressText: "",
-              class: "ehD-pt-warning"
-            });
-            releaseResponse(res);
-            return failedFetching(index, nodeList);
-          }
-          if (classification.kind === "forbidden") {
-            if (classification.reason === "access-denied") {
-              console.log("[EHD] #" + (index + 1) + ": 403 Access Denied");
-              console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-              updateProgress(nodeList, {
-                status: t("progress.failed.403"),
-                progress: "0",
-                progressText: "",
-                class: "ehD-pt-warning"
-              });
-              releaseResponse(res);
-              return failedFetching(index, nodeList, true);
-            } else {
-              console.log("[EHD] #" + (index + 1) + ": An error has occurred. (403)");
-              console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-              updateProgress(nodeList, {
-                status: t("progress.failed.403"),
-                progress: "0",
-                progressText: "",
-                class: "ehD-pt-warning"
-              });
-              releaseResponse(res);
-              return failedFetching(index, nodeList, true);
-            }
-          }
-          if (classification.kind === "quota") {
-            console.log("[EHD] #" + (index + 1) + ": Exceed Image Viewing Limits / 509 Bandwidth Exceeded");
-            console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-            updateProgress(nodeList, {
-              status: t("progress.failed.quota"),
-              progress: "0",
-              progressText: "",
-              class: "ehD-pt-failed"
-            });
-            releaseResponse(res);
-            failedCount++;
-            fetchCount--;
-            updateTotalStatus();
-            if (isPausing) return;
-            pushDialog(t("dialog.quotaExceeded"));
-            isPausing = true;
-            updateTotalStatus();
-            if (emptyAudio) {
-              emptyAudio.pause();
-            }
-            if (ehDownloadDialog.contains(ehDownloadPauseBtn)) {
-              ehDownloadDialog.removeChild(ehDownloadPauseBtn);
-            }
-            if (confirm(t("dialog.quotaConfirm"))) {
-              window.open("https://e-hentai.org/home.php");
-            }
-            var resetButton = document.createElement("a");
-            resetButton.innerHTML = "<button>" + escapeHTML(t("dialog.resetLimits")) + "</button>";
-            resetButton.setAttribute("href", "https://e-hentai.org/home.php");
-            resetButton.setAttribute("target", "_blank");
-            ehDownloadDialog.appendChild(resetButton);
-            var continueButton = document.createElement("button");
-            continueButton.textContent = t("dialog.continueDownload");
-            continueButton.addEventListener("click", function() {
-              ehDownloadDialog.removeChild(resetButton);
-              ehDownloadDialog.removeChild(continueButton);
-              ehDownloadDialog.removeChild(cancelButton);
-              ehDownloadDialog.appendChild(ehDownloadPauseBtn);
-              isPausing = false;
-              initProgressTable();
-              checkFailed();
-            });
-            ehDownloadDialog.appendChild(continueButton);
-            var cancelButton = document.createElement("button");
-            cancelButton.textContent = t("dialog.cancelDownload");
-            cancelButton.addEventListener("click", function() {
-              ehDownloadDialog.removeChild(resetButton);
-              ehDownloadDialog.removeChild(continueButton);
-              ehDownloadDialog.removeChild(cancelButton);
-              isPausing = false;
-              isDownloading = false;
-              abortAllRequests();
-              if (setting["auto-download-cancel"] || confirm(t("dialog.quotaCancelConfirm"))) {
-                saveDownloaded();
-              } else {
-                insertCloseButton();
-              }
-              loadImageLimits(true);
-            });
-            ehDownloadDialog.appendChild(cancelButton);
-            return;
-          }
-          if (classification.kind === "ip-banned") {
-            console.log("[EHD] #" + (index + 1) + ": IP address banned");
-            console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-            updateProgress(nodeList, {
-              status: t("progress.failed.ipBanned"),
-              progress: "0",
-              progressText: "",
-              class: "ehD-pt-failed"
-            });
-            releaseResponse(res);
-            failedCount++;
-            fetchCount--;
-            updateTotalStatus();
-            if (isPausing) return;
-            pushDialog(t("dialog.ipBanned"));
-            isPausing = true;
-            updateTotalStatus();
-            if (emptyAudio) {
-              emptyAudio.pause();
-            }
-            if (ehDownloadDialog.contains(ehDownloadPauseBtn)) {
-              ehDownloadDialog.removeChild(ehDownloadPauseBtn);
-            }
-            var expiredTime = classification.expires;
-            alert(t("dialog.ipBannedAlert") + (expiredTime ? "\n" + expiredTime[0] : ""));
-            continueButton = document.createElement("button");
-            continueButton.textContent = t("dialog.continueDownload");
-            continueButton.addEventListener("click", function() {
-              ehDownloadDialog.removeChild(continueButton);
-              ehDownloadDialog.removeChild(cancelButton);
-              ehDownloadDialog.appendChild(ehDownloadPauseBtn);
-              isPausing = false;
-              initProgressTable();
-              checkFailed();
-            });
-            ehDownloadDialog.appendChild(continueButton);
-            cancelButton = document.createElement("button");
-            cancelButton.textContent = t("dialog.cancelDownload");
-            cancelButton.addEventListener("click", function() {
-              ehDownloadDialog.removeChild(continueButton);
-              ehDownloadDialog.removeChild(cancelButton);
-              isPausing = false;
-              isDownloading = false;
-              abortAllRequests();
-              if (setting["auto-download-cancel"] || confirm(t("dialog.saveDownloadedConfirm"))) {
-                saveDownloaded();
-              } else {
-                insertCloseButton();
-              }
-              loadImageLimits(true);
-            });
-            ehDownloadDialog.appendChild(cancelButton);
-            return;
-          }
-          if (classification.kind === "suspended") {
-            console.log("[EHD] #" + (index + 1) + ": Account Suspended");
-            console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-            updateProgress(nodeList, {
-              status: t("progress.failed.suspended"),
-              progress: "0",
-              progressText: "",
-              class: "ehD-pt-failed"
-            });
-            releaseResponse(res);
-            if (setting["force-resized"] || confirm(t("dialog.suspendedConfirm"))) {
-              setting["force-resized"] = true;
-              getPageData(index);
-              return;
-            }
-            isDownloading = false;
-            abortAllRequests();
-            if (setting["auto-download-cancel"] || confirm(t("dialog.saveDownloadedConfirm"))) {
-              saveDownloaded();
-            } else {
-              insertCloseButton();
-            }
-            loadImageLimits(true);
-            return;
-          }
-          if (classification.kind === "bad-status") {
-            console.log("[EHD] #" + (index + 1) + ": Wrong Response Status (" + res.status + ")");
-            console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-            updateProgress(nodeList, {
-              status: t("progress.failed.status", { status: res.status }),
-              progress: "0",
-              progressText: "",
-              class: "ehD-pt-warning"
-            });
-            releaseResponse(res);
-            return failedFetching(index, nodeList, res.status === 404);
-          }
-          if (classification.kind === "bad-mime") {
-            console.log("[EHD] #" + (index + 1) + ": Wrong Content-Type");
-            console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-            updateProgress(nodeList, {
-              status: t("progress.failed.mime"),
-              progress: "0",
-              progressText: "",
-              class: "ehD-pt-warning"
-            });
-            releaseResponse(res);
-            return failedFetching(index, nodeList);
-          }
-          try {
-            var imageName = imageList[index]["imageName"];
-            if (ehDownloadRegex.resFileName.test(res.responseHeaders)) {
-              imageName = getSafeName2(res.responseHeaders.match(ehDownloadRegex.resFileName)[1].trim());
-            } else {
-              var fileNameFromUrl = (res.finalUrl || requestURL).split("/").pop().split("?").shift();
-              if (fileNameFromUrl.indexOf(".") > 0 && fileNameFromUrl.indexOf(".php") < 0) {
-                imageName = getSafeName2(fileNameFromUrl);
-              } else {
-                imageName = imageList[index]["imageName"];
-              }
-            }
-            imageList[index]["_imageName"] = imageList[index]["imageName"] = imageName;
-          } catch (error) {
-            console.log("[EHD] #" + (index + 1) + ": Parse file name failed");
-            console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-            imageList[index]["_imageName"] = imageList[index]["imageName"];
-          }
-          if (setting["checksum"] && typeof crypto !== "undefined") {
-            var parsedImageUrl = parseImageUrl(res.finalUrl || requestURL);
-            var checksum = parsedImageUrl.sha1;
-            if (!checksum) {
-              var parsedPageUrl = imageList[index]["pageURL"].match(ehDownloadRegex.pageUrlParse) || [];
-              checksum = parsedPageUrl[1];
-            }
-            if (checksum) {
-              updateProgress(nodeList, {
-                name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
-                status: t("progress.verifying"),
-                progress: "1",
-                progressText: "100%"
-              });
-              getSha1Checksum(response).then((hash) => {
-                if (!hash) {
-                  console.log("[EHD] #" + (index + 1) + ": Checksum is empty");
-                  console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-                  console.log("[EHD] #" + (index + 1) + ": Expected Checksum >", checksum, " | Actual Checksum >", hash);
-                } else if (hash.indexOf(checksum) !== 0) {
-                  console.log("[EHD] #" + (index + 1) + ": Checksum mismatch");
-                  console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-                  console.log("[EHD] #" + (index + 1) + ": Expected Checksum >", checksum, " | Actual Checksum >", hash);
-                  updateProgress(nodeList, {
-                    status: t("progress.failed.checksumMismatch"),
-                    progress: "0",
-                    progressText: "",
-                    class: "ehD-pt-warning"
-                  });
-                  releaseResponse(res);
-                  response = null;
-                  return failedFetching(index, nodeList);
-                }
-                updateProgress(nodeList, {
-                  name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
-                  status: t("progress.success"),
-                  progress: "1",
-                  progressText: "100%",
-                  class: "ehD-pt-succeed"
-                });
-                storeRes(response, index);
-                releaseResponse(res);
-                response = null;
-              }).catch(function(error) {
-                console.log("[EHD] #" + (index + 1) + ": Checksum failed");
-                console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-                console.error(error);
-                updateProgress(nodeList, {
-                  status: t("progress.failed.checksumError"),
-                  progress: "0",
-                  progressText: "",
-                  class: "ehD-pt-failed"
-                });
-                releaseResponse(res);
-                return failedFetching(index, nodeList);
-              });
-              return;
-            }
-          }
-          updateProgress(nodeList, {
-            name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
-            status: t("progress.success"),
-            progress: "1",
-            progressText: "100%",
-            class: "ehD-pt-succeed"
+          return imageResponseHandlers.handle(classification, {
+            index,
+            nodeList,
+            res,
+            requestURL,
+            response,
+            responseText,
+            mime
           });
-          storeRes(response, index);
-          releaseResponse(res);
-          response = null;
         } catch (error) {
-          console.log("[EHD] #" + (index + 1) + ": Unknown Error (Please send feedback)");
-          console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-          console.error(error);
-          updateProgress(nodeList, {
-            status: t("progress.failed.unknown"),
-            progress: "0",
-            progressText: "",
-            class: "ehD-pt-failed"
-          });
-          releaseResponse(res);
-          return failedFetching(index, nodeList);
+          return imageResponseHandlers.handleUnknownError({
+            index,
+            nodeList,
+            res,
+            requestURL
+          }, error);
         }
       },
       onerror: function(res) {
         removeTimerHandler();
         if (!isDownloading || isPausing && setting["force-pause"] || imageData[index] instanceof ArrayBuffer) return;
-        console.log("[EHD] #" + (index + 1) + ": Network Error");
-        console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-        updateProgress(nodeList, {
-          status: t("progress.failed.network"),
-          progress: "0",
-          progressText: "",
-          class: "ehD-pt-warning"
-        });
-        if (ehDownloadRegex.originalImagePattern.test(imageList[index]["imageURL"]) && imageList[index]["imageURL"] !== res.finalUrl) {
-          imageList[index]["imageFinalURL"] = res.finalUrl;
-        }
+        logImage(index, "Network Error", res, requestURL);
+        markFailed(nodeList, t("progress.failed.network"), "ehD-pt-warning");
+        updateFinalURL(index, res);
         releaseResponse(res);
         failedFetching(index, nodeList);
       },
       ontimeout: function(res) {
         removeTimerHandler();
         if (!isDownloading || isPausing && setting["force-pause"] || imageData[index] instanceof ArrayBuffer) return;
-        console.log("[EHD] #" + (index + 1) + ": Timed Out");
-        console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
-        updateProgress(nodeList, {
-          status: t("progress.failed.timeout"),
-          progress: "0",
-          progressText: "",
-          class: "ehD-pt-warning"
-        });
-        if (ehDownloadRegex.originalImagePattern.test(imageList[index]["imageURL"]) && imageList[index]["imageURL"] !== res.finalUrl) {
-          imageList[index]["imageFinalURL"] = res.finalUrl;
-        }
+        logImage(index, "Timed Out", res, requestURL);
+        markFailed(nodeList, t("progress.failed.timeout"), "ehD-pt-warning");
+        updateFinalURL(index, res);
         releaseResponse(res);
         failedFetching(index, nodeList);
       }
@@ -11288,13 +11470,7 @@ Are you sure to continue downloading?`,
       maxRetries: remainingRetries,
       isActive,
       onRetry: function() {
-        retryCount[index]++;
-        updateProgress(nodeList, {
-          status: t("progress.retryingPage", { current: retryCount[index], max: setting["retry-count"] }),
-          progress: "",
-          progressText: "",
-          class: "ehD-pt-warning"
-        });
+        retryPageFetch(nodeList, index);
       },
       validate: function(res) {
         try {
@@ -11348,20 +11524,10 @@ Are you sure to continue downloading?`,
       fetchCount--;
       if (error && error.kind === "parse") {
         console.error("[EHD] #" + realIndex + ": Can't get request content from response content");
-        updateProgress(nodeList, {
-          status: t("progress.failed.response"),
-          progress: "0",
-          progressText: "",
-          class: "ehD-pt-failed"
-        });
+        markFailed(nodeList, t("progress.failed.response"), "ehD-pt-failed");
       } else {
         console.error("[EHD] #" + realIndex + ": Failed getting image URL");
-        updateProgress(nodeList, {
-          status: t("progress.failed.fetchUrl"),
-          progress: "0",
-          progressText: "",
-          class: "ehD-pt-failed"
-        });
+        markFailed(nodeList, t("progress.failed.fetchUrl"), "ehD-pt-failed");
       }
       updateTotalStatus();
       checkFailed();
@@ -11371,12 +11537,7 @@ Are you sure to continue downloading?`,
         if (!isDownloading || imageData[index] instanceof ArrayBuffer) return;
         if (typeof fetchThread[index] !== "undefined" && "abort" in fetchThread[index]) fetchThread[index].abort();
         console.log("[EHD] #" + (index + 1) + ": Force Aborted By User");
-        updateProgress(nodeList, {
-          status: t("progress.failed.aborted"),
-          progress: "0",
-          progressText: "",
-          class: "ehD-pt-warning"
-        });
+        markFailed(nodeList, t("progress.failed.aborted"), "ehD-pt-warning");
         failedFetching(index, nodeList);
       });
       nodeList.abort.setAttribute("data-inited-abort", "1");

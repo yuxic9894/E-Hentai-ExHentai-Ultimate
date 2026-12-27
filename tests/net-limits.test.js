@@ -77,7 +77,7 @@ function createEnv(options = {}) {
     return { abort };
   });
 
-  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.7' } };
+  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.8' } };
   w.GM_getValue = vi.fn(() => settingsJson);
   w.GM_setValue = vi.fn();
   w.GM_xmlhttpRequest = gmXmlHttpRequest;

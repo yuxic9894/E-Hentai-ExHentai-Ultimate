@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.2.8] - 2026-12-27
+
+- 下载核心可读性重构（P1-5）：新增 `src/core/download/helpers.js`，提取 `updateProgress`、`logImage`、`markFailed`、`markSucceeded`、`updateFinalURL`、`retryPageFetch`、`showPauseActions` 等重复逻辑；`fetchOriginalImage` 的日志、失败/成功状态、最终 URL 更新、配额/IP 封禁暂停按钮与 `getPageData` 重试/失败状态统一复用这些助手，行为与文案保持不变。
+- 拆分 `fetchOriginalImage`（P1-8）：新增 `src/core/download/image-fetcher.js`，将 `onload` 的响应分类分支拆为 `empty` / `forbidden`（925 与 28 两种 reason）/ `quota` / `ip-banned` / `suspended` / `bad-status` / `bad-mime` / `ok`（文件名解析、SHA-1 校验、成功 `storeRes`）/ 未知错误处理器，由 `classifyImageResponse` 结果分发；`onload` 从约 407 行降至约 41 行，`fetchOriginalImage` 从约 668 行降至约 254 行。
+- 测试：新增 `tests/download-helpers.test.js`（helper 单测）、`tests/image-fetcher.test.js`（各分类处理器单测）与 `tests/image-fetch-smoke.test.js`（mock GM_xhr 覆盖空响应、403 925/28、额度、IP 封禁、账号停用及切换缩放图、404/500、MIME 错误、网络错误/超时、校验匹配/不匹配与成功打包等分支）。
+- 版本 1.36.2.7 → 1.36.2.8。
+
 ## [1.36.2.7] - 2026-12-27
 
 - 网络层模块化：新增 `src/core/net/gm-request.js`（`gmXmlHttpRequest` GM API 兼容映射 + `gmRequest(details)` Promise 化助手，支持 `onprogress`/`onload`/`onerror`/`ontimeout`/`onabort`、超时与 abort 清理，保留 Tampermonkey gh_2215 补丁生效）与 `src/core/net/fetch-page.js`（同源 XHR `fetchPage`、`fetchPageWithRetry` 重试/校验、`fetchPagesPool` 并发池，支持 abort 与顺序结果）。
