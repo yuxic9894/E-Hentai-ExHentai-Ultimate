@@ -59,8 +59,12 @@ function createDownloadHelpers(deps) {
 		options = options || {};
 		var dialog = getDialog();
 		var pauseButton = getPauseButton();
-		if (dialog.contains(pauseButton)) {
-			dialog.removeChild(pauseButton);
+		var pauseParent = pauseButton && pauseButton.parentNode;
+		var actionsNode = pauseParent && pauseParent !== dialog && pauseParent.parentNode === dialog
+			? pauseParent
+			: pauseButton;
+		if (actionsNode && dialog.contains(actionsNode)) {
+			dialog.removeChild(actionsNode);
 		}
 
 		var actionNodes = [];
@@ -80,7 +84,7 @@ function createDownloadHelpers(deps) {
 			actionNodes.forEach(function (node) {
 				if (dialog.contains(node)) dialog.removeChild(node);
 			});
-			dialog.appendChild(pauseButton);
+			if (actionsNode) dialog.appendChild(actionsNode);
 			if (typeof options.onContinue === 'function') options.onContinue();
 		});
 		dialog.appendChild(continueButton);

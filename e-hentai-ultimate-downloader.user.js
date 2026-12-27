@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2.10
+// @version      1.36.2.11
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -9079,12 +9079,17 @@ Are you sure to continue downloading?`,
     };
     return value;
   }
+  function isGPRequiredFrom(flags) {
+    flags = flags || {};
+    return !!(flags.peak && !flags.recent && !flags.donator || flags.ancient && flags.donator < 1);
+  }
   function isGPRequired(now) {
-    var peak = isInPeakHours(now === void 0 ? void 0 : new Date(now));
-    var recent = isRecentGallery2(now);
-    var ancient = isAncientGallery2(now);
-    var donator = isDonator(now);
-    return peak && !recent && !donator || ancient && donator < 1;
+    return isGPRequiredFrom({
+      peak: isInPeakHours(now === void 0 ? void 0 : new Date(now)),
+      recent: isRecentGallery2(now),
+      ancient: isAncientGallery2(now),
+      donator: isDonator(now)
+    });
   }
 
   // src/core/checksum.js
@@ -10027,8 +10032,10 @@ Are you sure to continue downloading?`,
       options = options || {};
       var dialog = getDialog();
       var pauseButton = getPauseButton();
-      if (dialog.contains(pauseButton)) {
-        dialog.removeChild(pauseButton);
+      var pauseParent = pauseButton && pauseButton.parentNode;
+      var actionsNode = pauseParent && pauseParent !== dialog && pauseParent.parentNode === dialog ? pauseParent : pauseButton;
+      if (actionsNode && dialog.contains(actionsNode)) {
+        dialog.removeChild(actionsNode);
       }
       var actionNodes = [];
       var resetButton = null;
@@ -10046,7 +10053,7 @@ Are you sure to continue downloading?`,
         actionNodes.forEach(function(node) {
           if (dialog.contains(node)) dialog.removeChild(node);
         });
-        dialog.appendChild(pauseButton);
+        if (actionsNode) dialog.appendChild(actionsNode);
         if (typeof options.onContinue === "function") options.onContinue();
       });
       dialog.appendChild(continueButton);
@@ -10790,7 +10797,10 @@ Are you sure to continue downloading?`,
       var dialog = getDialog();
       if (!dialog || !node) return;
       var pauseButton = getPauseButton();
-      if (pauseButton && pauseButton.parentNode === dialog) {
+      var anchor = pauseButton && pauseButton.parentNode;
+      if (anchor && anchor !== dialog && anchor.parentNode === dialog) {
+        dialog.insertBefore(node, anchor);
+      } else if (anchor === dialog) {
         dialog.insertBefore(node, pauseButton);
       } else {
         dialog.appendChild(node);
@@ -10933,6 +10943,650 @@ Are you sure to continue downloading?`,
     return { handleVisibilityChange };
   }
 
+  // src/ui/settings-panel.js
+  var SETTINGS_SCHEMA = [
+    {
+      key: "thread-count",
+      type: "number",
+      group: "basic",
+      labelKey: "settings.threadCount",
+      min: 1,
+      default: 5,
+      inputWidth: "46px"
+    },
+    {
+      key: "timeout",
+      type: "number",
+      group: "basic",
+      labelKey: "settings.timeout",
+      min: 0,
+      default: 300,
+      inputWidth: "46px"
+    },
+    {
+      key: "speed-detect",
+      type: "checkbox",
+      group: "basic",
+      labelKey: "settings.speedDetect",
+      default: false
+    },
+    {
+      key: "speed-expired",
+      type: "number",
+      group: "basic",
+      parentKey: "speed-detect",
+      paramName: "expired",
+      min: 1,
+      default: 30,
+      inputWidth: "46px"
+    },
+    {
+      key: "speed-min",
+      type: "number",
+      group: "basic",
+      parentKey: "speed-detect",
+      paramName: "min",
+      min: 0,
+      default: 5,
+      inputWidth: "46px"
+    },
+    {
+      key: "retry-count",
+      type: "number",
+      group: "basic",
+      labelKey: "settings.retryCount",
+      min: 1,
+      default: 3,
+      inputWidth: "46px"
+    },
+    {
+      key: "delay-request",
+      type: "number",
+      group: "basic",
+      labelKey: "settings.delayRequest",
+      min: 0,
+      step: 0.1,
+      default: 0,
+      inputWidth: "46px"
+    },
+    {
+      key: "number-images",
+      type: "checkbox",
+      group: "basic",
+      labelKey: "settings.numberImages",
+      default: false
+    },
+    {
+      key: "number-separator",
+      type: "text",
+      group: "basic",
+      parentKey: "number-images",
+      paramName: "separator",
+      placeholder: "：",
+      default: "：",
+      inputWidth: "46px"
+    },
+    {
+      key: "number-real-index",
+      type: "checkbox",
+      group: "basic",
+      labelKey: "settings.numberRealIndex",
+      default: false
+    },
+    {
+      key: "number-auto-retry",
+      type: "checkbox",
+      group: "basic",
+      labelKey: "settings.numberAutoRetry",
+      default: false
+    },
+    {
+      key: "auto-download-cancel",
+      type: "checkbox",
+      group: "basic",
+      labelKey: "settings.autoDownloadCancel",
+      default: true
+    },
+    {
+      key: "dir-name",
+      type: "text",
+      group: "basic",
+      labelKey: "settings.dirName",
+      placeholder: "{gid}_{token}",
+      default: "",
+      inputWidth: "110px"
+    },
+    {
+      key: "file-name",
+      type: "text",
+      group: "basic",
+      labelKey: "settings.fileName",
+      placeholder: "{title}",
+      default: "",
+      inputWidth: "110px"
+    },
+    {
+      key: "recheck-file-name",
+      type: "checkbox",
+      group: "basic",
+      labelKey: "settings.recheckFileName",
+      default: false
+    },
+    {
+      key: "ignore-torrent",
+      type: "checkbox",
+      group: "basic",
+      labelKey: "settings.ignoreTorrent",
+      default: false
+    },
+    {
+      key: "status-in-title",
+      type: "select",
+      group: "basic",
+      labelKey: "settings.statusInTitle",
+      default: "never",
+      options: [
+        { value: "never", labelKey: "settings.statusInTitle.never" },
+        { value: "blur", labelKey: "settings.statusInTitle.blur" },
+        { value: "always", labelKey: "settings.statusInTitle.always" }
+      ]
+    },
+    {
+      key: "hide-image-limits",
+      type: "checkbox",
+      group: "basic",
+      labelKey: "settings.hideImageLimits",
+      default: false
+    },
+    {
+      key: "hide-estimated-cost",
+      type: "checkbox",
+      group: "basic",
+      labelKey: "settings.hideEstimatedCost",
+      default: false
+    },
+    {
+      key: "language",
+      type: "select",
+      group: "basic",
+      labelKey: "settings.language",
+      default: "zh-CN",
+      options: [
+        { value: "zh-CN", labelKey: "settings.language.zh-CN" },
+        { value: "en", labelKey: "settings.language.en" }
+      ]
+    },
+    {
+      key: "compression-level",
+      type: "number",
+      group: "advanced",
+      labelKey: "settings.compressionLevel",
+      noteKey: "settings.note.compression",
+      min: 0,
+      max: 9,
+      default: 0,
+      inputWidth: "46px"
+    },
+    {
+      key: "file-descriptor",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.fileDescriptor",
+      noteKey: "settings.note.fileDescriptor",
+      default: false
+    },
+    {
+      key: "force-resized",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.forceResized",
+      default: false
+    },
+    {
+      key: "never-new-url",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.neverNewUrl",
+      noteKey: "settings.note.neverNewUrl",
+      default: false
+    },
+    {
+      key: "never-send-nl",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.neverSendNl",
+      noteKey: "settings.note.neverNewUrl",
+      default: false
+    },
+    {
+      key: "never-warn-peak-hours",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.neverWarnPeakHours",
+      default: false
+    },
+    {
+      key: "never-warn-limits",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.neverWarnLimits",
+      default: false
+    },
+    {
+      key: "never-warn-large-gallery",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.neverWarnLargeGallery",
+      default: false
+    },
+    {
+      key: "store-in-fs",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.storeInFs",
+      noteKey: "settings.note.storeInFs",
+      default: false,
+      disabled: function(ctx) {
+        return !ctx.isFileSystemAccessSupported();
+      },
+      disabledTitleKey: "settings.storeInFs.unsupported"
+    },
+    {
+      key: "fs-size",
+      type: "number",
+      group: "advanced",
+      parentKey: "store-in-fs",
+      paramName: "input",
+      inlineMode: "label",
+      labelKey: "settings.fsSize",
+      min: 0,
+      default: 200,
+      inputWidth: "46px"
+    },
+    {
+      key: "play-silent-music",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.playSilentMusic",
+      noteKey: "settings.note.playSilentMusic",
+      default: false
+    },
+    {
+      key: "save-info",
+      type: "select",
+      group: "advanced",
+      labelKey: "settings.saveInfo",
+      default: "file",
+      options: [
+        { value: "file", labelKey: "settings.saveInfo.file" },
+        { value: "comment", labelKey: "settings.saveInfo.comment" },
+        { value: "none", labelKey: "settings.saveInfo.none" }
+      ]
+    },
+    {
+      key: "save-info-list",
+      type: "checkbox-group",
+      group: "advanced",
+      labelKey: "settings.saveInfoList",
+      default: ["title", "metas", "uploader-comment", "page-links"],
+      options: [
+        { value: "title", labelKey: "settings.saveInfoList.title" },
+        { value: "metas", labelKey: "settings.saveInfoList.metas" },
+        { value: "tags", labelKey: "settings.saveInfoList.tags" },
+        { value: "uploader-comment", labelKey: "settings.saveInfoList.uploaderComment" },
+        { value: "page-links", labelKey: "settings.saveInfoList.pageLinks" }
+      ]
+    },
+    {
+      key: "replace-with-full-width",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.replaceWithFullWidth",
+      default: false
+    },
+    {
+      key: "force-pause",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.forcePause",
+      default: false
+    },
+    {
+      key: "save-as-cbz",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.saveAsCbz",
+      noteKey: "settings.note.saveAsCbz",
+      supInLabel: true,
+      default: false
+    },
+    {
+      key: "pass-cookies",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.passCookies",
+      noteKey: "settings.note.passCookies",
+      supInLabel: true,
+      default: false
+    },
+    {
+      key: "force-as-login",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.forceAsLogin",
+      noteKey: "settings.note.forceAsLogin",
+      supInLabel: true,
+      default: false,
+      labelParams: function(ctx) {
+        var meta = ctx.meta || {};
+        return {
+          loggedIn: meta.loggedIn ? t("settings.loggedIn.yes") : t("settings.loggedIn.no"),
+          uid: meta.apiuid
+        };
+      }
+    },
+    {
+      key: "original-download-domain",
+      type: "select",
+      group: "advanced",
+      labelKey: "settings.originalDownloadDomain",
+      noteKey: "settings.note.originalDownloadDomain",
+      default: "",
+      options: [
+        { value: "", labelKey: "settings.originalDownloadDomain.current" },
+        { value: "e-hentai.org", label: "e-hentai.org" },
+        { value: "exhentai.org", label: "exhentai.org" }
+      ]
+    },
+    {
+      key: "checksum",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.checksum",
+      noteKey: "settings.note.checksum",
+      supInLabel: true,
+      default: true,
+      disabled: function(ctx) {
+        return !ctx.hasCrypto();
+      },
+      disabledTitleKey: "settings.checksum.unsupported"
+    },
+    {
+      key: "patch-tm-serialized-gm-xhr",
+      type: "checkbox",
+      group: "advanced",
+      labelKey: "settings.patchTm",
+      noteKey: "settings.note.patchTm",
+      supInLabel: true,
+      default: false,
+      disabled: function(ctx) {
+        return ctx.isTampermonkey532Plus();
+      },
+      disabledTitleKey: "settings.patchTm.unsupported"
+    }
+  ];
+  function escapeAttr(value) {
+    return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function getNoteNumbers() {
+    var numbers = {};
+    var next = 1;
+    SETTINGS_SCHEMA.forEach(function(entry) {
+      if (!entry.noteKey) return;
+      if (numbers[entry.noteKey] === void 0) {
+        numbers[entry.noteKey] = next++;
+      }
+    });
+    return numbers;
+  }
+  function renderControl(entry) {
+    var keyAttr = entry.type === "checkbox-group" ? entry.key + "[]" : entry.key;
+    if (entry.type === "number") {
+      var attrs = 'type="number" data-ehd-setting="' + escapeAttr(keyAttr) + '"';
+      if (entry.min !== void 0) attrs += ' min="' + entry.min + '"';
+      if (entry.max !== void 0) attrs += ' max="' + entry.max + '"';
+      if (entry.step !== void 0) attrs += ' step="' + entry.step + '"';
+      var placeholder = entry.placeholder !== void 0 ? entry.placeholder : String(entry.default);
+      attrs += ' placeholder="' + escapeAttr(placeholder) + '"';
+      if (entry.inputWidth) attrs += ' style="width: ' + entry.inputWidth + ';"';
+      return "<input " + attrs + ">";
+    }
+    if (entry.type === "text") {
+      var textAttrs = 'type="text" data-ehd-setting="' + escapeAttr(keyAttr) + '"';
+      if (entry.placeholder !== void 0) textAttrs += ' placeholder="' + escapeAttr(entry.placeholder) + '"';
+      if (entry.inputWidth) textAttrs += ' style="width: ' + entry.inputWidth + ';"';
+      return "<input " + textAttrs + ">";
+    }
+    if (entry.type === "checkbox") {
+      return '<input type="checkbox" data-ehd-setting="' + escapeAttr(keyAttr) + '">';
+    }
+    if (entry.type === "select") {
+      var optionsHtml = (entry.options || []).map(function(opt) {
+        var label = opt.labelKey ? t(opt.labelKey) : opt.label;
+        return '<option value="' + escapeAttr(opt.value) + '">' + label + "</option>";
+      }).join("");
+      return '<select data-ehd-setting="' + escapeAttr(keyAttr) + '">' + optionsHtml + "</select>";
+    }
+    if (entry.type === "checkbox-group") {
+      return (entry.options || []).map(function(opt) {
+        var label = opt.labelKey ? t(opt.labelKey) : opt.label;
+        return '<label><input type="checkbox" data-ehd-setting="' + escapeAttr(keyAttr) + '" value="' + escapeAttr(opt.value) + '">' + label + "</label>";
+      }).join(" ");
+    }
+    return "";
+  }
+  function renderSettingRow(entry, ctx, noteNumbers) {
+    var children = SETTINGS_SCHEMA.filter(function(child) {
+      return child.parentKey === entry.key;
+    });
+    var params = {};
+    if (typeof entry.labelParams === "function") {
+      var extra = entry.labelParams(ctx) || {};
+      Object.keys(extra).forEach(function(key) {
+        params[key] = extra[key];
+      });
+    }
+    var extraLabels = [];
+    children.forEach(function(child) {
+      var childHtml = renderControl(child);
+      if (child.inlineMode === "label") {
+        extraLabels.push("<label>" + t(child.labelKey, { input: childHtml }) + "</label>");
+      } else {
+        params[child.paramName || child.key] = childHtml;
+      }
+    });
+    var sup = entry.noteKey ? "<sup>(" + noteNumbers[entry.noteKey] + ")</sup>" : "";
+    var disabledAttrs = "";
+    if (typeof entry.disabled === "function" && entry.disabled(ctx)) {
+      disabledAttrs = ' style="opacity: 0.5;" title="' + escapeAttr(t(entry.disabledTitleKey)) + '"';
+    }
+    var rowContent;
+    if (entry.type === "checkbox") {
+      var control = renderControl(entry);
+      var labelText = t(entry.labelKey, params);
+      if (entry.supInLabel) {
+        rowContent = "<label>" + control + " " + labelText + (sup ? " " + sup : "") + "</label>";
+      } else {
+        rowContent = "<label>" + control + " " + labelText + "</label>" + extraLabels.map(function(label) {
+          return " " + label;
+        }).join("") + sup;
+      }
+    } else if (entry.type === "checkbox-group") {
+      rowContent = t(entry.labelKey) + renderControl(entry);
+    } else if (entry.type === "select") {
+      params.select = renderControl(entry);
+      rowContent = "<label>" + t(entry.labelKey, params) + (sup ? " " + sup : "") + "</label>";
+    } else {
+      params.input = renderControl(entry);
+      rowContent = "<label>" + t(entry.labelKey, params) + "</label>" + sup;
+    }
+    return '<div class="g2"' + disabledAttrs + ">" + rowContent + "</div>";
+  }
+  function renderTemplateNote() {
+    return '<div class="ehD-setting-note"><div class="g2">' + t("settings.template.note") + '<span title="' + escapeAttr(t("settings.template.gid.title")) + '">' + t("settings.template.gid") + '</span> | <span title="' + escapeAttr(t("settings.template.gid.title")) + '">' + t("settings.template.token") + '</span> | <span title="' + escapeAttr(t("settings.template.title.title")) + '">' + t("settings.template.title") + '</span> | <span title="' + escapeAttr(t("settings.template.subtitle.title")) + '">' + t("settings.template.subtitle") + '</span> | <span title="' + escapeAttr(t("settings.template.category.title")) + '">' + t("settings.template.category") + '</span> | <span title="' + escapeAttr(t("settings.template.uploader.title")) + '">' + t("settings.template.uploader") + "</span></div></div>";
+  }
+  function renderAdvancedNotes() {
+    var seen = {};
+    var notes = [];
+    SETTINGS_SCHEMA.forEach(function(entry) {
+      if (!entry.noteKey || seen[entry.noteKey]) return;
+      seen[entry.noteKey] = true;
+      notes.push('<div class="g2">' + t(entry.noteKey) + "</div>");
+    });
+    return '<div class="ehD-setting-note">' + notes.join("") + "</div>";
+  }
+  function renderSettingsPanelHtml(ctx) {
+    ctx = ctx || {};
+    var noteNumbers = getNoteNumbers();
+    var pagesHtml = ["basic", "advanced"].map(function(group) {
+      var rowsHtml = SETTINGS_SCHEMA.filter(function(entry) {
+        return entry.group === group && !entry.parentKey;
+      }).map(function(entry) {
+        return renderSettingRow(entry, ctx, noteNumbers);
+      }).join("");
+      var notesHtml = group === "basic" ? renderTemplateNote() : renderAdvancedNotes();
+      return '<div data-setting-page="' + group + '" class="ehD-setting-content">' + rowsHtml + notesHtml + "</div>";
+    }).join("");
+    return `
+		<ul class="ehD-setting-tab">
+			<li data-target-setting="basic">${t("settings.tab.basic")}</li>
+			<li data-target-setting="advanced">${t("settings.tab.advanced")}</li>
+		</ul>
+		<div class="ehD-feedback">
+			${ctx.arrow || ""} <strong>${t("settings.feedback")}</strong>
+			<a href="https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues" target="_blank">GitHub</a>
+		</div>
+		<div class="ehD-setting-main">
+			<div class="ehD-setting-wrapper">
+				${pagesHtml}
+			</div>
+		</div>
+		<div class="ehD-setting-footer" style="text-align: center">
+			<button data-action="save">${t("settings.save")}</button> <button data-action="cancel">${t("settings.cancel")}</button>
+		</div>`;
+  }
+  function fillSettingsPanel(panel, setting2) {
+    if (!panel || !setting2) return;
+    SETTINGS_SCHEMA.forEach(function(entry) {
+      if (entry.type === "checkbox-group") {
+        var values = Array.isArray(setting2[entry.key]) ? setting2[entry.key] : [];
+        var boxes = panel.querySelectorAll('input[data-ehd-setting="' + entry.key + '[]"]');
+        Array.prototype.forEach.call(boxes, function(box) {
+          box.checked = values.indexOf(box.value) >= 0;
+        });
+        return;
+      }
+      var control = panel.querySelector('input[data-ehd-setting="' + entry.key + '"], select[data-ehd-setting="' + entry.key + '"]');
+      if (!control) return;
+      if (entry.type === "checkbox") {
+        control.checked = !!setting2[entry.key];
+      } else if (entry.type === "select") {
+        var value = setting2[entry.key];
+        for (var i = 0; i < control.options.length; i++) {
+          if (control.options[i].value === String(value)) {
+            control.value = control.options[i].value;
+            break;
+          }
+        }
+      } else {
+        var raw = setting2[entry.key];
+        control.value = raw === void 0 || raw === null ? "" : String(raw);
+      }
+    });
+  }
+  function readSettingsPanel(panel) {
+    var result = {};
+    SETTINGS_SCHEMA.forEach(function(entry) {
+      if (entry.type === "checkbox-group") {
+        var values = [];
+        var boxes = panel.querySelectorAll('input[data-ehd-setting="' + entry.key + '[]"]');
+        Array.prototype.forEach.call(boxes, function(box) {
+          if (box.checked) values.push(box.value);
+        });
+        result[entry.key] = values;
+        return;
+      }
+      var control = panel.querySelector('input[data-ehd-setting="' + entry.key + '"], select[data-ehd-setting="' + entry.key + '"]');
+      if (!control) return;
+      if (entry.type === "checkbox") {
+        if (control.checked) {
+          if (control.hasAttribute("value")) result[entry.key] = control.getAttribute("value");
+          else result[entry.key] = true;
+        } else {
+          result[entry.key] = false;
+        }
+        return;
+      }
+      if (control.value === "") return;
+      if (entry.type === "number") {
+        var numValue = Number(control.value);
+        if (isNaN(numValue)) numValue = Number(entry.default);
+        if (isNaN(numValue)) numValue = 0;
+        if (entry.min !== void 0 && numValue < entry.min) numValue = entry.min;
+        if (entry.max !== void 0 && numValue > entry.max) numValue = entry.max;
+        result[entry.key] = numValue;
+        return;
+      }
+      result[entry.key] = control.value;
+    });
+    return result;
+  }
+  function openSettingsPanel(deps) {
+    deps = deps || {};
+    if (document.querySelector(".ehD-setting")) return null;
+    var panel = document.createElement("div");
+    panel.className = "ehD-setting";
+    panel.setAttribute("data-active-setting", "basic");
+    panel.innerHTML = renderSettingsPanelHtml({
+      arrow: deps.arrow,
+      meta: deps.meta || {},
+      isFileSystemAccessSupported: deps.isFileSystemAccessSupported || function() {
+        return false;
+      },
+      hasCrypto: deps.hasCrypto || function() {
+        return typeof crypto !== "undefined";
+      },
+      isTampermonkey532Plus: deps.isTampermonkey532Plus || function() {
+        return false;
+      }
+    });
+    fillSettingsPanel(panel, deps.getSetting ? deps.getSetting() : {});
+    document.body.appendChild(panel);
+    var tabNode = panel.getElementsByClassName("ehD-setting-tab")[0];
+    if (tabNode) {
+      tabNode.addEventListener("click", function(event) {
+        var target = event.target;
+        if (target && target.tagName && target.tagName.toLowerCase() === "li") {
+          panel.setAttribute("data-active-setting", target.dataset.targetSetting);
+        }
+      });
+    }
+    var footerNode = panel.getElementsByClassName("ehD-setting-footer")[0];
+    if (footerNode) {
+      footerNode.addEventListener("click", function(event) {
+        var target = event.target;
+        if (!target || !target.tagName || target.tagName.toLowerCase() !== "button") return;
+        if (target.dataset.action === "save") {
+          var nextSetting = normalizeSetting(readSettingsPanel(panel));
+          setLanguage(nextSetting["language"]);
+          if (typeof deps.onSave === "function") deps.onSave(nextSetting);
+        }
+        if (panel.parentNode) panel.parentNode.removeChild(panel);
+        if (typeof deps.onClose === "function") deps.onClose();
+      });
+    }
+    Array.prototype.forEach.call(panel.getElementsByClassName("ehD-setting-content"), function(elem) {
+      elem.addEventListener("focusin", function() {
+        panel.setAttribute("data-active-setting", this.dataset.settingPage);
+        panel.scrollLeft = 0;
+      }, true);
+    });
+    return panel;
+  }
+
+  // src/ui/styles.css
+  var styles_default = ':root {\n	--ehd-box-width: 732px;\n	--ehd-setting-width: 720px;\n	--ehd-setting-height: 420px;\n	--ehd-setting-content-height: 335px;\n	--ehd-dialog-width: 550px;\n	--ehd-dialog-height: 300px;\n	--ehd-status-bottom: 311px;\n	--ehd-force-tips-bottom: 288px;\n	--ehd-progress-column-width: 160px;\n	--ehd-progress-width: 150px;\n	--ehd-panel-background: #34353b;\n	--ehd-body-background: #34353b;\n}\n\n@keyframes progress {\n	from { transform: translateX(-50%) scaleX(0); }\n	60% { transform: translateX(15%) scaleX(0.7); }\n	to { transform: translateX(50%) scaleX(0); }\n}\n\n.ehD-box { margin: 16px auto 20px; width: var(--ehd-box-width); box-sizing: border-box; font-size: 12px; border: 1px groove #000000; }\n.ehD-box a { cursor: pointer; }\n.ehD-box .g2 { display: inline-block; margin: 10px; padding: 0; line-height: 14px; }\n.ehD-box legend { font-weight: 700; padding: 4px 10px 0; }\n.ehD-box legend a { color: inherit; text-decoration: none; }\n.ehD-box input[type="text"] { width: 250px; }\n.ehD-box-extend input[type="text"] { width: 255px; }\n.ehD-box input::placeholder { color: #999999; -webkit-text-fill-color: #999999; }\n.ehD-box.ehD-box-sticky { position: sticky; top: 0px; z-index: 5; background: var(--ehd-body-background); box-shadow: 0 0 0 12px var(--ehd-body-background); }\n.ehD-setting { position: fixed; left: 0; right: 0; top: 0; bottom: 0; padding: 5px; border: 1px solid #000000; background: var(--ehd-panel-background); color: #dddddd; width: var(--ehd-setting-width); height: var(--ehd-setting-height); max-width: 100%; max-height: 100%; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; margin: auto; z-index: 999; text-align: left; font-size: 12px; outline: 5px rgba(0, 0, 0, 0.25) solid; }\n.ehD-setting-tab { list-style: none; margin: 5px 0; padding: 0 10px; border-bottom: 1px solid #cccccc; overflow: auto; }\n.ehD-setting-tab li { float: left; padding: 5px 10px; border-bottom: 0; cursor: pointer; }\n.ehD-setting[data-active-setting="basic"] li[data-target-setting="basic"], .ehD-setting[data-active-setting="advanced"] li[data-target-setting="advanced"] { font-weight: bold; background: #cccccc; color: #000000; }\n.ehD-setting-main { overflow: hidden; }\n.ehD-setting-wrapper { width: 200%; overflow: hidden; transform: translateX(0%); transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); }\n.ehD-setting[data-active-setting="advanced"] .ehD-setting-wrapper { transform: translateX(-50%); }\n.ehD-setting-content { width: 50%; float: left; box-sizing: border-box; padding: 5px 10px; height: var(--ehd-setting-content-height); max-height: calc(100vh - 85px); overflow: auto; }\n.ehD-setting .g2 { padding-bottom: 10px; }\n.ehD-setting input, .ehD-box input, .ehD-setting select, .ehD-box select { vertical-align: middle; top: 0; margin: 0; }\n.ehD-setting input[type="text"], .ehD-box input[type="text"], .ehD-setting input[type="number"] { height: 18px; padding: 0 0 0 3px; line-height: 18px; border-radius: 3px; }\n.ehD-setting input[type="text"], .ehD-setting input[type="number"] { border: 1px solid #8d8d8d; }\n.ehD-setting input[type="checkbox"] { margin: 3px 3px 4px 0; }\n.ehD-setting select { padding: 0 3px 1px; }\n.ehD-setting-note { border: 1px dashed #999999; padding: 10px 10px 0 10px; }\n.ehD-setting-footer { text-align: center; margin-top: 5px; border-top: 1px solid #cccccc; padding-top: 5px; }\n.ehD-setting sup { vertical-align: top; }\n.ehD-setting a { color: #ffffff; }\n.ehD-box input[type="number"] { height: 17px; }\n.ehD-dialog progress { height: 12px; -webkit-appearance: none; appearance: none; border: 1px solid #4f535b; color: #4f535b; background: var(--ehd-panel-background); position: relative; accent-color: #4f535b; }\n.ehD-dialog progress::-webkit-progress-bar { background: var(--ehd-panel-background); }\n.ehD-dialog progress::-webkit-progress-value { background: #4f535b; transition: all 0.2s ease; }\n.ehD-dialog progress:not([value])::after { content: ""; will-change: transform; width: 100%; height: 100%; left: 0; top: 0; display: block; background: #4f535b; position: absolute; animation: progress 1s linear infinite; }\n.ehD-pt { table-layout: fixed; width: 100%; }\n.ehD-pt-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }\n.ehD-pt-progress-outer { width: var(--ehd-progress-column-width); position: relative; }\n.ehD-pt-progress { width: var(--ehd-progress-width); }\n.ehD-pt-progress-text { position: absolute; width: 100%; text-align: center; color: #b8b8b8; left: 0; right: 0; }\n.ehD-pt-status { width: var(--ehd-progress-column-width); }\n.ehD-pt-succeed .ehD-pt-status { color: #00ff00; }\n.ehD-pt-warning .ehD-pt-status { color: #ffff00; }\n.ehD-pt-failed .ehD-pt-status { color: #ff0000; }\n.ehD-pt-abort { color: #ffff00; display: none; cursor: pointer; }\n@media (hover: hover) and (pointer: fine) {\n	.ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort, .ehD-pt-failed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text, .ehD-pt-succeed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text { display: inline; }\n	.ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text, .ehD-pt-failed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort, .ehD-pt-succeed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort { display: none; }\n}\n@media (hover: none), (pointer: coarse) {\n	.ehD-pt-status[data-inited-abort] { display: flex; flex-direction: column; }\n	.ehD-pt-status[data-inited-abort] .ehD-pt-abort { display: inline; }\n	.ehD-pt-status[data-inited-abort] .ehD-pt-status-text { display: inline; }\n	.ehD-pt-failed .ehD-pt-status[data-inited-abort] .ehD-pt-abort, .ehD-pt-succeed .ehD-pt-status[data-inited-abort] .ehD-pt-abort { display: none; }\n}\n.ehD-pt-gen-progress { width: 50%; }\n.ehD-pt-gen-filename { margin-bottom: 1em; }\n.ehD-dialog { position: fixed; right: 0; bottom: 0; display: none; padding: 5px; border: 1px solid #000000; background: var(--ehd-panel-background); color: #dddddd; width: var(--ehd-dialog-width); height: var(--ehd-dialog-height); overflow: auto; z-index: 999; word-break: break-all; }\n.ehD-dialog-actions { position: sticky; bottom: 0; display: flex; gap: 6px; background: var(--ehd-panel-background); padding-top: 4px; }\n.ehD-dialog-actions button { flex: 1; }\n.ehD-pause { position: sticky; bottom: 0; display: block; }\n.ehD-status { position: fixed; right: 0; bottom: var(--ehd-status-bottom); width: var(--ehd-dialog-width); padding: 5px; border: 1px solid #000000; background: var(--ehd-panel-background); color: #dddddd; cursor: pointer; -webkit-user-select: none; user-select: none; font: inherit; text-align: left; box-sizing: content-box; margin: 0; -webkit-appearance: none; appearance: none; }\n.ehD-dialog, .ehD-status { transition: margin 0.5s ease; }\n.ehD-dialog.hidden, .ehD-dialog.hidden .ehD-status { margin-bottom: calc(var(--ehd-status-bottom) * -1); }\n.ehD-dialog .ehD-force-download-tips { position: fixed; right: 0; bottom: var(--ehd-force-tips-bottom); border: 1px solid #000000; width: var(--ehd-dialog-width); padding: 5px; background: rgba(0, 0, 0, 0.75); color: #ffffff; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.5s ease, bottom 0.5s ease; }\n.ehD-dialog:hover .ehD-force-download-tips { opacity: 1; }\n.ehD-dialog.hidden .ehD-force-download-tips { bottom: -24px; }\n@media (hover: none), (pointer: coarse) {\n	.ehD-dialog .ehD-force-download-tips { opacity: 1; pointer-events: auto; }\n}\n.ehD-close-tips { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px; border: 1px solid #000000; background: var(--ehd-panel-background); color: #dddddd; width: var(--ehd-box-width); max-width: 100%; max-height: 100%; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; margin: auto; z-index: 1000; text-align: left; font-size: 14px; outline: 5px rgba(0, 0, 0, 0.25) solid; }\n.ehD-feedback { position: absolute; right: 5px; top: 14px; }\n';
+
   // src/main.js
   window.JSZip = import_jszip2.default;
   console.log("[EHD] E-Hentai Ultimate Downloader is running.");
@@ -10984,8 +11638,10 @@ Are you sure to continue downloading?`,
       return new Date(Date.now() - dateOffset);
     }
   });
-  var bodyBackground = getComputedStyle(document.body).backgroundColor || "#34353b";
-  var ehDownloadStyle = '	@-webkit-keyframes progress { 		from { -webkit-transform: translateX(-50%) scaleX(0); transform: translateX(-50%) scaleX(0); } 		60% { -webkit-transform: translateX(15%) scaleX(0.7); transform: translateX(15%) scaleX(0.7); } 		to { -webkit-transform: translateX(50%) scaleX(0); transform: translateX(50%) scaleX(0); } 	} 	@-moz-keyframes progress { 		from { -moz-transform: translateX(-50%) scaleX(0); transform: translateX(-50%) scaleX(0); } 		60% { -moz-transform: translateX(15%) scaleX(0.7); transform: translateX(15%) scaleX(0.7); } 		to { -moz-transform: translateX(50%) scaleX(0); transform: translateX(50%) scaleX(0); } 	} 	@-ms-keyframes progress { 		from { -ms-transform: translateX(-50%) scaleX(0); transform: translateX(-50%) scaleX(0); } 		60% { -ms-transform: translateX(15%) scaleX(0.7); transform: translateX(15%) scaleX(0.7); } 		to { -ms-transform: translateX(50%) scaleX(0); transform: translateX(50%) scaleX(0); } 	} 	@keyframes progress { 		from { -webkit-transform: translateX(-50%) scaleX(0); transform: translateX(-50%) scaleX(0); } 		60% { -webkit-transform: translateX(15%) scaleX(0.7); transform: translateX(15%) scaleX(0.7); } 		to { -webkit-transform: translateX(50%) scaleX(0); transform: translateX(50%) scaleX(0); } 	} 	.ehD-box { margin: 16px auto 20px; width: 732px; box-sizing: border-box; font-size: 12px; border: 1px groove #000000; }	.ehD-box a { cursor: pointer; }	.ehD-box .g2 { display: inline-block; margin: 10px; padding: 0; line-height: 14px; }	.ehD-box legend { font-weight: 700; padding: 4px 10px 0; } 	.ehD-box legend a { color: inherit; text-decoration: none; }	.ehD-box input[type="text"] { width: 250px; }	.ehD-box-extend input[type="text"] { width: 255px; }	.ehD-box input::placeholder { color: #999999; -webkit-text-fill-color: #999999; }	.ehD-box.ehD-box-sticky { position: sticky; top: 0px; z-index: 5; background: ' + bodyBackground + "; box-shadow: 0 0 0 12px " + bodyBackground + '; }	.ehD-setting { position: fixed; left: 0; right: 0; top: 0; bottom: 0; padding: 5px; border: 1px solid #000000; background: #34353b; color: #dddddd; width: 720px; height: 420px; max-width: 100%; max-height: 100%; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; margin: auto; z-index: 999; text-align: left; font-size: 12px; outline: 5px rgba(0, 0, 0, 0.25) solid; }	.ehD-setting-tab { list-style: none; margin: 5px 0; padding: 0 10px; border-bottom: 1px solid #cccccc; overflow: auto; }	.ehD-setting-tab li { float: left; padding: 5px 10px; border-bottom: 0; cursor: pointer; }	.ehD-setting[data-active-setting="basic"] li[data-target-setting="basic"], .ehD-setting[data-active-setting="advanced"] li[data-target-setting="advanced"] { font-weight: bold; background: #cccccc; color: #000000; }	.ehD-setting-main { overflow: hidden }	.ehD-setting-wrapper { width: 200%; overflow: hidden; -webkit-transform: translateX(0%); -moz-transform: translateX(0%); -o-transform: translateX(0%); -ms-transform: translateX(0%); transform: translateX(0%); -webkit-transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); -moz-transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); -o-transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); -ms-transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); }	.ehD-setting[data-active-setting="advanced"] .ehD-setting-wrapper { -webkit-transform: translateX(-50%); -moz-transform: translateX(-50%); -o-transform: translateX(-50%); -ms-transform: translateX(-50%); transform: translateX(-50%); }	.ehD-setting-content { width: 50%; float: left; box-sizing: border-box; padding: 5px 10px; height: 335px; max-height: calc(100vh - 85px); overflow: auto; }	.ehD-setting .g2 { padding-bottom: 10px; }	.ehD-setting input, .ehD-box input, .ehD-setting select, .ehD-box select { vertical-align: middle; top: 0; margin: 0; }	.ehD-setting input[type="text"], .ehD-box input[type="text"], .ehD-setting input[type="number"] { height: 18px; padding: 0 0 0 3px; line-height: 18px; border-radius: 3px; }	.ehD-setting input[type="text"], .ehD-setting input[type="number"] { border: 1px solid #8d8d8d; } 	.ehD-setting input[type="checkbox"] { margin: 3px 3px 4px 0 } 	.ehD-setting select { padding: 0 3px 1px; } 	.ehD-setting-note { border: 1px dashed #999999; padding: 10px 10px 0 10px; }	.ehD-setting-footer { text-align: center; margin-top: 5px; border-top: 1px solid #cccccc; padding-top: 5px; }	.ehD-setting sup { vertical-align: top; }	.ehD-setting a { color: #ffffff; }	.ehD-box input[type="number"] { height: 17px; }	.ehD-dialog progress { height: 12px; -webkit-appearance: none; border: 1px solid #4f535b; color: #4f535b; background: #34353b; position: relative; } 	.ehD-dialog progress::-webkit-progress-bar { background: #34353b; } 	.ehD-dialog progress::-webkit-progress-value { background: #4f535b; -webkit-transition: all 0.2s ease; transition: all 0.2s ease; } 	.ehD-dialog progress::-moz-progress-bar { background: #4f535b; -moz-transition: all 0.2s ease; transition: all 0.2s ease; } 	.ehD-dialog progress::-ms-fill { background: #4f535b; -ms-transition: all 0.2s ease; transition: all 0.2s ease; } 	.ehD-dialog progress:not([value])::after { content: ""; will-change: transform; width: 100%; height: 100%; left: 0; top: 0; display: block; background: #4f535b; position: absolute; -webkit-animation: progress 1s linear infinite; -moz-animation: progress 1s linear infinite; -ms-animation: progress 1s linear infinite; animation: progress 1s linear infinite; } 	.ehD-dialog progress:not([value])::-moz-progress-bar { width: 0px !important; } 	.ehD-pt { table-layout: fixed; width: 100%; }	.ehD-pt-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }	.ehD-pt-progress-outer { width: 160px; position: relative; }	.ehD-pt-progress { width: 150px; }	.ehD-pt-progress-text { position: absolute; width: 100%; text-align: center; color: #b8b8b8; left: 0; right: 0; }	.ehD-pt-status { width: 160px; }	.ehD-pt-succeed .ehD-pt-status { color: #00ff00; }	.ehD-pt-warning .ehD-pt-status { color: #ffff00; }	.ehD-pt-failed .ehD-pt-status { color: #ff0000; }	.ehD-pt-abort { color: #ffff00; display: none; cursor: pointer; }	.ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort, .ehD-pt-failed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text, .ehD-pt-succeed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text { display: inline; }	.ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text, .ehD-pt-failed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort, .ehD-pt-succeed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort { display: none; }	.ehD-pt-gen-progress { width: 50%; }	.ehD-pt-gen-filename { margin-bottom: 1em; }	.ehD-dialog { position: fixed; right: 0; bottom: 0; display: none; padding: 5px; border: 1px solid #000000; background: #34353b; color: #dddddd; width: 550px; height: 300px; overflow: auto; z-index: 999; word-break: break-all; }	.ehD-pause { position: sticky; bottom: 0; display: block; }	.ehD-status { position: fixed; right: 0; bottom: 311px; width: 550px; padding: 5px; border: 1px solid #000000; background: #34353b; color: #dddddd; cursor: pointer; -webkit-user-select: none; -moz-user-select: none; -o-user-select: none; -ms-user-select: none; user-select: none; }	.ehD-dialog, .ehD-status { -webkit-transition: margin 0.5s ease; -moz-transition: margin 0.5s ease; -o-transition: margin 0.5s ease; -ms-transition: margin 0.5s ease; transition: margin 0.5s ease; }	.ehD-dialog.hidden, .ehD-dialog.hidden .ehD-status { margin-bottom: -311px; }	.ehD-dialog .ehD-force-download-tips { position: fixed; right: 0; bottom: 288px; border: 1px solid #000000; width: 550px; padding: 5px; background: rgba(0, 0, 0, 0.75); color: #ffffff; cursor: pointer; opacity: 0; pointer-events: none; -webkit-transition: opacity 0.5s ease, bottom 0.5s ease; -moz-transition: opacity 0.5s ease, bottom 0.5s ease; -o-transition: opacity 0.5s ease, bottom 0.5s ease; -ms-transition: opacity 0.5s ease, bottom 0.5s ease; transition: opacity 0.5s ease, bottom 0.5s ease; }	.ehD-dialog:hover .ehD-force-download-tips { opacity: 1; }	.ehD-dialog.hidden .ehD-force-download-tips { bottom: -24px; }	.ehD-close-tips { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px; border: 1px solid #000000; background: #34353b; color: #dddddd; width: 732px; max-width: 100%; max-height: 100%; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; margin: auto; z-index: 1000; text-align: left; font-size: 14px; outline: 5px rgba(0, 0, 0, 0.25) solid; }	.ehD-feedback { position: absolute; right: 5px; top: 14px; }';
+  var bodyBackground = getComputedStyle(document.body).backgroundColor;
+  if (!bodyBackground || bodyBackground === "transparent" || /^rgba\(0,\s*0,\s*0,\s*0\)$/.test(bodyBackground)) {
+    bodyBackground = "#34353b";
+  }
   function initSetting() {
     loadSetting().then(function(res) {
       var parsed;
@@ -11139,8 +11795,8 @@ Are you sure to continue downloading?`,
   function generateZip(isRetry, forced) {
     state.isSaving = true;
     var myId = state.downloadId;
-    if (!forced && ehDownloadDialog.contains(ehDownloadPauseBtn)) {
-      ehDownloadDialog.removeChild(ehDownloadPauseBtn);
+    if (!forced && ehDownloadDialog.contains(ehDownloadDialogActions)) {
+      ehDownloadDialog.removeChild(ehDownloadDialogActions);
       state.fetchThread.length = 0;
     }
     if (!isRetry) {
@@ -11358,6 +12014,34 @@ Are you sure to continue downloading?`,
         elem.imageName = elem._imageName;
       });
     }
+  }
+  function cancelDownload() {
+    if (!state.isDownloading && !state.isPausing) return;
+    state.isPausing = false;
+    state.isDownloading = false;
+    abortAllRequests();
+    fetchCleanups.forEach(function(cleanup) {
+      try {
+        cleanup();
+      } catch (e) {
+      }
+    });
+    fetchCleanups.clear();
+    state.pendingQueue = [];
+    if (ehDownloadDialog.contains(ehDownloadDialogActions)) {
+      ehDownloadDialog.removeChild(ehDownloadDialogActions);
+    }
+    ehDownloadPauseBtn.textContent = setting["force-pause"] ? t("pause.force") : t("pause.normal");
+    if (state.emptyAudio) {
+      state.emptyAudio.pause();
+    }
+    updateTotalStatus();
+    if (setting["auto-download-cancel"] || confirm(t("dialog.saveDownloadedConfirm"))) {
+      saveDownloaded();
+    } else {
+      insertCloseButton();
+    }
+    loadImageLimits(true);
   }
   var scheduler = createScheduler({
     getSetting: function() {
@@ -11665,6 +12349,7 @@ Are you sure to continue downloading?`,
     dialogController.appendNode(exitButton);
     dialogController.scrollToBottom();
     if (ehDownloadDialog.contains(forceDownloadTips)) ehDownloadDialog.removeChild(forceDownloadTips);
+    if (ehDownloadDialog.contains(ehDownloadDialogActions)) ehDownloadDialog.removeChild(ehDownloadDialogActions);
   }
   function finalizePages() {
     var wrongPages = state.pagesRange.filter(function(elem) {
@@ -11925,7 +12610,7 @@ Are you sure to continue downloading?`,
     nextFileName = sanitizeZipFileName(nextFileName);
     return { dirName: nextDirName, fileName: nextFileName };
   }
-  function initEHDownload(pages) {
+  function initEHDownload(pages, preResolvedNames) {
     if (pages === void 0) {
       var range = parsePagesRangeInput();
       if (range.error) {
@@ -11940,7 +12625,7 @@ Are you sure to continue downloading?`,
     resetDownloadState();
     fetchCleanups.clear();
     state.pagesRange = pages;
-    var resolvedNames = resolveFileNames();
+    var resolvedNames = preResolvedNames || resolveFileNames();
     state.dirName = resolvedNames.dirName;
     state.fileName = resolvedNames.fileName;
     state.needNumberImages = ehDownloadNumberInput.querySelector("input").checked;
@@ -11993,6 +12678,9 @@ Are you sure to continue downloading?`,
     pushDialogHTML(state.infoStr.replace(/\n/gi, "<br>"));
     pushDialogText(t("dialog.startDownloadingAt", { time: /* @__PURE__ */ new Date() }));
     dialogController.appendNode(ehDownloadStatus);
+    if (!ehDownloadDialog.contains(ehDownloadDialogActions)) {
+      ehDownloadDialog.appendChild(ehDownloadDialogActions);
+    }
     getAllPagesURL();
     if (setting["play-silent-music"] && !state.emptyAudio) {
       state.emptyAudio = new Audio(emptyAudioFile);
@@ -12023,7 +12711,7 @@ Are you sure to continue downloading?`,
     ehDownloadDialog.style.display = "block";
     ehDownloadDialog.appendChild(state.progressTable);
     ehDownloadDialog.appendChild(forceDownloadTips);
-    ehDownloadDialog.appendChild(ehDownloadPauseBtn);
+    ehDownloadDialog.appendChild(ehDownloadDialogActions);
     dialogController.scrollToBottom();
   }
   function getPageData(index) {
@@ -12115,192 +12803,35 @@ Are you sure to continue downloading?`,
     nodeList.status.setAttribute("data-inited-abort", "1");
   }
   function showSettings() {
-    if (document.querySelector(".ehD-setting")) return;
-    var meta = readGalleryMeta();
-    var ehDownloadSettingPanel = document.createElement("div");
-    ehDownloadSettingPanel.className = "ehD-setting";
-    ehDownloadSettingPanel.setAttribute("data-active-setting", "basic");
-    var threadCountInput = '<input type="number" data-ehd-setting="thread-count" min="1" placeholder="5" style="width: 46px;">';
-    var timeoutInput = '<input type="number" data-ehd-setting="timeout" min="0" placeholder="300" style="width: 46px;">';
-    var speedExpiredInput = '<input type="number" data-ehd-setting="speed-expired" min="1" placeholder="30" style="width: 46px;">';
-    var speedMinInput = '<input type="number" data-ehd-setting="speed-min" min="0" placeholder="5" style="width: 46px;">';
-    var retryCountInput = '<input type="number" data-ehd-setting="retry-count" min="1" placeholder="3" style="width: 46px;">';
-    var delayRequestInput = '<input type="number" data-ehd-setting="delay-request" min="0" placeholder="0" step="0.1" style="width: 46px;">';
-    var numberSeparatorInput = '<input type="text" data-ehd-setting="number-separator" style="width: 46px;" placeholder="：">';
-    var dirNameInput = '<input type="text" data-ehd-setting="dir-name" placeholder="{gid}_{token}" style="width: 110px;">';
-    var fileNameInput = '<input type="text" data-ehd-setting="file-name" placeholder="{title}" style="width: 110px;">';
-    var statusSelect = '<select data-ehd-setting="status-in-title"><option value="never">' + t("settings.statusInTitle.never") + '</option><option value="blur">' + t("settings.statusInTitle.blur") + '</option><option value="always">' + t("settings.statusInTitle.always") + "</option></select>";
-    var languageSelect = '<select data-ehd-setting="language"><option value="zh-CN">' + t("settings.language.zh-CN") + '</option><option value="en">' + t("settings.language.en") + "</option></select>";
-    var compressionInput = '<input type="number" data-ehd-setting="compression-level" min="0" max="9" placeholder="0" style="width: 46px;">';
-    var fsSizeInput = '<input type="number" data-ehd-setting="fs-size" min="0" placeholder="200" style="width: 46px;">';
-    var saveInfoSelect = '<select data-ehd-setting="save-info"><option value="file">' + t("settings.saveInfo.file") + '</option><option value="comment">' + t("settings.saveInfo.comment") + '</option><option value="none">' + t("settings.saveInfo.none") + "</option></select>";
-    var originalDomainSelect = '<select data-ehd-setting="original-download-domain"><option value="">' + t("settings.originalDownloadDomain.current") + '</option><option value="e-hentai.org">e-hentai.org</option><option value="exhentai.org">exhentai.org</option></select>';
-    ehDownloadSettingPanel.innerHTML = `
-		<ul class="ehD-setting-tab">
-			<li data-target-setting="basic">${t("settings.tab.basic")}</li>
-			<li data-target-setting="advanced">${t("settings.tab.advanced")}</li>
-		</ul>
-		<div class="ehD-feedback">
-			${ehDownloadArrow} <strong>${t("settings.feedback")}</strong>
-			<a href="https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues" target="_blank">GitHub</a>
-		</div>
-		<div class="ehD-setting-main">
-			<div class="ehD-setting-wrapper">
-				<div data-setting-page="basic" class="ehD-setting-content">
-					<div class="g2"><label>${t("settings.threadCount", { input: threadCountInput })}</label></div>
-					<div class="g2"><label>${t("settings.timeout", { input: timeoutInput })}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="speed-detect"> ${t("settings.speedDetect", { expired: speedExpiredInput, min: speedMinInput })}</label></div>
-					<div class="g2"><label>${t("settings.retryCount", { input: retryCountInput })}</label></div>
-					<div class="g2"><label>${t("settings.delayRequest", { input: delayRequestInput })}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-images"> ${t("settings.numberImages", { separator: numberSeparatorInput })}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-real-index"> ${t("settings.numberRealIndex")}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-auto-retry"> ${t("settings.numberAutoRetry")}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="auto-download-cancel"> ${t("settings.autoDownloadCancel")}</label></div>
-					<div class="g2"><label>${t("settings.dirName", { input: dirNameInput })}</label></div>
-					<div class="g2"><label>${t("settings.fileName", { input: fileNameInput })}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="recheck-file-name"> ${t("settings.recheckFileName")}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="ignore-torrent"> ${t("settings.ignoreTorrent")}</label></div>
-					<div class="g2"><label>${t("settings.statusInTitle", { select: statusSelect })}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="hide-image-limits"> ${t("settings.hideImageLimits")}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="hide-estimated-cost"> ${t("settings.hideEstimatedCost")}</label></div>
-					<div class="g2"><label>${t("settings.language", { select: languageSelect })}</label></div>
-					<!--<div class="g2"><label><input type="checkbox" data-ehd-setting="actions-sticky"> Pin download actions box at the top of the page</label></div>-->
-					<div class="ehD-setting-note">
-						<div class="g2">
-							${t("settings.template.note")}
-							<span title="${t("settings.template.gid.title")}">${t("settings.template.gid")}</span> |
-							<span title="${t("settings.template.gid.title")}">${t("settings.template.token")}</span> |
-							<span title="${t("settings.template.title.title")}">${t("settings.template.title")}</span> |
-							<span title="${t("settings.template.subtitle.title")}">${t("settings.template.subtitle")}</span> |
-							<span title="${t("settings.template.category.title")}">${t("settings.template.category")}</span> |
-							<span title="${t("settings.template.uploader.title")}">${t("settings.template.uploader")}</span>
-						</div>
-					</div>
-				</div>
-				<div data-setting-page="advanced" class="ehD-setting-content">
-					<div class="g2"><label>${t("settings.compressionLevel", { input: compressionInput })}</label><sup>(1)</sup></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="file-descriptor"> ${t("settings.fileDescriptor")} </label><sup>(2)</sup></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-resized"> ${t("settings.forceResized")}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-new-url"> ${t("settings.neverNewUrl")} </label><sup>(3)</sup></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-send-nl"> ${t("settings.neverSendNl")} </label><sup>(3)</sup></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-peak-hours"> ${t("settings.neverWarnPeakHours")} </label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-limits"> ${t("settings.neverWarnLimits")}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-large-gallery"> ${t("settings.neverWarnLargeGallery")} </label></div>
-					<div class="g2"${isFileSystemAccessSupported() ? "" : ` style="opacity: 0.5;" title="${t("settings.storeInFs.unsupported")}"`}><label><input type="checkbox" data-ehd-setting="store-in-fs"> ${t("settings.storeInFs")}</label> <label>${t("settings.fsSize", { input: fsSizeInput })}</label><sup>(4)</sup></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="play-silent-music"> ${t("settings.playSilentMusic")} </label><sup>(5)</sup></div>
-					<div class="g2"><label>${t("settings.saveInfo", { select: saveInfoSelect })}</label></div>
-					<div class="g2">${t("settings.saveInfoList")}<label><input type="checkbox" data-ehd-setting="save-info-list[]" value="title">${t("settings.saveInfoList.title")}</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="metas">${t("settings.saveInfoList.metas")}</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="tags">${t("settings.saveInfoList.tags")}</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="uploader-comment">${t("settings.saveInfoList.uploaderComment")}</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="page-links">${t("settings.saveInfoList.pageLinks")}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="replace-with-full-width"> ${t("settings.replaceWithFullWidth")}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-pause"> ${t("settings.forcePause")}</label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="save-as-cbz"> ${t("settings.saveAsCbz")}<sup>(6)</sup></label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="pass-cookies"> ${t("settings.passCookies")} <sup>(7)</sup></label></div>
-					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-as-login"> ${t("settings.forceAsLogin", { loggedIn: meta.loggedIn ? t("settings.loggedIn.yes") : t("settings.loggedIn.no"), uid: meta.apiuid })} <sup>(8)</sup></label></div>
-					<div class="g2"><label>${t("settings.originalDownloadDomain", { select: originalDomainSelect })} <sup>(9)</sup></label></div>
-					<div class="g2"${typeof crypto === "undefined" ? ` style="opacity: 0.5;" title="${t("settings.checksum.unsupported")}"` : ""}><label><input type="checkbox" data-ehd-setting="checksum"> ${t("settings.checksum")} <sup>(10)</sup></label></div>
-					<div class="g2"${gmInfo.scriptHandler === "Tampermonkey" && compareVersions(gmInfo.version || "", "5.3.2") >= 0 ? ` style="opacity: 0.5;" title="${t("settings.patchTm.unsupported")}"` : ""}><label><input type="checkbox" data-ehd-setting="patch-tm-serialized-gm-xhr"> ${t("settings.patchTm")} <sup>(11)</sup></label></div>
-					<div class="ehD-setting-note">
-						<div class="g2">${t("settings.note.compression")}</div>
-						<div class="g2">${t("settings.note.fileDescriptor")}</div>
-						<div class="g2">${t("settings.note.neverNewUrl")}</div>
-						<div class="g2">${t("settings.note.storeInFs")}</div>
-						<div class="g2">${t("settings.note.playSilentMusic")}</div>
-						<div class="g2">${t("settings.note.saveAsCbz")}</div>
-						<div class="g2">${t("settings.note.passCookies")}</div>
-						<div class="g2">${t("settings.note.forceAsLogin")}</div>
-						<div class="g2">${t("settings.note.originalDownloadDomain")}</div>
-						<div class="g2">${t("settings.note.checksum")}</div>
-						<div class="g2">${t("settings.note.patchTm")}</div>
-					</div>
-				</div>
-			</div>
-		</div>
-		<div class="ehD-setting-footer" style="text-align: center">
-			<button data-action="save">${t("settings.save")}</button> <button data-action="cancel">${t("settings.cancel")}</button>
-		</div>`;
-    document.body.appendChild(ehDownloadSettingPanel);
-    for (var i in setting) {
-      if (setting[i] instanceof Array) {
-        setting[i].forEach(function(elem) {
-          var element2 = ehDownloadSettingPanel.querySelector('input[data-ehd-setting="' + i + '[]"][value="' + elem + '"], select[data-ehd-setting="' + i + '[]"] option[value="' + elem + '"]');
-          if (!element2) return;
-          if (element2.getAttribute("type") === "checkbox") {
-            element2.setAttribute("checked", "checked");
-          } else if (element2.tagName.toLowerCase() === "option") {
-            element2.setAttribute("selected", "selected");
-          } else element2.value = elem;
-        });
-      } else {
-        var element = ehDownloadSettingPanel.querySelector('input[data-ehd-setting="' + i + '"], select[data-ehd-setting="' + i + '"]');
-        if (!element) continue;
-        if (element.getAttribute("type") === "checkbox") {
-          if (setting[i]) element.setAttribute("checked", "checked");
-        } else if (element.tagName.toLowerCase() === "select") {
-          element = element.querySelector('option[value="' + setting[i] + '"]');
-          if (!element) continue;
-          element.setAttribute("selected", "selected");
-        } else element.setAttribute("value", setting[i]);
-      }
-    }
-    ehDownloadSettingPanel.getElementsByClassName("ehD-setting-tab")[0].addEventListener("click", function(event) {
-      var target = event.target;
-      if (target.tagName.toLowerCase() === "li") {
-        ehDownloadSettingPanel.setAttribute("data-active-setting", target.dataset.targetSetting);
-      }
-    });
-    ehDownloadSettingPanel.getElementsByClassName("ehD-setting-footer")[0].addEventListener("click", function(event) {
-      var target = event.target;
-      if (target.tagName.toLowerCase() === "button") {
-        if (target.dataset.action === "save") {
-          var inputs = ehDownloadSettingPanel.querySelectorAll("input[data-ehd-setting], select[data-ehd-setting]");
-          setting = {};
-          for (var i2 = 0; i2 < inputs.length; i2++) {
-            if (inputs[i2].getAttribute("type") !== "checkbox" && inputs[i2].value === "") continue;
-            var curSettingName = inputs[i2].dataset.ehdSetting;
-            if (inputs[i2].getAttribute("type") === "checkbox") {
-              if (curSettingName.indexOf("[]") >= 0) {
-                curSettingName = curSettingName.split("[]")[0];
-                if (!setting[curSettingName]) setting[curSettingName] = [];
-                if (inputs[i2].checked) setting[curSettingName].push(inputs[i2].getAttribute("value"));
-              } else if (inputs[i2].checked) {
-                if (inputs[i2].hasAttribute("value")) {
-                  setting[curSettingName] = inputs[i2].getAttribute("value");
-                } else {
-                  setting[curSettingName] = inputs[i2].checked;
-                }
-              } else {
-                setting[curSettingName] = inputs[i2].checked;
-              }
-            } else if (inputs[i2].getAttribute("type") === "number") {
-              var numValue = inputs[i2].value === "" ? NaN : Number(inputs[i2].value);
-              if (isNaN(numValue)) {
-                numValue = Number(inputs[i2].getAttribute("placeholder"));
-              }
-              if (isNaN(numValue)) numValue = 0;
-              var min = inputs[i2].getAttribute("min");
-              var max = inputs[i2].getAttribute("max");
-              if (min !== null && !isNaN(Number(min)) && numValue < Number(min)) numValue = Number(min);
-              if (max !== null && !isNaN(Number(max)) && numValue > Number(max)) numValue = Number(max);
-              setting[curSettingName] = numValue;
-            } else {
-              setting[curSettingName] = inputs[i2].value;
-            }
+    openSettingsPanel({
+      getSetting: function() {
+        return setting;
+      },
+      meta: readGalleryMeta(),
+      arrow: ehDownloadArrow,
+      isFileSystemAccessSupported,
+      hasCrypto: function() {
+        return typeof crypto !== "undefined";
+      },
+      isTampermonkey532Plus: function() {
+        return gmInfo.scriptHandler === "Tampermonkey" && compareVersions(gmInfo.version || "", "5.3.2") >= 0;
+      },
+      onSave: function(nextSetting) {
+        setting = nextSetting;
+        if (setting["patch-tm-serialized-gm-xhr"] && !state.serializedRequestPatched) {
+          state.serializedRequestPatched = patchTMSerializedGMXhr();
+          if (!state.serializedRequestPatched) {
+            alert(t("dialog.patchFailed"));
           }
-          setting = normalizeSetting(setting);
-          setLanguage(setting["language"]);
-          if (setting["patch-tm-serialized-gm-xhr"] && !state.serializedRequestPatched) {
-            state.serializedRequestPatched = patchTMSerializedGMXhr();
-            if (!state.serializedRequestPatched) {
-              alert(t("dialog.patchFailed"));
-            }
-          } else if (!setting["patch-tm-serialized-gm-xhr"] && state.serializedRequestPatched) {
-            state.serializedRequestPatched = !revertTMSerializedGMXhrPatch();
-            if (state.serializedRequestPatched) {
-              alert(t("dialog.revertPatchFailed"));
-            }
+        } else if (!setting["patch-tm-serialized-gm-xhr"] && state.serializedRequestPatched) {
+          state.serializedRequestPatched = !revertTMSerializedGMXhrPatch();
+          if (state.serializedRequestPatched) {
+            alert(t("dialog.revertPatchFailed"));
           }
-          saveSetting(JSON.stringify(setting));
         }
-        document.body.removeChild(ehDownloadSettingPanel);
+        saveSetting(JSON.stringify(setting));
+      },
+      onClose: function() {
         if (document.querySelector(".ehD-box-extend")) {
           toggleFilenameConfirmInput("reset");
         } else {
@@ -12308,12 +12839,6 @@ Are you sure to continue downloading?`,
         }
         applySetting2(true);
       }
-    });
-    Array.prototype.forEach.call(ehDownloadSettingPanel.getElementsByClassName("ehD-setting-content"), function(elem) {
-      elem.addEventListener("focusin", function() {
-        ehDownloadSettingPanel.setAttribute("data-active-setting", this.dataset.settingPage);
-        ehDownloadSettingPanel.scrollLeft = 0;
-      }, true);
     });
   }
   function getImageLimits() {
@@ -12554,7 +13079,7 @@ Are you sure to continue downloading?`,
     };
     request();
   }
-  function preCalculateCost2() {
+  function preCalculateCost2(gpRequiredOverride) {
     var resolutionSetting = readResolutionSetting();
     var info = getFileSizeAndLength();
     var isUsingOriginal = !setting["force-resized"] && !state.isTor;
@@ -12564,7 +13089,7 @@ Are you sure to continue downloading?`,
       page: info.page,
       forceResized: setting["force-resized"],
       isTor: state.isTor,
-      isGPRequired: isUsingOriginal ? isGPRequired() : false
+      isGPRequired: isUsingOriginal ? gpRequiredOverride === void 0 ? isGPRequired() : gpRequiredOverride : false
     });
     console.log("[EHD] Pre-calculate estimated cost >", JSON.stringify(result));
     return result;
@@ -12587,6 +13112,7 @@ Are you sure to continue downloading?`,
   }
   var ehDownloadBox = document.createElement("fieldset");
   ehDownloadBox.className = "ehD-box";
+  ehDownloadBox.style.setProperty("--ehd-body-background", bodyBackground);
   var ehDownloadBoxTitle = document.createElement("legend");
   ehDownloadBoxTitle.innerHTML = '<span class="ehD-box-title-text"></span> <span class="ehD-box-limit"></span> <span class="ehD-box-cost"></span> ';
   ehDownloadBoxTitleText = ehDownloadBoxTitle.querySelector(".ehD-box-title-text");
@@ -12594,7 +13120,7 @@ Are you sure to continue downloading?`,
   if (origin.indexOf("exhentai.org") >= 0) ehDownloadBoxTitle.style.color = "#ffff66";
   ehDownloadBox.appendChild(ehDownloadBoxTitle);
   var ehDownloadStylesheet = document.createElement("style");
-  ehDownloadStylesheet.textContent = ehDownloadStyle;
+  ehDownloadStylesheet.textContent = styles_default;
   ehDownloadBox.appendChild(ehDownloadStylesheet);
   var extraHint;
   if (isInPeakHours() && !isRecentGallery2()) {
@@ -12623,6 +13149,7 @@ Are you sure to continue downloading?`,
       alert(t("alert.pagesRangeInvalid"));
       return;
     }
+    var meta = readGalleryMeta();
     var torrentsNode = document.querySelector('#gd5 a[onclick*="gallerytorrents.php"]');
     var torrentsMatch = torrentsNode ? torrentsNode.textContent.match(/\d+/) : null;
     var torrentsCount = torrentsMatch ? torrentsMatch[0] - 0 : 0;
@@ -12630,10 +13157,15 @@ Are you sure to continue downloading?`,
     if (!setting["ignore-torrent"] && torrentsCount > 0 && !confirm(t("dialog.torrentConfirm", { count: torrentsCount }))) {
       return torrentsNode.dispatchEvent(new MouseEvent("click"));
     }
-    if (!state.isTor && !readGalleryMeta().loggedIn && !setting["force-as-login"] && !confirm(t("dialog.notLoggedInConfirm"))) return;
-    console.log("[EHD] Is Peak Hours >", isInPeakHours(), " | Is Recent Gallery >", isRecentGallery2(), " | Is Ancient Gallery >", isAncientGallery2(), " | Is Donator >", isDonator());
-    if (!setting["force-resized"] && !state.isTor && !setting["never-warn-peak-hours"] && isGPRequired()) {
-      if (isAncientGallery2() && isDonator() < 1) {
+    if (!state.isTor && !meta.loggedIn && !setting["force-as-login"] && !confirm(t("dialog.notLoggedInConfirm"))) return;
+    var isPeak = isInPeakHours();
+    var isRecent = isRecentGallery2();
+    var isAncient = isAncientGallery2();
+    var donator = isDonator();
+    var gpRequired = isGPRequiredFrom({ peak: isPeak, recent: isRecent, ancient: isAncient, donator });
+    console.log("[EHD] Is Peak Hours >", isPeak, " | Is Recent Gallery >", isRecent, " | Is Ancient Gallery >", isAncient, " | Is Donator >", donator);
+    if (!setting["force-resized"] && !state.isTor && !setting["never-warn-peak-hours"] && gpRequired) {
+      if (isAncient && donator < 1) {
         if (!confirm(t("dialog.ancientConfirm"))) {
           return;
         }
@@ -12644,7 +13176,7 @@ Are you sure to continue downloading?`,
       }
     }
     if (!state.isTor && !setting["never-warn-limits"]) {
-      var costData = preCalculateCost2();
+      var costData = preCalculateCost2(gpRequired);
       var limitsData = getImageLimits();
       var totalLimitsCost = +(setting["force-resized"] ? costData.leastCost : costData.normalCost) || 0;
       if (Number.isNaN(totalLimitsCost)) {
@@ -12673,7 +13205,7 @@ Are you sure to continue downloading?`,
     dialogController.resetScrollState();
     progressTableController.clear();
     fetchCleanups.clear();
-    initEHDownload(range.pages);
+    initEHDownload(range.pages, resolvedNames);
   });
   ehDownloadBox.appendChild(ehDownloadAction);
   var ehDownloadNumberInput = document.createElement("div");
@@ -12701,9 +13233,17 @@ Are you sure to continue downloading?`,
   document.body.appendChild(ehDownloadDialog);
   var ehDownloadStatus = document.createElement("div");
   ehDownloadStatus.className = "ehD-status";
+  ehDownloadStatus.setAttribute("role", "button");
+  ehDownloadStatus.setAttribute("tabindex", "0");
   ehDownloadStatus.addEventListener("click", function(event) {
     event.preventDefault();
     ehDownloadDialog.classList.toggle("hidden");
+  });
+  ehDownloadStatus.addEventListener("keydown", function(event) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      ehDownloadDialog.classList.toggle("hidden");
+    }
   });
   var ehDownloadPauseBtn = document.createElement("button");
   ehDownloadPauseBtn.className = "ehD-pause";
@@ -12743,6 +13283,16 @@ Are you sure to continue downloading?`,
       checkFailed();
     }
   });
+  var ehDownloadCancelBtn = document.createElement("button");
+  ehDownloadCancelBtn.className = "ehD-cancel";
+  ehDownloadCancelBtn.textContent = t("dialog.cancelDownload");
+  ehDownloadCancelBtn.addEventListener("click", function() {
+    cancelDownload();
+  });
+  var ehDownloadDialogActions = document.createElement("div");
+  ehDownloadDialogActions.className = "ehD-dialog-actions";
+  ehDownloadDialogActions.appendChild(ehDownloadPauseBtn);
+  ehDownloadDialogActions.appendChild(ehDownloadCancelBtn);
   var dialogController = createDialogController({
     getDialog: function() {
       return ehDownloadDialog;

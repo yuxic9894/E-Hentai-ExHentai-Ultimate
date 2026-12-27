@@ -38,7 +38,7 @@ describe('built userscript smoke test', () => {
     w.console.log = () => {};
     w.console.info = () => {};
 
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.10' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.11' } };
     w.GM_getValue = () => JSON.stringify({ 'patch-tm-serialized-gm-xhr': true });
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = function () {
@@ -84,6 +84,9 @@ describe('built userscript smoke test', () => {
       expect(w.document.querySelector('.ehD-box')).not.toBeNull();
       expect(w.document.querySelector('.ehD-dialog')).not.toBeNull();
       expect(w.document.querySelector('.ehD-box style').textContent).toContain('.ehD-pause { position: sticky; bottom: 0; display: block; }');
+      expect(w.document.querySelector('.ehD-box style').textContent).toContain('--ehd-dialog-height: 300px');
+      expect(w.document.querySelector('.ehD-box style').textContent).not.toMatch(/-(moz|ms|o)-/i);
+      expect(w.document.querySelector('.ehD-box').style.getPropertyValue('--ehd-body-background')).toBe('#34353b');
       expect(w.document.querySelector('.ehD-setting')).toBeNull();
       expect(typeof w.GM_xmlhttpRequestOrig).toBe('function');
       expect(typeof w.GM.xmlHttpRequestOrig).toBe('function');
@@ -112,7 +115,7 @@ describe('built userscript smoke test', () => {
     const setValue = vi.fn(async () => {});
     const xmlHttpRequest = vi.fn(() => ({ abort() {} }));
     w.GM = {
-      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '1.36.2.10' } },
+      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '1.36.2.11' } },
       getValue,
       setValue,
       xmlHttpRequest,

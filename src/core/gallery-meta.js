@@ -119,15 +119,21 @@ function isDonator(now) {
 	return value;
 }
 
-function isGPRequired(now) {
-	var peak = isInPeakHours(now === undefined ? undefined : new Date(now));
-	var recent = isRecentGallery(now);
-	var ancient = isAncientGallery(now);
-	var donator = isDonator(now);
-	return (
-		(peak && !recent && !donator) ||
-		(ancient && donator < 1)
+function isGPRequiredFrom(flags) {
+	flags = flags || {};
+	return !!(
+		(flags.peak && !flags.recent && !flags.donator) ||
+		(flags.ancient && flags.donator < 1)
 	);
+}
+
+function isGPRequired(now) {
+	return isGPRequiredFrom({
+		peak: isInPeakHours(now === undefined ? undefined : new Date(now)),
+		recent: isRecentGallery(now),
+		ancient: isAncientGallery(now),
+		donator: isDonator(now)
+	});
 }
 
 export {
@@ -139,6 +145,7 @@ export {
 	isAncientGallery,
 	isDonator,
 	isGPRequired,
+	isGPRequiredFrom,
 	resetGalleryMetaCache,
 	invalidateDonatorCache
 };

@@ -220,7 +220,7 @@ describe('dialog controller scrolling', () => {
 
 describe('pause button sticky style', () => {
   it('defines sticky bottom positioning for .ehD-pause', () => {
-    const source = readFileSync(resolve(process.cwd(), 'src/main.js'), 'utf8');
+    const source = readFileSync(resolve(process.cwd(), 'src/ui/styles.css'), 'utf8');
     expect(source).toMatch(/\.ehD-pause\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0;/);
   });
 });

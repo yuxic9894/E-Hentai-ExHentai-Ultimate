@@ -953,7 +953,7 @@ describe('download scheduler behavior (baseline)', () => {
     await flushAll();
   });
 
-  it('keeps the pause button as the last dialog child during a download', async () => {
+  it('keeps the dialog actions as the last dialog child during a download', async () => {
     const env = createEnv({ pageCount: 1 });
     await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
     clickDownload();
@@ -961,13 +961,89 @@ describe('download scheduler behavior (baseline)', () => {
     expect(env.imageRequests.length).toBe(1);
 
     const dialog = document.querySelector('.ehD-dialog');
-    const pauseButton = document.querySelector('.ehD-pause');
-    expect(pauseButton).not.toBeNull();
-    expect(dialog.lastElementChild).toBe(pauseButton);
+    const actions = dialog.querySelector('.ehD-dialog-actions');
+    expect(actions).not.toBeNull();
+    expect(actions.querySelector('.ehD-pause')).not.toBeNull();
+    expect(actions.querySelector('.ehD-cancel')).not.toBeNull();
+    expect(dialog.lastElementChild).toBe(actions);
 
     env.respondSuccess(env.imageRequests[0]);
     await flush();
     await flushAll();
+  });
+
+  it('exposes the status bar as a keyboard-accessible button', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(1);
+
+    const status = document.querySelector('.ehD-status');
+    expect(status).not.toBeNull();
+    expect(status.getAttribute('role')).toBe('button');
+    expect(status.getAttribute('tabindex')).toBe('0');
+    const dialog = document.querySelector('.ehD-dialog');
+    expect(dialog.classList.contains('hidden')).toBe(false);
+    status.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(dialog.classList.contains('hidden')).toBe(true);
+    status.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    expect(dialog.classList.contains('hidden')).toBe(false);
+
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    await flushAll();
+  });
+
+  it('cancels an in-flight download from the dialog cancel button and saves downloaded images', async () => {
+    const env = createEnv({ pageCount: 2 });
+    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1, 'auto-download-cancel': true } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(2);
+    const firstRequest = env.imageRequestForPage(1);
+    const secondRequest = env.imageRequestForPage(2);
+
+    env.respondSuccess(firstRequest);
+    await flush();
+    expect(secondRequest.aborted).toBe(false);
+
+    const cancelButton = document.querySelector('.ehD-cancel');
+    expect(cancelButton).not.toBeNull();
+    expect(cancelButton.textContent).toBe('取消下载');
+    cancelButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    await flush();
+    await flushAll();
+
+    expect(secondRequest.aborted).toBe(true);
+    expect(env.imageRequests.length).toBe(2);
+    expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    const zip = await loadZip(env.createdBlobs[0]);
+    expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
+    expect(zip.file('12345_abcdef0123/page-2.jpg')).toBeNull();
+    expect(document.querySelector('.ehD-dialog-actions')).toBeNull();
+  });
+
+  it('cancels without saving when auto-download-cancel is disabled and the user declines', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, {
+      settings: { 'thread-count': 1, 'retry-count': 1, 'auto-download-cancel': false },
+      confirm: () => false,
+    });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(1);
+    const request = env.imageRequests[0];
+
+    const cancelButton = document.querySelector('.ehD-cancel');
+    cancelButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    await flush();
+
+    expect(request.aborted).toBe(true);
+    expect(env.confirms.some((message) => message.includes('是否保存已下载的图片'))).toBe(true);
+    expect(env.clickedDownloads).toEqual([]);
+    expect(Array.from(document.querySelectorAll('.ehD-dialog button')).some((button) => button.textContent === '关闭')).toBe(true);
+    expect(document.querySelector('.ehD-dialog-actions')).toBeNull();
   });
 });
 

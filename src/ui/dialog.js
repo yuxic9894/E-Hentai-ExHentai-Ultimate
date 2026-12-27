@@ -57,7 +57,11 @@ function createDialogController(deps) {
 		var dialog = getDialog();
 		if (!dialog || !node) return;
 		var pauseButton = getPauseButton();
-		if (pauseButton && pauseButton.parentNode === dialog) {
+		var anchor = pauseButton && pauseButton.parentNode;
+		if (anchor && anchor !== dialog && anchor.parentNode === dialog) {
+			dialog.insertBefore(node, anchor);
+		}
+		else if (anchor === dialog) {
 			dialog.insertBefore(node, pauseButton);
 		}
 		else {

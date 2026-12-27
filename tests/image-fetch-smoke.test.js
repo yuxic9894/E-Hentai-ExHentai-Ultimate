@@ -143,7 +143,7 @@ function createEnv(options = {}) {
     }, 0);
     return { abort() {} };
   });
-  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.10' } };
+  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.11' } };
   w.GM_getValue = vi.fn(() => settingsJson);
   w.GM_setValue = vi.fn();
   w.GM_xmlhttpRequest = xmlHttpRequest;
@@ -401,7 +401,7 @@ describe('fetchOriginalImage response branch smoke test', () => {
     try {
       await wait(20);
       clickDownload(env.w);
-      await waitFor(() => env.w.document.querySelectorAll('.ehD-dialog button').length >= 3);
+      await waitFor(() => Array.from(env.w.document.querySelectorAll('.ehD-dialog button')).some((button) => button.textContent === '继续下载'));
 
       expect(env.imageRequests.length).toBe(1);
       expect(statusText(env.w)).toBe('失败！(额度/GP 不足)');
@@ -439,7 +439,7 @@ describe('fetchOriginalImage response branch smoke test', () => {
     try {
       await wait(20);
       clickDownload(env.w);
-      await waitFor(() => env.w.document.querySelectorAll('.ehD-dialog button').length >= 2);
+      await waitFor(() => Array.from(env.w.document.querySelectorAll('.ehD-dialog button')).some((button) => button.textContent === '继续下载'));
 
       expect(env.imageRequests.length).toBe(1);
       expect(statusText(env.w)).toBe('失败！(IP 被封)');
@@ -715,7 +715,7 @@ describe('fetchOriginalImage response branch smoke test', () => {
     }
   });
 
-  it('updates the title on blur/focus and keeps the pause button last while downloading', async () => {
+  it('updates the title on blur/focus and keeps the dialog actions last while downloading', async () => {
     const env = createEnv({ settings: { 'status-in-title': 'blur' } });
     try {
       await wait(20);
@@ -723,9 +723,11 @@ describe('fetchOriginalImage response branch smoke test', () => {
       await waitFor(() => env.imageRequests.length === 1);
 
       const dialog = env.w.document.querySelector('.ehD-dialog');
-      const pauseButton = dialog.querySelector('.ehD-pause');
-      expect(pauseButton).not.toBeNull();
-      expect(dialog.lastElementChild).toBe(pauseButton);
+      const actions = dialog.querySelector('.ehD-dialog-actions');
+      expect(actions).not.toBeNull();
+      expect(actions.querySelector('.ehD-pause')).not.toBeNull();
+      expect(actions.querySelector('.ehD-cancel')).not.toBeNull();
+      expect(dialog.lastElementChild).toBe(actions);
       expect(env.w.document.title).toBe('Gallery');
 
       env.w.dispatchEvent(new env.w.Event('blur'));

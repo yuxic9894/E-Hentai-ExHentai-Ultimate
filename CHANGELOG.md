@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.36.2.11] - 2026-12-27
+
+- 设置面板 schema 化（P1-12）：新增 `src/ui/settings-panel.js`，以 `SETTINGS_SCHEMA` 描述基础页与高级页全部设置项（数字/文本/下拉/checkbox/`save-info-list` 复选框组及内联子项），渲染、回填、读取、数字 min/max clamp、默认值与编号脚注均由 schema 驱动；标签/说明复用现有 i18n key（`t()`），保存后统一 `normalizeSetting` + `setLanguage`，`showSettings` 从约 230 行降至约 35 行；设置项 key、默认值、文案与保存行为保持不变。
+- 样式抽取与清理（P1-14）：将内联 `ehDownloadStyle` 移至 `src/ui/styles.css`（esbuild `.css` text loader 内联进产物），移除 `-moz-`/`-ms-`/`-o-` 旧前缀与不必要的 `-webkit-`（保留 progress 伪元素、`appearance`、`text-fill-color`、`user-select`）；用 `--ehd-box-width`、`--ehd-dialog-height`、`--ehd-status-bottom` 等 CSS 变量替代魔法尺寸；修复 `bodyBackground` 为 `rgba(0, 0, 0, 0)` 时被当作有效背景色的问题（回退 `#34353b` 并通过 `--ehd-body-background` 注入）。
+- 移动端交互（P1-16）：进度表 `.ehD-pt-abort` 在 `@media (hover: none), (pointer: coarse)` 下常显（状态文字与「强制中止」同时可见），桌面端保留 hover 切换；`.ehD-force-download-tips` 在触屏设备下常显且可点击；`ehDownloadStatus` 增加 `role="button"`、`tabindex="0"` 与 Enter/Space 键盘切换。
+- 点击流程与取消下载（P1-15 部分）：点击下载时一次性读取 `readGalleryMeta()`、`isInPeakHours()`、`isRecentGallery()`、`isAncientGallery()`、`isDonator()` 并通过 `isGPRequiredFrom()` 复用 GP 判断，`preCalculateCost(gpRequired)` 复用结果，`resolveFileNames()` 结果传入 `initEHDownload` 避免重复计算；进度对话框新增「取消下载」按钮（`abortAllRequests()` + `isDownloading=false`，按 `auto-download-cancel` 或确认框保存已下载图片，否则显示关闭按钮），配额/IP ban 暂停操作会临时移除并恢复暂停/取消按钮；现有 confirm 顺序与文案保持不变。
+- 测试：新增 `tests/settings-panel.test.js`（16 项：schema 覆盖/默认值/数字限制/i18n key、渲染、回填、读取、clamp、保存/取消、重复打开、标签切换）、`tests/styles.test.js`（8 项：CSS 抽取、前缀清理、CSS 变量、背景回退、移动端规则、状态栏可访问性）；`tests/scheduler-behavior.test.js` 增加取消下载、状态栏键盘操作与对话框操作区用例；`tests/gallery-meta.test.js` 增加 `isGPRequiredFrom` 用例；更新对话框操作区/按钮等待相关断言与 `tests/dialog.test.js` 的样式路径。
+- 版本 1.36.2.10 → 1.36.2.11。
+
 ## [1.36.2.10] - 2026-12-27
 
 - 进度表重构（P1-3）：新增 `src/ui/progress-table.js`，以 `rowCache`（`Map`）按索引缓存行引用 `{ current, fileName, status, statusText, progress, progressText, abort }`，`getRow(index, name)` 一次创建并复用行，合并 `fetchOriginalImage` 与 `getPageData` 两份重复的行创建代码；进度表改为单个 `click` 事件委托处理 `.ehD-pt-abort`（强制中止）与 `.ehD-pt-name`（Ctrl/Alt 打开图片），移除每行 2–3 个监听器；`updateProgress` 改为比较写（`textContent`/`value`/`className` 仅在变化时更新）；`updateTotalStatus` 用 `requestAnimationFrame` 合并多次状态更新；强制暂停循环改用 `rowCache` + `updateProgress`，`initProgressTable` 重建表时清空缓存并重新绑定委托。

@@ -8,6 +8,7 @@ import {
   isAncientGallery,
   isDonator,
   isGPRequired,
+  isGPRequiredFrom,
   resetGalleryMetaCache,
   invalidateDonatorCache,
 } from '../src/core/gallery-meta.js';
@@ -171,5 +172,14 @@ describe('isGPRequired', () => {
     localStorage.setItem('ehd-image-limits-e-hentai.org', JSON.stringify({ donatorPower: 5 }));
     invalidateDonatorCache();
     expect(isGPRequired(offPeakMonday)).toBe(false);
+  });
+
+  it('computes GP requirement from precomputed flags', () => {
+    expect(isGPRequiredFrom({ peak: true, recent: false, ancient: false, donator: false })).toBe(true);
+    expect(isGPRequiredFrom({ peak: true, recent: true, ancient: false, donator: false })).toBe(false);
+    expect(isGPRequiredFrom({ peak: true, recent: false, ancient: false, donator: true })).toBe(false);
+    expect(isGPRequiredFrom({ peak: false, recent: false, ancient: true, donator: false })).toBe(true);
+    expect(isGPRequiredFrom({ peak: false, recent: false, ancient: true, donator: true })).toBe(false);
+    expect(isGPRequiredFrom({})).toBe(false);
   });
 });
