@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2
+// @version      1.36.2.1
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -12001,6 +12001,19 @@ if (typeof module !== "undefined" && module.exports) {
 }
 // see https://github.com/Tampermonkey/utils/blob/main/requires/gh_2215_make_GM_xhr_more_parallel_again.js
 // the patch also converts all ES2015+ to ES5 by using Babel in case of really old browsers
+function compareVersions(v1, v2) {
+	var parts1 = v1.split('.').map(Number);
+	var parts2 = v2.split('.').map(Number);
+	var length = Math.max(parts1.length, parts2.length);
+	for (var i = 0; i < length; i++) {
+		var num1 = parts1[i] || 0;
+		var num2 = parts2[i] || 0;
+		if (num1 > num2) return 1;
+		if (num1 < num2) return -1;
+	}
+	return 0;
+}
+
 var patchTMSerializedGMXhr = (function() {
 
 // only very old GreaseMonkey (or newer 4.x?) may not have GM_info,
@@ -12052,18 +12065,6 @@ var NEW_GM = function (scope, GM) {
 	// Backup original functions
 	var GM_xmlhttpRequestOrig = GM_xmlhttpRequest;
 	var GM_xmlHttpRequestOrig = GM.xmlHttpRequest;
-	function compareVersions(v1, v2) {
-		var parts1 = v1.split('.').map(Number);
-		var parts2 = v2.split('.').map(Number);
-		var length = Math.max(parts1.length, parts2.length);
-		for (var i = 0; i < length; i++) {
-			var num1 = parts1[i] || 0;
-			var num2 = parts2[i] || 0;
-			if (num1 > num2) return 1;
-			if (num1 < num2) return -1;
-		}
-		return 0;
-	}
 
 	// Wrapper for GM_xmlhttpRequest
 	function GM_xmlhttpRequestWrapper(odetails) {
@@ -12349,12 +12350,17 @@ var ehDownloadFS = {
 		var fs = fs || ehDownloadFS.fs;
 		if (fs === undefined) return;
 		console.log('[EHD] Request removing all files in File System.');
-		fs.root.createReader().readEntries(function(entries){
-			if (entries.length === 0) return;
-			for (var i = 0; i < entries.length; i++) {
-				ehDownloadFS.removeFile(entries[i], fs, true);
-			}
-		}, ehDownloadFS.errorHandler); 
+		var reader = fs.root.createReader();
+		var readEntries = function(){
+			reader.readEntries(function(entries){
+				if (entries.length === 0) return;
+				for (var i = 0; i < entries.length; i++) {
+					ehDownloadFS.removeFile(entries[i], fs, true);
+				}
+				readEntries();
+			}, ehDownloadFS.errorHandler);
+		};
+		readEntries();
 	},
 	initCheckerHandler: function(fs) {
 		//ehDownloadFS.fs = fs;
@@ -12454,7 +12460,7 @@ var ehDownloadStyle = '\
 	.ehD-setting-main { overflow: hidden }\
 	.ehD-setting-wrapper { width: 200%; overflow: hidden; -webkit-transform: translateX(0%); -moz-transform: translateX(0%); -o-transform: translateX(0%); -ms-transform: translateX(0%); transform: translateX(0%); -webkit-transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); -moz-transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); -o-transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); -ms-transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); }\
 	.ehD-setting[data-active-setting="advanced"] .ehD-setting-wrapper { -webkit-transform: translateX(-50%); -moz-transform: translateX(-50%); -o-transform: translateX(-50%); -ms-transform: translateX(-50%); transform: translateX(-50%); }\
-	.ehD-setting-content { width: 50%; float: left; box-sizing: border-box; padding: 5px 10px; height: 295px; max-height: calc(100vh - 85px); overflow: auto; }\
+	.ehD-setting-content { width: 50%; float: left; box-sizing: border-box; padding: 5px 10px; height: 335px; max-height: calc(100vh - 85px); overflow: auto; }\
 	.ehD-setting .g2 { padding-bottom: 10px; }\
 	.ehD-setting input, .ehD-box input, .ehD-setting select, .ehD-box select { vertical-align: middle; top: 0; margin: 0; }\
 	.ehD-setting input[type="text"], .ehD-box input[type="text"], .ehD-setting input[type="number"] { height: 18px; padding: 0 0 0 3px; line-height: 18px; border-radius: 3px; }\
@@ -12500,7 +12506,13 @@ var ehDownloadStyle = '\
 
 function initSetting() {
 	loadSetting().then(function (res) {
-		setting = res ? JSON.parse(res) : {};
+		try {
+			setting = res ? JSON.parse(res) : {};
+		}
+		catch (e) {
+			console.error('[EHD] Failed to parse setting, fallback to default.', e);
+			setting = {};
+		}
 		needNumberImages = setting['number-images'];
 		needTitleStatus = setting['status-in-title'] === 'always' ? true : false;
 
@@ -12570,6 +12582,9 @@ function initSetting() {
 		// if (setting['actions-sticky'] !== false) {
 		// 	ehDownloadBox.classList.add('ehD-box-sticky');
 		// }
+	}).catch(function (e) {
+		console.error('[EHD] Failed to load setting, fallback to default.', e);
+		setting = {};
 	});
 }
 
@@ -12588,15 +12603,15 @@ var replaceHTMLEntites = function(str) {
 		if (entitesList[entity]) return entitesList[entity];
 		else if (/#\d+/.test(entity)) {
 			var charCode = entity.match(/#(\d+)/)[1] - 0;
-			return String.fromCharCode(charCode);
+			return charCode <= 0x10FFFF ? String.fromCodePoint(charCode) : '&' + entity + ';';
 		}
 		else if (/#[xX][0-9a-f]+/.test(entity)) {
-			var charCode = parseInt(entity.match(/#[xX]([0-9a-f]+)/)[1] - 0, 16);
-			return String.fromCharCode(charCode);
+			var charCode = parseInt(entity.match(/#[xX]([0-9a-f]+)/)[1], 16);
+			return charCode <= 0x10FFFF ? String.fromCodePoint(charCode) : '&' + entity + ';';
 		}
 		else return '&' + entity + ';';
 	};
-	var result = (str || '').replace(/&(#[xX]?\d+|[a-zA-Z]+);/g, function(match, entity) {
+	var result = (str || '').replace(/&(#[xX]?[0-9a-fA-F]+|[a-zA-Z]+);/g, function(match, entity) {
 		return matchEntity(entity.toLowerCase());
 	});
 	return result;
@@ -12681,6 +12696,15 @@ function createBlob(abdata, config) {
 	}
 }
 
+function escapeHTML(str) {
+	return String(str == null ? '' : str)
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;');
+}
+
 // show info in dialog box
 function pushDialog(str) {
 	var needScrollIntoView = ehDownloadDialog.clientHeight + ehDownloadDialog.scrollTop >= ehDownloadDialog.scrollHeight - 5;
@@ -12732,12 +12756,18 @@ function getSafeName(str, ignoreSlash) {
 
 // replace dir name and zip filename
 function getReplacedName(str) {
+	var getText = function (selector) {
+		var node = document.querySelector(selector);
+		return (node && node.textContent) || '';
+	};
+	var title = getText('#gn');
+	var subtitle = getText('#gj');
 	return replaceHTMLEntites(str.replace(/\{gid\}/gi, unsafeWindow.gid)
 		.replace(/\{token\}/gi, unsafeWindow.token)
-		.replace(/\{title\}/gi, getSafeName(document.getElementById('gn').textContent))
-		.replace(/\{subtitle\}/gi, document.getElementById('gj').textContent ? getSafeName(document.getElementById('gj').textContent) : getSafeName(document.getElementById('gn').textContent))
-		.replace(/\{tag\}|\{category\}/gi, document.querySelector('#gdc .cs').textContent.trim().toUpperCase())
-		.replace(/\{uploader\}/gi, getSafeName(document.querySelector('#gdn').textContent)));
+		.replace(/\{title\}/gi, getSafeName(title))
+		.replace(/\{subtitle\}/gi, subtitle ? getSafeName(subtitle) : getSafeName(title))
+		.replace(/\{tag\}|\{category\}/gi, getText('#gdc .cs').trim().toUpperCase())
+		.replace(/\{uploader\}/gi, getSafeName(getText('#gdn'))));
 }
 
 function parseImageUrl(url) {
@@ -12759,7 +12789,7 @@ function parseImageUrl(url) {
 		var signature = pattern[1], params = pattern[2], fileName = pattern[3];
 		var parsedParams = params.split(';').reduce(function(res, item) {
 			var i = item.split('=');
-			res[i[0]] = res[i[1]];
+			res[i[0]] = i[1];
 			return res;
 		}, {});
 		var parsedSignature = signature.match(ehDownloadRegex.imageUrlParse.signature) || [];
@@ -12871,7 +12901,7 @@ function generateZip(isFromFS, fs, isRetry, forced){
 	}
 
 	if (!isFromFS && !isRetry) {
-		if (setting['save-info-list'].toString().indexOf('page-links') >= 0) {
+		if ((setting['save-info-list'] || []).toString().indexOf('page-links') >= 0) {
 			imageList.forEach(function(elem, index){
 				// Image URL may useless, see https://github.com/ccloli/E-Hentai-Downloader/issues/6
 				infoStr += '\n\n页面 ' + elem['realIndex'] + '：' + elem['pageURL'] + '\n图片 ' + elem['realIndex'] + '：' + elem['imageName'] /*+ '\nImage URL: ' + elem['imageURL']*/;
@@ -12995,7 +13025,7 @@ function generateZip(isFromFS, fs, isRetry, forced){
 		pushDialog('将 Zip 生成为 ArrayBuffer 时出错。');
 		console.error('[EHD] An error occurred when generating Zip file as ArrayBuffer.');
 		console.error(error);
-		if (confirm('将 Zip 生成为 ArrayBuffer 时出错。是否重试？')) return generateZip(isFromFS, fs, 1);
+		if (confirm('将 Zip 生成为 ArrayBuffer 时出错。是否重试？')) return generateZip(isFromFS, fs, 1, forced);
 
 		var fsErrorHandler = function(error) {
 			ehDownloadFS.errorHandler(error);
@@ -13061,7 +13091,7 @@ function generateZip(isFromFS, fs, isRetry, forced){
 			type: 'arraybuffer',
 			compression: setting['compression-level'] ? 'DEFLATE' : 'STORE',
 			compressionOptions: {
-				level: Math.min(Math.max(setting['compression-level'], 1), 9)
+				level: Math.min(Math.max(Number(setting['compression-level']) || 0, 1), 9)
 			},
 			streamFiles: setting['file-descriptor'] ? true : false,
 			comment: setting['save-info'] === 'comment' ? infoStr.replace(/\n/gi, '\r\n') : undefined
@@ -13464,7 +13494,7 @@ function fetchOriginalImage(index, nodeList) {
 			speedInfo.zeroDetect = setTimeout(zeroSpeedHandler, 3000, res);
 
 			if (setting['speed-detect']) {
-				if (speedKBs >= setting['speed-min'] ? setting['speed-min'] : 5) {
+				if (speedKBs >= (setting['speed-min'] !== undefined ? Number(setting['speed-min']) : 5)) {
 
 					if (speedInfo.expiredDetect !== null) {
 						clearTimeout(speedInfo.expiredDetect);
@@ -14007,7 +14037,7 @@ function fetchOriginalImage(index, nodeList) {
 		nodeList.status.setAttribute('data-inited-abort', '2');
 	}
 
-	if (!nodeList.fileName.dataset.initedClick !== '1') {
+	if (nodeList.fileName.dataset.initedClick !== '1') {
 		nodeList.fileName.addEventListener('click', function(event) {
 			if (event.ctrlKey || event.altKey) {
 				var targetWindow = window.open(imageList[index]['imageFinalURL'] || imageList[index]['imageURL']);
@@ -14066,44 +14096,55 @@ function getPagesURLFromMPV() {
 	var mpvURL = location.origin + '/mpv/' + unsafeWindow.gid + '/' + 
 	unsafeWindow.token + '/';
 
+	var retryCount = 0;
+
 	var xhr = new XMLHttpRequest();
-	xhr.open('GET', mpvURL);
+	var retryOrFail = function (failMessage, showAlert) {
+		if (retryCount < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
+			pushDialog('失败！正在重试... ');
+			retryCount++;
+			xhr.open('GET', mpvURL);
+			xhr.timeout = 30000;
+			xhr.send();
+		}
+		else {
+			pushDialog('失败！\n' + failMessage);
+			isDownloading = false;
+			if (showAlert) alert(failMessage);
+		}
+	};
 	xhr.onload = function () {
 		var responseText = xhr.responseText;
 		if (xhr.status !== 200 || !responseText) {
-			if (retryCount < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
-				pushDialog('失败！正在重试... ');
-				retryCount++;
-				xhr.open('GET', mpvURL);
-				xhr.timeout = 30000;
-				xhr.send();
-			}
-			else {
-				pushDialog('失败！\n获取画廊页面链接失败，请稍后再试。');
-				isDownloading = false;
-				alert('获取画廊页面链接失败，请稍后再试。');
-			}
+			retryOrFail('获取画廊页面链接失败，请稍后再试。', true);
 			return;
 		}
 
 		var listMatch = responseText.match(ehDownloadRegex.mpvKey);
 		if (!listMatch) {
 			console.error('[EHD] Response content is incorrect!');
-			if (retryCount < (setting['retry-count'] !== undefined ? setting['retry-count'] : 3)) {
-				pushDialog('失败！正在重试... ');
-				retryCount++;
-				xhr.open('GET', location.origin + location.pathname + '?p=' + curPage);
-				xhr.timeout = 30000;
-				xhr.send();
-			}
-			else {
-				pushDialog('失败！\n无法从响应内容中解析页面链接。');
-				isDownloading = false;
-			}
+			retryOrFail('无法从响应内容中解析页面链接。', false);
 			return;
 		}
 
-		var list = new Function('return ' + listMatch[1])();
+		var list;
+		try {
+			list = JSON.parse(listMatch[1]);
+		}
+		catch (e) {
+			console.warn('[EHD] Failed to parse MPV response as JSON, fallback to regex.', e);
+			list = [];
+			var kRegex = /["']k["']\s*:\s*(?:"([^"]+)"|'([^']+)')/g;
+			var kMatch;
+			while ((kMatch = kRegex.exec(listMatch[1])) !== null) {
+				list.push({ k: kMatch[1] !== undefined ? kMatch[1] : kMatch[2] });
+			}
+		}
+		if (!Array.isArray(list) || list.length === 0) {
+			console.error('[EHD] Response content is incorrect!');
+			retryOrFail('无法从响应内容中解析页面链接。', false);
+			return;
+		}
 
 		list.forEach(function (elem, index) {
 			var curURL = location.origin + '/s/' + elem.k + '/' + unsafeWindow.gid + '-' + (index + 1);
@@ -14134,6 +14175,11 @@ function getPagesURLFromMPV() {
 		initProgressTable();
 		requestDownload();
 	};
+	xhr.onerror = xhr.ontimeout = function () {
+		retryOrFail('获取画廊页面链接失败，请稍后再试。', true);
+	};
+	xhr.open('GET', mpvURL);
+	xhr.timeout = 30000;
 	xhr.send();
 	pushDialog('正在从 MPV 获取画廊页面链接...');
 }
@@ -14383,8 +14429,8 @@ function initEHDownload() {
 		// roll back and use Blob to handle file
 		ehDownloadFS.needFileSystem = false;
 		alert('请求 FileSystem 时出错。\n' +
-			'错误名称：' + (e.name || '未知错误') + '\n' +
-			'错误信息：' + e.message + '\n\n' +
+			'错误名称：' + (error.name || '未知错误') + '\n' +
+			'错误信息：' + error.message + '\n\n' +
 			'已回退为使用 Blob 处理文件。');
 	};
 
@@ -14424,26 +14470,26 @@ function initEHDownload() {
 	}
 
 	// Array.prototype.some() is a bit ugly, so we use toString().indexOf() lol
-	var infoNeeds = setting['save-info-list'].toString();
+	var infoNeeds = (setting['save-info-list'] || []).toString();
 	if (infoNeeds.indexOf('title') >= 0) {
-		infoStr += replaceHTMLEntites(
+		infoStr += escapeHTML(replaceHTMLEntites(
 			document.getElementById('gn').textContent + '\n' +
 			document.getElementById('gj').textContent + '\n' +
 			window.location.href + '\n\n'
-		);
+		));
 	}
 
 	if (infoNeeds.indexOf('metas') >= 0) {
-		infoStr += '分类：' + document.querySelector('#gdc .cs').textContent.trim() + '\n' +
-				   '上传者：' + replaceHTMLEntites(document.querySelector('#gdn').textContent) + '\n';
+		infoStr += '分类：' + escapeHTML(document.querySelector('#gdc .cs').textContent.trim()) + '\n' +
+				   '上传者：' + escapeHTML(replaceHTMLEntites(document.querySelector('#gdn').textContent)) + '\n';
 	}
 	var metaNodes = document.querySelectorAll('#gdd tr');
 	for (var i = 0; i < metaNodes.length; i++) {
-		var c1 = replaceHTMLEntites(metaNodes[i].getElementsByClassName('gdt1')[0].textContent);
-		var c2 = replaceHTMLEntites(metaNodes[i].getElementsByClassName('gdt2')[0].textContent);
+		var c1 = escapeHTML(replaceHTMLEntites(metaNodes[i].getElementsByClassName('gdt1')[0].textContent));
+		var c2 = escapeHTML(replaceHTMLEntites(metaNodes[i].getElementsByClassName('gdt2')[0].textContent));
 		if (infoNeeds.indexOf('metas') >= 0) infoStr += c1 + ' ' + c2 + '\n';
 	}
-	if (infoNeeds.indexOf('metas') >= 0) infoStr += '评分：' + unsafeWindow.average_rating + '\n\n';
+	if (infoNeeds.indexOf('metas') >= 0) infoStr += '评分：' + escapeHTML(unsafeWindow.average_rating) + '\n\n';
 
 	if (infoNeeds.indexOf('tags') >= 0) {
 		var tagsList = document.querySelectorAll('#taglist tr');
@@ -14452,12 +14498,12 @@ function initEHDownload() {
 
 			Array.prototype.forEach.call(tagsList, function(elem){
 				var tds = elem.getElementsByTagName('td');
-				infoStr += '> ' + tds[0].textContent + ' ';
+				infoStr += '> ' + escapeHTML(tds[0].textContent) + ' ';
 
 				var tags = tds[1].querySelectorAll('a');
-				infoStr += Array.prototype.map.call(tags, function(e){
+				infoStr += escapeHTML(Array.prototype.map.call(tags, function(e){
 					return e.textContent;
-				}).join(', ') + '\n';
+				}).join(', ')) + '\n';
 			});
 
 			infoStr += '\n';
@@ -14465,7 +14511,11 @@ function initEHDownload() {
 	}
 
 	if (infoNeeds.indexOf('uploader-comment') >= 0 && document.getElementById('comment_0')) {
-		infoStr += '上传者评论：\n' + document.getElementById('comment_0').innerHTML.replace(/<br>|<br \/>/gi, '\n') + '\n\n';
+		var commentClone = document.getElementById('comment_0').cloneNode(true);
+		Array.prototype.forEach.call(commentClone.querySelectorAll('br'), function (br) {
+			br.parentNode.replaceChild(document.createTextNode('\n'), br);
+		});
+		infoStr += '上传者评论：\n' + escapeHTML(commentClone.textContent) + '\n\n';
 	}
 	isDownloading = true;
 	pushDialog(infoStr);
@@ -14531,6 +14581,9 @@ function initVisibilityListener() {
 }
 
 function initProgressTable(){
+	if (progressTable && progressTable.parentNode) {
+		progressTable.parentNode.removeChild(progressTable);
+	}
 	progressTable = document.createElement('table');
 	progressTable.className = 'ehD-pt';
 	ehDownloadDialog.style.display = 'block';
@@ -14794,21 +14847,24 @@ function getPageData(index) {
 	xhr.timeout = 30000;
 	xhr.send();
 
-	nodeList.abort.addEventListener('click', function () {
-		if (!isDownloading || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
+	if (nodeList.abort.dataset.initedAbort !== '1') {
+		nodeList.abort.addEventListener('click', function () {
+			if (!isDownloading || imageData[index] instanceof ArrayBuffer) return; // Temporarily fixes #31
 
-		if (typeof fetchThread[index] !== 'undefined' && 'abort' in fetchThread[index]) fetchThread[index].abort();
+			if (typeof fetchThread[index] !== 'undefined' && 'abort' in fetchThread[index]) fetchThread[index].abort();
 
-		console.log('[EHD] #' + (index + 1) + ': Force Aborted By User');
-		updateProgress(nodeList, {
-			status: '失败！(用户中止)',
-			progress: '0',
-			progressText: '',
-			class: 'ehD-pt-warning'
+			console.log('[EHD] #' + (index + 1) + ': Force Aborted By User');
+			updateProgress(nodeList, {
+				status: '失败！(用户中止)',
+				progress: '0',
+				progressText: '',
+				class: 'ehD-pt-warning'
+			});
+
+			failedFetching(index, nodeList);
 		});
-
-		failedFetching(index, nodeList);
-	});
+		nodeList.abort.setAttribute('data-inited-abort', '1');
+	}
 
 	nodeList.status.setAttribute('data-inited-abort', '1');
 }
@@ -14849,8 +14905,8 @@ function showSettings() {
 					<div class="ehD-setting-note">\
 						<div class="g2">\
 							* 可用模板： \
-							<span title="可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/"><code>{gid}</code> 画廊 GID</sapn> | \
-							<span title="可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/"><code>{token}</code> 画廊 token</sapn> | \
+							<span title="可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/"><code>{gid}</code> 画廊 GID</span> | \
+							<span title="可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/"><code>{token}</code> 画廊 token</span> | \
 							<span title="英文标题或拉丁转写，通常是标题第一行。"><code>{title}</code> 画廊标题</span> | \
 							<span title="原语言标题，通常是标题第二行。"><code>{subtitle}</code> 画廊副标题</span> | \
 							<span title="画廊分类名称，输出为大写。"><code>{tag}</code>、<code>{category}</code> 画廊分类</span> | \
@@ -14878,7 +14934,7 @@ function showSettings() {
 					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-as-login"> 强制视为已登录（实际登录状态：' + (unsafeWindow.apiuid === -1 ? '否' : '是') + '，uid：' + unsafeWindow.apiuid + ') <sup>(8)</sup></label></div>\
 					<div class="g2"><label>从 <select data-ehd-setting="original-download-domain"><option value="">当前站点</option><option value="e-hentai.org">e-hentai.org</option><option value="exhentai.org">exhentai.org</option></select> 下载原图 <sup>(9)</sup></label></div>\
 					<div class="g2"' + (typeof crypto === 'undefined' ? ' style="opacity: 0.5;" title="当前环境没有 Crypto API"' : '') + '><label><input type="checkbox" data-ehd-setting="checksum"> 校验已下载图片的校验和 <sup>(10)</sup></label></div>\
-					<div class="g2"' + ((GM_info || {}).scriptHandler === 'Tampermonkey' && ((GM_info || {}).version || '').split('.').every((e, i) => e >= [5, 3, 2][i]) ? ' style="opacity: 0.5;" title="该补丁仅适用于 Tampermonkey 5.3.2+"' : '') + '><label><input type="checkbox" data-ehd-setting="patch-tm-serialized-gm-xhr"> 为 Chrome Manifest v3 扩展修补 Tampermonkey 序列化请求 <sup>(11)</sup></label></div>\
+					<div class="g2"' + ((GM_info || {}).scriptHandler === 'Tampermonkey' && compareVersions((GM_info || {}).version || '', '5.3.2') >= 0 ? ' style="opacity: 0.5;" title="该补丁仅适用于 Tampermonkey 5.3.2+"' : '') + '><label><input type="checkbox" data-ehd-setting="patch-tm-serialized-gm-xhr"> 为 Chrome Manifest v3 扩展修补 Tampermonkey 序列化请求 <sup>(11)</sup></label></div>\
 					<div class="ehD-setting-note">\
 						<div class="g2">\
 							(1) 更高的压缩级别可以得到更小的文件且不损失数据，但更耗时。CPU 较好可设高一些；macOS 建议至少设为 1。\
@@ -14971,16 +15027,14 @@ function showSettings() {
 					var curSettingName = inputs[i].dataset.ehdSetting;
 
 					if (inputs[i].getAttribute('type') === 'checkbox') {
-						if (inputs[i].checked) {
+						if (curSettingName.indexOf('[]') >= 0) {
+							curSettingName = curSettingName.split('[]')[0];
+							if (!setting[curSettingName]) setting[curSettingName] = [];
+							if (inputs[i].checked) setting[curSettingName].push(inputs[i].getAttribute('value'));
+						}
+						else if (inputs[i].checked) {
 							if (inputs[i].hasAttribute('value')) {
-								if (curSettingName.indexOf('[]') >= 0) {
-									curSettingName = curSettingName.split('[]')[0];
-									if (!setting[curSettingName]) setting[curSettingName] = [];
-									setting[curSettingName].push(inputs[i].getAttribute('value'));
-								}
-								else {
-									setting[curSettingName] = inputs[i].getAttribute('value');
-								}
+								setting[curSettingName] = inputs[i].getAttribute('value');
 							}
 							else {
 								setting[curSettingName] = inputs[i].checked;
@@ -14991,10 +15045,16 @@ function showSettings() {
 						}
 					}
 					else if (inputs[i].getAttribute('type') === 'number') {
-						setting[curSettingName] = Number(inputs[i].value);
-						if (isNaN(setting[curSettingName])) {
-							setting[curSettingName] = Number(inputs[i].getAttribute('placeholder'));
+						var numValue = inputs[i].value === '' ? NaN : Number(inputs[i].value);
+						if (isNaN(numValue)) {
+							numValue = Number(inputs[i].getAttribute('placeholder'));
 						}
+						if (isNaN(numValue)) numValue = 0;
+						var min = inputs[i].getAttribute('min');
+						var max = inputs[i].getAttribute('max');
+						if (min !== null && !isNaN(Number(min)) && numValue < Number(min)) numValue = Number(min);
+						if (max !== null && !isNaN(Number(max)) && numValue > Number(max)) numValue = Number(max);
+						setting[curSettingName] = numValue;
 					}
 					else {
 						setting[curSettingName] = inputs[i].value;
@@ -15305,9 +15365,9 @@ function showPreCalcCost(){
 			target="_blank" \
 			title="' +
 			// (isUsingOriginal && isSourceNexus ? '...or ' + cost + ' if Source Nexus hath perk is not available.\n' : '') +
-			(isUsingOriginal && !isUsingGP ? '...or ' + leastCost + ' + ' + gp + ' GP if you don\'t have enough viewing limits.\n' : '') +
-			'1 point per 0.1 MB since August 2019, less than 0.1 MB will also be counted.\nDuring peak hours, downloading original images will cost GPs.\nFor gallery uploaded 1 year ago, downloading original images will cost GPs since July 2023.\nThe GP cost is the same as resetting viewing limits.\nEstimated GP cost is a bit more than using offical archive download, in case the sum of each images will be larger than the packed.">'
-		+ 'Estimated Costs: ' + (/* isSourceNexus ? leastCost : */ cost || '???') + '</a>';
+			(isUsingOriginal && !isUsingGP ? '……若浏览额度不足，则消耗 ' + leastCost + ' + ' + gp + ' GP。&#10;' : '') +
+			'自 2019 年 8 月起，每 0.1 MB 消耗 1 点额度，不足 0.1 MB 也按 0.1 MB 计算。&#10;高峰时段下载原图会消耗 GP。&#10;自 2023 年 7 月起，下载上传超过 1 年的画廊原图会消耗 GP。&#10;消耗的 GP 与重置浏览额度相同。&#10;预估 GP 消耗比使用官方归档下载略高，因为逐张图片大小之和可能大于打包后的体积。">'
+		+ '预估消耗：' + (/* isSourceNexus ? leastCost : */ cost || '???') + '</a>';
 }
 
 // EHD Box, thanks to JingJang@GitHub, source: https://github.com/JingJang/E-Hentai-Downloader
@@ -15344,7 +15404,8 @@ ehDownloadAction.addEventListener('click', function(event){
 	event.preventDefault();
 
 	var torrentsNode = document.querySelector('#gd5 a[onclick*="gallerytorrents.php"]');
-	var torrentsCount = torrentsNode ? torrentsNode.textContent.match(/\d+/)[0] - 0 : 0;
+	var torrentsMatch = torrentsNode ? torrentsNode.textContent.match(/\d+/) : null;
+	var torrentsCount = torrentsMatch ? torrentsMatch[0] - 0 : 0;
 	if (isDownloading && !confirm('E-Hentai 下载器正在运行，确定要停止当前任务并开始新的下载吗？')) return;
 
 	if (!setting['ignore-torrent'] && torrentsCount > 0 && !confirm('这个画廊有 ' + torrentsCount + ' 个种子可用。用种子下载更稳定、可控，还不消耗图片额度，有时还能得到额外内容。\n\n继续用 E-Hentai 下载器下载请选「确定」，直接使用种子请选「取消」。\n（可在设置中关闭此提示）')) {
@@ -15413,7 +15474,8 @@ ehDownloadSetting.addEventListener('click', function(event){
 });
 ehDownloadBox.appendChild(ehDownloadSetting);
 
-document.body.insertBefore(ehDownloadBox, document.getElementById('asm') || document.querySelector('.gm').nextElementSibling);
+var ehDownloadBoxAnchor = document.getElementById('asm') || (document.querySelector('.gm') || {}).nextElementSibling || document.body.firstChild;
+document.body.insertBefore(ehDownloadBox, ehDownloadBoxAnchor);
 
 var ehDownloadDialog = document.createElement('div');
 ehDownloadDialog.className = 'ehD-dialog';
@@ -15486,7 +15548,7 @@ window.addEventListener('blur', function(){
 
 var forceDownloadTips = document.createElement('div');
 forceDownloadTips.className = 'ehD-force-download-tips';
-forceDownloadTips.innerHTML = '如果出错导致脚本无法继续，可点<a href="javascript: getzip();" style="font-weight: bold; pointer-events: auto;" title="强制保存不会中止当前下载任务。">这里</a>强制保存已下载的图片。';
+forceDownloadTips.innerHTML = '如果出错导致脚本无法继续，可点<a href="#" style="font-weight: bold; pointer-events: auto;" title="强制保存不会中止当前下载任务。">这里</a>强制保存已下载的图片。';
 forceDownloadTips.getElementsByTagName('a')[0].addEventListener('click', function(event){
 	// fixed permission denied on GreaseMonkey
 	event.preventDefault();
@@ -15497,7 +15559,7 @@ var closeTips = document.createElement('div');
 closeTips.className = 'ehD-close-tips';
 closeTips.innerHTML = 'E-Hentai 下载器仍在运行，请等下载完成后再关闭此标签页。<br><br>如果脚本出错无法继续，可将鼠标移到进度框上，在离开前强制保存已下载的图片。';
 
-unsafeWindow.getzip = window.getzip = function(){
+window.getzip = function(){
 	saveDownloaded(true);
 };
 
@@ -15505,7 +15567,7 @@ initSetting();
 
 window.addEventListener('storage', showImageLimits);
 
-window.onbeforeunload = unsafeWindow.onbeforeunload = function(){
+window.addEventListener('beforeunload', function(event){
 	function clearRubbish(){
 		for (var i = 0; i < fetchThread.length; i++) {
 			if (typeof fetchThread[i] !== 'undefined' && 'abort' in fetchThread[i]) fetchThread[i].abort();
@@ -15519,7 +15581,8 @@ window.onbeforeunload = unsafeWindow.onbeforeunload = function(){
 			document.body.removeChild(closeTips);
 		}, 100);
 
-		return 'E-Hentai 下载器仍在运行，请等下载完成后再关闭此标签页。';
+		event.returnValue = 'E-Hentai 下载器仍在运行，请等下载完成后再关闭此标签页。';
+		return event.returnValue;
 	}
 	clearRubbish();
-};
+});
