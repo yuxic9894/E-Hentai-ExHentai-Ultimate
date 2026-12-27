@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.36.2.5] - 2026-12-27
+
+- 大画廊流式保存：用 File System Access API（`showSaveFilePicker` + `createWritable` + `generateInternalStream`）替换已废弃的 FileSystem API；在点击「下载压缩包」的用户手势内选择保存位置，下载完成后分块流式写盘并 `close()`，写入失败时提示错误并回退到 Blob 下载；不支持 `showSaveFilePicker` 的浏览器（Firefox / Safari）继续使用 Blob 路径。
+- 删除旧 FileSystem API 代码：移除 `ehDownloadFS`、`requestFileSystem`、`saveToFileSystem`、`streamHandle`、`fsErrorHandler`、`initSetting` 的临时包检查、`beforeunload` 清理与 `insertCloseButton` 的 FS 分支。
+- 保存逻辑模块化：新增 `src/core/zip/zip-builder.js`（`createGenerateConfig`、`buildZipStream`、`clearZip`）、`src/core/zip/save.js`（`downloadBlob`、`saveWithFileSystemAccess`）与 `src/core/fs/file-system-access.js`（`isFileSystemAccessSupported`、`pickSaveFileHandle`、`createFileWriter`）。
+- 移除 FileSaver.js：新增原生 `downloadBlob(blob, filename)`（`URL.createObjectURL` + `a[download]` + 60 秒后 `revokeObjectURL`），删除 `src/vendor/filesaver.js`。
+- 升级 JSZip 3.1.5 → 3.10.1：改为 npm 依赖并由 esbuild 打包进单文件产物（保留未压缩 dist 与许可头），删除 `src/vendor/jszip.js`；`JSZip.defaults.date` 覆盖与 `generateAsync` / `generateInternalStream` / `streamFiles` / `comment` / STORE / DEFLATE 等行为保持兼容。
+- 修复 JSZip 3.10.x 在 Tampermonkey 沙箱中挂起：新增 `src/core/set-immediate-shim.js`，在 JSZip 加载前提供基于 `MessageChannel`（回退 `setTimeout`）的 `setImmediate`，避免 `setimmediate` 依赖的 `event.source === global` 检查在沙箱中失败。
+- 设置面板：`store-in-fs` 标签与说明更新为「使用 File System Access API 流式保存大型 Zip（Chrome / Edge）」，保留 `store-in-fs` 与 `fs-size` 键以兼容旧设置；300MB 大画廊警告文案同步更新。
+- 测试：新增 `tests/zip-builder.test.js`、`tests/save.test.js` 与流式保存冒烟测试，覆盖真实 JSZip 3.10.1 打包、`downloadBlob`、分块写入、`close()`、取消/不可用/失败回退与状态复位。
+- 版本 1.36.2.4 → 1.36.2.5。
+
 ## [1.36.2.4] - 2026-12-27
 
 - Safari Userscripts 兼容：GM API 改为特性检测 shim，优先使用异步 `GM.getValue` / `GM.setValue` / `GM.xmlHttpRequest`（GreaseMonkey 4、Safari Userscripts、Tampermonkey、Violentmonkey），其次回退同步 `GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest`，最后回退 `localStorage`（键 `ehD-setting`）。

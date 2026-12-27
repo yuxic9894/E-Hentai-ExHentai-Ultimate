@@ -144,13 +144,14 @@ check(
   artifact.includes('Based on E-Hentai Downloader by 864907600cc'),
   'artifact: missing GPL attribution comment'
 );
-check(artifact.includes('JSZip v3.1.5'), 'artifact: missing JSZip license header');
-check(artifact.includes('FileSaver.js'), 'artifact: missing FileSaver.js license header');
+check(artifact.includes('JSZip v3.10.1'), 'artifact: missing JSZip license header');
+check(!artifact.includes('FileSaver.js'), 'artifact: must not include FileSaver.js');
+check(!artifact.includes('requestFileSystem'), 'artifact: must not include legacy requestFileSystem');
+check(artifact.includes('showSaveFilePicker'), 'artifact: missing File System Access API support');
 check(
   artifact.includes('gh_2215_make_GM_xhr_more_parallel_again.js'),
   'artifact: missing Tampermonkey patch header'
 );
-check(artifact.includes('License: MIT'), 'artifact: missing FileSaver MIT license text');
 
 if (errors.length) {
   console.error('Userscript metadata check failed:');

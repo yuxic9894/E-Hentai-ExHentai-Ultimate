@@ -19,7 +19,6 @@ const userscriptGlobals = {
   GM_getValue: 'readonly',
   GM_setValue: 'readonly',
   unsafeWindow: 'readonly',
-  JSZip: 'readonly',
 };
 
 export default [

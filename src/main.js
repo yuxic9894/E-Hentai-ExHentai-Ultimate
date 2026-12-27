@@ -1,7 +1,7 @@
 'use strict';
 
-import './vendor/jszip.js';
-import { saveAs } from './vendor/filesaver.js';
+import './core/set-immediate-shim.js';
+import JSZip from 'jszip';
 import { compareVersions, patchTMSerializedGMXhr, revertTMSerializedGMXhrPatch } from './vendor/tm-patch.js';
 import { ehDownloadRegex } from './core/regex.js';
 import { replaceHTMLEntites, escapeHTML } from './core/html-entities.js';
@@ -17,6 +17,11 @@ import { preCalculateCost as preCalculateCostPure } from './core/parse/cost.js';
 import { normalizeSetting, migrateSetting } from './core/settings.js';
 import { isInPeakHours, isRecentGallery as isRecentGalleryAt, isAncientGallery as isAncientGalleryAt } from './core/time.js';
 import { getSha1Checksum } from './core/checksum.js';
+import { createGenerateConfig, buildZipStream, clearZip as clearZipEntries } from './core/zip/zip-builder.js';
+import { downloadBlob, saveWithFileSystemAccess } from './core/zip/save.js';
+import { isFileSystemAccessSupported, pickSaveFileHandle } from './core/fs/file-system-access.js';
+
+window.JSZip = JSZip;
 
 console.log('[EHD] E-Hentai Ultimate Downloader is running.');
 console.log('[EHD] Bugs Report >', 'https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues');
@@ -185,6 +190,7 @@ var pagesRange = [];
 var isDownloading = false;
 var isPausing = false;
 var isSaving = false;
+var pendingSaveHandlePromise = null;
 var pageURLsList = [];
 var getAllPagesURLFin = false;
 var pretitle = document.title;
@@ -204,132 +210,6 @@ Object.defineProperty(JSZip.defaults, 'date', {
 		return new Date(Date.now() - dateOffset);
 	}
 });
-
-var requestFileSystem = window.requestFileSystem || window.webkitRequestFileSystem;
-var ehDownloadFS = {
-	fs: undefined,
-	needFileSystem: false,
-	initHandler: function(fs) {
-		ehDownloadFS.fs = fs;
-		console.log('[EHD] File System is opened! Name >', fs.name);
-		ehDownloadFS.removeAllFiles(fs); // It's sure that user have downloaded or ignored temp archive
-	},
-	errorHandler: function(e) {
-		var errorMsg = 'File System Request Error > ';
-		errorMsg += e.name || 'Unknown Error';
-		
-		console.error('[EHD] ' + errorMsg, e.message);
-		console.error(e);
-	},
-	saveAs: function(fs, forced){
-		fs = fs || ehDownloadFS.fs;
-		if (fs === undefined) return;
-		fs.root.getFile(readGalleryMeta().gid + '.zip', {}, function (fileEntry) {
-			var url = fileEntry.toURL();
-			console.log('[EHD] File URL >', url);
-			var a = document.createElement('a');
-			a.setAttribute('href', url);
-			a.setAttribute('download', fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip'));
-			a.click();
-			pushDialog('\n\n没有开始下载或文件损坏？<a href="' + url + '" download="' + fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip') + '" style="color: #ffffff; font-weight: bold;">点此下载</a>\n\n');
-			if (!forced) {
-				insertCloseButton();
-				if (emptyAudio) {
-					emptyAudio.pause();
-				}
-			}
-		});
-	},
-	removeFile: function(fileName, fs, isEntry){
-		fs = fs || ehDownloadFS.fs;
-		if (fs === undefined) return;
-		var removeFunction = function(fileEntry){
-			if (fileEntry.isFile) fileEntry.remove(function(){
-				console.log('[EHD] File', fileName, 'is removed.');
-			});
-			else if (fileEntry.isDirectory) fileEntry.removeRecursively(function() {
-				console.log('[EHD] Directory', fileName, 'is removed.');
-			});
-		};
-		if (isEntry) removeFunction(fileName);
-		else fs.root.getFile(fileName, {create: false}, removeFunction);
-	},
-	removeAllFiles: function(fs){
-		fs = fs || ehDownloadFS.fs;
-		if (fs === undefined) return;
-		console.log('[EHD] Request removing all files in File System.');
-		var reader = fs.root.createReader();
-		var readEntries = function(){
-			reader.readEntries(function(entries){
-				if (entries.length === 0) return;
-				for (var i = 0; i < entries.length; i++) {
-					ehDownloadFS.removeFile(entries[i], fs, true);
-				}
-				readEntries();
-			}, ehDownloadFS.errorHandler);
-		};
-		readEntries();
-	},
-	initCheckerHandler: function(fs) {
-		//ehDownloadFS.fs = fs;
-		console.log('[EHD] File System is opened! Name >', fs.name);
-		ehDownloadFS.removeFile(readGalleryMeta().gid + '.zip', fs);
-		fs.root.getFile('config.txt', {create: false}, function(fileEntry){
-			fileEntry.file(function(file){
-				var fileReader = new FileReader();
-				fileReader.onloadend = function() {
-					var value = this.result;
-					if (value === '' || value == null) return;
-					var data = parseJson(value, null);
-					if (!data) return;
-					if (confirm('发现尚未保存的压缩包，要保存吗？\n\n文件名：' + data.fileName + '\n\n* 如果已经下载过，请点取消以删除缓存文件。')) {
-						fileName = data.fileName;
-						dirName = data.dirName;
-						ehDownloadFS.storeTempArchive(data, fs);
-					}
-					else {
-						ehDownloadFS.removeAllFiles(fs);
-					}
-				};
-				fileReader.readAsText(file);
-			});
-		});
-	},
-	storeTempArchive: function(data, fs){
-		fs = fs || ehDownloadFS.fs;
-		if (fs === undefined) return;
-		fs.root.getDirectory('raw', {}, function(fileEntry){
-			fileEntry.createReader().readEntries(function(entries){
-				if (entries.length === 0) return;
-				var index = 0;
-				var fileReader = new FileReader();
-				zip = new JSZip();
-				ehDownloadDialog.style.display = 'block';
-				ehDownloadDialog.innerHTML = '';
-				pushDialog('正在准备……');
-				fileReader.onloadend = function() {
-					(data.dirName && !ehDownloadRegex.slashOnly.test(data.dirName) ? zip.folder(data.dirName) : zip).file(entries[index].name, this.result);
-					index++;
-					if (index < entries.length) addFile();
-					else {
-						ehDownloadFS.removeAllFiles();
-						setTimeout(generateZip, 3000, true, fs); // wait for removing all files
-					}
-				};
-				var addFile = function(){
-					console.log('[EHD] TempArchiveFileIndex >', index, '| TempArchiveFileName >', entries[index].name, '| TempArchiveFilePath >', entries[index].fullPath, '| TempArchiveFileLength >', entries.length);
-					pushDialog('\n' + (index + 1) + '/' + entries.length);
-					fs.root.getFile(entries[index].fullPath, {create: false}, function(fileEntry){
-						fileEntry.file(function(file){
-							fileReader.readAsArrayBuffer(file);
-						});
-					});
-				};
-				addFile();
-			}, ehDownloadFS.errorHandler);
-		}, ehDownloadFS.errorHandler);
-	}
-};
 
 var bodyBackground = getComputedStyle(document.body).backgroundColor || '#34353b';
 var ehDownloadStyle = '\
@@ -452,11 +332,6 @@ function initSetting() {
 		if (setting['recheck-file-name']) toggleFilenameConfirmInput();
 		initVisibilityListener();
 		applySetting(true);
-
-		// Forced request File System to check if have temp archive
-		if (setting['store-in-fs'] && requestFileSystem) {
-			requestFileSystem(window.TEMPORARY, 1024 * 1024 * 1024, ehDownloadFS.initCheckerHandler, ehDownloadFS.errorHandler);
-		}
 
 		// if (setting['actions-sticky'] !== false) {
 		// 	ehDownloadBox.classList.add('ehD-box-sticky');
@@ -682,10 +557,7 @@ function storeRes(res, index) {
 }
 
 function clearZip() {
-	if (!zip) return;
-	zip.file(/.*/).forEach(function (elem) {
-		zip.remove(elem.name);
-	});
+	clearZipEntries(zip);
 }
 
 function releaseResponse(res) {
@@ -695,7 +567,7 @@ function releaseResponse(res) {
 	}
 }
 
-function generateZip(isFromFS, fs, isRetry, forced){
+function generateZip(isRetry, forced){
 	isSaving = true;
 
 	// remove pause button
@@ -704,7 +576,7 @@ function generateZip(isFromFS, fs, isRetry, forced){
 		fetchThread.length = 0;
 	}
 
-	if (!isFromFS && !isRetry) {
+	if (!isRetry) {
 		if ((setting['save-info-list'] || []).indexOf('page-links') >= 0) {
 			imageList.forEach(function(elem){
 				// Image URL may useless, see https://github.com/ccloli/E-Hentai-Downloader/issues/6
@@ -722,8 +594,6 @@ function generateZip(isFromFS, fs, isRetry, forced){
 
 	pushDialog('\n\n正在生成 Zip 文件...\n');
 
-	fs = fs || ehDownloadFS.fs;
-
 	var progress = document.createElement('progress');
 	var curFile = document.createElement('div');
 	progress.className = 'ehD-pt-gen-progress';
@@ -733,78 +603,17 @@ function generateZip(isFromFS, fs, isRetry, forced){
 	ehDownloadDialog.appendChild(curFile);
 	ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
 
-	var saveToFileSystem = function(abData) {
-		curFile.textContent = ' ';
-
-		var fsErrorHandler = function(error) {
-			ehDownloadFS.errorHandler(error);
-			ehDownloadFS.removeAllFiles();
-
-			if (confirm('将文件写入 FileSystem 时出错。\n' +
-						'错误名称：' + (error.name || '未知错误') + '\n' +
-						'错误信息：' + error.message + '\n\n' +
-						'点「确定」再次尝试 FileSystem，点「取消」改用 Blob。\n' +
-						'* 如果提示磁盘空间不足，请清理 Chrome 安装盘（Windows 上通常是 C:）上的文件')) {
-				saveToFileSystem(abData);
-			}
-			else {
-				ehDownloadFS.needFileSystem = false;
-				saveToBlob(abData);
-			}
-		};
-
-		var fs = fs || ehDownloadFS.fs;
-		pushDialog('\n\n正在切片并将 Zip 写入 FileSystem...');
-		var data = abData;
-		var dataIndex = 0;
-		var dataLength = data.byteLength;
-		var loopWrite = function(fileEntry){
-			fileEntry.createWriter(function(fileWriter){
-				//fileWriter.seek(fileWriter.length);
-				dataIndex = fileWriter.length;
-				if (dataIndex >= dataLength) {
-					data = undefined;
-					abData = undefined;
-					return setTimeout(function(){
-						ehDownloadFS.saveAs(isFromFS ? fs : undefined, forced);
-						isSaving = false;
-					}, 1500);
-				}
-				fileWriter.seek(dataIndex);
-				var dataLastIndex = dataIndex + 1024 * 1024 * 10;
-				// I tried setting it as 100MB but some parts were still gone, so I have to make it smaller.
-				console.log('[EHD] DataIndex >', dataIndex, '| DataLastIndex >', dataLastIndex, '| FileWriterLength >', fileWriter.length, '| DataLength >', dataLength);
-				pushDialog('\n' + dataIndex + '-' + dataLastIndex + '/' + dataLength);
-				var blob = createBlob([data.slice(dataIndex, dataLastIndex)], {type: 'application/zip'});
-				fileWriter.write(blob);
-				blob = null;
-				setTimeout(loopWrite, 100, fileEntry);
-			}, fsErrorHandler);
-		};
-		
-		fs.root.getFile(readGalleryMeta().gid + '.zip', {create: true}, function(fileEntry){
-			if (fileEntry.isFile) fileEntry.remove(function(){
-				console.log('[EHD] File', fileName, 'is removed.');
-			}, fsErrorHandler);
-			else if (fileEntry.isDirectory) fileEntry.removeRecursively(function() {
-				console.log('[EHD] Directory', fileName, 'is removed.');
-			}, fsErrorHandler);
-			
-			fs.root.getFile(readGalleryMeta().gid + '.zip', {create: true}, loopWrite, fsErrorHandler);
-		}, fsErrorHandler);
-	};
-
 	var saveToBlob = function(abData){
 		curFile.textContent = '正在生成 Blob 对象...';
 		var save = function() {
 			// rebuild blob object if "File is not exist" occured
 			var blob = createBlob([abData], {type: setting['save-as-cbz'] ? 'application/vnd.comicbook+zip' : 'application/zip'});
-			saveAs(blob, fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip'));
+			downloadBlob(blob, fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip'));
 
 			setTimeout(function(){
 				blob = null;
 			}, 10e3); // 10s to fixed Chrome delay downloads
-		}
+		};
 		save();
 
 		var redownloadBtn = document.createElement('button');
@@ -827,81 +636,53 @@ function generateZip(isFromFS, fs, isRetry, forced){
 		pushDialog('将 Zip 生成为 ArrayBuffer 时出错。');
 		console.error('[EHD] An error occurred when generating Zip file as ArrayBuffer.');
 		console.error(error);
-		if (confirm('将 Zip 生成为 ArrayBuffer 时出错。是否重试？')) return generateZip(isFromFS, fs, 1, forced);
+		if (confirm('将 Zip 生成为 ArrayBuffer 时出错。是否重试？')) return generateZip(1, forced);
+		isSaving = false;
+		insertCloseButton();
+	};
 
-		var fsErrorHandler = function(error) {
-			ehDownloadFS.errorHandler(error);
-			ehDownloadFS.removeAllFiles();
-
-			if (confirm('将文件写入 FileSystem 时出错。\n' +
-						'错误名称：' + (error.name || '未知错误') + '\n' +
-						'错误信息：' + error.message + '\n\n' +
-						'点「确定」重试，点「取消」停止（已下载文件会被删除）。\n' +
-						'* 如果提示磁盘空间不足，请清理 Chrome 安装盘（Windows 上通常是 C:）上的文件')) {
-				generateZip(isFromFS, fs, isRetry, forced);
+	var defaultHandle = function() {
+		// build arraybuffer object to detect if it generates successfully
+		zip.generateAsync(generateConfig, onProgress).then(function (abData) {
+			progress.value = 1;
+			saveToBlob(abData);
+			if (!forced) {
+				if (emptyAudio) {
+					emptyAudio.pause();
+				}
+				clearZip();
 			}
-			else {
-				isSaving = false;
+			abData = undefined;
+		}).catch(errorHandler);
+	};
+
+	var saveWithStream = function (fileHandle) {
+		curFile.textContent = '正在写入文件...';
+		var stream = buildZipStream(zip, generateConfig, onProgress);
+		saveWithFileSystemAccess(stream, fileHandle).then(function () {
+			progress.value = 1;
+			curFile.textContent = ' ';
+			pushDialog('\n\nZip 已保存到所选文件。\n');
+			if (!forced) {
+				if (emptyAudio) {
+					emptyAudio.pause();
+				}
+				clearZip();
+			}
+			isSaving = false;
+			if (!forced) {
 				insertCloseButton();
 			}
-		};
-
-		if (isFromFS || ehDownloadFS.needFileSystem) {
-			// if enabled file system, then store all files into file system
-			pushDialog('正在将文件写入 File System...');
-			var files = zip.file(/.*/);
-			var fileIndex = 0;
-			var filesLength = files.length;
-			var initFS = function(r){
-				fs = r;
-				fs.root.getDirectory('raw', {create: true}, loopWrite, fsErrorHandler);
-			};
-			var loopWrite = function(){
-				fs.root.getFile('raw/' + files[fileIndex]['name'], {create: true}, function(fileEntry){
-					fileEntry.createWriter(function(fileWriter){
-						console.log('[EHD] FileIndex >', fileIndex, '| FilesLength >', filesLength);
-						var blob = createBlob([files[fileIndex].asArrayBuffer()], {type: 'application/octet-stream'});
-						fileWriter.write(blob);
-						blob = null;
-						fileIndex++; // some files may still gone in this way, I have no good way to solve it
-						if (fileIndex < filesLength) setTimeout(loopWrite, 100);
-						else {
-							fs.root.getFile('config.txt', {create: true}, function(fileEntry){
-								fileEntry.createWriter(function(fileWriter){
-									var t = JSON.stringify({fileName: fileName, dirName: dirName});
-									var blob = createBlob([t], {type: 'text/plain'});
-									fileWriter.write(blob);
-									blob = null;
-									pushDialog('成功！\n请关闭此标签页并打开新标签页再下载。\n如果仍然无法下载，可使用 <a href="https://chrome.google.com/webstore/detail/nhnjmpbdkieehidddbaeajffijockaea" target="_blank">HTML5 FileSystem Explorer</a> 保存文件。');
-
-									clearZip();
-									zip = undefined;
-									isSaving = false;
-								});
-							});
-						}
-					}, fsErrorHandler);
-				}, fsErrorHandler);
-			};
-			requestFileSystem(window.TEMPORARY, 1024 * 1024 * 1024 * 1024, initFS, fsErrorHandler);
-		}
-		else {
-			isSaving = false;
-			insertCloseButton();
-		}
-	}
+		}).catch(function (error) {
+			console.error('[EHD] An error occurred when writing Zip file with File System Access API.', error);
+			pushDialog('写入文件时出错。\n错误名称：' + ((error && error.name) || '未知错误') + '\n错误信息：' + ((error && error.message) || error) + '\n\n已改用浏览器下载。');
+			defaultHandle();
+		});
+	};
 
 	try {
 		var lastMetaTime = 0;
-		var generateConfig = {
-			type: 'arraybuffer',
-			compression: setting['compression-level'] ? 'DEFLATE' : 'STORE',
-			compressionOptions: {
-				level: Math.min(Math.max(Number(setting['compression-level']) || 0, 1), 9)
-			},
-			streamFiles: setting['file-descriptor'] ? true : false,
-			comment: setting['save-info'] === 'comment' ? infoStr.replace(/\n/gi, '\r\n') : undefined
-		};
+		var generateConfig = createGenerateConfig(setting, infoStr);
 		var onProgress = function (meta) {
 			// meta update function will be called nearly every 1ms, for performance, update every 300ms
 			// anyway it's still too fast so that you may still cannot see the update
@@ -914,103 +695,26 @@ function generateZip(isFromFS, fs, isRetry, forced){
 			curFile.textContent = meta.currentFile || '正在计算额外数据...';
 		};
 
-		var defaultHandle = function() {
-			// build arraybuffer object to detect if it generates successfully
-			zip.generateAsync(generateConfig, onProgress).then(function (abData) {
-				progress.value = 1;
+		var handlePromise = null;
+		if (!forced && pendingSaveHandlePromise) {
+			handlePromise = pendingSaveHandlePromise;
+			pendingSaveHandlePromise = null;
+		}
 
-				if (isFromFS || ehDownloadFS.needFileSystem) { // using filesystem to save file is needed
-					saveToFileSystem(abData);
+		if (handlePromise) {
+			curFile.textContent = '正在准备保存位置...';
+			handlePromise.then(function (fileHandle) {
+				if (fileHandle) {
+					saveWithStream(fileHandle);
 				}
-				else { // or just using blob
-					saveToBlob(abData);
+				else {
+					defaultHandle();
 				}
-
-				if (!forced) {
-					if (emptyAudio) {
-						emptyAudio.pause();
-					}
-					clearZip();
-				}
-				abData = undefined;
 			}).catch(errorHandler);
-		};
-
-		var streamHandle = function () {
-			var stream = zip.generateInternalStream(generateConfig, onProgress);
-			var fs = fs || ehDownloadFS.fs;
-			var writer;
-
-			var fsErrorHandler = function (err) {
-				console.error('[EHD] An error occurred when generating Zip file as stream, fallback to default generate.');
-				console.error(err);
-				pushDialog('以流方式生成 Zip 时出错，已改用默认方式。');
-				stream.pause();
-				defaultHandle();
-			};
-
-			var chunk = [];
-			var done = false;
-			stream.on('data', function (data, meta) {
-				if (!writer) {
-					throw new Error('FileWriter is not usable.');
-				}
-
-				onProgress(meta);
-				chunk.push(data);
-			}).on('end', function () {
-				progress.value = 1;
-
-				if (!forced) {
-					if (emptyAudio) {
-						emptyAudio.pause();
-					}
-					clearZip();
-				}
-				done = true;
-			}).on('error', fsErrorHandler);
-
-			fs.root.getFile(readGalleryMeta().gid + '.zip', { create: true }, function (fileEntry) {
-				if (fileEntry.isFile) fileEntry.remove(function () {
-					console.log('[EHD] File', fileName, 'is removed.');
-				}, fsErrorHandler);
-				else if (fileEntry.isDirectory) fileEntry.removeRecursively(function () {
-					console.log('[EHD] Directory', fileName, 'is removed.');
-				}, fsErrorHandler);
-
-				fs.root.getFile(readGalleryMeta().gid + '.zip', { create: true }, function (entry) {
-					entry.createWriter(function (fileWriter) {
-						writer = fileWriter;
-						writer.onwriteend = function () {
-							if (done && !chunk.length) {
-								setTimeout(function () {
-									ehDownloadFS.saveAs(isFromFS ? fs : undefined, forced);
-									isSaving = false;
-								}, 0);
-								return;
-							}
-							var blob = createBlob(chunk, { type: 'application/zip' });
-							writer.write(blob);
-							blob = null;
-							chunk = [];
-						};
-						writer.onerror = fsErrorHandler;
-						if (stream) {
-							stream.resume();
-							setTimeout(function () {
-								writer.write(new Blob(chunk, { type: 'application/zip' }));
-							}, 0);
-						}
-					});
-				}, fsErrorHandler);
-			}, fsErrorHandler);
 		}
-
-		if (isFromFS || ehDownloadFS.needFileSystem) {
-			streamHandle();
-			return;
+		else {
+			defaultHandle();
 		}
-		defaultHandle();
 	}
 	catch (error) {
 		errorHandler(error);
@@ -1074,7 +778,7 @@ function saveDownloaded(forced){
 			if (!forced) imageData[j] = null;
 		}
 	}
-	generateZip(false, undefined, false, forced);
+	generateZip(false, forced);
 	if (forced) {
 		// if force download zip file, image data should be recoverd to original content
 		imageList.forEach(function(elem) {
@@ -1849,7 +1553,6 @@ function insertCloseButton(handle) {
 		if (handle) {
 			handle();
 		}
-		if (ehDownloadFS.needFileSystem) ehDownloadFS.removeFile(readGalleryMeta().gid + '.zip');
 	};
 	ehDownloadDialog.appendChild(exitButton);
 	ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
@@ -2094,6 +1797,36 @@ function abortAllRequests() {
 	if (fetchPagesXHR && typeof fetchPagesXHR.abort === 'function') fetchPagesXHR.abort();
 }
 
+function resolveFileNames() {
+	var nextDirName;
+	var nextFileName;
+	if (setting['recheck-file-name']) {
+		var dirNameNode = document.querySelector('.ehD-box-extend-dirname');
+		var fileNameNode = document.querySelector('.ehD-box-extend-filename');
+
+		if (dirNameNode && dirNameNode.value) {
+			nextDirName = getSafeName(dirNameNode.value, true);
+		}
+		else {
+			nextDirName = getReplacedName(!setting['dir-name'] ? '{gid}_{token}' : setting['dir-name']);
+		}
+
+		if (fileNameNode && fileNameNode.value) {
+			nextFileName = getSafeName(fileNameNode.value);
+		}
+		else {
+			nextFileName = getReplacedName(!setting['file-name'] ? '{title}' : setting['file-name']);
+		}
+	}
+	else {
+		nextDirName = getReplacedName(!setting['dir-name'] ? '{gid}_{token}' : setting['dir-name']);
+		nextFileName = getReplacedName(!setting['file-name'] ? '{title}' : setting['file-name']);
+	}
+
+	if (nextDirName.trim() === '/') nextDirName = '';
+	return { dirName: nextDirName, fileName: nextFileName };
+}
+
 function initEHDownload(pages) {
 	if (pages === undefined) {
 		var range = parsePagesRangeInput();
@@ -2116,81 +1849,15 @@ function initEHDownload(pages) {
 	zip = new JSZip();
 	infoStr = '';
 
-	if (setting['recheck-file-name']) {
-		var dirNameNode = document.querySelector('.ehD-box-extend-dirname');
-		var fileNameNode = document.querySelector('.ehD-box-extend-filename');
-
-		if (dirNameNode && dirNameNode.value) {
-			dirName = getSafeName(dirNameNode.value, true);
-		}
-		else {
-			dirName = getReplacedName(!setting['dir-name'] ? '{gid}_{token}' : setting['dir-name']);
-		}
-
-		if (fileNameNode && fileNameNode.value) {
-			fileName = getSafeName(fileNameNode.value);
-		}
-		else {
-			fileName = getReplacedName(!setting['file-name'] ? '{title}' : setting['file-name']);
-		}
-	}
-	else {
-		dirName = getReplacedName(!setting['dir-name'] ? '{gid}_{token}' : setting['dir-name']);
-		fileName = getReplacedName(!setting['file-name'] ? '{title}' : setting['file-name']);
-	}
-
-	if (dirName.trim() === '/') dirName = '';
+	var resolvedNames = resolveFileNames();
+	dirName = resolvedNames.dirName;
+	fileName = resolvedNames.fileName;
 	needNumberImages = ehDownloadNumberInput.querySelector('input').checked;
 
 	var fileSizeInfo = getFileSizeAndLength();
-	var requiredBytes = Math.ceil(fileSizeInfo.size + 100 * 1024);
 	var requiredMBs = fileSizeInfo.sizeMB + 0.1;
 
-	var fsErrorHandler = function (error) {
-		ehDownloadFS.errorHandler(error);
-
-		// roll back and use Blob to handle file
-		ehDownloadFS.needFileSystem = false;
-		alert('请求 FileSystem 时出错。\n' +
-			'错误名称：' + (error.name || '未知错误') + '\n' +
-			'错误信息：' + error.message + '\n\n' +
-			'已回退为使用 Blob 处理文件。');
-	};
-
-	if ((!isTor && !setting['store-in-fs'] && !setting['never-warn-large-gallery'] && requiredMBs >= 300) && !confirm('这个压缩包体积较大（按原图估算），建议换一种方式下载。\n\n浏览器允许的大致上限：Chrome 56 及更早 500MB | Chrome 57+ 2 GB | Firefox 约 800 MB（取决于内存）\n\n请同时注意系统可用内存，生成 ZIP 时可能占用大约两倍压缩包大小的内存。\n\n* 若继续，内存不足时可能出现「Failed - No File」或「内存不足」，导致无法保存。\n\n* 若使用 Chrome，可在设置中启用「使用 File System 处理大型 Zip」。\n\n* 也可设置页码范围分段下载。若已启用页码范围，可忽略本提示。\n\n确定继续下载？')) return;
-	else if (setting['store-in-fs'] && requestFileSystem && requiredMBs >= setting['fs-size']) {
-		ehDownloadFS.needFileSystem = true;
-		console.log('[EHD] Required File System Space >', requiredBytes);
-
-		// Chrome can use about 10% of free space of disk where Chrome User Data stored in as TEMPORARY File System Storage.
-		if (navigator.webkitTemporaryStorage) { // if support navigator.webkitTemporaryStorage to check usable space
-			// use `queryUsageAndQuota` instead of `requestQuota` to check storage space, 
-			// because `requestQuota` is incorrect when harddisk is full, says have about 5GB storage
-			navigator.webkitTemporaryStorage.queryUsageAndQuota(function (usage, quota) {
-				console.log('[EHD] Free TEMPORARY File System Space >', quota - usage);
-				if (quota - usage < requiredBytes) {
-					console.log('[EHD] Free TEMPORARY File System Space is not enough.');
-
-					// free space is not enough, then use persistent space
-					// in fact, free space of persisent file storage is always 10GiB, even free disk space is not enough
-					navigator.webkitPersistentStorage.queryUsageAndQuota(function (usage, quota) {
-						console.log('[EHD] Free PERSISTENT File System Space >', quota - usage);
-						if (quota - usage < requiredBytes) {
-							// roll back and use Blob to handle file
-							ehDownloadFS.needFileSystem = false;
-							alert('Chrome 用户数据所在磁盘（默认是系统盘，Windows 上通常是 C:）空间不足，请先删除一些文件。\n\n还需要超过 ' + (requiredBytes - (quota - usage)) + ' 字节。\n\n已回退为使用 Blob 处理文件。');
-						}
-						else {
-							pushDialog('\n<strong>如果浏览器询问是否允许存储大文件，请允许。</strong>\n');
-							requestFileSystem(window.PERSISTENT, requiredBytes, ehDownloadFS.initHandler, fsErrorHandler);
-						}
-					}, fsErrorHandler);
-				}
-				else requestFileSystem(window.TEMPORARY, requiredBytes, ehDownloadFS.initHandler, fsErrorHandler);
-			}, fsErrorHandler);
-		}
-		else requestFileSystem(window.TEMPORARY, requiredBytes, ehDownloadFS.initHandler, fsErrorHandler);
-	}
+	if ((!isTor && !setting['store-in-fs'] && !setting['never-warn-large-gallery'] && requiredMBs >= 300) && !confirm('这个压缩包体积较大（按原图估算），建议换一种方式下载。\n\n浏览器允许的大致上限：Chrome 56 及更早 500MB | Chrome 57+ 2 GB | Firefox 约 800 MB（取决于内存）\n\n请同时注意系统可用内存，生成 ZIP 时可能占用大约两倍压缩包大小的内存。\n\n* 若继续，内存不足时可能出现「Failed - No File」或「内存不足」，导致无法保存。\n\n* 若使用 Chrome / Edge，可在设置中启用「使用 File System Access API 流式保存大型 Zip」。\n\n* 也可设置页码范围分段下载。若已启用页码范围，可忽略本提示。\n\n确定继续下载？')) return;
 
 	var infoNeeds = new Set(setting['save-info-list'] || []);
 	var infoLines = [];
@@ -2638,7 +2305,7 @@ function showSettings() {
 					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-peak-hours"> 高峰时段不再弹出警告 </label></div>\
 					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-limits"> 开始下载时若额度可能耗尽也不再警告</label></div>\
 					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-large-gallery"> 下载大型画廊（≥ 300 MB）时不再警告 </label></div>\
-					<div class="g2"' + (requestFileSystem ? '' : ' style="opacity: 0.5;" title="仅 Chrome 支持此功能"') + '><label><input type="checkbox" data-ehd-setting="store-in-fs"> 使用 File System 处理大型 Zip</label> <label>当画廊大于 <input type="number" data-ehd-setting="fs-size" min="0" placeholder="200" style="width: 46px;"> MB 时启用（0 表示始终启用）</label><sup>(4)</sup></div>\
+					<div class="g2"' + (isFileSystemAccessSupported() ? '' : ' style="opacity: 0.5;" title="仅 Chrome / Edge 支持此功能"') + '><label><input type="checkbox" data-ehd-setting="store-in-fs"> 使用 File System Access API 流式保存大型 Zip</label> <label>当画廊大于 <input type="number" data-ehd-setting="fs-size" min="0" placeholder="200" style="width: 46px;"> MB 时启用（0 表示始终启用）</label><sup>(4)</sup></div>\
 					<div class="g2"><label><input type="checkbox" data-ehd-setting="play-silent-music"> 下载过程中播放静音音频，避免后台冻结 </label><sup>(5)</sup></div>\
 					<div class="g2"><label>将画廊信息保存为 <select data-ehd-setting="save-info"><option value="file">文件 info.txt</option><option value="comment">Zip 注释</option><option value="none">不保存</option></select></label></div>\
 					<div class="g2">包含：<label><input type="checkbox" data-ehd-setting="save-info-list[]" value="title">标题和画廊链接</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="metas">元数据</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="tags">标签</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="uploader-comment">上传者评论</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="page-links">页面链接</label></div>\
@@ -2661,7 +2328,7 @@ function showSettings() {
 							(3) 启用后将不会从普通图床加载（相当于强制走 H@H）。这样可能节省浏览额度 <a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" style="color: #ffffff;">（见 Wiki）</a>，但也可能导致下载问题，尤其是网络连不上特定 H@H 节点时。\
 						</div>\
 						<div class="g2">\
-							(4) 启用后可保存更大的 Zip（大约可达 1GB）。\
+							(4) 需要 Chrome / Edge。启用后会在开始下载前选择保存位置，并以流式方式写入 Zip，内存占用更低，可保存更大的 Zip。\
 						</div>\
 						<div class="g2">\
 							(5) 启用后会播放静音音频，避免页面在后台时下载被冻结 <a href="https://github.com/ccloli/E-Hentai-Downloader/issues/65" target="_blank">（见相关议题）</a>。仅在遇到该问题时启用，因为播放图标可能比较碍眼。\
@@ -3150,6 +2817,19 @@ ehDownloadAction.addEventListener('click', function(event){
 		}
 	}
 
+	var resolvedNames = resolveFileNames();
+	fileName = resolvedNames.fileName;
+	dirName = resolvedNames.dirName;
+	pendingSaveHandlePromise = null;
+	if (setting['store-in-fs'] && isFileSystemAccessSupported()) {
+		var fileSizeInfo = getFileSizeAndLength();
+		var requiredMBs = fileSizeInfo.sizeMB + 0.1;
+		if (requiredMBs >= setting['fs-size']) {
+			var suggestedName = fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip');
+			pendingSaveHandlePromise = pickSaveFileHandle(suggestedName);
+		}
+	}
+
 	ehDownloadDialog.innerHTML = '';
 
 	initEHDownload(range.pages);
@@ -3273,7 +2953,6 @@ window.addEventListener('beforeunload', function(event){
 		for (var i = 0; i < fetchThread.length; i++) {
 			if (typeof fetchThread[i] !== 'undefined' && 'abort' in fetchThread[i]) fetchThread[i].abort();
 		}
-		ehDownloadFS.removeFile(readGalleryMeta().gid + '.zip');
 	}
 	if (isDownloading || isPausing || isSaving) {
 		document.body.appendChild(closeTips);
