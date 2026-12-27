@@ -35,6 +35,7 @@ function mountWidget(deps) {
 		splitRangeError: '',
 		splitPageWindow: SPLIT_PAGE_WINDOW,
 		scrollByTab: {},
+		resetScroll: false,
 		lastTab: null,
 		pageListScroll: { firstActive: null, scrollTop: 0 }
 	};
@@ -181,6 +182,10 @@ function mountWidget(deps) {
 		}
 		var ctx = getViewModel();
 		lastCtx = ctx;
+		if (ui.resetScroll) {
+			ui.scrollByTab[ctx.tab] = 0;
+			ui.resetScroll = false;
+		}
 		var anim = ui.panelClosing ? 'closing' : ui.panelAnim;
 		var html = ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx);
 		widgetEl.innerHTML = html;
@@ -372,6 +377,7 @@ function mountWidget(deps) {
 			ui.splitMode = !ui.splitMode;
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
+			ui.resetScroll = true;
 			if (ui.splitMode) {
 				var queue = (lastCtx && lastCtx.queue) || [];
 				var activeId = lastCtx && lastCtx.activeId;
@@ -394,6 +400,7 @@ function mountWidget(deps) {
 			ui.splitSelectedId = el.dataset.id || null;
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
+			ui.resetScroll = true;
 			if (ui.splitSelectedId && typeof deps.onSplitRequest === 'function') deps.onSplitRequest(ui.splitSelectedId);
 			render();
 			return true;

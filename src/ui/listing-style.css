@@ -72,7 +72,7 @@ html[data-ehd-theme="dark"] .ehD-page-scope {
 .ehD-page-scope .ehD-page-addall:disabled { opacity: .6; cursor: default; }
 .ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: scale(0.97); }
 .ehD-page-scope .ehD-page-addall .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.ehD-page-scope .ehD-add-btn {
+.ehD-add-btn {
   all: unset;
   box-sizing: border-box;
   display: inline-grid; place-items: center; flex: none;
@@ -82,13 +82,13 @@ html[data-ehd-theme="dark"] .ehD-page-scope {
   cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  .ehD-page-scope .ehD-add-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: scale(1.06); }
+  .ehD-add-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: scale(1.06); }
 }
-.ehD-page-scope .ehD-add-btn[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
-.ehD-page-scope .ehD-add-btn:active { transform: scale(0.97); }
-.ehD-page-scope .ehD-add-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.ehD-page-scope .ehD-add-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ehD-add-btn[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
+.ehD-add-btn:active { transform: scale(0.97); }
+.ehD-add-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ehD-add-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
-  .ehD-page-scope .ehD-add-btn:active, .ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: none; }
-  @media (hover: hover) and (pointer: fine) { .ehD-page-scope .ehD-add-btn:hover { transform: none; } }
+  .ehD-add-btn:active, .ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: none; }
+  @media (hover: hover) and (pointer: fine) { .ehD-add-btn:hover { transform: none; } }
 }

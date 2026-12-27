@@ -30,7 +30,7 @@ function mountListingButtons(deps) {
 	function createAddButton(gid) {
 		var btn = doc.createElement('button');
 		btn.type = 'button';
-		btn.className = 'ehD-add-btn';
+		btn.className = 'ehD-page-scope ehD-add-btn';
 		btn.setAttribute('data-ehd-add', gid);
 		btn.setAttribute('aria-pressed', 'false');
 		btn.innerHTML = icon('plus');
