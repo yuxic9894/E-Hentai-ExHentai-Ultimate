@@ -15,13 +15,6 @@ function itemCostText(ctx, item) {
 	return formatCost(cost.cost);
 }
 
-function itemMetaWithCost(ctx, item) {
-	var meta = itemMeta(item);
-	var costText = itemCostText(ctx, item);
-	if (costText) meta += (meta ? ' · ' : '') + t('gallery.quotaShort', { cost: costText });
-	return meta;
-}
-
 function renderQueueItem(ctx, item) {
 	var progress = ctx.activeId === item.id ? ctx.activeProgress : null;
 	var pct = overallPercent(item, progress);
@@ -60,7 +53,7 @@ function renderQueueItem(ctx, item) {
 				'<div class="ehD-queue-actions">' + actions + '</div>' +
 			'</div>' +
 			outputLine +
-			'<div class="ehD-queue-meta">' + esc(itemMetaWithCost(ctx, item)) + '</div>' +
+			'<div class="ehD-queue-meta">' + esc(itemMeta(item)) + '</div>' +
 			costLine +
 			'<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === 'failed' ? ' ehD-queue-detail--danger' : '') + '">' + esc(itemDetail(item, progress)) + '</span></div>' +
 			(showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : '') +

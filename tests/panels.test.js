@@ -248,6 +248,17 @@ describe('panel-listing', () => {
     expect(dom.querySelector('[data-action="add-all"]').disabled).toBe(false);
   });
 
+  it('omits per-gallery cost when the listing cost is unknown', () => {
+    const dom = toDom(renderListingTab(baseCtx({
+      scenario: 'listing',
+      listing,
+      listingCosts: { 4435713: null, 4435725: { cost: 456 } },
+    })));
+    const metas = Array.from(dom.querySelectorAll('.ehD-pick-meta')).map((el) => el.textContent);
+    expect(metas[0]).toBe('Doujinshi · 15 页');
+    expect(metas[1]).toBe('Misc · 135 页 · 预计成本: 456');
+  });
+
   it('disables add-all when every gallery is already in the list', () => {
     const dom = toDom(renderListingTab(baseCtx({
       scenario: 'listing',
@@ -321,8 +332,9 @@ describe('panel-list', () => {
     const items = dom.querySelectorAll('.ehD-queue-item');
     expect(items[0].className).toContain('is-active');
     expect(items[0].querySelector('.ehD-queue-output').textContent).toContain('dir/Sample Gallery.zip');
-    expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 15 页 · 预计成本: 123');
+    expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 15 页');
     expect(items[0].querySelector('.ehD-queue-cost').textContent).toBe('预计成本: 123');
+    expect(items[0].textContent.match(/预计成本/g).length).toBe(1);
     expect(items[0].querySelector('.ehD-state-pill').textContent).toBe('下载中 66%');
     expect(items[0].querySelector('.ehD-queue-detail').textContent).toBe('9/15 页 · 1.8 MB/s');
     expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('已完成');
@@ -330,6 +342,19 @@ describe('panel-list', () => {
     expect(items[2].querySelector('.ehD-queue-detail').textContent).toBe('网络错误 · 已下载 6/84 页');
     expect(items[2].querySelector('.ehD-queue-detail--danger')).not.toBeNull();
     expect(dom.querySelector('[data-action="pause-all"]')).not.toBeNull();
+  });
+
+  it('hides per-item cost when the cost is unknown', () => {
+    const queue = [item(), item({ id: 'b', gid: '4435725', token: 'a529d7c71d', title: 'Second', pages: null, totalPages: 0 })];
+    const dom = toDom(renderListTab(baseCtx({
+      queue,
+      itemCosts: { [queue[0].id]: null, [queue[1].id]: null },
+    })));
+    const items = dom.querySelectorAll('.ehD-queue-item');
+    expect(items[0].querySelector('.ehD-queue-cost')).toBeNull();
+    expect(items[1].querySelector('.ehD-queue-cost')).toBeNull();
+    expect(dom.querySelector('.ehD-list-chips')).toBeNull();
+    expect(dom.textContent).not.toContain('预计成本: 0');
   });
 
   it('shows resume-all when paused and the paused banner', () => {

@@ -86,7 +86,7 @@ function getShadow(w) {
 describe('built userscript smoke test', () => {
   it('loads in jsdom, mounts the shadow widget, exposes JSZip/getzip, and applies the TM patch', async () => {
     const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.1' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.2' } };
     w.GM_getValue = () => JSON.stringify({ 'thread-count': 3 });
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = function () {
@@ -113,7 +113,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.1');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.2');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -138,7 +138,7 @@ describe('built userscript smoke test', () => {
     const setValue = vi.fn(async () => {});
     const xmlHttpRequest = vi.fn(() => ({ abort() {} }));
     w.GM = {
-      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '2.0.1' } },
+      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '2.0.2' } },
       getValue,
       setValue,
       xmlHttpRequest,
@@ -166,7 +166,7 @@ describe('built userscript smoke test', () => {
 
   it('does not mount on skipped pages such as /mpv/', async () => {
     const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/mpv/12345/abcdef0123/');
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.1' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.2' } };
     w.GM_getValue = () => undefined;
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = () => ({ abort() {} });
@@ -189,7 +189,7 @@ describe('built userscript smoke test', () => {
   it('injects + buttons and the add-all bar on thumbnail-view listing pages', async () => {
     const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.1' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.2' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => {
       stored[key] = value;
@@ -263,7 +263,7 @@ describe('built userscript smoke test', () => {
 </body></html>`;
     const { w, errors } = createWindow(thumbnailListingHtml, 'https://e-hentai.org/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.1' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.2' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => {
       stored[key] = value;
@@ -309,6 +309,8 @@ describe('built userscript smoke test', () => {
       expect(saved.items[0].gid).toBe('4436004');
       expect(saved.items[0].title).toBe('Thumbnail View Gallery');
       expect(saved.items[0].pages).toBe(43);
+      expect(saved.items[0].posted).toBe('2026-12-27 14:28');
+      expect(saved.items[0].sizeKB).toBe(0);
       expect(saved.items[0].thumb).toBe('https://ehgt.org/w/02/909/82989-qc1vwvk1.webp');
       expect(errors).toEqual([]);
     } finally {
@@ -341,7 +343,7 @@ describe('built userscript smoke test', () => {
 </body></html>`;
     const { w, errors } = createWindow(spriteGalleryHtml, 'https://e-hentai.org/g/4436003/222b534d34/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.1' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.2' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => {
       stored[key] = value;
@@ -370,8 +372,15 @@ describe('built userscript smoke test', () => {
       expect(saved.items.length).toBe(1);
       expect(saved.items[0].thumb).toBe('https://ehgt.org/w/02/909/83100-vecs82f6.webp');
       expect(saved.items[0].thumbSprite).toEqual({ x: 0, y: 0, w: 236, h: 375 });
+      expect(saved.items[0].sizeKB).toBeCloseTo(12646.4, 1);
+      expect(saved.items[0].posted).toBe('2026-12-01 12:34');
 
       shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
+      const queueItem = shadow.querySelector('.ehD-queue-item');
+      expect(queueItem.querySelector('.ehD-queue-meta').textContent).not.toContain('预计成本');
+      expect(queueItem.querySelector('.ehD-queue-cost').textContent).toContain('预计成本:');
+      expect(queueItem.textContent.match(/预计成本/g).length).toBe(1);
       shadow.querySelector('[data-action="toggle-split"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 40));
 

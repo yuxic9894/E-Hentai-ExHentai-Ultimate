@@ -72,6 +72,15 @@ const liveMinimalViewHtml = `<!DOCTYPE html><html><body>
 </tr></table>
 </body></html>`;
 
+const liveCompactViewHtml = `<!DOCTYPE html><html><body>
+<table class="itg gltc"><tr>
+<td class="gl1c glcat"><div class="cn ct9" onclick="document.location='https://e-hentai.org/non-h'">Non-H</div></td>
+<td class="gl2c"><div class="glcut" id="ic4436004"></div><div class="glthumb" id="it4436004" style="top:-22px;height:405px"><div><img style="height:359px;width:250px;top:-9px" alt="Compact Live Title" title="Compact Live Title" src="https://ehgt.org/w/02/909/82989-qc1vwvk1.webp" /></div><div><div><div class="cn ct9">Non-H</div><div id="postedpop_4436004">2026-12-27 14:28</div></div><div><div class="ir"></div><div>43 pages</div></div></div></div><div><div id="posted_4436004">2026-12-27 14:28</div><div class="ir"></div><div class="gldown"></div></div></td>
+<td class="gl3c glname"><a href="https://e-hentai.org/g/4436004/3e11107b4c/"><div class="glink">Compact Live Title</div></a></td>
+<td class="gl4c glhide"><div><a href="https://e-hentai.org/uploader/%E7%BA%AF%E5%B8%85%E5%93%A5">纯帅哥</a></div><div>43 pages</div></td>
+</tr></table>
+</body></html>`;
+
 describe('parseListingRows', () => {
   it('parses thumbnail-view rows (table.itg gltc)', () => {
     const rows = parseListingRows(docFrom(thumbnailViewHtml), 'https://exhentai.org/');
@@ -85,6 +94,7 @@ describe('parseListingRows', () => {
       pages: 15,
       category: 'Doujinshi',
       uploader: 'Temporaling',
+      posted: '',
       thumb: 'https://ehgt.org/t/thumb1.jpg',
     });
     expect(rows[1].gid).toBe('4435725');
@@ -104,6 +114,7 @@ describe('parseListingRows', () => {
     expect(rows[0].pages).toBe(42);
     expect(rows[0].category).toBe('Manga');
     expect(rows[0].uploader).toBe('pikachiu24');
+    expect(rows[0].posted).toBe('');
   });
 
   it('skips rows missing gid/token or title and dedupes by gid', () => {
@@ -119,6 +130,7 @@ describe('parseListingRows', () => {
     expect(rows[1].pages).toBeNull();
     expect(rows[1].category).toBe('');
     expect(rows[1].uploader).toBe('');
+    expect(rows[1].posted).toBe('');
     expect(rows[1].thumb).toBe('');
   });
 
@@ -145,6 +157,7 @@ describe('parseListingRows', () => {
         pages: 43,
         category: 'Non-H',
         uploader: '',
+        posted: '2026-12-27 14:28',
         thumb: 'https://ehgt.org/w/02/909/82989-qc1vwvk1.webp',
       },
       {
@@ -156,6 +169,7 @@ describe('parseListingRows', () => {
         pages: 1237,
         category: 'Doujinshi',
         uploader: '',
+        posted: '2026-12-27 14:28',
         thumb: 'https://ehgt.org/w/02/909/83100-vecs82f6.webp',
       },
     ]);
@@ -173,6 +187,7 @@ describe('parseListingRows', () => {
       pages: 43,
       category: 'Non-H',
       uploader: '纯帅哥',
+      posted: '2026-12-27 14:28',
       thumb: 'https://ehgt.org/w/02/909/82989-qc1vwvk1.webp',
     });
   });
@@ -189,6 +204,24 @@ describe('parseListingRows', () => {
       pages: 43,
       category: 'Non-H',
       uploader: '纯帅哥',
+      posted: '2026-12-27 14:28',
+      thumb: 'https://ehgt.org/w/02/909/82989-qc1vwvk1.webp',
+    });
+  });
+
+  it('parses live-style compact view rows (table.itg.gltc with gl2c/gl4c)', () => {
+    const doc = docFrom(liveCompactViewHtml);
+    expect(isListingDoc(doc)).toBe(true);
+    const rows = parseListingRows(doc, 'https://e-hentai.org/');
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toMatchObject({
+      gid: '4436004',
+      token: '3e11107b4c',
+      title: 'Compact Live Title',
+      pages: 43,
+      category: 'Non-H',
+      uploader: '纯帅哥',
+      posted: '2026-12-27 14:28',
       thumb: 'https://ehgt.org/w/02/909/82989-qc1vwvk1.webp',
     });
   });

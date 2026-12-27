@@ -125,6 +125,11 @@ function findUploader(item) {
 	return trimText(node && node.textContent);
 }
 
+function findPosted(item) {
+	var node = item.querySelector('[id^="posted_"]');
+	return trimText(node && node.textContent);
+}
+
 function findThumb(item, baseUrl) {
 	var img = item.querySelector('td.gl2c img[data-src], td.gl2c img[src], td.gl2m img[data-src], td.gl2m img[src], td.gl1e img[data-src], td.gl1e img[src], .gl3t img[data-src], .gl3t img[src]') ||
 		item.querySelector('img[data-src], img[src]');
@@ -156,6 +161,7 @@ function parseListingItem(item, baseUrl, seen, result) {
 		pages: findPages(item),
 		category: findCategory(item),
 		uploader: findUploader(item),
+		posted: findPosted(item),
 		thumb: findThumb(item, baseUrl)
 	});
 }

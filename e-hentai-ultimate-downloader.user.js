@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.1
+// @version      2.0.2
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8408,42 +8408,6 @@
     };
   }
 
-  // src/core/parse/cost.js
-  function preCalculateCost(input) {
-    var resolutionSetting = input.resolutionSetting || {};
-    var size = input.size;
-    var page = input.page;
-    var perCost = RESOLUTION_COST[resolutionSetting.resolution || 0];
-    if ((resolutionSetting.withoutHentaiAtHome || 0) > 1) {
-      perCost += 10;
-    }
-    var leastCost = page * perCost;
-    var normalCost = Math.ceil(size / 1e5 + page * (1 + perCost));
-    var cost = leastCost;
-    var gp = Math.ceil(size / 1e5) * 2 + page;
-    var isUsingGP = false;
-    var isUsingOriginal = !input.forceResized && !input.isTor;
-    if (isUsingOriginal) {
-      if (input.isGPRequired) {
-        isUsingGP = true;
-      }
-      if (!isUsingGP) {
-        cost = normalCost;
-      } else {
-        cost = leastCost + " + " + gp + " GP";
-      }
-    }
-    return {
-      cost,
-      normalCost,
-      leastCost,
-      perCost,
-      gp,
-      isUsingOriginal,
-      isUsingGP
-    };
-  }
-
   // src/i18n/zh-CN.js
   var zh_CN_default = {
     "alert.opera": "当前 Opera 不支持 E-Hentai 下载器，请升级到 Opera 15 或更高版本。",
@@ -9287,14 +9251,26 @@ Are you sure to continue downloading?`,
     var hour = d.getUTCHours();
     return (day === 0 ? hour >= 5 : hour >= 14) && hour < 20;
   }
+  function parsePostedTime(postedTime) {
+    if (typeof postedTime === "number") return postedTime;
+    var text = String(postedTime == null ? "" : postedTime).trim();
+    if (!text) return NaN;
+    if (/^\d+$/.test(text)) return Number(text);
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?$/.test(text)) {
+      return Date.parse(text.replace(" ", "T") + "Z");
+    }
+    return Date.parse(text);
+  }
   function isRecentGallery(postedTime, now) {
-    var time = typeof postedTime === "number" ? postedTime : Date.parse(String(postedTime) + "+0000");
+    var time = parsePostedTime(postedTime);
     var current2 = now === void 0 ? Date.now() : now;
+    if (!isFinite(time)) return true;
     return current2 - time < RECENT_GALLERY_DAYS * DAY_MS;
   }
   function isAncientGallery(postedTime, now) {
-    var time = typeof postedTime === "number" ? postedTime : Date.parse(String(postedTime) + "+0000");
+    var time = parsePostedTime(postedTime);
     var current2 = now === void 0 ? Date.now() : now;
+    if (!isFinite(time)) return false;
     return current2 - time >= ANCIENT_GALLERY_DAYS * DAY_MS;
   }
 
@@ -9429,12 +9405,81 @@ Are you sure to continue downloading?`,
     return !!(flags.peak && !flags.recent && !flags.donator || flags.ancient && flags.donator < 1);
   }
   function isGPRequired(now, postedTime) {
+    var current2 = now === void 0 ? Date.now() : now;
+    var posted = postedTime !== void 0 ? postedTime : getPostedTime();
     return isGPRequiredFrom({
       peak: isInPeakHours(now === void 0 ? void 0 : new Date(now)),
-      recent: isRecentGallery2(now, postedTime),
-      ancient: isAncientGallery2(now, postedTime),
-      donator: isDonator(now)
+      recent: isRecentGallery(posted, current2),
+      ancient: isAncientGallery(posted, current2),
+      donator: isDonator(current2)
     });
+  }
+
+  // src/core/parse/cost.js
+  function preCalculateCost(input) {
+    var resolutionSetting = input.resolutionSetting || {};
+    var size = input.size;
+    var page = input.page;
+    var perCost = RESOLUTION_COST[resolutionSetting.resolution || 0];
+    if ((resolutionSetting.withoutHentaiAtHome || 0) > 1) {
+      perCost += 10;
+    }
+    var leastCost = page * perCost;
+    var normalCost = Math.ceil(size / 1e5 + page * (1 + perCost));
+    var cost = leastCost;
+    var gp = Math.ceil(size / 1e5) * 2 + page;
+    var isUsingGP = false;
+    var isUsingOriginal = !input.forceResized && !input.isTor;
+    if (isUsingOriginal) {
+      if (input.isGPRequired) {
+        isUsingGP = true;
+      }
+      if (!isUsingGP) {
+        cost = normalCost;
+      } else {
+        cost = leastCost + " + " + gp + " GP";
+      }
+    }
+    return {
+      cost,
+      normalCost,
+      leastCost,
+      perCost,
+      gp,
+      isUsingOriginal,
+      isUsingGP
+    };
+  }
+
+  // src/core/cost-estimate.js
+  function estimateCost(input) {
+    input = input || {};
+    var pages = Number(input.pages) || 0;
+    if (pages <= 0) return null;
+    var sizeKB = Number(input.sizeKB) || 0;
+    var estimated = !(sizeKB > 0);
+    var size = estimated ? pages * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024 : sizeKB * 1024;
+    var now = input.now;
+    var posted = input.posted || new Date(now === void 0 ? Date.now() : now).toISOString();
+    var gpRequired = isGPRequired(now, posted);
+    var result = preCalculateCost({
+      resolutionSetting: input.resolutionSetting || {},
+      size,
+      page: pages,
+      forceResized: false,
+      isTor: !!input.isTor,
+      isGPRequired: gpRequired
+    });
+    return {
+      cost: result.cost,
+      normalCost: result.normalCost,
+      leastCost: result.leastCost,
+      perCost: result.perCost,
+      gp: result.gp,
+      isUsingOriginal: result.isUsingOriginal,
+      isUsingGP: result.isUsingGP,
+      estimated
+    };
   }
 
   // src/core/checksum.js
@@ -11094,6 +11139,8 @@ Are you sure to continue downloading?`,
     if (pages !== null && (!isFinite(pages) || pages < 0)) pages = null;
     var totalPages = Number(raw.totalPages);
     if (!isFinite(totalPages) || totalPages < 0) totalPages = pages || 0;
+    var sizeKB = Number(raw.sizeKB);
+    if (!isFinite(sizeKB) || sizeKB < 0) sizeKB = 0;
     return {
       id: gid + "_" + token,
       gid,
@@ -11113,6 +11160,8 @@ Are you sure to continue downloading?`,
       downloaded: Math.max(0, Number(raw.downloaded) || 0),
       failed: Math.max(0, Number(raw.failed) || 0),
       totalPages,
+      sizeKB,
+      posted: typeof raw.posted === "string" ? raw.posted : "",
       sizeMB: Math.max(0, Number(raw.sizeMB) || 0),
       speed: typeof raw.speed === "string" ? raw.speed : "",
       error: typeof raw.error === "string" ? raw.error : "",
@@ -11359,6 +11408,8 @@ Are you sure to continue downloading?`,
         pages: ref.pages,
         thumb: ref.thumb,
         thumbSprite: ref.thumbSprite,
+        sizeKB: ref.sizeKB,
+        posted: ref.posted,
         addedAt: now(),
         status: "queued",
         options: ref.options
@@ -11412,6 +11463,15 @@ Are you sure to continue downloading?`,
           if (field === "excludedPages") return;
           if (field === "thumbSprite") {
             item.thumbSprite = normalizeSprite(patch.thumbSprite);
+            return;
+          }
+          if (field === "sizeKB") {
+            var sizeKB = Number(patch.sizeKB);
+            item.sizeKB = isFinite(sizeKB) && sizeKB > 0 ? sizeKB : 0;
+            return;
+          }
+          if (field === "posted") {
+            item.posted = typeof patch.posted === "string" ? patch.posted : "";
             return;
           }
           item[field] = patch[field];
@@ -11880,6 +11940,10 @@ Are you sure to continue downloading?`,
     var node = item.querySelector('td.gl4c a[href*="/uploader/"]') || item.querySelector('td.gl5m a[href*="/uploader/"]') || item.querySelector('td.gl2e a[href*="/uploader/"]') || item.querySelector('a[href*="/uploader/"]');
     return trimText(node && node.textContent);
   }
+  function findPosted(item) {
+    var node = item.querySelector('[id^="posted_"]');
+    return trimText(node && node.textContent);
+  }
   function findThumb(item, baseUrl) {
     var img = item.querySelector("td.gl2c img[data-src], td.gl2c img[src], td.gl2m img[data-src], td.gl2m img[src], td.gl1e img[data-src], td.gl1e img[src], .gl3t img[data-src], .gl3t img[src]") || item.querySelector("img[data-src], img[src]");
     var candidate = pickImgSrc(img);
@@ -11909,6 +11973,7 @@ Are you sure to continue downloading?`,
       pages: findPages(item),
       category: findCategory(item),
       uploader: findUploader(item),
+      posted: findPosted(item),
       thumb: findThumb(item, baseUrl)
     });
   }
@@ -12636,12 +12701,6 @@ Are you sure to continue downloading?`,
     if (!cost || cost.cost === void 0 || cost.cost === null) return "";
     return formatCost(cost.cost);
   }
-  function itemMetaWithCost(ctx, item) {
-    var meta = itemMeta(item);
-    var costText = itemCostText(ctx, item);
-    if (costText) meta += (meta ? " · " : "") + t("gallery.quotaShort", { cost: costText });
-    return meta;
-  }
   function renderQueueItem(ctx, item) {
     var progress = ctx.activeId === item.id ? ctx.activeProgress : null;
     var pct = overallPercent(item, progress);
@@ -12665,7 +12724,7 @@ Are you sure to continue downloading?`,
     var outputLine = output && output.outputName ? '<div class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></div>" : "";
     var costText = itemCostText(ctx, item);
     var costLine = costText ? '<div class="ehD-queue-cost">' + esc(t("list.cost", { cost: costText })) + "</div>" : "";
-    return '<article class="ehD-queue-item' + activeCls + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-meta">' + esc(itemMetaWithCost(ctx, item)) + "</div>" + costLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === "failed" ? " ehD-queue-detail--danger" : "") + '">' + esc(itemDetail(item, progress)) + "</span></div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + "</div></article>";
+    return '<article class="ehD-queue-item' + activeCls + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-meta">' + esc(itemMeta(item)) + "</div>" + costLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === "failed" ? " ehD-queue-detail--danger" : "") + '">' + esc(itemDetail(item, progress)) + "</span></div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + "</div></article>";
   }
   function renderSplitItem(ctx, item) {
     var selected = ctx.splitItem && ctx.splitItem.id === item.id;
@@ -13005,7 +13064,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.1 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.2 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13634,7 +13693,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.1";
+  var VERSION = "2.0.2";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -14700,49 +14759,35 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var curData = readResolutionSetting();
     return !!curData.mpvAvailable;
   }
-  function preCalculateCostFor(input) {
-    var resolutionSetting = readResolutionSetting();
-    var isUsingOriginal = !state.isTor;
-    var result = preCalculateCost({
-      resolutionSetting,
-      size: input.size || 0,
-      page: input.page || 0,
-      forceResized: false,
-      isTor: state.isTor,
-      isGPRequired: isUsingOriginal ? !!input.gpRequired : false
-    });
-    return result;
-  }
   function getCurrentCost(ctx) {
     if (!ctx) return null;
-    var gpRequired = isGPRequired(void 0, ctx.posted);
-    return preCalculateCostFor({ size: ctx.size || 0, page: ctx.pages || 0, gpRequired });
+    return estimateCost({
+      pages: ctx.pages,
+      sizeKB: ctx.fileSizeKB,
+      posted: ctx.posted,
+      resolutionSetting: readResolutionSetting(),
+      isTor: state.isTor
+    });
   }
   function getItemCost(item) {
     if (!item) return null;
-    var pages = Number(item.totalPages || item.pages) || 0;
-    var size;
-    if (item.sizeKB) size = Number(item.sizeKB) * 1024;
-    else if (item.sizeMB) size = Number(item.sizeMB) * 1024 * 1024;
-    else size = pages * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024;
-    var posted = item.posted || (/* @__PURE__ */ new Date()).toISOString();
-    var gpRequired = isGPRequired(void 0, posted);
-    var result = preCalculateCostFor({ size, page: pages, gpRequired });
-    return {
-      cost: result.cost,
-      normalCost: result.normalCost,
-      leastCost: result.leastCost,
-      gp: result.gp,
-      isUsingGP: result.isUsingGP,
-      estimated: !item.sizeKB && !item.sizeMB
-    };
+    return estimateCost({
+      pages: Number(item.totalPages || item.pages) || 0,
+      sizeKB: item.sizeKB,
+      posted: item.posted,
+      resolutionSetting: readResolutionSetting(),
+      isTor: state.isTor
+    });
   }
   function getListingCost(ref) {
-    var pages = Number(ref && ref.pages) || 0;
-    if (!pages) return null;
-    var size = pages * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024;
-    var result = preCalculateCostFor({ size, page: pages, gpRequired: false });
-    return { cost: result.cost, normalCost: result.normalCost, leastCost: result.leastCost, gp: result.gp, isUsingGP: result.isUsingGP, estimated: true };
+    if (!ref) return null;
+    return estimateCost({
+      pages: Number(ref.pages) || 0,
+      sizeKB: ref.sizeKB,
+      posted: ref.posted,
+      resolutionSetting: readResolutionSetting(),
+      isTor: state.isTor
+    });
   }
   function getSafeName2(str, ignoreSlash) {
     return getSafeName(str, ignoreSlash, false);
@@ -15874,6 +15919,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       pages: ref.pages,
       thumb: ref.thumb,
       thumbSprite: ref.thumbSprite || null,
+      sizeKB: ref.sizeKB,
+      posted: ref.posted,
       options: options || void 0
     });
     if (!result.ok) {
@@ -15910,7 +15957,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           uploader: ctx.uploader,
           pages: ctx.pages,
           thumb: ctx.thumb,
-          thumbSprite: ctx.thumbSprite || null
+          thumbSprite: ctx.thumbSprite || null,
+          sizeKB: ctx.fileSizeKB,
+          posted: ctx.posted
         } : {});
       }
     }
@@ -15992,7 +16041,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         uploader: currentContext.uploader,
         pages: currentContext.pages,
         thumb: currentContext.thumb,
-        thumbSprite: currentContext.thumbSprite || null
+        thumbSprite: currentContext.thumbSprite || null,
+        sizeKB: currentContext.fileSizeKB,
+        posted: currentContext.posted
       });
       var added = addGalleryFromRef(ref, currentDraftOptions);
       if (added) toast(t("gallery.addedToast", { title: added.title }));
@@ -16014,7 +16065,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           uploader: currentContext.uploader,
           pages: currentContext.pages,
           thumb: currentContext.thumb,
-          thumbSprite: currentContext.thumbSprite || null
+          thumbSprite: currentContext.thumbSprite || null,
+          sizeKB: currentContext.fileSizeKB,
+          posted: currentContext.posted
         });
         item = addGalleryFromRef(galleryRef, currentDraftOptions);
       }

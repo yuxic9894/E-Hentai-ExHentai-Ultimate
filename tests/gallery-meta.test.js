@@ -121,6 +121,15 @@ describe('isRecentGallery / isAncientGallery', () => {
     expect(isRecentGallery(postedMs)).toBe(false);
     expect(isAncientGallery(postedMs)).toBe(true);
   });
+
+  it('accepts ISO posted strings', () => {
+    const iso = '2026-12-27T16:00:00.000Z';
+    const isoMs = Date.UTC(2026, 11, 27, 16, 0);
+    expect(isRecentGallery(isoMs + 89 * DAY, iso)).toBe(true);
+    expect(isRecentGallery(isoMs + 90 * DAY, iso)).toBe(false);
+    expect(isAncientGallery(isoMs + 364 * DAY, iso)).toBe(false);
+    expect(isAncientGallery(isoMs + 365 * DAY, iso)).toBe(true);
+  });
 });
 
 describe('isDonator', () => {
@@ -163,6 +172,19 @@ describe('isGPRequired', () => {
 
   it('does not require GP for recent galleries during peak hours', () => {
     setPostedTime('2026-12-01 00:00');
+    expect(isGPRequired(peakMonday)).toBe(false);
+  });
+
+  it('handles ISO posted strings during peak hours', () => {
+    expect(isGPRequired(peakMonday, '2026-12-27T16:00:00.000Z')).toBe(false);
+    expect(isGPRequired(peakMonday, '2026-09-01T00:00:00.000Z')).toBe(true);
+  });
+
+  it('does not require GP when posted time is missing or invalid', () => {
+    expect(isGPRequired(peakMonday, '')).toBe(false);
+    expect(isGPRequired(peakMonday, 'not-a-date')).toBe(false);
+    document.getElementById('gdd').innerHTML = '<table><tr><td class="gdt1">Length:</td><td class="gdt2">1 pages</td></tr></table>';
+    resetGalleryMetaCache();
     expect(isGPRequired(peakMonday)).toBe(false);
   });
 

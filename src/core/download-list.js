@@ -61,6 +61,8 @@ function normalizeItem(raw) {
 	if (pages !== null && (!isFinite(pages) || pages < 0)) pages = null;
 	var totalPages = Number(raw.totalPages);
 	if (!isFinite(totalPages) || totalPages < 0) totalPages = pages || 0;
+	var sizeKB = Number(raw.sizeKB);
+	if (!isFinite(sizeKB) || sizeKB < 0) sizeKB = 0;
 	return {
 		id: gid + '_' + token,
 		gid: gid,
@@ -80,6 +82,8 @@ function normalizeItem(raw) {
 		downloaded: Math.max(0, Number(raw.downloaded) || 0),
 		failed: Math.max(0, Number(raw.failed) || 0),
 		totalPages: totalPages,
+		sizeKB: sizeKB,
+		posted: typeof raw.posted === 'string' ? raw.posted : '',
 		sizeMB: Math.max(0, Number(raw.sizeMB) || 0),
 		speed: typeof raw.speed === 'string' ? raw.speed : '',
 		error: typeof raw.error === 'string' ? raw.error : '',
@@ -354,6 +358,8 @@ function createDownloadList(deps) {
 			pages: ref.pages,
 			thumb: ref.thumb,
 			thumbSprite: ref.thumbSprite,
+			sizeKB: ref.sizeKB,
+			posted: ref.posted,
 			addedAt: now(),
 			status: 'queued',
 			options: ref.options
@@ -409,6 +415,15 @@ function createDownloadList(deps) {
 				if (field === 'excludedPages') return;
 				if (field === 'thumbSprite') {
 					item.thumbSprite = normalizeSprite(patch.thumbSprite);
+					return;
+				}
+				if (field === 'sizeKB') {
+					var sizeKB = Number(patch.sizeKB);
+					item.sizeKB = isFinite(sizeKB) && sizeKB > 0 ? sizeKB : 0;
+					return;
+				}
+				if (field === 'posted') {
+					item.posted = typeof patch.posted === 'string' ? patch.posted : '';
 					return;
 				}
 				item[field] = patch[field];

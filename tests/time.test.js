@@ -1,7 +1,31 @@
 import { describe, it, expect } from 'vitest';
-import { isInPeakHours, isRecentGallery, isAncientGallery } from '../src/core/time.js';
+import { isInPeakHours, parsePostedTime, isRecentGallery, isAncientGallery } from '../src/core/time.js';
 
 const DAY = 24 * 60 * 60 * 1000;
+
+describe('parsePostedTime', () => {
+  it('parses site-format timestamps as UTC', () => {
+    expect(parsePostedTime('2026-12-01 12:34')).toBe(Date.UTC(2026, 11, 1, 12, 34));
+    expect(parsePostedTime('2026-12-01 12:34:56')).toBe(Date.UTC(2026, 11, 1, 12, 34, 56));
+  });
+
+  it('parses ISO strings with Z or offsets', () => {
+    expect(parsePostedTime('2026-12-27T16:00:00.000Z')).toBe(Date.UTC(2026, 11, 27, 16, 0));
+    expect(parsePostedTime('2026-12-27T16:00:00+00:00')).toBe(Date.UTC(2026, 11, 27, 16, 0));
+  });
+
+  it('accepts numeric timestamps and numeric strings', () => {
+    expect(parsePostedTime(1796083200000)).toBe(1796083200000);
+    expect(parsePostedTime('1796083200000')).toBe(1796083200000);
+  });
+
+  it('returns NaN for missing or invalid values', () => {
+    expect(Number.isNaN(parsePostedTime(undefined))).toBe(true);
+    expect(Number.isNaN(parsePostedTime(null))).toBe(true);
+    expect(Number.isNaN(parsePostedTime(''))).toBe(true);
+    expect(Number.isNaN(parsePostedTime('not-a-date'))).toBe(true);
+  });
+});
 
 describe('isInPeakHours', () => {
   it('is false before 14:00 UTC on weekdays', () => {
@@ -46,9 +70,17 @@ describe('isRecentGallery', () => {
     expect(isRecentGallery(postedMs, postedMs + 90 * DAY)).toBe(false);
   });
 
-  it('is false for missing or invalid posted time', () => {
-    expect(isRecentGallery(undefined, Date.now())).toBe(false);
-    expect(isRecentGallery('not-a-date', Date.now())).toBe(false);
+  it('accepts ISO strings', () => {
+    const iso = '2026-12-27T16:00:00.000Z';
+    const isoMs = Date.UTC(2026, 11, 27, 16, 0);
+    expect(isRecentGallery(iso, isoMs + 89 * DAY)).toBe(true);
+    expect(isRecentGallery(iso, isoMs + 90 * DAY)).toBe(false);
+  });
+
+  it('treats missing or invalid posted time as recent', () => {
+    expect(isRecentGallery(undefined, Date.now())).toBe(true);
+    expect(isRecentGallery('', Date.now())).toBe(true);
+    expect(isRecentGallery('not-a-date', Date.now())).toBe(true);
   });
 
   it('uses Date.now() when now is omitted', () => {
@@ -74,9 +106,17 @@ describe('isAncientGallery', () => {
     expect(isAncientGallery(postedMs, postedMs + 365 * DAY)).toBe(true);
   });
 
-  it('matches legacy Date.parse behavior for missing or invalid posted time', () => {
-    expect(isAncientGallery(undefined, Date.now())).toBe(true);
-    expect(isAncientGallery('not-a-date', Date.now())).toBe(true);
+  it('accepts ISO strings', () => {
+    const iso = '2025-12-27T00:00:00.000Z';
+    const isoMs = Date.UTC(2025, 11, 27, 0, 0);
+    expect(isAncientGallery(iso, isoMs + 364 * DAY)).toBe(false);
+    expect(isAncientGallery(iso, isoMs + 365 * DAY)).toBe(true);
+  });
+
+  it('treats missing or invalid posted time as not ancient', () => {
+    expect(isAncientGallery(undefined, Date.now())).toBe(false);
+    expect(isAncientGallery('', Date.now())).toBe(false);
+    expect(isAncientGallery('not-a-date', Date.now())).toBe(false);
   });
 
   it('uses Date.now() when now is omitted', () => {

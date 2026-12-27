@@ -11,9 +11,9 @@ import { parseImagePage } from './core/parse/image-page.js';
 import { classifyImageResponse } from './core/parse/response.js';
 import { parseMpvResponse } from './core/parse/mpv.js';
 import { parseImageLimits, parseResolutionSetting } from './core/parse/limits.js';
-import { preCalculateCost as preCalculateCostPure } from './core/parse/cost.js';
 import { normalizeSetting, migrateSetting, applyTheme, loadSetting, saveSetting } from './core/settings.js';
-import { readGalleryMeta, isRecentGallery, isAncientGallery, isGPRequired, invalidateDonatorCache } from './core/gallery-meta.js';
+import { readGalleryMeta, isRecentGallery, isAncientGallery, invalidateDonatorCache } from './core/gallery-meta.js';
+import { estimateCost } from './core/cost-estimate.js';
 import { isInPeakHours } from './core/time.js';
 import { getSha1Checksum } from './core/checksum.js';
 import { createGenerateConfig, buildZipStream, clearZip as clearZipEntries, normalizeZipData } from './core/zip/zip-builder.js';
@@ -26,7 +26,7 @@ import { createDownloadHelpers } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
 import { state, resetDownloadState } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
-import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, ESTIMATED_PAGE_SIZE_MB, DOWNLOAD_LIST_MAX_ITEMS } from './core/constants.js';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, DOWNLOAD_LIST_MAX_ITEMS } from './core/constants.js';
 import { createProgressTable, updateProgress } from './ui/progress-table.js';
 import { createVisibilityHandler } from './ui/visibility.js';
 import { createDownloadList, resolveSelectedPages } from './core/download-list.js';
@@ -358,52 +358,37 @@ function isMPVAvailable() {
 	return !!curData.mpvAvailable;
 }
 
-function preCalculateCostFor(input) {
-	var resolutionSetting = readResolutionSetting();
-	var isUsingOriginal = !state.isTor;
-	var result = preCalculateCostPure({
-		resolutionSetting: resolutionSetting,
-		size: input.size || 0,
-		page: input.page || 0,
-		forceResized: false,
-		isTor: state.isTor,
-		isGPRequired: isUsingOriginal ? !!input.gpRequired : false
-	});
-	return result;
-}
-
 function getCurrentCost(ctx) {
 	if (!ctx) return null;
-	var gpRequired = isGPRequired(undefined, ctx.posted);
-	return preCalculateCostFor({ size: ctx.size || 0, page: ctx.pages || 0, gpRequired: gpRequired });
+	return estimateCost({
+		pages: ctx.pages,
+		sizeKB: ctx.fileSizeKB,
+		posted: ctx.posted,
+		resolutionSetting: readResolutionSetting(),
+		isTor: state.isTor
+	});
 }
 
 function getItemCost(item) {
 	if (!item) return null;
-	var pages = Number(item.totalPages || item.pages) || 0;
-	var size;
-	if (item.sizeKB) size = Number(item.sizeKB) * 1024;
-	else if (item.sizeMB) size = Number(item.sizeMB) * 1024 * 1024;
-	else size = pages * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024;
-	var posted = item.posted || new Date().toISOString();
-	var gpRequired = isGPRequired(undefined, posted);
-	var result = preCalculateCostFor({ size: size, page: pages, gpRequired: gpRequired });
-	return {
-		cost: result.cost,
-		normalCost: result.normalCost,
-		leastCost: result.leastCost,
-		gp: result.gp,
-		isUsingGP: result.isUsingGP,
-		estimated: !item.sizeKB && !item.sizeMB
-	};
+	return estimateCost({
+		pages: Number(item.totalPages || item.pages) || 0,
+		sizeKB: item.sizeKB,
+		posted: item.posted,
+		resolutionSetting: readResolutionSetting(),
+		isTor: state.isTor
+	});
 }
 
 function getListingCost(ref) {
-	var pages = Number(ref && ref.pages) || 0;
-	if (!pages) return null;
-	var size = pages * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024;
-	var result = preCalculateCostFor({ size: size, page: pages, gpRequired: false });
-	return { cost: result.cost, normalCost: result.normalCost, leastCost: result.leastCost, gp: result.gp, isUsingGP: result.isUsingGP, estimated: true };
+	if (!ref) return null;
+	return estimateCost({
+		pages: Number(ref.pages) || 0,
+		sizeKB: ref.sizeKB,
+		posted: ref.posted,
+		resolutionSetting: readResolutionSetting(),
+		isTor: state.isTor
+	});
 }
 
 function getSafeName(str, ignoreSlash) {
@@ -1553,6 +1538,8 @@ function addGalleryFromRef(ref, options) {
 		pages: ref.pages,
 		thumb: ref.thumb,
 		thumbSprite: ref.thumbSprite || null,
+		sizeKB: ref.sizeKB,
+		posted: ref.posted,
 		options: options || undefined
 	});
 	if (!result.ok) {
@@ -1590,7 +1577,9 @@ function toggleGallery(gid) {
 				uploader: ctx.uploader,
 				pages: ctx.pages,
 				thumb: ctx.thumb,
-				thumbSprite: ctx.thumbSprite || null
+				thumbSprite: ctx.thumbSprite || null,
+				sizeKB: ctx.fileSizeKB,
+				posted: ctx.posted
 			} : {});
 		}
 	}
@@ -1678,7 +1667,9 @@ function handleAction(action, payload) {
 			uploader: currentContext.uploader,
 			pages: currentContext.pages,
 			thumb: currentContext.thumb,
-			thumbSprite: currentContext.thumbSprite || null
+			thumbSprite: currentContext.thumbSprite || null,
+			sizeKB: currentContext.fileSizeKB,
+			posted: currentContext.posted
 		});
 		var added = addGalleryFromRef(ref, currentDraftOptions);
 		if (added) toast(t('gallery.addedToast', { title: added.title }));
@@ -1700,7 +1691,9 @@ function handleAction(action, payload) {
 				uploader: currentContext.uploader,
 				pages: currentContext.pages,
 				thumb: currentContext.thumb,
-				thumbSprite: currentContext.thumbSprite || null
+				thumbSprite: currentContext.thumbSprite || null,
+				sizeKB: currentContext.fileSizeKB,
+				posted: currentContext.posted
 			});
 			item = addGalleryFromRef(galleryRef, currentDraftOptions);
 		}

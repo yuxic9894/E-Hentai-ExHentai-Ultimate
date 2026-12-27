@@ -160,11 +160,13 @@ function isGPRequiredFrom(flags) {
 }
 
 function isGPRequired(now, postedTime) {
+	var current = now === undefined ? Date.now() : now;
+	var posted = postedTime !== undefined ? postedTime : getPostedTime();
 	return isGPRequiredFrom({
 		peak: isInPeakHours(now === undefined ? undefined : new Date(now)),
-		recent: isRecentGallery(now, postedTime),
-		ancient: isAncientGallery(now, postedTime),
-		donator: isDonator(now)
+		recent: isRecentGalleryAt(posted, current),
+		ancient: isAncientGalleryAt(posted, current),
+		donator: isDonator(current)
 	});
 }
 

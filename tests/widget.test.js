@@ -184,7 +184,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.1');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.2');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -571,8 +571,10 @@ describe('tabs and actions', () => {
     expect(items.length).toBe(3);
     expect(items[0].className).toContain('is-active');
     expect(items[0].querySelector('.ehD-queue-output').textContent).toContain('dir/Gallery 1.zip');
-    expect(items[0].querySelector('.ehD-queue-meta').textContent).toContain('Doujinshi · 15 页 · 预计成本: 12');
+    expect(items[0].querySelector('.ehD-queue-meta').textContent).toContain('Doujinshi · 15 页');
+    expect(items[0].querySelector('.ehD-queue-meta').textContent).not.toContain('预计成本');
     expect(items[0].querySelector('.ehD-queue-cost').textContent).toContain('预计成本: 12');
+    expect(items[0].textContent.match(/预计成本/g).length).toBe(1);
     expect(items[0].querySelector('.ehD-state-pill').textContent).toBe('下载中 66%');
     expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('已完成');
     expect(items[1].querySelector('.ehD-queue-detail').textContent).toContain('86.2 MB');

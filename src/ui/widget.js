@@ -10,7 +10,7 @@ import { invertSelection, clearAllPages, applyRangeSelection, togglePageSelectio
 import { SPLIT_PAGE_WINDOW } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.1';
+var VERSION = '2.0.2';
 
 function mountWidget(deps) {
 	deps = deps || {};

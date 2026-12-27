@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.2] - 2026-12-28
+
+- **下载清单条目不再重复显示预计成本（用户反馈）**：`src/ui/panel-list.js` 的队列条目此前在 meta 行（`itemMetaWithCost` 追加 `gallery.quotaShort`）与独立成本行（`list.cost`）各显示一次「预计成本: …」；现移除 meta 行中的成本，仅保留独立成本行（分栏详情与「本页画廊」条目仍各显示一次）。
+- **预计成本在访问 /g/ 后保持稳定（用户反馈）**：`src/core/download-list.js` 的 `normalizeItem` / `add` / `update` 持久化 `sizeKB`（画廊实际大小）与 `posted`（发布时间）；`src/main.js` 在从画廊页加入、收藏当前画廊、开始下载与分栏加载时写入这两个字段；`src/core/parse/listing.js` 从列表页 `[id^="posted_"]` 解析发布时间并随 ref 传入清单；新增 `src/core/cost-estimate.js` 统一 `getCurrentCost` / `getItemCost` / `getListingCost` 的估算逻辑（已知 `sizeKB` 用实际大小，否则按页数 × 2.5 MB 估算；不再用下载后的 `sizeMB` 作为画廊大小回退）。
+- **GP 判定修复（ISO 时间 / 缺失时间）**：`src/core/time.js` 新增 `parsePostedTime`，同时支持站点格式 `YYYY-MM-DD HH:MM`（按 UTC 解析）、ISO 字符串（含 `Z` / 偏移）、数字与数字字符串；缺失或无法解析的发布时间按「近期画廊」处理（`isRecentGallery` 返回 true、`isAncientGallery` 返回 false），避免高峰时段对所有画廊误判需要 GP；`src/core/gallery-meta.js` 的 `isGPRequired` 显式以 `(posted, current)` 调用 `isRecentGalleryAt` / `isAncientGalleryAt`。
+- **页数未知时隐藏预计成本（用户反馈）**：`estimateCost` 在 `pages <= 0` 时返回 `null`，下载清单条目 / 分栏详情 / 本页画廊条目不再显示「预计成本: 0」；列表页解析补充紧凑视图测试，确认四种视图均能解析页数与发布时间。
+- **工程与测试**：新增 `src/core/cost-estimate.js` 与 `tests/cost-estimate.test.js`；更新 `tests/{time,gallery-meta,download-list,listing-parse,panels,widget,userscript-smoke,image-fetch-smoke}.test.js`；版本 2.0.2（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；全量 45 个测试文件 / 633 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 55/55 项通过（截图见 `renders/EHEN-22/`）。
+- 版本 2.0.1 → 2.0.2。
+
 ## [2.0.1] - 2026-12-28
 
 - **CSS sprite 缩略图修复（封面 / 当前画廊 / 下载清单分栏视图）**：e-hentai 画廊页的封面（`#gd1 > div[style]`）与逐页缩略图（`#gdt a > div[title][style]`）不是 `<img>`，而是 CSS sprite 背景（`background:transparent url(...) -Xpx -Ypx no-repeat`，每页偏移 -200px，裁剪尺寸由 `width`/`height` 给出）。`src/core/gallery-context.js` 新增 `parseBackgroundThumb` / `parsePageTitleName` / `parseCoverThumb`：解析 sprite URL、背景偏移、裁剪宽高与 `Page N: filename` 文件名；`parseGalleryPages` 为 sprite 页返回 `sprite: { x, y, w, h }`（普通 `<img>` 页保持原结构），`createGalleryContext` 返回 `thumbSprite`（封面 sprite 几何）；`src/ui/thumb.js` 将 sprite 渲染为 `overflow:hidden` 容器 + `transform: scale()` 的内层背景 `<span>`（封面 cover 裁剪，分栏页缩略图 contain 完整显示）；下载清单项新增 `thumbSprite` 字段并持久化（`normalizeSprite`，`add` / `update` 均归一化），当前画廊封面、清单条目封面与分栏视图均正常显示。

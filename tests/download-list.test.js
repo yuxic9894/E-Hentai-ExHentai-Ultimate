@@ -122,6 +122,31 @@ describe('normalizeList / normalizeItem', () => {
     expect(normalizeOptions(null)).toEqual({ range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [] });
   });
 
+  it('normalizes sizeKB and posted fields', () => {
+    const base = { gid: '1', token: 'aaaaaaaaaa', url: 'https://e-hentai.org/g/1/aaaaaaaaaa/' };
+    const item = normalizeItem({ ...base, sizeKB: '43530.24', posted: '2026-12-27 14:28' });
+    expect(item.sizeKB).toBe(43530.24);
+    expect(item.posted).toBe('2026-12-27 14:28');
+    expect(normalizeItem({ ...base, sizeKB: 'bad', posted: 123 })).toMatchObject({ sizeKB: 0, posted: '' });
+    expect(normalizeItem({ ...base, sizeKB: -5 }).sizeKB).toBe(0);
+    expect(normalizeItem(base)).toMatchObject({ sizeKB: 0, posted: '' });
+  });
+
+  it('persists sizeKB and posted on add, update and reload', () => {
+    const storage = createMemoryStorage();
+    const list = createDownloadList({ storage, now: () => 1000 });
+    const added = list.add(makeRef({ sizeKB: 43530.24, posted: '2026-12-27 14:28' }));
+    expect(added.ok).toBe(true);
+    expect(added.item).toMatchObject({ sizeKB: 43530.24, posted: '2026-12-27 14:28' });
+    expect(JSON.parse(storage.data[DOWNLOAD_LIST_KEY]).items[0]).toMatchObject({ sizeKB: 43530.24, posted: '2026-12-27 14:28' });
+    list.update(added.item.id, { sizeKB: 50000, posted: '2026-12-28 01:00' });
+    expect(list.getItem(added.item.id)).toMatchObject({ sizeKB: 50000, posted: '2026-12-28 01:00' });
+    const reloaded = normalizeList(storage.data[DOWNLOAD_LIST_KEY]);
+    expect(reloaded.items[0]).toMatchObject({ sizeKB: 50000, posted: '2026-12-28 01:00' });
+    list.update(added.item.id, { sizeKB: 'bad', posted: 42 });
+    expect(list.getItem(added.item.id)).toMatchObject({ sizeKB: 0, posted: '' });
+  });
+
   it('normalizes sprite thumbnail geometry and persists it on items', () => {
     expect(normalizeSprite({ x: 0, y: 0, w: 236, h: 375 })).toEqual({ x: 0, y: 0, w: 236, h: 375 });
     expect(normalizeSprite({ x: -10, y: '5', w: '200', h: '150' })).toEqual({ x: 0, y: 5, w: 200, h: 150 });
