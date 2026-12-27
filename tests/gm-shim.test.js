@@ -83,8 +83,11 @@ describe('GM API compatibility shim', () => {
       await wait();
 
       expect(getValue).toHaveBeenCalledWith('ehD-setting');
-      expect(w.document.querySelector('.ehD-box')).not.toBeNull();
-      expect(w.document.querySelector('.ehD-box input[type="checkbox"]').checked).toBe(true);
+      const host = w.document.getElementById('ehd-root');
+      expect(host).not.toBeNull();
+      const shadow = host.shadowRoot;
+      expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+      expect(shadow.getElementById('ehd-number').checked).toBe(true);
 
       expect(xmlHttpRequest).toHaveBeenCalled();
       const limitsCall = xmlHttpRequest.mock.calls.find(([details]) => /\/home\.php$/.test(details.url));
@@ -148,8 +151,11 @@ describe('GM API compatibility shim', () => {
       await wait();
 
       expect(getValue).toHaveBeenCalledWith('ehD-setting');
-      expect(w.document.querySelector('.ehD-box')).not.toBeNull();
-      expect(w.document.querySelector('.ehD-box input[type="checkbox"]').checked).toBe(true);
+      const host = w.document.getElementById('ehd-root');
+      expect(host).not.toBeNull();
+      const shadow = host.shadowRoot;
+      expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+      expect(shadow.getElementById('ehd-number').checked).toBe(true);
 
       expect(xmlHttpRequest).toHaveBeenCalled();
       expect(xmlHttpRequest.mock.calls.some(([details]) => /\/home\.php$/.test(details.url))).toBe(true);
@@ -175,8 +181,11 @@ describe('GM API compatibility shim', () => {
       w.eval(script);
       await wait();
 
-      expect(w.document.querySelector('.ehD-box')).not.toBeNull();
-      expect(w.document.querySelector('.ehD-box input[type="checkbox"]').checked).toBe(true);
+      const host = w.document.getElementById('ehd-root');
+      expect(host).not.toBeNull();
+      const shadow = host.shadowRoot;
+      expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+      expect(shadow.getElementById('ehd-number').checked).toBe(true);
 
       const saved = JSON.parse(w.localStorage.getItem('ehD-setting'));
       expect(saved['image-limits-both']).toBeUndefined();

@@ -1,4 +1,4 @@
-function createGenerateConfig(setting, infoStr) {
+function createGenerateConfig(setting) {
 	setting = setting || {};
 	var level = Number(setting['compression-level']) || 0;
 	return {
@@ -6,9 +6,7 @@ function createGenerateConfig(setting, infoStr) {
 		compression: level ? 'DEFLATE' : 'STORE',
 		compressionOptions: {
 			level: Math.min(Math.max(level, 1), 9)
-		},
-		streamFiles: setting['file-descriptor'] ? true : false,
-		comment: setting['save-info'] === 'comment' ? (infoStr || '').replace(/\n/gi, '\r\n') : undefined
+		}
 	};
 }
 

@@ -1,0 +1,316 @@
+import { t } from '../i18n/index.js';
+import { icon } from './icons.js';
+import { esc, fmtNum, formatSize, tp, galleryMetaText, formatDuration, formatCost } from './format.js';
+import { PAGE_LIST_WINDOW, PAGE_LIST_WINDOW_ROWS } from '../core/constants.js';
+
+function pad2(n) {
+	var s = String(n);
+	return s.length < 2 ? '0' + s : s;
+}
+
+function renderCover(thumb, cls) {
+	var extra = cls ? ' ' + cls : '';
+	if (thumb) {
+		return '<span class="ehD-cover' + extra + '"><img src="' + esc(thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
+	}
+	return '<span class="ehD-cover' + extra + '"></span>';
+}
+
+function renderChips(ctx) {
+	var chips = [];
+	var limits = ctx.limits;
+	if (limits && !limits.suspended && !limits.ipBanned && limits.total !== null && limits.total !== undefined) {
+		var cur = Number(limits.cur) || 0;
+		var total = Number(limits.total) || 0;
+		var available = Math.max(0, total - cur);
+		chips.push('<a class="ehD-chip" href="https://e-hentai.org/home.php" target="_blank" rel="noopener noreferrer" title="' + esc(t('gallery.limit.title')) + '">' + esc(t('gallery.limit', { cur: fmtNum(cur), total: fmtNum(total) })) + '</a>');
+		chips.push('<span class="ehD-chip" title="' + esc(t('gallery.available.title')) + '">' + esc(t('gallery.available', { available: fmtNum(available) })) + '</span>');
+		chips.push('<span class="ehD-chip" title="' + esc(t('gallery.limit.title')) + '">' + esc(t('gallery.total', { total: fmtNum(total) })) + '</span>');
+	}
+	else if (limits && limits.suspended) {
+		chips.push('<span class="ehD-chip ehD-chip--danger">' + esc(t('box.limit.suspended')) + '</span>');
+	}
+	else if (limits && limits.ipBanned) {
+		chips.push('<span class="ehD-chip ehD-chip--danger">' + esc(t('box.limit.ipBanned')) + '</span>');
+	}
+	else if (limits && limits.loading) {
+		chips.push('<span class="ehD-chip">' + esc(t('gallery.limit', { cur: '…', total: '…' })) + '</span>');
+	}
+	if (ctx.cost) {
+		var costText = formatCost(ctx.cost.cost);
+		var costTitle = t('gallery.cost.title');
+		if (ctx.cost.isUsingOriginal && !ctx.cost.isUsingGP) {
+			costTitle = t('box.cost.tooltip.extra', { leastCost: ctx.cost.leastCost, gp: ctx.cost.gp }) + costTitle;
+		}
+		chips.push('<span class="ehD-chip" title="' + esc(costTitle) + '">' + esc(t('gallery.cost', { cost: costText })) + '</span>');
+	}
+	if (ctx.isPeak) {
+		chips.push('<span class="ehD-chip ehD-chip--warn" title="' + esc(t('gallery.peak.note')) + '">' + esc(t('gallery.peak')) + '</span>');
+	}
+	if (!chips.length) return '';
+	return '<div class="ehD-chips">' + chips.join('') + '</div>';
+}
+
+function renderWarnings(ctx) {
+	var warnings = ctx.warnings || [];
+	if (!warnings.length) return '';
+	return warnings.map(function (warning) {
+		var tone = warning.tone === 'danger' ? ' ehD-inline-note--danger' : (warning.tone === 'warn' ? ' ehD-inline-note--warn' : '');
+		return '<div class="ehD-inline-note' + tone + '">' + icon(warning.tone === 'danger' ? 'alert' : 'info') + '<span>' + esc(warning.text) + '</span></div>';
+	}).join('');
+}
+
+function renderGallerySummary(gallery) {
+	return '<div class="ehD-gallery">' +
+		renderCover(gallery.thumb) +
+		'<div class="ehD-gallery-copy">' +
+			'<div class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</div>' +
+			'<div class="ehD-gallery-meta">' + esc(galleryMetaText(gallery)) + '</div>' +
+		'</div>' +
+	'</div>';
+}
+
+function renderTokenList() {
+	var keys = ['gid', 'token', 'title', 'subtitle', 'category', 'uploader'];
+	return '<div class="ehD-token-list">' + keys.map(function (key) {
+		return '<span title="' + esc(t('settings.template.' + key + '.title')) + '">' + t('settings.template.' + key) + '</span>';
+	}).join('') + '</div>';
+}
+
+function renderOptions(ctx) {
+	var options = ctx.options || {};
+	var rangeTitle = t('gallery.range.title');
+	var fileName = options.fileName || '';
+	var dirName = options.dirName || '';
+	var summary = (fileName || '{title}') + ' · ' + (dirName || '{gid}_{token}');
+	var outputLine = ctx.optionsOutputName ? '<p class="ehD-helper" id="ehd-output-preview">' + esc(t('list.output', { name: ctx.optionsOutputName })) + '</p>' : '';
+	return '<section class="ehD-options" aria-label="' + esc(t('gallery.files')) + '">' +
+		'<div class="ehD-field">' +
+			'<div class="ehD-field-top"><label for="ehd-range">' + esc(t('gallery.range')) + '</label><button class="ehD-info-btn" type="button" data-action="noop" title="' + esc(rangeTitle) + '" aria-label="' + esc(rangeTitle) + '">' + icon('info') + '</button></div>' +
+			'<input class="ehD-text-input ehD-text-input--mono" id="ehd-range" type="text" data-option="range" value="' + esc(options.range || '') + '" placeholder="' + esc(t('gallery.range.placeholder')) + '" autocomplete="off" spellcheck="false">' +
+		'</div>' +
+		'<label class="ehD-check-row"><input class="ehD-input-check" id="ehd-number" type="checkbox" data-option="numberImages"' + (options.numberImages ? ' checked' : '') + '><span>' + esc(t('gallery.number')) + '</span></label>' +
+		'<div class="ehD-disclosure">' +
+			'<button class="ehD-disclosure-trigger" type="button" data-action="toggle-files" aria-expanded="' + (ctx.filesOpen ? 'true' : 'false') + '">' +
+				icon('folder') + '<span class="ehD-disclosure-label">' + esc(t('gallery.files')) + '</span>' +
+				'<span class="ehD-disclosure-summary">' + esc(summary) + '</span>' + icon('chevronDown', 'ehD-disclosure-chevron') +
+			'</button>' +
+			'<div class="ehD-disclosure-body"' + (ctx.filesOpen ? '' : ' hidden') + '>' +
+				'<div class="ehD-field"><label for="ehd-filename">' + esc(t('gallery.fileName')) + '</label><input class="ehD-text-input ehD-text-input--mono" id="ehd-filename" type="text" data-option="fileName" value="' + esc(fileName) + '" placeholder="{title}" autocomplete="off" spellcheck="false"></div>' +
+				'<div class="ehD-field"><label for="ehd-dirname">' + esc(t('gallery.dirName')) + '</label><input class="ehD-text-input ehD-text-input--mono" id="ehd-dirname" type="text" data-option="dirName" value="' + esc(dirName) + '" placeholder="{gid}_{token}" autocomplete="off" spellcheck="false"></div>' +
+				outputLine +
+				'<div class="ehD-setting-templates"><p class="ehD-helper">' + esc(t('settings.template.note')) + '</p>' + renderTokenList() + '</div>' +
+			'</div>' +
+		'</div>' +
+	'</section>';
+}
+
+function pageStatusText(p, retryMax) {
+	if (p.state === 'done') return t('progress.page.done');
+	if (p.state === 'downloading') return t('progress.page.downloading');
+	if (p.state === 'retrying') return t('progress.page.retrying', { current: p.retry || 1, max: retryMax || 3 });
+	if (p.state === 'failed') return p.error || t('progress.page.failed', { reason: t('list.error.network') });
+	return t('progress.page.waiting');
+}
+
+function renderPageList(ctx) {
+	var progress = ctx.currentProgress || {};
+	var all = progress.pageStates || [];
+	var total = all.length;
+	if (!total) return '';
+	var start = 0;
+	var end = total;
+	if (total > PAGE_LIST_WINDOW) {
+		var firstActive = 0;
+		for (var k = 0; k < total; k++) {
+			if (all[k].state !== 'done') {
+				firstActive = k;
+				break;
+			}
+		}
+		start = Math.max(0, firstActive - 3);
+		end = Math.min(total, start + PAGE_LIST_WINDOW_ROWS);
+		if (end - start < PAGE_LIST_WINDOW_ROWS) start = Math.max(0, end - PAGE_LIST_WINDOW_ROWS);
+	}
+	var retryMax = ctx.retryCount || 3;
+	var rows = '';
+	if (start > 0) rows += '<div class="ehD-page-list-note">' + esc(t('progress.page.moreBefore', { n: fmtNum(start) })) + '</div>';
+	for (var i = start; i < end; i++) {
+		var p = all[i] || {};
+		var state = p.state || 'waiting';
+		var pct = Math.round((state === 'done' ? 1 : (Number(p.progress) || 0)) * 100);
+		var canAbort = state !== 'done' && state !== 'waiting';
+		var realIndex = p.realIndex || (i + 1);
+		var name = p.name || ('#' + pad2(realIndex));
+		rows += '<div class="ehD-page-row ehD-page-row--' + esc(state) + '" data-page-row="' + i + '">' +
+			'<div class="ehD-page-line">' +
+				'<span class="ehD-page-idx">#' + pad2(realIndex) + '</span>' +
+				'<span class="ehD-page-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
+				'<span class="ehD-page-pct">' + pct + '%</span>' +
+				'<span class="ehD-page-status">' + esc(pageStatusText({ state: state, retry: p.retry, error: p.error }, retryMax)) + '</span>' +
+				(canAbort ? '<button class="ehD-page-abort" type="button" data-action="abort-page" data-page="' + i + '">' + esc(t('progress.page.abort')) + '</button>' : '') +
+			'</div>' +
+			'<div class="ehD-page-track"><i style="width:' + pct + '%"></i></div>' +
+		'</div>';
+	}
+	if (end < total) rows += '<div class="ehD-page-list-note">' + esc(t('progress.page.moreAfter', { n: fmtNum(total - end) })) + '</div>';
+	return '<div class="ehD-page-list" id="ehd-page-list" aria-label="' + esc(t('progress.heading')) + '">' + rows + '</div>';
+}
+
+function activityText(progress) {
+	var activity = (progress && progress.activity) || progress || { kind: 'downloading' };
+	if (activity.kind === 'fetching') return t('progress.activity.fetching', { current: fmtNum(activity.current || 0), total: fmtNum(activity.total || 0) });
+	if (activity.kind === 'generating') return t('progress.activity.generating');
+	if (activity.kind === 'saving') return t('progress.activity.saving');
+	if (activity.kind === 'paused') return t('progress.activity.paused');
+	if (activity.kind === 'done') return t('progress.activity.done');
+	if (activity.kind === 'failed') return t('progress.activity.failed', { reason: activity.reason || t('list.error.network') });
+	return t('progress.activity.downloading');
+}
+
+function renderPauseActions(ctx) {
+	var actions = ctx.pauseActions;
+	if (!actions) return '';
+	var buttons = [];
+	if (actions.resetLink) {
+		buttons.push('<a class="ehD-btn ehD-btn--secondary ehD-btn--sm" href="' + esc(actions.resetLink) + '" target="_blank" rel="noopener noreferrer">' + esc(t('dialog.resetLimits')) + '</a>');
+	}
+	buttons.push('<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="pause-continue">' + esc(t('dialog.continueDownload')) + '</button>');
+	buttons.push('<button class="ehD-btn ehD-btn--danger-ghost ehD-btn--sm" type="button" data-action="pause-cancel">' + esc(t('dialog.cancelDownload')) + '</button>');
+	return '<div class="ehD-inline-note ehD-inline-note--warn ehD-inline-note--stack">' +
+		'<div class="ehD-inline-note-row">' + icon('alert') + '<span>' + esc(actions.message || t('dialog.quotaExceeded')) + '</span></div>' +
+		'<div class="ehD-inline-note-actions">' + buttons.join('') + '</div>' +
+	'</div>';
+}
+
+function renderTaskWell(ctx) {
+	var item = ctx.currentItem || {};
+	var progress = ctx.currentProgress || {};
+	var pct = Math.max(0, Math.min(100, Math.round(Number(progress.percent) || 0)));
+	var paused = item.status === 'paused' || !!progress.paused;
+	var pages = progress.pageStates || [];
+	var done = 0;
+	var failed = 0;
+	for (var i = 0; i < pages.length; i++) {
+		if (pages[i].state === 'done') done++;
+		else if (pages[i].state === 'failed') failed++;
+	}
+	if (progress.done !== undefined) done = Number(progress.done) || done;
+	if (progress.failed !== undefined) failed = Number(progress.failed) || failed;
+	var total = Number(progress.total) || pages.length || item.totalPages || item.pages || 0;
+	var waiting = Math.max(0, total - done - failed);
+	var speedText = paused ? '—' : (progress.speed || '—');
+	var sizeText = formatSize(progress.sizeMB || 0);
+	var activity = paused ? { kind: 'paused' } : (progress.activity || { kind: 'downloading' });
+	var noteClass = paused ? ' ehD-task-note--warn' : '';
+	return '<section class="ehD-task-well" aria-label="' + esc(t('progress.heading')) + '">' +
+		'<div class="ehD-task-head">' +
+			'<div class="ehD-task-title"><span class="ehD-section-label">' + esc(t('progress.heading')) + '</span><span class="ehD-state-pill ' + (paused ? 'ehD-state-pill--paused' : 'ehD-state-pill--active') + '">' + esc(paused ? t('list.status.paused', { percent: pct }) : t('list.status.downloading', { percent: pct })) + '</span></div>' +
+			'<button class="ehD-btn ehD-btn--ghost ehD-btn--sm ehD-pause-button" type="button" data-action="pause-current">' + icon(paused ? 'play' : 'pause') + '<span>' + esc(paused ? t('progress.resume') : t('progress.pause')) + '</span></button>' +
+		'</div>' +
+		'<div class="ehD-progress-head"><span>' + esc(t('progress.overall')) + '</span><strong>' + pct + '%</strong></div>' +
+		'<div class="ehD-progress-track' + (paused ? ' ehD-progress-track--paused' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' +
+		'<div class="ehD-task-metrics">' +
+			'<div class="ehD-metric-group"><span class="ehD-metric-key">' + esc(t('progress.queueKey')) + '</span><div class="ehD-metric-values">' +
+				'<span class="ehD-metric ehD-metric--success"><strong>' + fmtNum(done) + '</strong>' + esc(t('progress.metric.done')) + '</span>' +
+				'<span class="ehD-metric' + (failed ? ' ehD-metric--danger' : '') + '"><strong>' + fmtNum(failed) + '</strong>' + esc(t('progress.metric.failed')) + '</span>' +
+				'<span class="ehD-metric"><strong>' + fmtNum(waiting) + '</strong>' + esc(t('progress.metric.waiting')) + '</span>' +
+			'</div></div>' +
+			'<div class="ehD-metric-group"><span class="ehD-metric-key">' + esc(t('progress.resultKey')) + '</span><div class="ehD-metric-values">' +
+				'<span class="ehD-metric"><strong>' + esc(speedText) + '</strong>' + esc(t('progress.metric.speed')) + '</span>' +
+				'<span class="ehD-metric"><strong>' + esc(sizeText) + '</strong>' + esc(t('progress.metric.size')) + '</span>' +
+			'</div></div>' +
+		'</div>' +
+		'<div class="ehD-task-actions">' +
+			'<button class="ehD-btn ehD-btn--danger-ghost ehD-btn--sm" type="button" data-action="cancel-current">' + icon('x') + '<span>' + esc(t('progress.cancel')) + '</span></button>' +
+			'<button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="force-save">' + icon('download') + '<span>' + esc(t('progress.forceSave')) + '</span></button>' +
+		'</div>' +
+		renderPauseActions(ctx) +
+		'<p class="ehD-task-note' + noteClass + '">' + icon('info') + '<span>' + esc(activityText(activity)) + '</span></p>' +
+		renderPageList(ctx) +
+	'</section>';
+}
+
+function renderResultWell(ctx) {
+	var item = ctx.currentItem || {};
+	var result = ctx.currentResult || {};
+	var done = item.status === 'done';
+	var pct = done ? 100 : Math.max(0, Math.min(100, Math.round(Number(item.progress) || 0)));
+	var pages = Number(item.totalPages || item.pages || result.pages || 0);
+	var summary;
+	if (done) {
+		summary = tp('progress.result.doneSummary', pages, {
+			pages: fmtNum(pages),
+			size: formatSize(item.sizeMB || result.sizeMB || 0),
+			time: formatDuration(result.durationMs || (item.finishedAt && item.startedAt ? item.finishedAt - item.startedAt : 0))
+		});
+	}
+	else {
+		var failedCount = Number(item.failed || result.failed || 1) || 1;
+		summary = tp('progress.result.failedSummary', failedCount, {
+			failed: fmtNum(failedCount),
+			done: fmtNum(item.downloaded || result.done || 0)
+		});
+	}
+	return '<section class="ehD-task-well" aria-label="' + esc(t('progress.heading')) + '">' +
+		'<div class="ehD-task-head">' +
+			'<div class="ehD-task-title"><span class="ehD-section-label">' + esc(t('progress.heading')) + '</span><span class="ehD-state-pill ' + (done ? 'ehD-state-pill--success' : 'ehD-state-pill--danger') + '">' + esc(done ? t('progress.result.done') : t('progress.result.failed')) + '</span></div>' +
+		'</div>' +
+		'<div class="ehD-progress-head"><span>' + esc(t('progress.overall')) + '</span><strong>' + pct + '%</strong></div>' +
+		'<div class="ehD-progress-track ' + (done ? 'ehD-progress-track--done' : 'ehD-progress-track--failed') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' +
+		'<p class="ehD-task-note ' + (done ? 'ehD-task-note--success' : 'ehD-task-note--danger') + '">' + icon(done ? 'check' : 'alert') + '<span>' + esc(summary) + '</span></p>' +
+		'<div class="ehD-task-actions">' +
+			(done
+				? '<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="redownload-current">' + icon('retry') + '<span>' + esc(t('progress.result.redownload')) + '</span></button>'
+				: '<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="retry-current">' + icon('retry') + '<span>' + esc(t('progress.result.retryFailed')) + '</span></button>') +
+			'<button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="tab" data-tab="list">' + icon('list') + '<span>' + esc(t('progress.result.viewList')) + '</span></button>' +
+		'</div>' +
+	'</section>';
+}
+
+function renderCurrentTab(ctx) {
+	var gallery = ctx.gallery;
+	if (!gallery) {
+		return '<div class="ehD-empty">' +
+			'<span class="ehD-empty-icon">' + icon('image') + '</span>' +
+			'<h3>' + esc(t('gallery.notGallery')) + '</h3>' +
+			'<p>' + esc(t('gallery.notGalleryDesc')) + '</p>' +
+		'</div>';
+	}
+	var item = ctx.currentItem;
+	var html = renderGallerySummary(gallery) + renderChips(ctx) + renderWarnings(ctx);
+	if (item && (item.status === 'downloading' || item.status === 'paused')) {
+		html += renderTaskWell(ctx);
+		html += renderOptions(ctx);
+		return html;
+	}
+	if (item && (item.status === 'done' || item.status === 'failed')) {
+		html += renderResultWell(ctx);
+		html += renderOptions(ctx);
+		return html;
+	}
+	var inList = !!item;
+	html += '<div class="ehD-actions">' +
+		'<div class="ehD-collect-row">' +
+			'<button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-collect-btn" type="button" data-action="collect-current"' + (inList ? ' aria-pressed="true"' : '') + '>' + icon(inList ? 'check' : 'plus') + '<span>' + esc(inList ? t('gallery.inList') : t('gallery.addToList')) + '</span></button>' +
+			'<button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-square-btn" type="button" data-action="tab" data-tab="list" aria-label="' + esc(t('gallery.viewList')) + '" title="' + esc(t('gallery.viewList')) + '">' + icon('list') + '</button>' +
+		'</div>' +
+		'<button class="ehD-btn ehD-btn--primary ehD-btn--md ehD-save-all" type="button" data-action="start-current">' + icon('download') + '<span>' + esc(t('gallery.start')) + '</span></button>' +
+	'</div>';
+	if (inList) {
+		html += '<div class="ehD-inline-note">' + icon('clock') + '<span>' + esc(t('gallery.statusInList', { status: ctx.currentStatusLabel || '' })) + '</span><span class="ehD-inline-spacer"></span><button type="button" data-action="tab" data-tab="list">' + esc(t('progress.result.viewList')) + '</button></div>';
+	}
+	html += renderOptions(ctx);
+	return html;
+}
+
+export {
+	renderCurrentTab,
+	renderTaskWell,
+	renderResultWell,
+	renderPageList,
+	renderOptions,
+	renderChips,
+	renderWarnings,
+	renderTokenList
+};

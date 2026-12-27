@@ -1,0 +1,372 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import { renderCurrentTab, renderPageList, renderOptions, renderChips } from '../src/ui/panel-current.js';
+import { renderListingTab, quotaSummaryText } from '../src/ui/panel-listing.js';
+import { renderListTab, renderListFooter, renderSplitDetail } from '../src/ui/panel-list.js';
+import { setLanguage } from '../src/i18n/index.js';
+
+function toDom(html) {
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  return div;
+}
+
+function baseCtx(overrides = {}) {
+  return {
+    scenario: 'gallery',
+    gallery: {
+      gid: '4435713',
+      token: '394ebf9d8b',
+      url: 'https://exhentai.org/g/4435713/394ebf9d8b/',
+      title: 'Sample Gallery',
+      subtitle: '',
+      category: 'Doujinshi',
+      uploader: 'Temporaling',
+      pages: 15,
+      thumb: '',
+    },
+    currentItem: null,
+    currentProgress: null,
+    currentResult: null,
+    currentStatusLabel: '',
+    options: { range: '', numberImages: false, fileName: '', dirName: '' },
+    optionsOutputName: '4435713_394ebf9d8b/Sample Gallery.zip',
+    limits: { cur: 1200, total: 5000, available: 3800, suspended: false, ipBanned: false, loading: false },
+    cost: { cost: 12, normalCost: 12, leastCost: 15, gp: 3, isUsingGP: false, isUsingOriginal: true },
+    isPeak: false,
+    warnings: [],
+    pauseActions: null,
+    retryCount: 3,
+    filesOpen: true,
+    listing: [],
+    listingAdded: 0,
+    listingCosts: {},
+    queue: [],
+    queueByGid: {},
+    activeId: null,
+    queuePaused: false,
+    activeProgress: null,
+    itemCosts: {},
+    itemOutputs: {},
+    splitItem: null,
+    splitPages: null,
+    splitTotal: 0,
+    splitSelected: [],
+    splitRangeDraft: '',
+    splitRangeError: '',
+    splitPageWindow: 150,
+    confirmClearAll: false,
+    ...overrides,
+  };
+}
+
+afterEach(() => {
+  setLanguage('zh-CN');
+});
+
+describe('panel-current', () => {
+  it('renders the empty state when no gallery is detected', () => {
+    const dom = toDom(renderCurrentTab(baseCtx({ gallery: null })));
+    expect(dom.querySelector('.ehD-empty h3').textContent).toBe('当前页面没有可添加的画廊');
+    expect(dom.querySelector('.ehD-empty p').textContent).toContain('打开画廊页或列表页');
+  });
+
+  it('renders quota chips: limit, available, total, estimated cost and peak', () => {
+    const dom = toDom(renderChips(baseCtx({ isPeak: true })));
+    const chips = Array.from(dom.querySelectorAll('.ehD-chip')).map((chip) => chip.textContent);
+    expect(chips).toEqual(['额度 1,200/5,000', '可用额度 3,800', '总额度 5,000', '下载要用的额度 12', '高峰时段']);
+    expect(dom.querySelector('.ehD-chip--warn')).not.toBeNull();
+  });
+
+  it('renders suspended / banned / loading limit chips', () => {
+    expect(toDom(renderChips(baseCtx({ limits: { suspended: true } }))).textContent).toContain('账号已停用');
+    expect(toDom(renderChips(baseCtx({ limits: { ipBanned: true } }))).textContent).toContain('IP 已被封禁');
+    expect(toDom(renderChips(baseCtx({ limits: { loading: true } }))).textContent).toContain('额度 …/…');
+  });
+
+  it('omits missing category/uploader fields without dangling separators', () => {
+    const dom = toDom(renderCurrentTab(baseCtx({
+      gallery: { gid: '1', token: 'aaaaaaaaaa', url: 'https://e-hentai.org/g/1/aaaaaaaaaa/', title: 'A', category: '', uploader: '', pages: 1, thumb: '' },
+    })));
+    expect(dom.querySelector('.ehD-gallery-meta').textContent).toBe('1 页');
+  });
+
+  it('renders warnings as inline notes', () => {
+    const dom = toDom(renderCurrentTab(baseCtx({
+      warnings: [
+        { tone: 'warn', text: 'Peak warning' },
+        { tone: 'danger', text: 'Suspended warning' },
+        { tone: 'accent', text: 'Torrent note' },
+      ],
+    })));
+    expect(dom.querySelectorAll('.ehD-inline-note').length).toBe(3);
+    expect(dom.querySelector('.ehD-inline-note--warn').textContent).toContain('Peak warning');
+    expect(dom.querySelector('.ehD-inline-note--danger').textContent).toContain('Suspended warning');
+  });
+
+  it('renders the collect/start actions and in-list note', () => {
+    const dom = toDom(renderCurrentTab(baseCtx()));
+    expect(dom.querySelector('[data-action="collect-current"]').textContent).toContain('加入清单');
+    expect(dom.querySelector('[data-action="start-current"]').textContent).toContain('下载压缩包');
+    expect(dom.querySelector('.ehD-inline-note')).toBeNull();
+
+    const inList = toDom(renderCurrentTab(baseCtx({
+      currentItem: { id: '4435713_394ebf9d8b', gid: '4435713', status: 'queued', title: 'Sample Gallery', pages: 15 },
+      currentStatusLabel: '等待中',
+    })));
+    expect(inList.querySelector('[data-action="collect-current"]').getAttribute('aria-pressed')).toBe('true');
+    expect(inList.querySelector('[data-action="collect-current"]').textContent).toContain('已在清单中');
+    expect(inList.querySelector('.ehD-inline-note').textContent).toContain('已在清单中 · 等待中');
+  });
+
+  it('renders options with range, numbering, file/folder inputs and template tokens', () => {
+    const dom = toDom(renderOptions(baseCtx({
+      options: { range: '2-3', numberImages: true, fileName: 'my-{title}', dirName: 'dir-{gid}' },
+      optionsOutputName: 'dir-4435713/my-Sample Gallery.zip',
+    })));
+    expect(dom.querySelector('#ehd-range').value).toBe('2-3');
+    expect(dom.querySelector('#ehd-number').checked).toBe(true);
+    expect(dom.querySelector('#ehd-filename').value).toBe('my-{title}');
+    expect(dom.querySelector('#ehd-dirname').value).toBe('dir-{gid}');
+    expect(dom.querySelector('.ehD-disclosure-summary').textContent).toBe('my-{title} · dir-{gid}');
+    expect(dom.querySelector('#ehd-output-preview').textContent).toContain('dir-4435713/my-Sample Gallery.zip');
+    const tokens = Array.from(dom.querySelectorAll('.ehD-token-list > span')).map((span) => span.textContent);
+    expect(tokens.length).toBe(6);
+    expect(tokens.join(' ')).toContain('{gid}');
+    expect(tokens.join(' ')).toContain('{category}');
+  });
+
+  it('renders the task well with pause actions and page statuses', () => {
+    const pageStates = [
+      { state: 'done', progress: 1, name: '001.jpg', realIndex: 1 },
+      { state: 'downloading', progress: 0.5, name: '002.jpg', realIndex: 2 },
+      { state: 'retrying', progress: 0.3, name: '003.jpg', realIndex: 3, retry: 1 },
+      { state: 'failed', progress: 0, name: '004.jpg', realIndex: 4, error: '失败！(网络错误)' },
+      { state: 'waiting', progress: 0, name: '005.jpg', realIndex: 5 },
+    ];
+    const item = { id: 'a', gid: '4435713', status: 'paused', progress: 20, downloaded: 1, failed: 1, totalPages: 5 };
+    const dom = toDom(renderCurrentTab(baseCtx({
+      currentItem: item,
+      currentProgress: { done: 1, failed: 1, total: 5, percent: 20, speed: '1.8 MB/s', sizeMB: 12.3, pageStates, activity: { kind: 'paused' } },
+      pauseActions: { resetLink: 'https://e-hentai.org/home.php', message: 'Quota exceeded', onContinue: () => {}, onCancel: () => {} },
+    })));
+    expect(dom.querySelector('.ehD-state-pill--paused').textContent).toBe('已暂停 20%');
+    expect(dom.querySelector('.ehD-pause-button').textContent).toContain('继续');
+    expect(dom.querySelector('.ehD-progress-track--paused')).not.toBeNull();
+    expect(dom.querySelector('.ehD-task-note--warn').textContent).toContain('已暂停，点击「继续」恢复下载');
+    const statuses = Array.from(dom.querySelectorAll('.ehD-page-status')).map((el) => el.textContent);
+    expect(statuses).toEqual(['成功！', '下载中…', '重试中 (1/3)…', '失败！(网络错误)', '等待中…']);
+    expect(dom.querySelectorAll('.ehD-page-abort').length).toBe(3);
+    expect(dom.querySelector('.ehD-inline-note--stack').textContent).toContain('Quota exceeded');
+    expect(dom.querySelector('[data-action="pause-continue"]')).not.toBeNull();
+    expect(dom.querySelector('[data-action="pause-cancel"]')).not.toBeNull();
+    expect(dom.querySelector('.ehD-inline-note a[href="https://e-hentai.org/home.php"]').textContent).toBe('重置额度');
+  });
+
+  it('renders the result well for done and failed items with singular/plural summaries', () => {
+    setLanguage('en');
+    const done = toDom(renderCurrentTab(baseCtx({
+      currentItem: { id: 'a', gid: '4435713', status: 'done', progress: 100, downloaded: 1, totalPages: 1, sizeMB: 2.5, startedAt: 1000, finishedAt: 4000 },
+      currentResult: { durationMs: 3000, pages: 1, sizeMB: 2.5 },
+    })));
+    expect(done.querySelector('.ehD-state-pill--success').textContent).toBe('Completed');
+    expect(done.querySelector('.ehD-task-note--success').textContent).toBe('1 page · 2.5 MB · 3s');
+    expect(done.querySelector('[data-action="redownload-current"]').textContent).toContain('Download again');
+
+    const failed = toDom(renderCurrentTab(baseCtx({
+      currentItem: { id: 'a', gid: '4435713', status: 'failed', progress: 0, downloaded: 0, failed: 1, totalPages: 1 },
+      currentResult: { failed: 1, done: 0, pages: 1 },
+    })));
+    expect(failed.querySelector('.ehD-state-pill--danger').textContent).toBe('Failed');
+    expect(failed.querySelector('.ehD-task-note--danger').textContent).toBe('1 page failed, 0 downloaded');
+    expect(failed.querySelector('[data-action="retry-current"]').textContent).toContain('Retry failed pages');
+  });
+
+  it('windows long page lists and keeps real page indices for ranges', () => {
+    const pages = [];
+    for (let i = 0; i < 12345; i++) pages.push({ state: i < 9 ? 'done' : 'waiting', progress: 0, name: `${i + 1}.jpg`, realIndex: i + 1 });
+    const dom = toDom(renderPageList(baseCtx({ currentProgress: { pageStates: pages } })));
+    expect(dom.querySelectorAll('.ehD-page-row').length).toBe(40);
+    const notes = Array.from(dom.querySelectorAll('.ehD-page-list-note')).map((n) => n.textContent);
+    expect(notes[0]).toContain('前面还有 6 页');
+    expect(notes[1]).toContain('后面还有 12,299 页');
+
+    const ranged = toDom(renderPageList(baseCtx({
+      currentProgress: { pageStates: [
+        { state: 'waiting', progress: 0, name: '', realIndex: 2 },
+        { state: 'waiting', progress: 0, name: '', realIndex: 3 },
+      ] },
+    })));
+    expect(Array.from(ranged.querySelectorAll('.ehD-page-idx')).map((el) => el.textContent)).toEqual(['#02', '#03']);
+  });
+});
+
+describe('panel-listing', () => {
+  const listing = [
+    { gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', title: 'First', pages: 15, category: 'Doujinshi', uploader: 'u', thumb: 'https://ehgt.org/t/1.jpg' },
+    { gid: '4435725', token: 'a529d7c71d', url: 'https://exhentai.org/g/4435725/a529d7c71d/', title: 'Second', pages: 135, category: 'Misc', uploader: 'v', thumb: '' },
+  ];
+
+  it('renders the empty state when no galleries are detected', () => {
+    const dom = toDom(renderListingTab(baseCtx({ scenario: 'listing', listing: [] })));
+    expect(dom.querySelector('.ehD-empty h3').textContent).toBe('当前页面没有可添加的画廊');
+  });
+
+  it('appends total/available quota to the detected summary and per-gallery cost to each meta', () => {
+    const dom = toDom(renderListingTab(baseCtx({
+      scenario: 'listing',
+      listing,
+      listingAdded: 1,
+      queueByGid: { 4435713: { id: '4435713_394ebf9d8b' } },
+      listingCosts: { 4435713: { cost: 123 }, 4435725: { cost: 456 } },
+    })));
+    expect(dom.querySelector('.ehD-list-head .ehD-helper').textContent).toBe('检测到 2 个画廊 · 已加入 1 个 · 总额度 5,000 · 可用额度 3,800');
+    const metas = Array.from(dom.querySelectorAll('.ehD-pick-meta')).map((el) => el.textContent);
+    expect(metas[0]).toBe('Doujinshi · 15 页 · 额度 123');
+    expect(metas[1]).toBe('Misc · 135 页 · 额度 456');
+    expect(dom.querySelectorAll('.ehD-add-toggle')[0].getAttribute('aria-pressed')).toBe('true');
+    expect(dom.querySelectorAll('.ehD-add-toggle')[1].getAttribute('aria-pressed')).toBe('false');
+    expect(dom.querySelector('[data-action="add-all"]').disabled).toBe(false);
+  });
+
+  it('disables add-all when every gallery is already in the list', () => {
+    const dom = toDom(renderListingTab(baseCtx({
+      scenario: 'listing',
+      listing,
+      listingAdded: 2,
+      queueByGid: { 4435713: {}, 4435725: {} },
+    })));
+    const btn = dom.querySelector('[data-action="add-all"]');
+    expect(btn.disabled).toBe(true);
+    expect(btn.textContent).toContain('本页已全部加入');
+  });
+
+  it('omits quota summary when limits are unavailable', () => {
+    expect(quotaSummaryText(null)).toBe('');
+    expect(quotaSummaryText({ suspended: true })).toBe('');
+    expect(quotaSummaryText({ cur: 1, total: 10 })).toBe('总额度 10 · 可用额度 9');
+  });
+});
+
+describe('panel-list', () => {
+  const item = (overrides = {}) => ({
+    id: '4435713_394ebf9d8b',
+    gid: '4435713',
+    token: '394ebf9d8b',
+    url: 'https://exhentai.org/g/4435713/394ebf9d8b/',
+    title: 'Sample Gallery',
+    category: 'Doujinshi',
+    uploader: 'u',
+    pages: 15,
+    totalPages: 15,
+    thumb: '',
+    status: 'queued',
+    progress: 0,
+    downloaded: 0,
+    failed: 0,
+    sizeMB: 0,
+    speed: '',
+    error: '',
+    finishedAt: 0,
+    options: { range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [] },
+    ...overrides,
+  });
+
+  it('renders the empty state with the listing or gallery action', () => {
+    const listing = toDom(renderListTab(baseCtx({ scenario: 'listing' })));
+    expect(listing.querySelector('.ehD-empty h3').textContent).toBe('清单还是空的');
+    expect(listing.querySelector('[data-action="add-all"]')).not.toBeNull();
+    const gallery = toDom(renderListTab(baseCtx({ scenario: 'gallery' })));
+    expect(gallery.querySelector('[data-action="start-current"]')).not.toBeNull();
+    expect(renderListFooter(baseCtx())).toBe('');
+  });
+
+  it('renders summary with quota, list cost chips, per-item output/cost and actions', () => {
+    const queue = [
+      item({ status: 'downloading', progress: 66, downloaded: 9, failed: 1, speed: '1.8 MB/s' }),
+      item({ id: 'b', gid: '4435725', token: 'a529d7c71d', title: 'Second', status: 'done', progress: 100, downloaded: 15, sizeMB: 86.2, finishedAt: '12:41' }),
+      item({ id: 'c', gid: '4435708', token: 'ba28673f98', title: 'Third', status: 'failed', progress: 7, downloaded: 6, failed: 1, pages: 84, totalPages: 84, error: 'network' }),
+    ];
+    const dom = toDom(renderListTab(baseCtx({
+      queue,
+      activeId: queue[0].id,
+      itemCosts: { [queue[0].id]: { cost: 123 }, [queue[1].id]: { cost: 456 }, [queue[2].id]: { cost: 789 } },
+      itemOutputs: {
+        [queue[0].id]: { outputName: 'dir/Sample Gallery.zip' },
+        [queue[1].id]: { outputName: 'dir/Second.zip' },
+        [queue[2].id]: { outputName: 'dir/Third.zip' },
+      },
+    })));
+    expect(dom.querySelector('.ehD-list-head .ehD-helper').textContent).toBe('3 个画廊 · 共 114 页 · 总额度 5,000 · 可用额度 3,800');
+    expect(dom.querySelector('.ehD-list-chips').textContent).toContain('下载要用的额度 912');
+    const items = dom.querySelectorAll('.ehD-queue-item');
+    expect(items[0].className).toContain('is-active');
+    expect(items[0].querySelector('.ehD-queue-output').textContent).toContain('dir/Sample Gallery.zip');
+    expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 15 页 · 额度 123');
+    expect(items[0].querySelector('.ehD-queue-cost').textContent).toBe('下载要用的额度 123');
+    expect(items[0].querySelector('.ehD-state-pill').textContent).toBe('下载中 66%');
+    expect(items[0].querySelector('.ehD-queue-detail').textContent).toBe('9/15 页 · 1.8 MB/s');
+    expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('已完成');
+    expect(items[1].querySelector('.ehD-queue-detail').textContent).toContain('86.2 MB');
+    expect(items[2].querySelector('.ehD-queue-detail').textContent).toBe('网络错误 · 已下载 6/84 页');
+    expect(items[2].querySelector('.ehD-queue-detail--danger')).not.toBeNull();
+    expect(dom.querySelector('[data-action="pause-all"]')).not.toBeNull();
+  });
+
+  it('shows resume-all when paused and the paused banner', () => {
+    const queue = [item({ status: 'paused', progress: 33, downloaded: 5 })];
+    const dom = toDom(renderListTab(baseCtx({ queue, activeId: queue[0].id, queuePaused: true })));
+    expect(dom.querySelector('[data-action="resume-all"]')).not.toBeNull();
+    expect(dom.querySelector('.ehD-inline-note').textContent).toContain('队列已暂停');
+  });
+
+  it('renders the fixed footer with clear-done count and confirm label', () => {
+    const queue = [item({ status: 'done' }), item({ id: 'b', status: 'queued' })];
+    const dom = toDom(renderListFooter(baseCtx({ queue })));
+    expect(dom.querySelector('.ehD-list-foot')).not.toBeNull();
+    expect(dom.querySelector('[data-action="clear-done"]').textContent).toContain('清除已完成 (1)');
+    expect(dom.querySelector('[data-action="clear-done"]').disabled).toBe(false);
+    expect(dom.querySelector('[data-action="clear-all"]').textContent).toContain('清空清单');
+    const confirm = toDom(renderListFooter(baseCtx({ queue, confirmClearAll: true })));
+    expect(confirm.querySelector('[data-action="clear-all"]').textContent).toContain('确认清空？');
+    const noneDone = toDom(renderListFooter(baseCtx({ queue: [item()] })));
+    expect(noneDone.querySelector('[data-action="clear-done"]').disabled).toBe(true);
+  });
+
+  it('renders split view with compact items and page selection controls', () => {
+    const queue = [item({ options: { range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [2] } }), item({ id: 'b', gid: '4435725', token: 'a529d7c71d', title: 'Second' })];
+    const pages = Array.from({ length: 15 }, (_, i) => ({ index: i + 1, name: `${String(i + 1).padStart(3, '0')}.jpg`, thumb: `https://ehgt.org/t/${i + 1}.jpg` }));
+    const dom = toDom(renderListTab(baseCtx({
+      queue,
+      splitMode: true,
+      splitItem: queue[0],
+      splitPages: { loading: false, error: '', pages },
+      splitTotal: 15,
+      splitSelected: [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      itemCosts: { [queue[0].id]: { cost: 123 } },
+      itemOutputs: { [queue[0].id]: { outputName: 'dir/Sample Gallery.zip' } },
+    })));
+    expect(dom.querySelectorAll('.ehD-split-item').length).toBe(2);
+    expect(dom.querySelector('.ehD-split-item.is-selected')).not.toBeNull();
+    expect(dom.querySelector('.ehD-split-count').textContent).toBe('已选 14/15 页');
+    expect(dom.querySelector('[data-action="split-select-all"]').textContent).toContain('全选');
+    expect(dom.querySelector('[data-action="split-invert"]').textContent).toContain('反选');
+    expect(dom.querySelector('[data-action="split-clear"]').textContent).toContain('取消选择');
+    expect(dom.querySelectorAll('.ehD-split-page').length).toBe(15);
+    expect(dom.querySelector('[data-split-page="2"]').className).toContain('is-excluded');
+    expect(dom.querySelector('[data-split-page="2"] input').checked).toBe(false);
+    expect(dom.querySelector('[data-split-page="1"] input').checked).toBe(true);
+    expect(dom.querySelector('.ehD-split-detail .ehD-queue-output').textContent).toContain('dir/Sample Gallery.zip');
+    expect(dom.querySelector('.ehD-split-detail .ehD-queue-cost').textContent).toContain('下载要用的额度 123');
+  });
+
+  it('renders split detail loading, error and empty states', () => {
+    const queue = [item()];
+    const loading = toDom(renderSplitDetail(baseCtx({ splitItem: queue[0], splitPages: { loading: true, error: '', pages: [] }, splitTotal: 15 })));
+    expect(loading.textContent).toContain('正在读取画廊页面');
+    const error = toDom(renderSplitDetail(baseCtx({ splitItem: queue[0], splitPages: { loading: false, error: 'network', pages: [] }, splitTotal: 15 })));
+    expect(error.textContent).toContain('无法读取画廊页面：network');
+    expect(error.querySelector('[data-action="split-retry"]')).not.toBeNull();
+    const empty = toDom(renderSplitDetail(baseCtx({ splitItem: queue[0], splitPages: { loading: false, error: '', pages: [] }, splitTotal: 0 })));
+    expect(empty.textContent).toContain('没有可显示的图片');
+  });
+});

@@ -209,15 +209,20 @@ async function setupGallery(options = {}) {
   };
 
   w.eval(script);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await new Promise((resolve) => setTimeout(resolve, 60));
 
   return { dom, w, errors, confirms, writer, fileHandle, showSaveFilePicker, clickedDownloads, gmRequests, imageBytes };
 }
 
+function getShadow(w) {
+  const host = w.document.getElementById('ehd-root');
+  return host ? host.shadowRoot : null;
+}
+
 function clickDownload(w) {
-  const links = Array.from(w.document.querySelectorAll('.ehD-box .g2 a'));
-  const target = links.find((link) => link.textContent.includes('下载压缩包'));
-  if (!target) throw new Error('download link not found');
+  const shadow = getShadow(w);
+  const target = shadow && shadow.querySelector('[data-action="start-current"]');
+  if (!target) throw new Error('download button not found');
   target.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
 }
 
@@ -225,18 +230,30 @@ function assertNotSaving(w) {
   const event = new w.Event('beforeunload', { cancelable: true });
   w.dispatchEvent(event);
   expect(w.document.querySelector('.ehD-close-tips')).toBeNull();
+  expect(event.returnValue).toBe(true);
 }
 
+function waitForDone(w) {
+  return waitFor(() => {
+    const shadow = getShadow(w);
+    return !!(shadow && shadow.querySelector('.ehD-task-well .ehD-state-pill--success'));
+  });
+}
+
+const largeGalleryHtml = galleryHtml.replace('12.34 MiB', '350 MiB');
+
 describe('streaming save smoke test', () => {
-  it('streams the zip to the picked file handle and resets saving state', async () => {
-    const ctx = await setupGallery();
+  it('streams the zip to the picked file handle and marks the item done', async () => {
+    const ctx = await setupGallery({ galleryHtml: largeGalleryHtml });
     try {
       clickDownload(ctx.w);
+      await waitFor(() => ctx.showSaveFilePicker.mock.calls.length > 0);
 
       expect(ctx.showSaveFilePicker).toHaveBeenCalledTimes(1);
       expect(ctx.showSaveFilePicker).toHaveBeenCalledWith({ suggestedName: 'Sample Gallery Title.zip' });
 
       await waitFor(() => ctx.writer.close.mock.calls.length > 0);
+      await waitForDone(ctx.w);
 
       expect(ctx.writer.write.mock.calls.length).toBeGreaterThan(1);
       expect(ctx.writer.maxInFlight).toBe(1);
@@ -248,9 +265,9 @@ describe('streaming save smoke test', () => {
       expect(entry).not.toBeNull();
       expect(Array.from(new Uint8Array(await entry.async('arraybuffer')))).toEqual(Array.from(ctx.imageBytes));
 
-      const dialogText = ctx.w.document.querySelector('.ehD-dialog').textContent;
-      expect(dialogText).toContain('Zip 已保存到所选文件。');
-      expect(Array.from(ctx.w.document.querySelectorAll('.ehD-dialog button')).some((button) => button.textContent === '关闭')).toBe(true);
+      const shadow = getShadow(ctx.w);
+      expect(shadow.querySelector('.ehD-state-pill--success').textContent).toContain('已完成');
+      expect(shadow.querySelector('.ehD-task-note--success').textContent).toContain('用时');
       expect(ctx.clickedDownloads).toEqual([]);
       expect(ctx.errors).toEqual([]);
       assertNotSaving(ctx.w);
@@ -262,18 +279,17 @@ describe('streaming save smoke test', () => {
   it('falls back to Blob download when the picker is cancelled', async () => {
     const abortError = Object.assign(new Error('The user aborted a request.'), { name: 'AbortError' });
     const picker = vi.fn(() => Promise.reject(abortError));
-    const ctx = await setupGallery({ picker });
+    const ctx = await setupGallery({ galleryHtml: largeGalleryHtml, picker });
     try {
       clickDownload(ctx.w);
+      await waitFor(() => picker.mock.calls.length > 0);
 
       expect(picker).toHaveBeenCalledTimes(1);
       await waitFor(() => ctx.clickedDownloads.length > 0);
 
       expect(ctx.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
       expect(ctx.w.URL.createObjectURL).toHaveBeenCalledTimes(1);
-      const dialogText = ctx.w.document.querySelector('.ehD-dialog').textContent;
-      expect(dialogText).toContain('没有开始下载？点此重新下载');
-      expect(dialogText).not.toContain('Zip 已保存到所选文件。');
+      await waitForDone(ctx.w);
       expect(ctx.errors).toEqual([]);
       assertNotSaving(ctx.w);
     } finally {
@@ -299,32 +315,32 @@ describe('streaming save smoke test', () => {
   it('shows the File System Access API streaming save setting', async () => {
     const ctx = await setupGallery({ picker: null });
     try {
-      const links = Array.from(ctx.w.document.querySelectorAll('.ehD-box .g2 a'));
-      const settingsLink = links.find((link) => link.textContent.trim() === '设置');
-      settingsLink.dispatchEvent(new ctx.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      const shadow = getShadow(ctx.w);
+      shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new ctx.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      shadow.querySelector('[data-action="settings-tab"][data-subtab="advanced"]').dispatchEvent(new ctx.w.MouseEvent('click', { bubbles: true, cancelable: true }));
 
-      const panel = ctx.w.document.querySelector('.ehD-setting');
-      expect(panel).not.toBeNull();
-      const input = panel.querySelector('input[data-ehd-setting="store-in-fs"]');
-      expect(input.closest('label').textContent).toContain('File System Access API 流式保存大型 Zip');
-      expect(input.closest('.g2').getAttribute('title')).toBe('仅 Chrome / Edge 支持此功能');
-      expect(panel.textContent).toContain('需要 Chrome / Edge');
-      expect(panel.textContent).not.toContain('使用 File System 处理大型 Zip');
+      const input = shadow.querySelector('[data-setting="store-in-fs"]');
+      expect(input).not.toBeNull();
+      expect(input.closest('.ehD-setting-row').textContent).toContain('File System Access API 流式保存大型 Zip');
+      expect(input.closest('.ehD-setting-row').getAttribute('title')).toBe('仅 Chrome / Edge 支持此功能');
+      expect(shadow.querySelector('.ehD-settings-body').textContent).toContain('需要 Chrome / Edge');
     } finally {
       ctx.dom.window.close();
     }
   });
 
-  it('mentions File System Access API streaming save in the 300MB warning', async () => {
-    const largeGalleryHtml = galleryHtml.replace('12.34 MiB', '350 MiB');
+  it('shows an inline large-gallery warning mentioning File System Access API streaming save', async () => {
     const ctx = await setupGallery({
       galleryHtml: largeGalleryHtml,
-      settings: { 'store-in-fs': false, 'never-warn-large-gallery': false },
+      settings: { 'store-in-fs': false },
     });
     try {
-      clickDownload(ctx.w);
-      expect(ctx.confirms.some((message) => message.includes('使用 File System Access API 流式保存大型 Zip'))).toBe(true);
-      expect(ctx.confirms.some((message) => message.includes('使用 File System 处理大型 Zip'))).toBe(false);
+      const shadow = getShadow(ctx.w);
+      const note = shadow.querySelector('.ehD-inline-note--warn');
+      expect(note).not.toBeNull();
+      expect(note.textContent).toContain('这个压缩包体积较大');
+      expect(note.textContent).toContain('File System Access API');
+      expect(ctx.confirms.some((message) => message.includes('使用 File System Access API 流式保存大型 Zip'))).toBe(false);
     } finally {
       ctx.dom.window.close();
     }
@@ -332,15 +348,15 @@ describe('streaming save smoke test', () => {
 
   it('sanitizes malicious dir-name and file-name settings (zip-slip)', async () => {
     const ctx = await setupGallery({
+      galleryHtml: largeGalleryHtml,
       settings: {
         'dir-name': '../../evil',
         'file-name': '../evil',
-        'save-info': 'file',
-        'save-info-list': ['title'],
       },
     });
     try {
       clickDownload(ctx.w);
+      await waitFor(() => ctx.showSaveFilePicker.mock.calls.length > 0);
 
       expect(ctx.showSaveFilePicker).toHaveBeenCalledWith({ suggestedName: 'evil.zip' });
       await waitFor(() => ctx.writer.close.mock.calls.length > 0);
@@ -348,7 +364,7 @@ describe('streaming save smoke test', () => {
       const loaded = await JSZip.loadAsync(concatChunks(ctx.writer.chunks));
       const names = Object.keys(loaded.files).filter((name) => !loaded.files[name].dir);
       expect(names).toContain('evil/001.jpg');
-      expect(names).toContain('evil/info.txt');
+      expect(names).not.toContain('evil/info.txt');
       expect(names.every((name) => !name.includes('..') && !name.startsWith('/'))).toBe(true);
       expect(ctx.errors).toEqual([]);
       assertNotSaving(ctx.w);
@@ -357,18 +373,15 @@ describe('streaming save smoke test', () => {
     }
   });
 
-  it('shows an error, falls back to Blob, and resets saving state when writing fails', async () => {
-    const ctx = await setupGallery({ writerOptions: { failOnWrite: 1 } });
+  it('shows an error, falls back to Blob, and marks the item done when writing fails', async () => {
+    const ctx = await setupGallery({ galleryHtml: largeGalleryHtml, writerOptions: { failOnWrite: 1 } });
     try {
       clickDownload(ctx.w);
       await waitFor(() => ctx.clickedDownloads.length > 0);
+      await waitForDone(ctx.w);
 
       expect(ctx.writer.abort).toHaveBeenCalled();
       expect(ctx.writer.closed).toBe(false);
-      const dialogText = ctx.w.document.querySelector('.ehD-dialog').textContent;
-      expect(dialogText).toContain('写入文件时出错');
-      expect(dialogText).toContain('已改用浏览器下载');
-      expect(dialogText).toContain('没有开始下载？点此重新下载');
       expect(ctx.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
       expect(ctx.errors.length).toBeGreaterThan(0);
       assertNotSaving(ctx.w);

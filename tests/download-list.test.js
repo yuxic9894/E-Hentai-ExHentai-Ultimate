@@ -1,0 +1,370 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import {
+  normalizeList,
+  normalizeItem,
+  normalizeOptions,
+  resolveSelectedPages,
+  togglePageSelection,
+  selectAllPages,
+  clearAllPages,
+  invertSelection,
+  applyRangeSelection,
+  effectivePagesForDownload,
+  createDefaultStorage,
+  createDownloadList,
+} from '../src/core/download-list.js';
+import { DOWNLOAD_LIST_KEY, DOWNLOAD_LIST_MAX_ITEMS } from '../src/core/constants.js';
+
+function createMemoryStorage(initial) {
+  const data = { ...(initial || {}) };
+  return {
+    data,
+    get: vi.fn((key) => data[key]),
+    set: vi.fn((key, value) => {
+      data[key] = value;
+    }),
+  };
+}
+
+function makeRef(overrides = {}) {
+  return {
+    gid: '4435713',
+    token: '394ebf9d8b',
+    url: 'https://exhentai.org/g/4435713/394ebf9d8b/',
+    host: 'exhentai.org',
+    title: 'Sample Gallery',
+    category: 'Doujinshi',
+    uploader: 'Temporaling',
+    pages: 15,
+    thumb: 'https://ehgt.org/t/thumb.jpg',
+    ...overrides,
+  };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  localStorage.clear();
+  delete globalThis.GM;
+  delete globalThis.GM_getValue;
+  delete globalThis.GM_setValue;
+});
+
+describe('normalizeList / normalizeItem', () => {
+  it('returns an empty list for corrupt or missing data', () => {
+    for (const raw of [null, undefined, '', '{bad json', [], 42, 'null']) {
+      expect(normalizeList(raw)).toEqual({ version: 1, activeId: null, queuePaused: false, updatedAt: 0, items: [] });
+    }
+  });
+
+  it('normalizes items: downloading -> paused, clamps progress, drops invalid entries', () => {
+    const list = normalizeList(JSON.stringify({
+      version: 1,
+      activeId: '4435713_394ebf9d8b',
+      queuePaused: true,
+      updatedAt: 123,
+      items: [
+        {
+          id: 'ignored',
+          gid: '4435713',
+          token: '394EBF9D8B',
+          url: 'https://exhentai.org/g/4435713/394ebf9d8b/',
+          title: 'A',
+          status: 'downloading',
+          progress: 150,
+          pages: '15',
+          unknownField: 'x',
+          options: { range: '1-5', excludedPages: [3, 3, 'bad', 0, 2], extra: true },
+        },
+        { gid: '1', token: 'aaaaaaaaaa', url: 'https://e-hentai.org/g/1/aaaaaaaaaa/', status: 'bogus', progress: -5, pages: 'abc' },
+        { gid: '2', token: 'bbbbbbbbbb' },
+        { token: 'cccccccccc', url: 'https://e-hentai.org/g/3/cccccccccc/' },
+        null,
+      ],
+    }));
+    expect(list.items.length).toBe(2);
+    expect(list.activeId).toBe('4435713_394ebf9d8b');
+    expect(list.queuePaused).toBe(true);
+    const first = list.items[0];
+    expect(first.id).toBe('4435713_394ebf9d8b');
+    expect(first.token).toBe('394ebf9d8b');
+    expect(first.status).toBe('paused');
+    expect(first.progress).toBe(100);
+    expect(first.pages).toBe(15);
+    expect(first.unknownField).toBeUndefined();
+    expect(first.options).toEqual({ range: '1-5', numberImages: null, fileName: '', dirName: '', excludedPages: [2, 3] });
+    const second = list.items[1];
+    expect(second.status).toBe('queued');
+    expect(second.progress).toBe(0);
+    expect(second.pages).toBeNull();
+  });
+
+  it('clears activeId when it does not exist and ignores unknown version', () => {
+    const list = normalizeList({ activeId: 'missing', items: [] });
+    expect(list.activeId).toBeNull();
+    expect(list.version).toBe(1);
+  });
+
+  it('normalizeItem rejects entries missing gid/token/url', () => {
+    expect(normalizeItem(null)).toBeNull();
+    expect(normalizeItem({ gid: '1', token: 'aaaaaaaaaa' })).toBeNull();
+    expect(normalizeItem({ gid: '1', url: 'https://e-hentai.org/g/1/aaaaaaaaaa/' })).toBeNull();
+  });
+
+  it('normalizeOptions keeps only known fields', () => {
+    expect(normalizeOptions({ range: '2-3', numberImages: true, fileName: 'f', dirName: 'd', excludedPages: [5], extra: 1 })).toEqual({
+      range: '2-3',
+      numberImages: true,
+      fileName: 'f',
+      dirName: 'd',
+      excludedPages: [5],
+    });
+    expect(normalizeOptions(null)).toEqual({ range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [] });
+  });
+});
+
+describe('download list store', () => {
+  it('adds items, dedupes by id, and persists immediately', () => {
+    const storage = createMemoryStorage();
+    const list = createDownloadList({ storage, now: () => 1000 });
+    const events = [];
+    list.subscribe((event) => events.push(event.type));
+
+    const first = list.add(makeRef());
+    expect(first.ok).toBe(true);
+    expect(first.item.id).toBe('4435713_394ebf9d8b');
+    expect(first.item.status).toBe('queued');
+    expect(first.item.addedAt).toBe(1000);
+
+    const duplicate = list.add(makeRef());
+    expect(duplicate.ok).toBe(false);
+    expect(duplicate.reason).toBe('duplicate');
+    expect(list.count()).toBe(1);
+
+    const saved = JSON.parse(storage.data[DOWNLOAD_LIST_KEY]);
+    expect(saved.items.length).toBe(1);
+    expect(saved.version).toBe(1);
+    expect(events).toEqual(['item:added']);
+  });
+
+  it('rejects invalid refs and enforces the 200 item cap', () => {
+    const storage = createMemoryStorage();
+    const list = createDownloadList({ storage });
+    expect(list.add(null).reason).toBe('invalid');
+    expect(list.add({ gid: '1' }).reason).toBe('invalid');
+    for (let i = 0; i < DOWNLOAD_LIST_MAX_ITEMS; i++) {
+      const gid = String(1000000 + i);
+      const token = String(i).padStart(10, 'a').slice(-10);
+      const result = list.add({ gid, token, url: `https://e-hentai.org/g/${gid}/${token}/`, title: `G${i}` });
+      expect(result.ok).toBe(true);
+    }
+    const overflow = list.add({ gid: '9999999', token: 'zzzzzzzzzz', url: 'https://e-hentai.org/g/9999999/zzzzzzzzzz/', title: 'Overflow' });
+    expect(overflow.ok).toBe(false);
+    expect(overflow.reason).toBe('limit');
+    expect(list.count()).toBe(DOWNLOAD_LIST_MAX_ITEMS);
+  });
+
+  it('removes items and clears activeId', () => {
+    const storage = createMemoryStorage();
+    const list = createDownloadList({ storage });
+    const added = list.add(makeRef()).item;
+    list.setActive(added.id);
+    expect(list.getState().activeId).toBe(added.id);
+    const removed = list.remove(added.id);
+    expect(removed.id).toBe(added.id);
+    expect(list.count()).toBe(0);
+    expect(list.getState().activeId).toBeNull();
+    expect(list.remove('missing')).toBeNull();
+  });
+
+  it('updates fields, merges options, clamps progress and ignores protected fields', () => {
+    const storage = createMemoryStorage();
+    const list = createDownloadList({ storage });
+    const item = list.add(makeRef()).item;
+    list.update(item.id, { id: 'hack', gid: 'hack', token: 'hack', progress: 180, status: 'paused', options: { range: '1-3' } });
+    expect(item.id).toBe('4435713_394ebf9d8b');
+    expect(item.gid).toBe('4435713');
+    expect(item.progress).toBe(100);
+    expect(item.status).toBe('paused');
+    expect(item.options.range).toBe('1-3');
+    list.update(item.id, { options: { excludedPages: [2] } });
+    expect(item.options.range).toBe('1-3');
+    expect(item.options.excludedPages).toEqual([2]);
+    list.update(item.id, { status: 'bogus' });
+    expect(item.status).toBe('paused');
+    expect(list.update('missing', { progress: 1 })).toBeNull();
+  });
+
+  it('throttles progress writes and flushes them', () => {
+    vi.useFakeTimers();
+    const storage = createMemoryStorage();
+    const list = createDownloadList({ storage, throttleMs: 250 });
+    const item = list.add(makeRef()).item;
+    storage.set.mockClear();
+
+    list.update(item.id, { progress: 10, downloaded: 1 }, { immediate: false });
+    list.update(item.id, { progress: 20, downloaded: 2 }, { immediate: false });
+    expect(storage.set).not.toHaveBeenCalled();
+    expect(item.progress).toBe(20);
+
+    vi.advanceTimersByTime(249);
+    expect(storage.set).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(storage.set).toHaveBeenCalledTimes(1);
+    const saved = JSON.parse(storage.data[DOWNLOAD_LIST_KEY]);
+    expect(saved.items[0].progress).toBe(20);
+
+    list.update(item.id, { progress: 30 }, { immediate: false });
+    list.flush();
+    expect(storage.set).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(storage.data[DOWNLOAD_LIST_KEY]).items[0].progress).toBe(30);
+  });
+
+  it('clears done items and clears the whole list', () => {
+    const storage = createMemoryStorage();
+    const list = createDownloadList({ storage });
+    const a = list.add(makeRef({ gid: '1', token: 'aaaaaaaaaa', url: 'https://e-hentai.org/g/1/aaaaaaaaaa/' })).item;
+    const b = list.add(makeRef({ gid: '2', token: 'bbbbbbbbbb', url: 'https://e-hentai.org/g/2/bbbbbbbbbb/' })).item;
+    const c = list.add(makeRef({ gid: '3', token: 'cccccccccc', url: 'https://e-hentai.org/g/3/cccccccccc/' })).item;
+    list.update(a.id, { status: 'done' });
+    list.update(b.id, { status: 'done' });
+    list.setActive(c.id);
+    list.setQueuePaused(true);
+    expect(list.clearDone()).toBe(2);
+    expect(list.count()).toBe(1);
+    expect(list.getState().items[0].id).toBe(c.id);
+    expect(list.clearAll()).toBe(1);
+    expect(list.count()).toBe(0);
+    expect(list.getState().activeId).toBeNull();
+    expect(list.getState().queuePaused).toBe(false);
+  });
+
+  it('loads from storage and merges by updatedAt unless a local item is downloading', async () => {
+    const stored = JSON.stringify({
+      version: 1,
+      activeId: null,
+      queuePaused: false,
+      updatedAt: 500,
+      items: [{ gid: '1', token: 'aaaaaaaaaa', url: 'https://e-hentai.org/g/1/aaaaaaaaaa/', title: 'Remote', status: 'queued' }],
+    });
+    const storage = createMemoryStorage({ [DOWNLOAD_LIST_KEY]: stored });
+    const list = createDownloadList({ storage, now: () => 1000 });
+    await list.load();
+    expect(list.count()).toBe(1);
+    expect(list.getState().items[0].title).toBe('Remote');
+
+    // newer remote data wins
+    storage.data[DOWNLOAD_LIST_KEY] = JSON.stringify({
+      version: 1,
+      activeId: null,
+      queuePaused: false,
+      updatedAt: 2000,
+      items: [{ gid: '2', token: 'bbbbbbbbbb', url: 'https://e-hentai.org/g/2/bbbbbbbbbb/', title: 'Newer Remote', status: 'queued' }],
+    });
+    await list.load();
+    expect(list.getState().items[0].title).toBe('Newer Remote');
+
+    // local downloading item keeps local state and writes it back
+    list.update(list.getState().items[0].id, { status: 'downloading' });
+    storage.data[DOWNLOAD_LIST_KEY] = JSON.stringify({
+      version: 1,
+      activeId: null,
+      queuePaused: false,
+      updatedAt: 999999,
+      items: [{ gid: '3', token: 'cccccccccc', url: 'https://e-hentai.org/g/3/cccccccccc/', title: 'Stale Remote', status: 'queued' }],
+    });
+    await list.load();
+    expect(list.getState().items[0].title).toBe('Newer Remote');
+    expect(JSON.parse(storage.data[DOWNLOAD_LIST_KEY]).items[0].title).toBe('Newer Remote');
+  });
+
+  it('notifies subscribers and supports unsubscribe', () => {
+    const storage = createMemoryStorage();
+    const list = createDownloadList({ storage });
+    const events = [];
+    const unsubscribe = list.subscribe((event) => events.push(event.type));
+    const item = list.add(makeRef()).item;
+    list.setActive(item.id);
+    list.setQueuePaused(true);
+    list.remove(item.id);
+    unsubscribe();
+    list.add(makeRef());
+    expect(events).toEqual(['item:added', 'active:changed', 'queue:paused', 'item:removed']);
+  });
+});
+
+describe('default storage fallbacks', () => {
+  it('prefers legacy GM_getValue/GM_setValue', () => {
+    globalThis.GM_getValue = vi.fn(() => 'legacy');
+    globalThis.GM_setValue = vi.fn();
+    const storage = createDefaultStorage();
+    expect(storage.get('k')).toBe('legacy');
+    storage.set('k', 'v');
+    expect(globalThis.GM_setValue).toHaveBeenCalledWith('k', 'v');
+  });
+
+  it('falls back to async GM.getValue/GM.setValue', async () => {
+    delete globalThis.GM_getValue;
+    delete globalThis.GM_setValue;
+    globalThis.GM = {
+      getValue: vi.fn(async () => 'async'),
+      setValue: vi.fn(async () => {}),
+      xmlHttpRequest: vi.fn()
+    };
+    const storage = createDefaultStorage();
+    await expect(storage.get('k')).resolves.toBe('async');
+    storage.set('k', 'v');
+    expect(globalThis.GM.setValue).toHaveBeenCalledWith('k', 'v');
+  });
+
+  it('falls back to localStorage and swallows errors', () => {
+    const storage = createDefaultStorage();
+    storage.set('k', 'v');
+    expect(localStorage.getItem('k')).toBe('v');
+    expect(storage.get('k')).toBe('v');
+    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      expect(storage.get('k')).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('page selection helpers', () => {
+  it('resolves all pages by default and applies exclusions', () => {
+    expect(resolveSelectedPages({ range: '', excludedPages: [] }, 5)).toEqual([1, 2, 3, 4, 5]);
+    expect(resolveSelectedPages({ range: '', excludedPages: [2, 4] }, 5)).toEqual([1, 3, 5]);
+    expect(resolveSelectedPages({ range: '2-4', excludedPages: [3] }, 5)).toEqual([2, 4]);
+    expect(resolveSelectedPages({ range: '!2', excludedPages: [] }, 4)).toEqual([1, 3, 4]);
+    expect(resolveSelectedPages({ range: 'bad range', excludedPages: [] }, 3)).toEqual([1, 2, 3]);
+    expect(resolveSelectedPages({ range: '', excludedPages: [] }, 0)).toEqual([]);
+  });
+
+  it('toggles a page by materializing the selection and clearing the range', () => {
+    expect(togglePageSelection({ range: '', excludedPages: [] }, 2, 4)).toEqual({ range: '', excludedPages: [2] });
+    expect(togglePageSelection({ range: '', excludedPages: [2] }, 2, 4)).toEqual({ range: '', excludedPages: [] });
+    expect(togglePageSelection({ range: '1-2', excludedPages: [] }, 3, 4)).toEqual({ range: '', excludedPages: [4] });
+    expect(togglePageSelection({ range: '1-2', excludedPages: [] }, 1, 4)).toEqual({ range: '', excludedPages: [1, 3, 4] });
+  });
+
+  it('supports select all, clear all, invert and range apply', () => {
+    expect(selectAllPages()).toEqual({ range: '', excludedPages: [] });
+    expect(clearAllPages(3)).toEqual({ range: '', excludedPages: [1, 2, 3] });
+    expect(invertSelection({ range: '', excludedPages: [] }, 3)).toEqual({ range: '', excludedPages: [1, 2, 3] });
+    expect(invertSelection({ range: '', excludedPages: [2] }, 3)).toEqual({ range: '', excludedPages: [1, 3] });
+    expect(invertSelection({ range: '2-3', excludedPages: [] }, 4)).toEqual({ range: '', excludedPages: [2, 3] });
+    expect(applyRangeSelection({}, '2-3', 5)).toEqual({ range: '2-3', excludedPages: [] });
+    expect(applyRangeSelection({}, '', 5)).toEqual({ range: '', excludedPages: [] });
+    expect(applyRangeSelection({}, 'bad', 5).error).toBeTruthy();
+  });
+
+  it('computes effective pages for download (empty array means all pages)', () => {
+    expect(effectivePagesForDownload({ range: '', excludedPages: [] }, 4)).toEqual([]);
+    expect(effectivePagesForDownload({ range: '', excludedPages: [2] }, 4)).toEqual([1, 3, 4]);
+    expect(effectivePagesForDownload({ range: '2-3', excludedPages: [] }, 4)).toEqual([2, 3]);
+    expect(effectivePagesForDownload({ range: '', excludedPages: [1, 2, 3, 4] }, 4)).toEqual([]);
+    expect(effectivePagesForDownload({ range: '', excludedPages: [] }, 0)).toEqual([]);
+  });
+});

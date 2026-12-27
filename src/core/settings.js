@@ -1,14 +1,34 @@
 import { DEFAULT_SETTINGS, SETTINGS_VERSION, NUMERIC_SETTING_LIMITS } from './constants.js';
-import { t, setLanguage, LANGUAGES } from '../i18n/index.js';
+import { setLanguage, LANGUAGES } from '../i18n/index.js';
 
 var SETTING_KEY = 'ehD-setting';
 var THEMES = ['auto', 'light', 'dark'];
+var KEEP_KEYS = Object.keys(DEFAULT_SETTINGS);
 
-function applyTheme(theme, doc) {
-	var target = doc || (typeof document !== 'undefined' ? document : null);
-	if (!target || !target.documentElement) return;
+function resolveTheme(theme, win) {
 	var value = THEMES.indexOf(theme) >= 0 ? theme : 'auto';
-	target.documentElement.setAttribute('data-ehd-theme', value);
+	if (value === 'light' || value === 'dark') return value;
+	var target = win || (typeof window !== 'undefined' ? window : null);
+	try {
+		if (target && typeof target.matchMedia === 'function' && target.matchMedia('(prefers-color-scheme: dark)').matches) {
+			return 'dark';
+		}
+	}
+	catch (e) {}
+	return 'light';
+}
+
+function applyTheme(theme, doc, host) {
+	var target = doc || (typeof document !== 'undefined' ? document : null);
+	var value = THEMES.indexOf(theme) >= 0 ? theme : 'auto';
+	if (target && target.documentElement) {
+		target.documentElement.setAttribute('data-ehd-theme', value);
+	}
+	var resolved = resolveTheme(value);
+	if (host && typeof host.setAttribute === 'function') {
+		host.setAttribute('data-theme', resolved);
+	}
+	return resolved;
 }
 
 function hasAsyncGmApi() {
@@ -69,27 +89,22 @@ function saveSetting(value) {
 
 function normalizeSetting(raw) {
 	var s = {};
-	Object.keys(DEFAULT_SETTINGS).forEach(function (key) {
+	KEEP_KEYS.forEach(function (key) {
 		s[key] = DEFAULT_SETTINGS[key];
 	});
 	if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-		Object.keys(raw).forEach(function (key) {
-			if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
-			s[key] = raw[key];
+		KEEP_KEYS.forEach(function (key) {
+			if (!Object.prototype.hasOwnProperty.call(raw, key)) return;
+			var value = raw[key];
+			if (value === undefined || value === null) return;
+			s[key] = value;
 		});
 	}
-	if (s['status-in-title'] === true) s['status-in-title'] = 'blur';
-	if (['never', 'blur', 'always'].indexOf(s['status-in-title']) < 0) s['status-in-title'] = 'never';
-	if (['file', 'comment', 'none'].indexOf(s['save-info']) < 0) s['save-info'] = 'file';
 	if (LANGUAGES.indexOf(s['language']) < 0) s['language'] = 'zh-CN';
 	if (THEMES.indexOf(s['theme']) < 0) s['theme'] = 'auto';
 	if (!s['number-separator']) s['number-separator'] = '：';
-	if (!Array.isArray(s['save-info-list'])) {
-		s['save-info-list'] = s['save-info-list'] ? String(s['save-info-list']).split(',') : DEFAULT_SETTINGS['save-info-list'].slice();
-	}
-	else {
-		s['save-info-list'] = s['save-info-list'].slice();
-	}
+	if (typeof s['dir-name'] !== 'string') s['dir-name'] = String(s['dir-name'] == null ? '' : s['dir-name']);
+	if (typeof s['file-name'] !== 'string') s['file-name'] = String(s['file-name'] == null ? '' : s['file-name']);
 	Object.keys(NUMERIC_SETTING_LIMITS).forEach(function (key) {
 		var limits = NUMERIC_SETTING_LIMITS[key];
 		var value = s[key];
@@ -113,18 +128,14 @@ function migrateSetting(raw) {
 		imageLimitsBoth: false,
 		singleThread: false
 	};
-	if (s['image-limits-both']) {
-		delete s['image-limits-both'];
-		legacy.imageLimitsBoth = true;
-	}
-	if (s['enable-multi-threading'] === false) {
-		delete s['enable-multi-threading'];
-		legacy.singleThread = true;
+	if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+		if (raw['image-limits-both']) legacy.imageLimitsBoth = true;
+		if (raw['enable-multi-threading'] === false) legacy.singleThread = true;
 	}
 	s.__version = SETTINGS_VERSION;
 	return {
 		setting: s,
-		changed: legacy.imageLimitsBoth || legacy.singleThread,
+		changed: legacy.imageLimitsBoth || legacy.singleThread || previousVersion < SETTINGS_VERSION,
 		legacy: legacy,
 		previousVersion: previousVersion,
 		versionChanged: previousVersion !== SETTINGS_VERSION
@@ -135,34 +146,13 @@ function applySetting(setting, deps) {
 	deps = deps || {};
 	var s = setting || {};
 	setLanguage(s['language']);
-	applyTheme(s['theme'], deps.document);
+	var resolvedTheme = applyTheme(s['theme'], deps.document, deps.host);
 	var derived = {
 		needNumberImages: !!s['number-images'],
-		needTitleStatus: s['status-in-title'] === 'always'
+		theme: resolvedTheme
 	};
-	if (deps.pauseButton) {
-		deps.pauseButton.textContent = deps.isPausing
-			? t('pause.resume')
-			: (s['force-pause'] ? t('pause.force') : t('pause.normal'));
-	}
 	if (deps.numberInput) {
 		deps.numberInput.checked = derived.needNumberImages;
-	}
-	if (s['hide-image-limits']) {
-		if (typeof deps.stopLimitsPolling === 'function') deps.stopLimitsPolling();
-	}
-	else {
-		if (typeof deps.getResolutionSetting === 'function') deps.getResolutionSetting(deps.forceResolution);
-		if (typeof deps.startLimitsPolling === 'function') deps.startLimitsPolling();
-	}
-	if (s['hide-estimated-cost']) {
-		if (typeof deps.hideCost === 'function') deps.hideCost();
-	}
-	else if (typeof deps.showPreCalcCost === 'function') {
-		try {
-			deps.showPreCalcCost();
-		}
-		catch (e) { }
 	}
 	if (typeof deps.refreshUiText === 'function') deps.refreshUiText(derived);
 	return derived;
@@ -171,6 +161,8 @@ function applySetting(setting, deps) {
 export {
 	SETTING_KEY,
 	THEMES,
+	KEEP_KEYS,
+	resolveTheme,
 	applyTheme,
 	loadSetting,
 	saveSetting,

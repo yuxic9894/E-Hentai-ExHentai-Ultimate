@@ -1,0 +1,189 @@
+import { t } from '../i18n/index.js';
+
+function esc(value) {
+	return String(value == null ? '' : value)
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;');
+}
+
+function fmtNum(n) {
+	var v = Number(n);
+	if (!isFinite(v)) return String(n == null ? '' : n);
+	return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function formatSize(mb) {
+	var v = Number(mb) || 0;
+	if (v >= 1024) return (v / 1024).toFixed(1) + ' GB';
+	return v.toFixed(1) + ' MB';
+}
+
+function tp(key, n, params) {
+	var oneKey = key + '.one';
+	var useOne = Number(n) === 1 && t(oneKey) !== oneKey;
+	return t(useOne ? oneKey : key, params);
+}
+
+function summaryText(count, pages) {
+	var key = 'list.summary';
+	if (count === 1 && pages === 1) key = 'list.summary.one';
+	else if (count === 1) key = 'list.summary.g1';
+	else if (pages === 1) key = 'list.summary.p1';
+	return t(key, { count: fmtNum(count), pages: fmtNum(pages) });
+}
+
+function galleryMetaText(g) {
+	g = g || {};
+	var parts = [];
+	if (g.category) parts.push(g.category);
+	if (g.pages !== undefined && g.pages !== null && g.pages !== '') parts.push(tp('listing.pages', g.pages, { n: fmtNum(g.pages) }));
+	if (g.uploader) parts.push(g.uploader);
+	return parts.join(' · ');
+}
+
+function itemMeta(item) {
+	item = item || {};
+	var parts = [];
+	if (item.category) parts.push(item.category);
+	if (item.pages !== undefined && item.pages !== null) parts.push(tp('listing.pages', item.pages, { n: fmtNum(item.pages) }));
+	return parts.join(' · ');
+}
+
+function detectedText(n, added) {
+	return tp('listing.detected', n, { n: fmtNum(n), added: fmtNum(added) });
+}
+
+function formatTime(value) {
+	if (!value) return '—';
+	if (typeof value === 'string') return value;
+	var date = new Date(Number(value));
+	if (isNaN(date.getTime())) return '—';
+	var hh = String(date.getHours()).padStart(2, '0');
+	var mm = String(date.getMinutes()).padStart(2, '0');
+	return hh + ':' + mm;
+}
+
+function formatDuration(ms) {
+	var total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+	if (total < 60) return total + 's';
+	var minutes = Math.floor(total / 60);
+	var seconds = total % 60;
+	if (minutes < 60) return minutes + 'm ' + String(seconds).padStart(2, '0') + 's';
+	var hours = Math.floor(minutes / 60);
+	return hours + 'h ' + String(minutes % 60).padStart(2, '0') + 'm';
+}
+
+function overallPercent(item, progress) {
+	if (!item) return 0;
+	if (item.status === 'done') return 100;
+	if (progress && progress.percent !== undefined && progress.percent !== null && isFinite(Number(progress.percent))) {
+		return Math.max(0, Math.min(100, Math.round(Number(progress.percent))));
+	}
+	var value = Number(item.progress);
+	if (!isFinite(value)) value = 0;
+	return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function statusLabel(item, percent) {
+	if (!item) return '';
+	var pct = percent === undefined ? overallPercent(item) : percent;
+	if (item.status === 'downloading') return t('list.status.downloading', { percent: pct });
+	if (item.status === 'paused') return t('list.status.paused', { percent: pct });
+	if (item.status === 'done') return t('list.status.done');
+	if (item.status === 'failed') return t('list.status.failed');
+	return t('list.status.queued');
+}
+
+function statusPillClass(item) {
+	if (!item) return '';
+	if (item.status === 'downloading') return 'ehD-state-pill--active';
+	if (item.status === 'paused') return 'ehD-state-pill--paused';
+	if (item.status === 'done') return 'ehD-state-pill--success';
+	if (item.status === 'failed') return 'ehD-state-pill--danger';
+	return '';
+}
+
+function errorText(item) {
+	item = item || {};
+	if (item.error === 'network') return t('list.error.network');
+	if (item.error === 'cancelled') return t('list.error.cancelled');
+	if (item.error === 'partial') return tp('list.error.partial', item.failed || 1, { n: fmtNum(item.failed || 1) });
+	return item.error || t('list.error.network');
+}
+
+function itemDetail(item, progress) {
+	if (!item) return '';
+	if (item.status === 'downloading') {
+		var speed = (progress && progress.speed) || item.speed || '—';
+		return t('list.detail.progress', { done: fmtNum(item.downloaded), total: fmtNum(item.totalPages || item.pages || 0), speed: speed });
+	}
+	if (item.status === 'paused') return t('list.detail.paused', { done: fmtNum(item.downloaded), total: fmtNum(item.totalPages || item.pages || 0) });
+	if (item.status === 'done') return t('list.detail.done', { size: formatSize(item.sizeMB || 0), time: formatTime(item.finishedAt) });
+	if (item.status === 'failed') return t('list.detail.failed', { error: errorText(item), done: fmtNum(item.downloaded), total: fmtNum(item.totalPages || item.pages || 0) });
+	return tp('list.detail.queued', item.pages, { pages: fmtNum(item.pages || 0) });
+}
+
+function launcherInfo(queueState, activeProgress) {
+	var items = (queueState && queueState.items) || [];
+	var activeId = queueState && queueState.activeId;
+	var active = null;
+	for (var i = 0; i < items.length; i++) {
+		if (items[i].id === activeId) {
+			active = items[i];
+			break;
+		}
+	}
+	var queued = 0;
+	var failed = 0;
+	for (var j = 0; j < items.length; j++) {
+		if (items[j].status === 'queued') queued++;
+		if (items[j].status === 'failed') failed++;
+	}
+	var parts = [];
+	var tone = '';
+	if (active && active.status === 'downloading') {
+		parts.push(t('launcher.active', { percent: overallPercent(active, activeProgress) }));
+		tone = 'accent';
+	}
+	else if (active && active.status === 'paused') {
+		parts.push(t('launcher.paused', { percent: overallPercent(active, activeProgress) }));
+		tone = 'warning';
+	}
+	else if (queued > 0) {
+		parts.push(t('launcher.queued', { n: fmtNum(queued) }));
+		tone = 'accent';
+	}
+	if (failed > 0) {
+		parts.push(t('launcher.failed', { n: fmtNum(failed) }));
+		tone = 'danger';
+	}
+	return { text: parts.join(' · '), tone: tone };
+}
+
+function formatCost(cost) {
+	if (cost === null || cost === undefined || cost === '') return '—';
+	return String(cost);
+}
+
+export {
+	esc,
+	fmtNum,
+	formatSize,
+	tp,
+	summaryText,
+	galleryMetaText,
+	itemMeta,
+	detectedText,
+	formatTime,
+	formatDuration,
+	overallPercent,
+	statusLabel,
+	statusPillClass,
+	errorText,
+	itemDetail,
+	launcherInfo,
+	formatCost
+};

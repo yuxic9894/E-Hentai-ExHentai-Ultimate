@@ -97,9 +97,32 @@ function sanitizeZipFileName(fileName) {
 	return path.split('/').join('-');
 }
 
+function computeOutputName(meta, options, setting) {
+	meta = meta || {};
+	options = options || {};
+	setting = setting || {};
+	var fileNameTemplate = options.fileName || setting['file-name'] || '{title}';
+	var dirNameTemplate = options.dirName || setting['dir-name'] || '{gid}_{token}';
+	var replacements = {
+		gid: meta.gid || '',
+		token: meta.token || '',
+		title: meta.title || '',
+		subtitle: meta.subtitle || '',
+		category: meta.category || '',
+		uploader: meta.uploader || '',
+		useFullWidth: false
+	};
+	var dirName = sanitizeZipPath(getReplacedName(dirNameTemplate, replacements));
+	var fileName = sanitizeZipFileName(getReplacedName(fileNameTemplate, replacements));
+	if (!fileName) fileName = sanitizeZipFileName((meta.gid || '') + '_' + (meta.token || '')) || 'archive';
+	var outputName = (dirName ? dirName + '/' : '') + fileName + '.zip';
+	return { dirName: dirName, fileName: fileName, outputName: outputName };
+}
+
 export {
 	getSafeName,
 	getReplacedName,
+	computeOutputName,
 	renameImages,
 	formatImageNumber,
 	sanitizeZipPath,

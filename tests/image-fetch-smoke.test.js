@@ -110,19 +110,9 @@ function createEnv(options = {}) {
   }
 
   const settings = {
-    'hide-image-limits': true,
-    'hide-estimated-cost': true,
-    'never-warn-peak-hours': true,
-    'never-warn-limits': true,
-    'never-warn-large-gallery': true,
-    'save-info': 'none',
-    'checksum': false,
     'thread-count': 1,
     'retry-count': 1,
     'store-in-fs': false,
-    'save-as-cbz': false,
-    'auto-download-cancel': true,
-    'number-auto-retry': false,
     ...(options.settings || {}),
   };
   const settingsJson = JSON.stringify(settings);
@@ -144,7 +134,7 @@ function createEnv(options = {}) {
     }, 0);
     return { abort() {} };
   });
-  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.14' } };
+  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.0' } };
   w.GM_getValue = vi.fn(() => settingsJson);
   w.GM_setValue = vi.fn();
   w.GM_xmlhttpRequest = xmlHttpRequest;
@@ -229,30 +219,59 @@ function createEnv(options = {}) {
   };
 }
 
+function getShadow(w) {
+  const host = w.document.getElementById('ehd-root');
+  return host ? host.shadowRoot : null;
+}
+
 function clickDownload(w) {
-  const links = Array.from(w.document.querySelectorAll('.ehD-box .g2 a'));
-  const target = links.find((link) => link.textContent.includes('下载压缩包'));
-  if (!target) throw new Error('download link not found');
+  const shadow = getShadow(w);
+  const target = shadow && shadow.querySelector('[data-action="start-current"]');
+  if (!target) throw new Error('download button not found');
   target.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
 }
 
+function clickAction(w, action) {
+  const shadow = getShadow(w);
+  const target = shadow && shadow.querySelector(`[data-action="${action}"]`);
+  if (!target) throw new Error(`action not found: ${action}`);
+  target.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+}
+
+function rowEl(w, index = 0) {
+  const shadow = getShadow(w);
+  return shadow ? shadow.querySelector(`.ehD-page-row[data-page-row="${index}"]`) : null;
+}
+
 function statusText(w) {
-  const el = w.document.querySelector('.ehD-pt tr[data-index="0"] .ehD-pt-status-text');
+  const row = rowEl(w);
+  const el = row ? row.querySelector('.ehD-page-status') : null;
   return el ? el.textContent : null;
 }
 
 function rowClass(w) {
-  const el = w.document.querySelector('.ehD-pt tr[data-index="0"]');
-  return el ? el.className : null;
+  const row = rowEl(w);
+  return row ? row.className : null;
 }
 
-function rowName(w) {
-  const el = w.document.querySelector('.ehD-pt tr[data-index="0"] .ehD-pt-name');
-  return el ? el.textContent : null;
+function panelText(w) {
+  const shadow = getShadow(w);
+  const panel = shadow ? shadow.querySelector('.ehD-panel') : null;
+  return panel ? panel.textContent : '';
 }
 
-function dialogText(w) {
-  return w.document.querySelector('.ehD-dialog').textContent;
+function waitDone(w) {
+  return waitFor(() => {
+    const shadow = getShadow(w);
+    return !!(shadow && shadow.querySelector('.ehD-state-pill--success'));
+  });
+}
+
+function waitFailed(w) {
+  return waitFor(() => {
+    const shadow = getShadow(w);
+    return !!(shadow && shadow.querySelector('.ehD-state-pill--danger'));
+  });
 }
 
 async function loadZip(blob) {
@@ -272,16 +291,13 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitDone(env.w);
 
       expect(env.imageRequests.length).toBe(1);
-      expect(statusText(env.w)).toBe('成功！');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-succeed');
-      expect(rowName(env.w)).toBe('#1: 001.jpg');
-      expect(env.w.document.querySelector('.ehD-pt tr[data-index="0"] progress').value).toBe(1);
-      expect(env.w.document.querySelector('.ehD-pt tr[data-index="0"] .ehD-pt-progress-text').textContent).toBe('100%');
+      expect(panelText(env.w)).toContain('已完成');
       expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
       expect(env.logs.error).toEqual([]);
 
@@ -305,12 +321,12 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitDone(env.w);
 
-      expect(statusText(env.w)).toBe('成功！');
-      expect(rowName(env.w)).toBe('#1: 004.png');
+      expect(panelText(env.w)).toContain('已完成');
       const zip = await loadZip(env.createdBlobs[0]);
       expect(zip.file('12345_abcdef0123/004.png')).not.toBeNull();
       expect(env.logs.error).toEqual([]);
@@ -326,14 +342,13 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitFailed(env.w);
 
-      expect(env.imageRequests.length).toBe(2);
-      expect(statusText(env.w)).toBe('失败！(空响应)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
-      expect(dialogText(env.w)).toContain('获取图片失败');
+      expect(env.imageRequests.length).toBe(4);
+      expect(panelText(env.w)).toContain('失败');
       expect(env.logs.log.some((line) => line.includes('Empty Response'))).toBe(true);
       expectOnlyFailureLogs(env);
     } finally {
@@ -353,13 +368,13 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitFailed(env.w);
 
-      expect(env.imageRequests.length).toBe(1);
-      expect(statusText(env.w)).toBe('失败！(错误 403)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
+      expect(env.imageRequests.length).toBe(2);
+      expect(panelText(env.w)).toContain('失败');
       expect(env.logs.log.some((line) => line.includes('403 Access Denied'))).toBe(true);
       expectOnlyFailureLogs(env);
     } finally {
@@ -379,13 +394,13 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitFailed(env.w);
 
-      expect(env.imageRequests.length).toBe(1);
-      expect(statusText(env.w)).toBe('失败！(错误 403)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
+      expect(env.imageRequests.length).toBe(2);
+      expect(panelText(env.w)).toContain('失败');
       expect(env.logs.log.some((line) => line.includes('An error has occurred. (403)'))).toBe(true);
       expectOnlyFailureLogs(env);
     } finally {
@@ -400,29 +415,28 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
-      await waitFor(() => Array.from(env.w.document.querySelectorAll('.ehD-dialog button')).some((button) => button.textContent === '继续下载'));
+      await waitFor(() => {
+        const shadow = getShadow(env.w);
+        return !!(shadow && shadow.querySelector('[data-action="pause-continue"]'));
+      });
 
       expect(env.imageRequests.length).toBe(1);
       expect(statusText(env.w)).toBe('失败！(额度/GP 不足)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
-      expect(dialogText(env.w)).toContain('已超出图片浏览额度，或需要 GP 才能下载。');
-      const dialog = env.w.document.querySelector('.ehD-dialog');
-      const resetLink = dialog.querySelector('a[href="https://e-hentai.org/home.php"]');
+      expect(rowClass(env.w)).toBe('ehD-page-row ehD-page-row--failed');
+      const shadow = getShadow(env.w);
+      expect(panelText(env.w)).toContain('已超出图片浏览额度，或需要 GP 才能下载。');
+      const resetLink = shadow.querySelector('.ehD-inline-note a[href="https://e-hentai.org/home.php"]');
       expect(resetLink).not.toBeNull();
       expect(resetLink.textContent).toBe('重置额度');
-      const buttons = Array.from(dialog.querySelectorAll('button')).map((button) => button.textContent);
+      const buttons = Array.from(shadow.querySelectorAll('.ehD-inline-note button')).map((button) => button.textContent);
       expect(buttons).toContain('继续下载');
       expect(buttons).toContain('取消下载');
-      expect(dialog.querySelector('.ehD-pause')).toBeNull();
-      expect(env.confirms.some((message) => message.includes('暂时达到了可浏览图片数量上限'))).toBe(true);
+      expect(env.confirms.some((message) => message.includes('暂时达到了可浏览图片数量上限'))).toBe(false);
       expect(env.w.open).not.toHaveBeenCalled();
 
-      const cancelButton = Array.from(dialog.querySelectorAll('button')).find(
-        (button) => button.textContent === '取消下载'
-      );
-      cancelButton.dispatchEvent(new env.w.MouseEvent('click', { bubbles: true }));
+      clickAction(env.w, 'pause-cancel');
       await waitFor(() => env.clickedDownloads.length > 0);
       expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
       expect(env.logs.error).toEqual([]);
@@ -438,25 +452,24 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
-      await waitFor(() => Array.from(env.w.document.querySelectorAll('.ehD-dialog button')).some((button) => button.textContent === '继续下载'));
+      await waitFor(() => {
+        const shadow = getShadow(env.w);
+        return !!(shadow && shadow.querySelector('[data-action="pause-continue"]'));
+      });
 
       expect(env.imageRequests.length).toBe(1);
       expect(statusText(env.w)).toBe('失败！(IP 被封)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
+      expect(rowClass(env.w)).toBe('ehD-page-row ehD-page-row--failed');
       expect(env.w.alert).toHaveBeenCalledTimes(1);
       expect(env.w.alert.mock.calls[0][0]).toContain('The ban expires in 3 hours and 15 minutes');
-      const dialog = env.w.document.querySelector('.ehD-dialog');
-      expect(dialog.querySelector('a[href="https://e-hentai.org/home.php"]')).toBeNull();
-      const buttons = Array.from(dialog.querySelectorAll('button')).map((button) => button.textContent);
+      const shadow = getShadow(env.w);
+      expect(shadow.querySelector('.ehD-inline-note a[href="https://e-hentai.org/home.php"]')).toBeNull();
+      const buttons = Array.from(shadow.querySelectorAll('.ehD-inline-note button')).map((button) => button.textContent);
       expect(buttons).toEqual(['继续下载', '取消下载']);
-      expect(dialog.querySelector('.ehD-pause')).toBeNull();
 
-      const cancelButton = Array.from(dialog.querySelectorAll('button')).find(
-        (button) => button.textContent === '取消下载'
-      );
-      cancelButton.dispatchEvent(new env.w.MouseEvent('click', { bubbles: true }));
+      clickAction(env.w, 'pause-cancel');
       await waitFor(() => env.clickedDownloads.length > 0);
       expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
       expect(env.logs.error).toEqual([]);
@@ -465,55 +478,24 @@ describe('fetchOriginalImage response branch smoke test', () => {
     }
   });
 
-  it('stops and saves on suspended account responses when resized download is declined', async () => {
+  it('stops and saves on suspended account responses without prompting', async () => {
     const env = createEnv({
       respond: ({ details, w }) => {
         details.onload(textResponse(w, suspendedText));
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitFailed(env.w);
 
       expect(env.imageRequests.length).toBe(1);
       expect(env.imagePageRequests.length).toBe(1);
-      expect(statusText(env.w)).toBe('失败！(账号已停用)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
-      expect(env.confirms.some((message) => message.includes('你的账号已被停用'))).toBe(true);
+      expect(panelText(env.w)).toContain('失败');
+      expect(env.logs.log.some((line) => line.includes('Account Suspended'))).toBe(true);
+      expect(env.confirms.some((message) => message.includes('你的账号已被停用'))).toBe(false);
       expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
-      expect(env.logs.error).toEqual([]);
-    } finally {
-      env.dom.window.close();
-    }
-  });
-
-  it('switches to resized images on suspended account responses when confirmed', async () => {
-    const env = createEnv({
-      confirm: (message) => message.includes('你的账号已被停用'),
-      respond: ({ details, requestIndex, w, imageBytes }) => {
-        if (requestIndex === 0) {
-          details.onload(textResponse(w, suspendedText));
-        } else {
-          details.onload(
-            makeResponse(w, imageBytes, {
-              finalUrl:
-                'https://abc.hath.network/h/f867d249d46a297334a8b1afb54d81653bf130b6-107516-1017-1430-wbp/keystamp=1751874600-6639b6b877;fileindex=191805969;xres=org/000.webp',
-            })
-          );
-        }
-      },
-    });
-    try {
-      await wait(20);
-      clickDownload(env.w);
-      await waitFor(() => env.clickedDownloads.length > 0);
-
-      expect(env.imagePageRequests.length).toBe(2);
-      expect(env.imageRequests.length).toBe(2);
-      expect(env.imageRequests[1]).toContain('abc.hath.network/h/');
-      expect(statusText(env.w)).toBe('成功！');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-succeed');
       expect(env.logs.error).toEqual([]);
     } finally {
       env.dom.window.close();
@@ -527,13 +509,13 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitFailed(env.w);
 
-      expect(env.imageRequests.length).toBe(1);
-      expect(statusText(env.w)).toBe('失败！(状态 404)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
+      expect(env.imageRequests.length).toBe(2);
+      expect(env.logs.log.some((line) => line.includes('Wrong Response Status (404)'))).toBe(true);
       expectOnlyFailureLogs(env);
     } finally {
       env.dom.window.close();
@@ -547,13 +529,13 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitFailed(env.w);
 
-      expect(env.imageRequests.length).toBe(2);
-      expect(statusText(env.w)).toBe('失败！(状态 500)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
+      expect(env.imageRequests.length).toBe(4);
+      expect(env.logs.log.some((line) => line.includes('Wrong Response Status (500)'))).toBe(true);
       expectOnlyFailureLogs(env);
     } finally {
       env.dom.window.close();
@@ -569,13 +551,13 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitFailed(env.w);
 
-      expect(env.imageRequests.length).toBe(2);
-      expect(statusText(env.w)).toBe('失败！(MIME 错误)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
+      expect(env.imageRequests.length).toBe(4);
+      expect(env.logs.log.some((line) => line.includes('Wrong Content-Type'))).toBe(true);
       expectOnlyFailureLogs(env);
     } finally {
       env.dom.window.close();
@@ -603,16 +585,15 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitFailed(env.w);
 
-      expect(env.imageRequests.length).toBe(2);
-      expect(env.imagePageRequests.length).toBe(2);
+      expect(env.imageRequests.length).toBe(4);
+      expect(env.imagePageRequests.length).toBe(4);
       expect(env.imageRequests[0]).toContain('key=node1');
       expect(env.imageRequests[1]).toContain('key=node2');
-      expect(statusText(env.w)).toBe('失败！(网络错误)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
       expect(env.logs.log.some((line) => line.includes('Network Error'))).toBe(true);
       expectOnlyFailureLogs(env);
     } finally {
@@ -636,11 +617,12 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitDone(env.w);
 
-      expect(statusText(env.w)).toBe('成功！');
+      expect(panelText(env.w)).toContain('已完成');
       expect(env.logs.error).toEqual([]);
       const zip = await loadZip(env.createdBlobs[0]);
       const entry = zip.file('12345_abcdef0123/001.jpg');
@@ -657,7 +639,6 @@ describe('fetchOriginalImage response branch smoke test', () => {
     const sha1 = createHash('sha1').update(Buffer.from(expectedBytes)).digest('hex');
     const env = createEnv({
       withCrypto: true,
-      settings: { checksum: true },
       galleryPageResponse: () => galleryPageResponse(`https://e-hentai.org/s/${sha1.slice(0, 10)}/12345-1`),
       respond: ({ details, w, imageBytes }) => {
         details.onload(makeResponse(w, imageBytes));
@@ -665,13 +646,13 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
       await wait(30);
+      await waitDone(env.w);
 
-      expect(statusText(env.w)).toBe('成功！');
-      expect(env.w.document.querySelector('.ehD-status').textContent).toContain('成功：1');
+      expect(panelText(env.w)).toContain('已完成');
       expect(env.clickedDownloads.length).toBe(1);
       expect(env.logs.error).toEqual([]);
     } finally {
@@ -692,13 +673,12 @@ describe('fetchOriginalImage response branch smoke test', () => {
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitFailed(env.w);
 
-      expect(env.imageRequests.length).toBe(2);
-      expect(statusText(env.w)).toBe('失败！(超时)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
+      expect(env.imageRequests.length).toBe(4);
       expect(env.logs.log.some((line) => line.includes('Timed Out'))).toBe(true);
       expectOnlyFailureLogs(env);
     } finally {
@@ -712,20 +692,19 @@ describe('fetchOriginalImage response branch smoke test', () => {
     const sha1 = createHash('sha1').update(Buffer.from(expectedBytes)).digest('hex');
     const env = createEnv({
       withCrypto: true,
-      settings: { checksum: true },
       galleryPageResponse: () => galleryPageResponse(`https://e-hentai.org/s/${sha1.slice(0, 10)}/12345-1`),
       respond: ({ details, w, imageBytes }) => {
         details.onload(makeResponse(w, imageBytes));
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitDone(env.w);
 
       expect(env.imageRequests.length).toBe(1);
-      expect(statusText(env.w)).toBe('成功！');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-succeed');
+      expect(panelText(env.w)).toContain('已完成');
       expect(env.logs.log.some((line) => line.includes('Checksum mismatch'))).toBe(false);
       expect(env.logs.error).toEqual([]);
 
@@ -739,20 +718,18 @@ describe('fetchOriginalImage response branch smoke test', () => {
   it('retries and fails on checksum mismatch', async () => {
     const env = createEnv({
       withCrypto: true,
-      settings: { checksum: true },
       galleryPageResponse: () => galleryPageResponse('https://e-hentai.org/s/0000000000/12345-1'),
       respond: ({ details, w, imageBytes }) => {
         details.onload(makeResponse(w, imageBytes));
       },
     });
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.clickedDownloads.length > 0);
+      await waitFailed(env.w);
 
-      expect(env.imageRequests.length).toBe(2);
-      expect(statusText(env.w)).toBe('失败！(校验不匹配)');
-      expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
+      expect(env.imageRequests.length).toBe(4);
       expect(env.logs.log.some((line) => line.includes('Checksum mismatch'))).toBe(true);
       expectOnlyFailureLogs(env);
     } finally {
@@ -760,47 +737,39 @@ describe('fetchOriginalImage response branch smoke test', () => {
     }
   });
 
-  it('renders escaped gallery info as text in the dialog', async () => {
+  it('renders escaped gallery info as text in the panel', async () => {
     const specialGalleryHtml = galleryHtml.replace(
       '<h1 id="gn">Sample Gallery Title</h1>',
       '<h1 id="gn">A &amp; B &lt;tag&gt;</h1>'
     );
-    const env = createEnv({
-      galleryHtml: specialGalleryHtml,
-      settings: { 'save-info': 'none', 'save-info-list': ['title'] },
-    });
+    const env = createEnv({ galleryHtml: specialGalleryHtml });
     try {
-      await wait(20);
-      clickDownload(env.w);
-      await waitFor(() => env.imageRequests.length === 1);
-
-      const dialog = env.w.document.querySelector('.ehD-dialog');
-      expect(dialog.textContent).toContain('A & B <tag>');
-      expect(dialog.textContent).not.toContain('&amp;');
-      expect(dialog.textContent).not.toContain('&lt;');
-      expect(dialog.querySelector('tag')).toBeNull();
+      await wait(30);
+      const shadow = getShadow(env.w);
+      const title = shadow.querySelector('.ehD-gallery-title');
+      expect(title.textContent).toBe('A & B <tag>');
+      expect(shadow.querySelector('tag')).toBeNull();
     } finally {
       env.dom.window.close();
     }
   });
 
-  it('updates the title on blur/focus and keeps the dialog actions last while downloading', async () => {
-    const env = createEnv({ settings: { 'status-in-title': 'blur' } });
+  it('keeps the page title unchanged and shows pause/cancel actions while downloading', async () => {
+    const env = createEnv({});
     try {
-      await wait(20);
+      await wait(30);
       clickDownload(env.w);
       await waitFor(() => env.imageRequests.length === 1);
 
-      const dialog = env.w.document.querySelector('.ehD-dialog');
-      const actions = dialog.querySelector('.ehD-dialog-actions');
-      expect(actions).not.toBeNull();
-      expect(actions.querySelector('.ehD-pause')).not.toBeNull();
-      expect(actions.querySelector('.ehD-cancel')).not.toBeNull();
-      expect(dialog.lastElementChild).toBe(actions);
+      const shadow = getShadow(env.w);
+      const taskWell = shadow.querySelector('.ehD-task-well');
+      expect(taskWell).not.toBeNull();
+      expect(taskWell.querySelector('[data-action="pause-current"]')).not.toBeNull();
+      expect(taskWell.querySelector('[data-action="cancel-current"]')).not.toBeNull();
       expect(env.w.document.title).toBe('Gallery');
 
       env.w.dispatchEvent(new env.w.Event('blur'));
-      expect(env.w.document.title).toBe('[↓ 0/1] Gallery');
+      expect(env.w.document.title).toBe('Gallery');
 
       env.w.dispatchEvent(new env.w.Event('focus'));
       expect(env.w.document.title).toBe('Gallery');

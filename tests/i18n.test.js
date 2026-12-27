@@ -34,6 +34,42 @@ describe('i18n tables', () => {
   it('supports zh-CN and en languages', () => {
     expect(LANGUAGES).toEqual(['zh-CN', 'en']);
   });
+
+  it('includes the v2 product keys and drops removed settings keys', () => {
+    for (const key of [
+      'panel.title', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
+      'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
+      'gallery.available', 'gallery.total', 'gallery.cost', 'gallery.quotaShort', 'quota.summary',
+      'listing.detected', 'listing.detected.one', 'listing.addAllInline',
+      'list.summary.one', 'list.summary.g1', 'list.summary.p1', 'list.split', 'list.split.invert',
+      'list.split.selectAll', 'list.split.clear', 'list.output', 'list.cost', 'list.quota',
+      'progress.result.doneSummary', 'progress.result.failedSummary', 'progress.page.moreBefore',
+      'settings.savedToast', 'settings.builtin.title', 'settings.template.gid',
+      's.number-images', 's.dir-name', 's.file-name', 's.store-in-fs', 'n.compression', 'n.storeInFs',
+    ]) {
+      expect(zhCN[key], `zh-CN ${key}`).toBeDefined();
+      expect(en[key], `en ${key}`).toBeDefined();
+    }
+    for (const key of [
+      's.delay-request', 's.number-real-index', 's.number-auto-retry', 's.auto-download-cancel',
+      's.recheck-file-name', 's.ignore-torrent', 's.status-in-title', 's.hide-image-limits',
+      's.hide-estimated-cost', 's.force-resized', 's.never-new-url', 's.never-send-nl',
+      's.never-warn-peak-hours', 's.never-warn-limits', 's.never-warn-large-gallery',
+      's.fs-size', 's.play-silent-music', 's.save-info', 's.save-info-list',
+      's.replace-with-full-width', 's.force-pause', 's.save-as-cbz', 's.pass-cookies',
+      's.force-as-login', 's.original-download-domain', 's.checksum', 's.patch-tm',
+    ]) {
+      expect(zhCN[key], `removed ${key}`).toBeUndefined();
+      expect(en[key], `removed ${key}`).toBeUndefined();
+    }
+  });
+
+  it('uses the simplified number-images separator label', () => {
+    setLanguage('zh-CN');
+    expect(t('s.number-images', { input: '[ ]' })).toBe('为图片编号添加分隔符 [ ]');
+    setLanguage('en');
+    expect(t('s.number-images', { input: '[ ]' })).toBe('Add separator to image numbering [ ]');
+  });
 });
 
 describe('t()', () => {

@@ -142,13 +142,12 @@ function createEnv(options = {}) {
 }
 
 function openSettingsAndSave(w) {
-  const links = Array.from(w.document.querySelectorAll('.ehD-box .g2 a'));
-  const settingsLink = links.find((link) => link.textContent.trim() === '设置');
-  if (!settingsLink) throw new Error('settings link not found');
-  settingsLink.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-  const panel = w.document.querySelector('.ehD-setting');
-  if (!panel) throw new Error('settings panel not found');
-  const saveButton = panel.querySelector('button[data-action="save"]');
+  const shadow = w.document.getElementById('ehd-root').shadowRoot;
+  const settingsTab = shadow.querySelector('[data-action="tab"][data-tab="settings"]');
+  if (!settingsTab) throw new Error('settings tab not found');
+  settingsTab.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const saveButton = shadow.querySelector('[data-action="settings-save"]');
+  if (!saveButton) throw new Error('settings save button not found');
   saveButton.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
 }
 
@@ -195,7 +194,7 @@ describe('resolution setting cache and error handling', () => {
     }
   });
 
-  it('forces /uconfig.php refresh when saving settings', async () => {
+  it('saves settings from the panel without re-requesting /uconfig.php', async () => {
     const env = createEnv({
       storage: {
         'ehd-resolution': JSON.stringify({ timestamp: Date.now(), resolution: 2, mpvAvailable: false }),
@@ -207,10 +206,8 @@ describe('resolution setting cache and error handling', () => {
       expect(env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php').length).toBe(0);
       openSettingsAndSave(env.w);
       await wait(20);
-      const requests = env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php');
-      expect(requests.length).toBe(1);
-      requests[0].respond(200, uconfigHtml);
-      await wait(10);
+      expect(env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php').length).toBe(0);
+      expect(env.w.GM.setValue).toHaveBeenCalledWith('ehD-setting', expect.any(String));
     } finally {
       env.dom.window.close();
     }

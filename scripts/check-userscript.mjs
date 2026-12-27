@@ -84,6 +84,44 @@ check(
   'artifact @license must be GPL-3.0'
 );
 
+const expectedIncludes = [
+  'http://exhentai.org/*',
+  'http://e-hentai.org/*',
+  'http://g.e-hentai.org/*',
+  'http://r.e-hentai.org/*',
+  'http://exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion/*',
+  'https://exhentai.org/*',
+  'https://e-hentai.org/*',
+  'https://g.e-hentai.org/*',
+  'https://r.e-hentai.org/*',
+];
+for (const include of expectedIncludes) {
+  check(
+    artifactMeta.include && artifactMeta.include.includes(include),
+    `artifact: missing @include ${include}`
+  );
+  check(
+    sourceMeta.include && sourceMeta.include.includes(include),
+    `src/meta.js: missing @include ${include}`
+  );
+}
+check(
+  artifactMeta.include && !artifactMeta.include.some((value) => value.endsWith('/g/*')),
+  'artifact: @include must not be limited to /g/*'
+);
+check(
+  sourceMeta.include && !sourceMeta.include.some((value) => value.endsWith('/g/*')),
+  'src/meta.js: @include must not be limited to /g/*'
+);
+check(
+  artifactMeta.include && artifactMeta.include.length === expectedIncludes.length,
+  `artifact: expected ${expectedIncludes.length} @include entries`
+);
+check(
+  sourceMeta.include && sourceMeta.include.length === expectedIncludes.length,
+  `src/meta.js: expected ${expectedIncludes.length} @include entries`
+);
+
 const expectedConnects = [
   'e-hentai.org',
   '*.e-hentai.org',

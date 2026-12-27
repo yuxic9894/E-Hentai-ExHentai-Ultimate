@@ -49,7 +49,7 @@ describe('createGenerateConfig', () => {
     expect(config.type).toBe('arraybuffer');
     expect(config.compression).toBe('STORE');
     expect(config.compressionOptions).toEqual({ level: 1 });
-    expect(config.streamFiles).toBe(false);
+    expect(config.streamFiles).toBeUndefined();
     expect(config.comment).toBeUndefined();
   });
 
@@ -64,16 +64,10 @@ describe('createGenerateConfig', () => {
     expect(createGenerateConfig({ 'compression-level': 9 }, '').compressionOptions).toEqual({ level: 9 });
   });
 
-  it('enables streamFiles when file-descriptor is set', () => {
-    expect(createGenerateConfig({ 'file-descriptor': true }, '').streamFiles).toBe(true);
-    expect(createGenerateConfig({ 'file-descriptor': false }, '').streamFiles).toBe(false);
-  });
-
-  it('sets a CRLF zip comment when save-info is comment', () => {
-    const config = createGenerateConfig({ 'save-info': 'comment' }, 'line1\nline2');
-    expect(config.comment).toBe('line1\r\nline2');
-    expect(createGenerateConfig({ 'save-info': 'comment' }, undefined).comment).toBe('');
-    expect(createGenerateConfig({ 'save-info': 'file' }, 'line1\nline2').comment).toBeUndefined();
+  it('ignores removed v1 options (file-descriptor, save-info)', () => {
+    const config = createGenerateConfig({ 'file-descriptor': true, 'save-info': 'comment' }, 'line1\nline2');
+    expect(config.streamFiles).toBeUndefined();
+    expect(config.comment).toBeUndefined();
   });
 });
 
@@ -185,19 +179,15 @@ describe('JSZip 3.10.2 zip generation', () => {
     expect(deflateAb.byteLength).toBeLessThan(storeAb.byteLength);
   });
 
-  it('keeps the zip comment and streamFiles output readable', async () => {
+  it('keeps folder entries readable without zip comments', async () => {
     const zip = new JSZip();
     zip.folder('dir').file('a.txt', 'alpha');
     zip.file('b.txt', 'beta');
 
-    const ab = await zip.generateAsync(createGenerateConfig({
-      'compression-level': 0,
-      'file-descriptor': true,
-      'save-info': 'comment',
-    }, 'line1\nline2'));
+    const ab = await zip.generateAsync(createGenerateConfig({ 'compression-level': 0 }, 'line1\nline2'));
 
     const loaded = await JSZip.loadAsync(ab);
-    expect(loaded.comment).toBe('line1\r\nline2');
+    expect(loaded.comment).toBeNull();
     expect(await loaded.file('dir/a.txt').async('string')).toBe('alpha');
     expect(await loaded.file('b.txt').async('string')).toBe('beta');
   });
@@ -251,19 +241,15 @@ describe('buildZipStream', () => {
     expect(metas.length).toBe(chunks.length);
   });
 
-  it('streams DEFLATE archives with streamFiles and comment', async () => {
+  it('streams DEFLATE archives', async () => {
     const zip = new JSZip();
     zip.file('a.txt', 'compress me '.repeat(500));
-    const config = createGenerateConfig({
-      'compression-level': 6,
-      'file-descriptor': true,
-      'save-info': 'comment',
-    }, 'stream comment');
+    const config = createGenerateConfig({ 'compression-level': 6 }, 'stream comment');
 
     const { chunks } = await collectStream(buildZipStream(zip, config));
     const loaded = await JSZip.loadAsync(concatChunks(chunks));
 
-    expect(loaded.comment).toBe('stream comment');
+    expect(loaded.comment).toBeNull();
     expect(compressionMagic(loaded, 'a.txt')).toBe(8);
     expect(await loaded.file('a.txt').async('string')).toBe('compress me '.repeat(500));
   });

@@ -16,16 +16,17 @@ function invalidateDonatorCache() {
 	donatorCache = null;
 }
 
-function readGalleryMeta() {
-	if (galleryMeta) return galleryMeta;
-	var pathMatch = (location.pathname || '').match(/\/g\/(\d+)\/([0-9a-f]+)/i) || [];
-	var hasDocument = typeof document !== 'undefined' && document;
-	var cookieText = (hasDocument && document.cookie) || '';
+function getGlobalDocument() {
+	return typeof document !== 'undefined' ? document : null;
+}
+
+function readLoginState(globalDoc) {
+	var cookieText = (globalDoc && globalDoc.cookie) || '';
 	var cookieMatch = cookieText.match(/(?:^|;\s*)ipb_member_id=(\d+)/);
 	var apiuid = cookieMatch ? Number(cookieMatch[1]) : -1;
 	var loggedIn = apiuid !== -1;
-	if (!loggedIn && hasDocument && typeof document.getElementById === 'function') {
-		var nav = document.getElementById('nb');
+	if (!loggedIn && globalDoc && typeof globalDoc.getElementById === 'function') {
+		var nav = globalDoc.getElementById('nb');
 		if (nav) {
 			var navText = nav.textContent || '';
 			if (navText.indexOf('Settings') >= 0 || navText.indexOf('Logout') >= 0 ||
@@ -34,57 +35,88 @@ function readGalleryMeta() {
 			}
 		}
 	}
-	var ratingEl = (hasDocument && typeof document.getElementById === 'function')
-		? document.getElementById('rating_label')
+	return { apiuid: apiuid, loggedIn: loggedIn };
+}
+
+function readGalleryMeta(doc) {
+	var globalDoc = getGlobalDocument();
+	var target = doc || globalDoc;
+	if (target && target !== globalDoc) {
+		var login = readLoginState(globalDoc);
+		var ratingEl = typeof target.getElementById === 'function' ? target.getElementById('rating_label') : null;
+		var averageRating = ratingEl ? (ratingEl.textContent.match(/[\d.]+/) || [''])[0] : '';
+		var pathMatch = (target.location && target.location.pathname || '').match(/\/g\/(\d+)\/([0-9a-f]+)/i) || [];
+		return {
+			gid: pathMatch[1] || '',
+			token: pathMatch[2] || '',
+			apiuid: login.apiuid,
+			loggedIn: login.loggedIn,
+			averageRating: averageRating
+		};
+	}
+	if (galleryMeta) return galleryMeta;
+	var pathMatchLive = (typeof location !== 'undefined' && location.pathname || '').match(/\/g\/(\d+)\/([0-9a-f]+)/i) || [];
+	var loginLive = readLoginState(globalDoc);
+	var ratingElLive = (globalDoc && typeof globalDoc.getElementById === 'function')
+		? globalDoc.getElementById('rating_label')
 		: null;
-	var averageRating = ratingEl ? (ratingEl.textContent.match(/[\d.]+/) || [''])[0] : '';
+	var averageRatingLive = ratingElLive ? (ratingElLive.textContent.match(/[\d.]+/) || [''])[0] : '';
 	galleryMeta = {
-		gid: pathMatch[1] || '',
-		token: pathMatch[2] || '',
-		apiuid: apiuid,
-		loggedIn: loggedIn,
-		averageRating: averageRating
+		gid: pathMatchLive[1] || '',
+		token: pathMatchLive[2] || '',
+		apiuid: loginLive.apiuid,
+		loggedIn: loginLive.loggedIn,
+		averageRating: averageRatingLive
 	};
 	return galleryMeta;
 }
 
-function getAverageRating() {
-	return readGalleryMeta().averageRating;
+function getAverageRating(doc) {
+	return readGalleryMeta(doc).averageRating;
 }
 
-function getPostedTime() {
-	if (postedTimeCache !== null) return postedTimeCache;
+function readPostedTimeFromDoc(doc) {
 	var posted = '';
-	if (typeof document !== 'undefined' && document) {
-		var rows = typeof document.querySelectorAll === 'function' ? document.querySelectorAll('#gdd tr') : [];
-		for (var i = 0; i < rows.length; i++) {
-			var labelNode = rows[i].querySelector('.gdt1');
-			var valueNode = rows[i].querySelector('.gdt2');
-			if (!labelNode || !valueNode) continue;
-			var label = (labelNode.textContent || '').trim();
-			if (/^Posted:?$/i.test(label)) {
-				posted = (valueNode.textContent || '').trim();
-				break;
-			}
-		}
-		if (!posted) {
-			var gdd = typeof document.getElementById === 'function' ? document.getElementById('gdd') : null;
-			if (gdd) {
-				var match = (gdd.innerHTML || '').match(ehDownloadRegex.postedTime);
-				if (match) posted = match[1];
-			}
+	if (!doc) return posted;
+	var rows = typeof doc.querySelectorAll === 'function' ? doc.querySelectorAll('#gdd tr') : [];
+	for (var i = 0; i < rows.length; i++) {
+		var labelNode = rows[i].querySelector('.gdt1');
+		var valueNode = rows[i].querySelector('.gdt2');
+		if (!labelNode || !valueNode) continue;
+		var label = (labelNode.textContent || '').trim();
+		if (/^Posted:?$/i.test(label)) {
+			posted = (valueNode.textContent || '').trim();
+			break;
 		}
 	}
-	postedTimeCache = posted;
+	if (!posted) {
+		var gdd = typeof doc.getElementById === 'function' ? doc.getElementById('gdd') : null;
+		if (gdd) {
+			var match = (gdd.innerHTML || '').match(ehDownloadRegex.postedTime);
+			if (match) posted = match[1];
+		}
+	}
+	return posted;
+}
+
+function getPostedTime(doc) {
+	var globalDoc = getGlobalDocument();
+	if (doc && doc !== globalDoc) return readPostedTimeFromDoc(doc);
+	if (postedTimeCache !== null) return postedTimeCache;
+	postedTimeCache = readPostedTimeFromDoc(globalDoc);
 	return postedTimeCache;
 }
 
-function isRecentGallery(now) {
-	return isRecentGalleryAt(getPostedTime(), now === undefined ? Date.now() : now);
+function isRecentGallery(now, postedTime) {
+	var current = now === undefined ? Date.now() : now;
+	var posted = postedTime !== undefined ? postedTime : getPostedTime();
+	return isRecentGalleryAt(posted, current);
 }
 
-function isAncientGallery(now) {
-	return isAncientGalleryAt(getPostedTime(), now === undefined ? Date.now() : now);
+function isAncientGallery(now, postedTime) {
+	var current = now === undefined ? Date.now() : now;
+	var posted = postedTime !== undefined ? postedTime : getPostedTime();
+	return isAncientGalleryAt(posted, current);
 }
 
 function isDonator(now) {
@@ -127,11 +159,11 @@ function isGPRequiredFrom(flags) {
 	);
 }
 
-function isGPRequired(now) {
+function isGPRequired(now, postedTime) {
 	return isGPRequiredFrom({
 		peak: isInPeakHours(now === undefined ? undefined : new Date(now)),
-		recent: isRecentGallery(now),
-		ancient: isAncientGallery(now),
+		recent: isRecentGallery(now, postedTime),
+		ancient: isAncientGallery(now, postedTime),
 		donator: isDonator(now)
 	});
 }

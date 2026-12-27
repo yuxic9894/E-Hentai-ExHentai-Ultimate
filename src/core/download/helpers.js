@@ -1,5 +1,4 @@
 import { ehDownloadRegex } from '../regex.js';
-import { escapeHTML } from '../html-entities.js';
 import { t } from '../../i18n/index.js';
 import { updateProgress } from '../../ui/progress-table.js';
 
@@ -8,8 +7,7 @@ function createDownloadHelpers(deps) {
 	var getImageList = deps.getImageList || function () { return []; };
 	var getSetting = deps.getSetting || function () { return {}; };
 	var getRetryCount = deps.getRetryCount || function () { return []; };
-	var getDialog = deps.getDialog || function () { return null; };
-	var getPauseButton = deps.getPauseButton || function () { return null; };
+	var setPauseActions = deps.setPauseActions || function () {};
 
 	function logImage(index, tag, res, requestURL) {
 		var item = getImageList()[index] || {};
@@ -22,7 +20,9 @@ function createDownloadHelpers(deps) {
 			status: text,
 			progress: '0',
 			progressText: '',
-			class: cls || 'ehD-pt-warning'
+			class: cls || 'ehD-pt-warning',
+			state: 'failed',
+			error: text
 		});
 	}
 
@@ -33,7 +33,8 @@ function createDownloadHelpers(deps) {
 			status: t('progress.success'),
 			progress: '1',
 			progressText: '100%',
-			class: 'ehD-pt-succeed'
+			class: 'ehD-pt-succeed',
+			state: 'done'
 		});
 	}
 
@@ -51,61 +52,20 @@ function createDownloadHelpers(deps) {
 			status: t('progress.retryingPage', { current: counts[index], max: getSetting()['retry-count'] }),
 			progress: '',
 			progressText: '',
-			class: 'ehD-pt-warning'
+			class: 'ehD-pt-warning',
+			state: 'retrying',
+			retry: counts[index]
 		});
 	}
 
 	function showPauseActions(options) {
 		options = options || {};
-		var dialog = getDialog();
-		var pauseButton = getPauseButton();
-		var pauseParent = pauseButton && pauseButton.parentNode;
-		var actionsNode = pauseParent && pauseParent !== dialog && pauseParent.parentNode === dialog
-			? pauseParent
-			: pauseButton;
-		if (actionsNode && dialog.contains(actionsNode)) {
-			dialog.removeChild(actionsNode);
-		}
-
-		var actionNodes = [];
-		var resetButton = null;
-		if (options.resetLink) {
-			resetButton = document.createElement('a');
-			resetButton.innerHTML = '<button>' + escapeHTML(t('dialog.resetLimits')) + '</button>';
-			resetButton.setAttribute('href', options.resetLink);
-			resetButton.setAttribute('target', '_blank');
-			dialog.appendChild(resetButton);
-			actionNodes.push(resetButton);
-		}
-
-		var continueButton = document.createElement('button');
-		continueButton.textContent = t('dialog.continueDownload');
-		continueButton.addEventListener('click', function () {
-			actionNodes.forEach(function (node) {
-				if (dialog.contains(node)) dialog.removeChild(node);
-			});
-			if (actionsNode) dialog.appendChild(actionsNode);
-			if (typeof options.onContinue === 'function') options.onContinue();
+		setPauseActions({
+			resetLink: options.resetLink || '',
+			message: options.message || '',
+			onContinue: options.onContinue || function () {},
+			onCancel: options.onCancel || function () {}
 		});
-		dialog.appendChild(continueButton);
-		actionNodes.push(continueButton);
-
-		var cancelButton = document.createElement('button');
-		cancelButton.textContent = t('dialog.cancelDownload');
-		cancelButton.addEventListener('click', function () {
-			actionNodes.forEach(function (node) {
-				if (dialog.contains(node)) dialog.removeChild(node);
-			});
-			if (typeof options.onCancel === 'function') options.onCancel();
-		});
-		dialog.appendChild(cancelButton);
-		actionNodes.push(cancelButton);
-
-		return {
-			resetButton: resetButton,
-			continueButton: continueButton,
-			cancelButton: cancelButton
-		};
 	}
 
 	return {

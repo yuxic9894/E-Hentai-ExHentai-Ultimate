@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   getSafeName,
   getReplacedName,
+  computeOutputName,
   renameImages,
   formatImageNumber,
   sanitizeZipPath,
@@ -287,5 +288,49 @@ describe('sanitizeZipFileName', () => {
     expect(sanitizeZipFileName(null)).toBe('');
     expect(sanitizeZipFileName(undefined)).toBe('');
     expect(sanitizeZipFileName('')).toBe('');
+  });
+});
+
+
+describe('computeOutputName', () => {
+  const meta = {
+    gid: '4435713',
+    token: '394ebf9d8b',
+    title: '[Argon (Kuzuya)] Sample Title',
+    subtitle: '副标题',
+    category: 'Doujinshi',
+    uploader: 'Temporaling',
+  };
+
+  it('uses default templates when options and settings are empty', () => {
+    expect(computeOutputName(meta, {}, {})).toEqual({
+      dirName: '4435713_394ebf9d8b',
+      fileName: '[Argon (Kuzuya)] Sample Title',
+      outputName: '4435713_394ebf9d8b/[Argon (Kuzuya)] Sample Title.zip',
+    });
+  });
+
+  it('prefers per-item options over global settings', () => {
+    const result = computeOutputName(meta, { fileName: '{uploader} - {title}', dirName: '{category}' }, { 'file-name': '{gid}', 'dir-name': '{token}' });
+    expect(result.dirName).toBe('DOUJINSHI');
+    expect(result.fileName).toBe('Temporaling - [Argon (Kuzuya)] Sample Title');
+    expect(result.outputName).toBe('DOUJINSHI/Temporaling - [Argon (Kuzuya)] Sample Title.zip');
+  });
+
+  it('uses global settings when item options are empty', () => {
+    const result = computeOutputName(meta, {}, { 'file-name': '{gid}_{token}', 'dir-name': '/' });
+    expect(result.dirName).toBe('');
+    expect(result.fileName).toBe('4435713_394ebf9d8b');
+    expect(result.outputName).toBe('4435713_394ebf9d8b.zip');
+  });
+
+  it('sanitizes zip-slip paths and falls back when the file name is empty', () => {
+    const result = computeOutputName({ gid: '1', token: 'aaaaaaaaaa', title: '' }, { fileName: '../evil', dirName: '../../dir' }, {});
+    expect(result.dirName).toBe('dir');
+    expect(result.fileName).toBe('evil');
+    expect(result.outputName).toBe('dir/evil.zip');
+    const fallback = computeOutputName({ gid: '1', token: 'aaaaaaaaaa', title: '' }, {}, {});
+    expect(fallback.fileName).toBe('1_aaaaaaaaaa');
+    expect(fallback.outputName).toBe('1_aaaaaaaaaa/1_aaaaaaaaaa.zip');
   });
 });

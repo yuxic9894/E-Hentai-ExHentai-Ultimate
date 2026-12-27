@@ -2,14 +2,14 @@
 
 E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts）。
 
-- **版本：** 1.36.2.14（基于上游 1.36.2）
+- **版本：** 2.0.0（基于上游 1.36.2）
 - **脚本文件：** `e-hentai-ultimate-downloader.user.js`
 - **基于：** [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader) v1.36.2（作者 [864907600cc](https://github.com/ccloli)，GPL-3.0）
 - **本仓库：** 中文本地化与持续维护版本，项目信息与发布地址改为 yuxic9894
 
 ## 简介
 
-在 E-Hentai / ExHentai 画廊页面（`e-hentai.org/g/...`、`exhentai.org/g/...` 等）注入下载面板，把画廊图片并发下载并打包为 Zip（或 CBZ）保存到本地。本仓库基于上游 v1.36.2，保留原有下载流程与 GPL-3.0 署名，并在此基础上做了中文本地化 / 双语界面、Safari Userscripts 兼容、流式保存、安全修复与模块化重构；下载核心与界面均有后续改动，详见 [CHANGELOG.md](./CHANGELOG.md)。
+在 E-Hentai / ExHentai 全站（画廊页、首页与列表页等）注入右下角悬浮启动器与面板：把画廊加入持久化下载清单，按顺序逐个下载并打包为 Zip 保存到本地；列表页（含缩略图视图）可直接给每个画廊点「＋」或「添加本页全部」。本仓库基于上游 v1.36.2，保留原有下载流程与 GPL-3.0 署名，并在此基础上做了中文本地化 / 双语界面、Safari Userscripts 兼容、流式保存、安全修复、模块化重构与 v2.0.0 悬浮组件 / 下载清单重设计，详见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 安装
 
@@ -22,30 +22,31 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
 
    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 
-3. 打开任意 E-Hentai / ExHentai 画廊页面，页面中会出现「E-Hentai 下载器」面板。
+3. 打开任意 E-Hentai / ExHentai 页面（画廊页、首页、搜索/标签等列表页），右下角会出现「EH 下载器」启动器 / 悬浮面板。
 
 也可以把本仓库的 `e-hentai-ultimate-downloader.user.js` 拖入扩展管理页面，或在扩展的「实用工具 → 导入文件」中导入。
 
 ### Safari Userscripts 说明
 
 - 脚本通过特性检测兼容 Safari Userscripts 提供的异步 `GM.getValue` / `GM.setValue` / `GM.xmlHttpRequest` / `GM.info`，不依赖 `unsafeWindow` 或同步 `GM_getValue` / `GM_setValue`。
-- Safari Userscripts 需要在扩展设置中允许脚本访问以下域名（首次运行或下载时按提示授权）：`e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` 以及 Tor onion 站点。
+- Safari Userscripts 需要在扩展设置中允许脚本访问以下域名（首次运行或下载时按提示授权）：`e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` 以及 Tor onion 站点。v2.0.0 将 `@include` 从 `/g/*` 扩展到 `/*`，首次升级后需在 Userscripts 扩展里重新允许 `exhentai.org` / `e-hentai.org`。
 - 脚本的 `@connect` 已从 `*` 收窄到上述具体域名，不再请求任意域名的跨域权限；如无法加载图片或额度信息，请检查扩展的域名访问权限。
 
 ## 功能
 
-- **打包下载**：在画廊页一键下载全部图片并打包为 Zip；支持保存为 CBZ。
-- **并发与重试**：可设置同时下载的图片数量、超时时间、低速中止、重试次数与请求间隔。
-- **并行抓页**：先抓取第 1 页解析总页数，再以默认 3 并发抓取其余页面列表，缩短大画廊的准备时间。
-- **页码范围**：支持 `-10`、`14-20`、`!8`、`30-40/2`、`70-` 等范围与排除语法。
-- **图片编号与命名**：可选为图片编号；文件夹名与 Zip 文件名支持 `{gid}`、`{token}`、`{title}`、`{subtitle}`、`{tag}`、`{category}`、`{uploader}` 等模板。
-- **画廊信息**：可将标题、元数据、标签、上传者评论、页面链接保存为 `info.txt` 或 Zip 注释。
-- **额度与消耗提示**：显示图片浏览额度，预估下载消耗，并在高峰时段、旧画廊、额度不足或存在种子时给出提示。
-- **流式保存**：支持 File System Access API（`showSaveFilePicker` + 分块写入，Chrome / Edge），大画廊无需在内存中拼出完整 Blob；不支持时自动回退到 Blob 下载（Firefox / Safari）。
-- **高级选项**：压缩级别、强制缩放图、校验和校验、手动附带 Cookie（仅限 e-hentai.org / exhentai.org 及其子域名）、强制视为已登录、下载域名切换、后台静音音频防冻结、Tampermonkey 序列化请求修补等。
-- **进度与恢复**：显示下载进度与速度，支持暂停 / 继续、取消下载（可按设置自动保存已下载图片）、强制保存已下载图片、失败重试与强制中止单张图片。
-- **界面语言**：支持简体中文（默认）与 English，可在设置面板中切换并即时生效。
-- **界面外观**：沿用 Pawchive Ultimate Downloader 的设计语言（浅色 / 深色主题，默认跟随系统，可在设置中切换）；下载框、进度对话框、状态栏、设置面板与提示 Toast 均采用卡片 / 细边框 / 轻阴影 / accent 主按钮的 Pawchive 风格，样式限定在 `.ehD-*` 作用域内，不污染 E-Hentai 页面。
+- **悬浮组件**：右下角 40px 启动器胶囊（显示下载中百分比 / 已暂停 / 队列数 / 失败数）→ 点击展开 392px 悬浮面板；`−` 或 `Esc` 最小化回启动器；面板四标签「当前画廊 / 本页画廊 / 下载清单 / 设置」，第一个标签随页面类型自适应。
+- **持久化下载清单**：任意页面把画廊加入清单，清单跨刷新 / 跨页面 / 跨标签页保留（`ehD-download-list`，最多 200 项）；支持开始 / 暂停 / 继续 / 重试 / 移除 / 清除已完成 / 清空（两步确认）；队列按顺序逐个下载（一次一个画廊，画廊内按 `thread-count` 并发）。
+- **列表页支持（含缩略图视图）**：首页、搜索、标签等 `table.itg` 列表页（缩略图视图与精简视图）每行注入「＋」按钮、列表上方注入「添加本页全部 (N)」胶囊；面板「本页画廊」与页面按钮即时同步；跨域抓取画廊页走 `GM_xmlhttpRequest`（携带登录 cookie）。
+- **下载清单分栏模式**：清单标签可切换分栏视图——左侧队列项，右侧所选画廊的图片列表（页码、图片名、缩略图、复选框）；支持逐张勾选、页码范围输入、全选 / 反选 / 取消选择；选择按清单项持久化并只下载所选页。
+- **输出文件名预览**：清单项显示按 `dir-name` / `file-name` 模板（或清单项自定义）计算出的输出路径。
+- **额度与消耗**：当前画廊显示额度 / 可用额度 / 总额度 / 下载要用的额度 / 高峰时段；「本页画廊」与「下载清单」摘要行显示总额度与可用额度，每个画廊条目显示预估额度消耗。
+- **打包下载**：并发下载全部（或所选）图片并打包为 Zip；支持页码范围（`-10`、`14-20`、`!8`、`30-40/2`、`70-` 等）与逐页排除。
+- **并发与重试**：可设置同时下载的图片数量、超时时间、低速中止、重试次数；失败页自动重试一次，网络错误重试会重新抓取 `/s/` 页面换取新的 H@H 节点。
+- **图片编号与命名**：可选为图片编号并自定义分隔符；文件夹名与 Zip 文件名支持 `{gid}`、`{token}`、`{title}`、`{subtitle}`、`{tag}`、`{category}`、`{uploader}` 模板（设置页列出模板变量说明）。
+- **流式保存**：支持 File System Access API（`showSaveFilePicker` + 分块写入，Chrome / Edge），≥ 200MB 的大画廊无需在内存中拼出完整 Blob；不支持时自动回退到 Blob 下载（Firefox / Safari）。
+- **进度与恢复**：任务区显示进度、速度、已下载大小、成功/失败/待处理计数与逐页列表（> 60 页窗口化）；支持暂停 / 继续、取消下载（自动保存已下载图片）、强制保存已下载图片、失败重试与强制中止单张图片。
+- **设置裁剪**：只保留 13 个必要设置（并发、超时、低速中止、重试次数、编号与分隔符、文件夹/文件名、压缩级别、流式保存、主题、语言）；自动重试、取消自动保存、校验和、文件名可编辑、静音音频、额度/消耗/高峰/大型画廊提示均内置。
+- **界面语言与主题**：简体中文（默认）/ English；浅色 / 深色 / 跟随系统，Shadow DOM 隔离样式，不污染 E-Hentai 页面。
 - **脚本管理器兼容**：Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts；GM API 按异步 `GM.*` → 同步 `GM_*` → `localStorage` 顺序回退，不依赖 `unsafeWindow`。
 
 ## 与上游的关系 / 跟进上游
@@ -59,7 +60,7 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
   - JSZip 3.10.2（npm 依赖，由 esbuild 打包）与 Tampermonkey 序列化请求补丁。
   - 正确性与安全修复（取消/暂停竞态、404 处理、Zip Slip、HTML 转义、JSON 解析保护等）。
   - 模块化重构：`src/core/`、`src/ui/`、`src/i18n/`、`src/vendor/`，esbuild 构建、ESLint、Vitest 与 GitHub Actions CI；图片页解析优先使用 DOMParser 并保留正则回退。
-  - 界面重设计：沿用 Pawchive Ultimate Downloader 的设计语言（设计 token、浅色 / 深色主题、`theme` 设置、卡片式下载框 / 进度对话框 / 设置面板 / 状态栏 / Toast），保持原有功能与 DOM 钩子不变。
+  - v2.0.0 界面重设计：右下角悬浮启动器 / Shadow DOM 悬浮面板（当前画廊 / 本页画廊 / 下载清单 / 设置）、持久化下载清单与顺序队列、列表页（含缩略图视图）注入、分栏图片选择、设置裁剪与模板变量说明；1.36.2.13 的 Pawchive 卡片式界面已退役。
 - **如何跟进上游**：本地仓库已配置 `upstream` remote（仅本地配置，不推送）：
 
   ```bash
@@ -79,18 +80,17 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
 
 ## 界面与主题
 
-- **设计语言**：沿用 Pawchive Ultimate Downloader 的视觉体系——13px 基准字号、`--font-sans` / `--font-mono` 字体栈、圆角 6–14px、细边框 + 轻阴影、accent 蓝主按钮、次要按钮浅灰、危险操作红色 ghost、胶囊 chip 与 task-row / setting-row 布局。
-- **浅色 / 深色主题**：默认浅色；`theme` 设置支持 `auto`（跟随系统 `prefers-color-scheme`）、`light`、`dark`，保存后立即写入 `document.documentElement` 的 `data-ehd-theme` 属性并生效。
-- **组件**：画廊页内联下载框（卡片 + brand-mark + 额度 / 消耗 chips + 主按钮 + 编号 / 页码范围 / 设置控件）、右下角进度对话框（标题栏 + task-row 进度行 + 粘性操作区）、状态栏、设置面板（基础 / 高级 segmented tab + setting-row + helper 说明 + 保存 / 取消 / 关闭）、强制保存提示与关闭提示 Toast。
-- **作用域隔离**：所有样式均以 `.ehD-*` 为根作用域并做必要 reset，不修改 E-Hentai 页面自身样式；主题 token 定义在 `.ehD-box`、`.ehD-dialog`、`.ehD-status`、`.ehD-setting`、`.ehD-close-tips`、`.ehD-force-download-tips` 上。
+- **悬浮组件**：右下角 40px 启动器胶囊（`EH 下载器` + 状态 meta）与 392px 悬浮面板（`right:16px; bottom:16px; width:min(392px, calc(100% - 32px))`）；面板头部 48px（品牌标 + 标题 + `v2.0.0` + `−`）、分段标签栏、可滚动内容区与固定页脚（设置页脚 / 下载清单控制栏）。组件挂载在 `#ehd-root` 的 Shadow DOM 中，样式完全隔离；列表页注入的「＋」/「添加本页全部」在 light DOM 中通过 `.ehD-page-scope` 作用域隔离。
+- **下载清单固定控制栏**：下载清单的「清除已完成 / 清空清单」位于面板底部固定 footer（不随列表滚动）；重渲染时保留面板与逐页列表的滚动位置，点击清单操作不会让长清单跳回顶部。
+- **浅色 / 深色主题**：`theme` 设置支持 `auto`（跟随系统 `prefers-color-scheme`）、`light`、`dark`；`html[data-ehd-theme]` 控制列表页注入控件，Shadow host 的 `data-theme` 控制面板。
+- **动效**：面板进入 200ms / 退出 160ms、启动器 180ms、Toast 220ms（`@starting-style` + `.is-leaving`）、按钮按压 `scale(0.97)`；悬停位移仅在 `@media (hover: hover) and (pointer: fine)` 下生效；`prefers-reduced-motion` 下仅保留透明度过渡。
+- **无障碍**：`role="dialog"` / `role="tablist"` / `role="tabpanel"` / `role="progressbar"` / `role="status"`；`Esc` 最小化、`←/→` 切换标签、`:focus-visible` 2px 描边、重渲染后恢复焦点。
 
 ## 中文本地化说明
 
 本仓库基于上游 v1.36.2，除中文本地化外还包含后续的兼容性、正确性与工程化改动（详见 [CHANGELOG.md](./CHANGELOG.md) 与「与上游的关系 / 跟进上游」）。中文本地化部分包括：
 
 - 中文界面文案（现由 `src/i18n/` 的 zh-CN / en 语言表提供，默认 zh-CN，可在设置面板切换）。
-- 设置面板尺寸由 600×380 调整为 720×420。
-- 状态列宽度由 130px 调整为 160px。
 - 脚本元数据、反馈链接与项目信息改为本仓库；保留原作者署名与 GPL-3.0 许可。
 
 ## 开发
@@ -113,25 +113,28 @@ npm run check   # lint + test + build + 元数据校验 + 产物一致性检查
 ```text
 src/
   meta.js              用户脚本元数据块（esbuild banner）
-  main.js              入口与下载流程编排
+  main.js              入口、页面判定、引擎接线与队列运行器编排
   core/
-    parse/             图片页、图片 URL、页码范围、响应、MPV、额度、消耗等解析
+    parse/             图片页、图片 URL、页码范围、响应、MPV、额度、消耗、列表页解析
     download/          调度器、图片抓取处理器、下载助手
-    net/               GM 请求封装、页面抓取与并发池
+    net/               GM 请求封装、页面抓取（xhr / gm）与并发池
     zip/               Zip 构建与保存（Blob / File System Access）
     fs/                File System Access API 封装
-    state.js           下载状态与重置
-    settings.js        设置读取/保存/迁移/应用
-    gallery-meta.js    画廊元数据与缓存
-    security.js        Cookie 域限制等安全辅助
-    ...                常量、正则、文件名、校验和、时间、HTML 实体等
-  ui/                  设置面板、进度表、对话框、可见性、rAF、styles.css（Pawchive 风格 token 与组件样式）
-  i18n/                语言表（zh-CN.js、en.js、index.js）
+    download-list.js   持久化下载清单 store 与页面选择辅助
+    queue-runner.js    顺序队列运行器
+    gallery-context.js 画廊无关上下文加载（live DOM / 跨域抓取）
+    settings.js / constants.js / state.js / gallery-meta.js / filename.js / ...
+  ui/
+    widget.js          Shadow DOM host、面板/启动器、标签、Toast、滚动与焦点恢复
+    panel-current.js / panel-listing.js / panel-list.js / panel-settings.js
+    listing-buttons.js 列表页 light DOM 注入
+    icons.js / format.js / progress-table.js / styles.css / listing-style.css
+  i18n/                zh-CN / en 语言表
   vendor/              Tampermonkey 序列化请求补丁
-tests/                 Vitest 测试与 fixtures
-scripts/               check-userscript.mjs（元数据/产物校验）
-e-hentai-ultimate-downloader.user.js   构建产物（勿手改）
+tests/                 Vitest（jsdom）单元测试与冒烟测试
+scripts/               check-userscript.mjs 元数据校验
 ```
+
 
 ## 致谢
 

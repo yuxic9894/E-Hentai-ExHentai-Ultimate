@@ -1,0 +1,94 @@
+.ehD-page-scope {
+  color-scheme: light;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans", "Helvetica Neue", sans-serif;
+  --bg-window: #ffffff;
+  --bg-subtle: #f5f5f7;
+  --bg-hover: #e9e9ed;
+  --bg-active: #dfdfe5;
+  --border: #d2d2d7;
+  --border-strong: #aeaeb5;
+  --text: #1d1d1f;
+  --text-2: #515154;
+  --text-3: #6e6e73;
+  --accent: #0a66d8;
+  --accent-fill: #0a66d8;
+  --on-accent: #ffffff;
+  --accent-soft: #e8f2ff;
+  --focus: #0a66d8;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.14);
+  font-family: var(--font-sans);
+}
+html[data-ehd-theme="dark"] .ehD-page-scope {
+  color-scheme: dark;
+  --bg-window: #1c1c1e;
+  --bg-subtle: #242426;
+  --bg-hover: #2c2c2f;
+  --bg-active: #343438;
+  --border: #3a3a3d;
+  --border-strong: #5c5c61;
+  --text: #f5f5f7;
+  --text-2: #c7c7cc;
+  --text-3: #98989f;
+  --accent: #6baeff;
+  --accent-fill: #1769d2;
+  --on-accent: #ffffff;
+  --accent-soft: #142b46;
+  --focus: #6baeff;
+  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-ehd-theme="light"]) .ehD-page-scope {
+    color-scheme: dark;
+    --bg-window: #1c1c1e;
+    --bg-subtle: #242426;
+    --bg-hover: #2c2c2f;
+    --bg-active: #343438;
+    --border: #3a3a3d;
+    --border-strong: #5c5c61;
+    --text: #f5f5f7;
+    --text-2: #c7c7cc;
+    --text-3: #98989f;
+    --accent: #6baeff;
+    --accent-fill: #1769d2;
+    --on-accent: #ffffff;
+    --accent-soft: #142b46;
+    --focus: #6baeff;
+    --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);
+  }
+}
+.ehD-page-scope *, .ehD-page-scope *::before, .ehD-page-scope *::after { box-sizing: border-box; }
+.ehD-listing-bar { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 4px 0 6px; }
+.ehD-page-scope .ehD-page-addall {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px;
+  background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-control);
+  font-family: var(--font-sans); font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;
+  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);
+}
+.ehD-page-scope .ehD-page-addall:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--accent); color: var(--accent); }
+.ehD-page-scope .ehD-page-addall:disabled { opacity: .6; cursor: default; }
+.ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: scale(0.97); }
+.ehD-page-scope .ehD-page-addall .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.ehD-page-scope .ehD-add-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-grid; place-items: center; flex: none;
+  float: left; width: 24px; height: 24px; margin: 1px 6px 0 0; border: 1px solid transparent; border-radius: 50%;
+  background: var(--bg-window); color: var(--text-2);
+  box-shadow: var(--shadow-control);
+  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ehD-page-scope .ehD-add-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: scale(1.06); }
+}
+.ehD-page-scope .ehD-add-btn[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
+.ehD-page-scope .ehD-add-btn:active { transform: scale(0.97); }
+.ehD-page-scope .ehD-add-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ehD-page-scope .ehD-add-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .ehD-page-scope .ehD-add-btn:active, .ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: none; }
+  @media (hover: hover) and (pointer: fine) { .ehD-page-scope .ehD-add-btn:hover { transform: none; } }
+}

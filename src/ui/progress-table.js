@@ -6,73 +6,59 @@ function setText(element, value) {
 	if (element.textContent !== text) element.textContent = text;
 }
 
+function createField(initial) {
+	var field = {
+		textContent: initial == null ? '' : String(initial),
+		dataset: {},
+		setAttribute: function (name, value) {
+			this.dataset[name] = String(value);
+		},
+		getAttribute: function (name) {
+			return Object.prototype.hasOwnProperty.call(this.dataset, name) ? this.dataset[name] : null;
+		}
+	};
+	return field;
+}
+
 function updateProgress(nodeList, data) {
 	if (!nodeList) return;
 	if (data.name !== undefined) setText(nodeList.fileName, data.name);
 	if (data.progress !== undefined && !Number.isNaN(data.progress)) {
 		var nextValue = Number(data.progress);
 		if (Number.isNaN(nextValue)) nextValue = 0;
-		if (nodeList.progress.value !== nextValue) nodeList.progress.value = data.progress;
+		if (nodeList.progress.value !== nextValue) nodeList.progress.value = nextValue;
 	}
 	if (data.progressText !== undefined) setText(nodeList.progressText, data.progressText);
 	if (data.status !== undefined) setText(nodeList.statusText, data.status);
 	if (data.class !== undefined) {
-		var className = ['ehD-pt-item', data.class == null ? '' : data.class].join(' ').trim();
+		var className = ['ehD-page-row', data.class == null ? '' : data.class].join(' ').trim();
 		if (nodeList.current.className !== className) nodeList.current.className = className;
 	}
+	if (typeof nodeList.onUpdate === 'function') nodeList.onUpdate(data);
 }
 
 function createProgressTable(deps) {
 	deps = deps || {};
-	var getTable = deps.getTable || function () { return null; };
 	var getRealIndex = deps.getRealIndex || function (index) { return index + 1; };
 	var onAbort = deps.onAbort || function () {};
 	var onNameClick = deps.onNameClick || function () {};
+	var onUpdate = deps.onUpdate || null;
 	var rowCache = new Map();
-	var boundTable = null;
 
 	function createRow(index, name) {
-		var row = document.createElement('tr');
-		row.className = 'ehD-pt-item';
-		row.setAttribute('data-index', index);
-
-		var fileName = document.createElement('td');
-		fileName.className = 'ehD-pt-name';
-		fileName.textContent = name;
-
-		var progressOuter = document.createElement('td');
-		progressOuter.className = 'ehD-pt-progress-outer';
-		var progress = document.createElement('progress');
-		progress.className = 'ehD-pt-progress';
-		var progressText = document.createElement('span');
-		progressText.className = 'ehD-pt-progress-text';
-		progressOuter.appendChild(progress);
-		progressOuter.appendChild(progressText);
-
-		var status = document.createElement('td');
-		status.className = 'ehD-pt-status';
-		var statusText = document.createElement('span');
-		statusText.className = 'ehD-pt-status-text';
-		statusText.textContent = t('progress.waiting');
-		var abort = document.createElement('span');
-		abort.className = 'ehD-pt-abort';
-		abort.textContent = t('progress.abort');
-		status.appendChild(statusText);
-		status.appendChild(abort);
-
-		row.appendChild(fileName);
-		row.appendChild(progressOuter);
-		row.appendChild(status);
-
-		return {
-			current: row,
-			fileName: fileName,
-			status: status,
-			statusText: statusText,
-			progress: progress,
-			progressText: progressText,
-			abort: abort
+		var row = {
+			index: index,
+			current: { className: 'ehD-page-row' },
+			fileName: createField(name),
+			status: createField(''),
+			statusText: createField(t('progress.waiting')),
+			progress: { value: 0 },
+			progressText: createField(''),
+			abort: createField(t('progress.abort')),
+			downloadId: undefined,
+			onUpdate: onUpdate ? function (data) { onUpdate(index, data); } : null
 		};
+		return row;
 	}
 
 	function getRow(index, name) {
@@ -80,8 +66,6 @@ function createProgressTable(deps) {
 		if (cached) return cached;
 		var row = createRow(index, name !== undefined ? name : '#' + getRealIndex(index));
 		rowCache.set(index, row);
-		var table = getTable();
-		if (table) table.appendChild(row.current);
 		return row;
 	}
 
@@ -90,11 +74,11 @@ function createProgressTable(deps) {
 	}
 
 	function handleClick(event) {
-		var target = event.target;
+		var target = event && event.target;
 		if (!target || typeof target.closest !== 'function') return;
-		var abortNode = target.closest('.ehD-pt-abort');
+		var abortNode = target.closest('.ehD-page-abort');
 		if (abortNode) {
-			var abortRow = abortNode.closest('tr');
+			var abortRow = abortNode.closest('[data-index]');
 			if (!abortRow) return;
 			var abortAttr = abortRow.getAttribute('data-index');
 			if (abortAttr === null) return;
@@ -102,10 +86,10 @@ function createProgressTable(deps) {
 			if (!Number.isNaN(abortIndex)) onAbort(abortIndex, rowCache.get(abortIndex), event);
 			return;
 		}
-		var nameNode = target.closest('.ehD-pt-name');
+		var nameNode = target.closest('.ehD-page-name');
 		if (nameNode) {
 			if (!event.ctrlKey && !event.altKey) return;
-			var nameRow = nameNode.closest('tr');
+			var nameRow = nameNode.closest('[data-index]');
 			if (!nameRow) return;
 			var nameAttr = nameRow.getAttribute('data-index');
 			if (nameAttr === null) return;
@@ -114,15 +98,8 @@ function createProgressTable(deps) {
 		}
 	}
 
-	function init(table) {
+	function init() {
 		rowCache.clear();
-		if (boundTable && boundTable !== table) {
-			boundTable.removeEventListener('click', handleClick);
-		}
-		if (table && table !== boundTable) {
-			boundTable = table;
-			table.addEventListener('click', handleClick);
-		}
 	}
 
 	function clear() {

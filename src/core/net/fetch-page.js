@@ -1,3 +1,5 @@
+import { gmRequest } from './gm-request.js';
+
 var PAGE_FETCH_TIMEOUT = 30000;
 var PAGE_FETCH_CONCURRENCY = 3;
 
@@ -19,8 +21,61 @@ function isAbortError(error) {
 	return !!error && (error.kind === 'abort' || error.name === 'AbortError');
 }
 
+function fetchPageViaGm(url, options) {
+	options = options || {};
+	var method = options.method || 'GET';
+	var timeout = options.timeout === undefined ? PAGE_FETCH_TIMEOUT : Number(options.timeout);
+	if (!isFinite(timeout) || timeout < 0) timeout = 0;
+	var handle = gmRequest({
+		method: method,
+		url: url,
+		timeout: timeout,
+		anonymous: false,
+		headers: options.headers
+	});
+	var promise = handle.promise.then(function (res) {
+		var status = res && res.status;
+		var responseText = res && res.responseText;
+		if (status !== 200 || !responseText) {
+			var error = new Error('Failed to fetch page: HTTP ' + status);
+			error.name = 'FetchPageError';
+			error.kind = 'http';
+			error.status = status;
+			error.responseText = responseText;
+			error.url = url;
+			throw error;
+		}
+		return {
+			status: status,
+			responseText: responseText,
+			responseURL: (res && res.finalUrl) || url,
+			url: url
+		};
+	}, function (error) {
+		var kind = error && error.kind;
+		if (kind === 'abort') {
+			var abortError = createAbortError();
+			abortError.url = url;
+			throw abortError;
+		}
+		if (kind === 'timeout') {
+			var timeoutError = createTimeoutError(timeout);
+			timeoutError.url = url;
+			throw timeoutError;
+		}
+		var networkError = new Error((error && error.message) || 'Network error while fetching page');
+		networkError.name = 'FetchPageError';
+		networkError.kind = 'network';
+		networkError.url = url;
+		networkError.cause = error;
+		throw networkError;
+	});
+	return { promise: promise, abort: handle.abort };
+}
+
 function fetchPage(url, options) {
 	options = options || {};
+	if (options.transport === 'gm') return fetchPageViaGm(url, options);
 	var method = options.method || 'GET';
 	var timeout = options.timeout === undefined ? PAGE_FETCH_TIMEOUT : Number(options.timeout);
 	if (!isFinite(timeout) || timeout < 0) timeout = 0;
@@ -354,6 +409,7 @@ export {
 	createTimeoutError,
 	isAbortError,
 	fetchPage,
+	fetchPageViaGm,
 	fetchPageWithRetry,
 	fetchPagesPool
 };

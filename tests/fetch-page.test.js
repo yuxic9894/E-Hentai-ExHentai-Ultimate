@@ -3,6 +3,7 @@ import {
   PAGE_FETCH_CONCURRENCY,
   PAGE_FETCH_TIMEOUT,
   fetchPage,
+  fetchPageViaGm,
   fetchPageWithRetry,
   fetchPagesPool,
 } from '../src/core/net/fetch-page.js';
@@ -376,5 +377,80 @@ describe('fetchPagesPool', () => {
   it('accepts plain promises from fetchOne', async () => {
     const pool = fetchPagesPool(3, (index) => Promise.resolve(index * 2), { concurrency: 2 });
     await expect(pool.promise).resolves.toEqual([0, 2, 4]);
+  });
+});
+
+
+describe('fetchPage transport: gm', () => {
+  const originalGM = globalThis.GM;
+  const originalLegacy = globalThis.GM_xmlhttpRequest;
+  function setGmImpl(impl) {
+    globalThis.GM_xmlhttpRequest = impl;
+    globalThis.GM = { ...(originalGM || {}), xmlHttpRequest: impl };
+  }
+  afterEach(() => {
+    globalThis.GM = originalGM;
+    globalThis.GM_xmlhttpRequest = originalLegacy;
+  });
+
+  it('uses GM_xmlhttpRequest with anonymous:false and maps the response', async () => {
+    const calls = [];
+    setGmImpl((details) => {
+      calls.push(details);
+      setTimeout(() => details.onload({ status: 200, responseText: '<html>ok</html>', finalUrl: 'https://exhentai.org/g/1/aaaaaaaaaa/' }), 0);
+      return { abort: vi.fn() };
+    });
+    const handle = fetchPage('https://exhentai.org/g/1/aaaaaaaaaa/', { transport: 'gm', timeout: 1234 });
+    const res = await handle.promise;
+    expect(calls.length).toBe(1);
+    expect(calls[0]).toMatchObject({ method: 'GET', url: 'https://exhentai.org/g/1/aaaaaaaaaa/', timeout: 1234, anonymous: false });
+    expect(res).toEqual({
+      status: 200,
+      responseText: '<html>ok</html>',
+      responseURL: 'https://exhentai.org/g/1/aaaaaaaaaa/',
+      url: 'https://exhentai.org/g/1/aaaaaaaaaa/',
+    });
+  });
+
+  it('rejects with http errors for non-200 or empty responses', async () => {
+    setGmImpl((details) => {
+      setTimeout(() => details.onload({ status: 403, responseText: 'denied' }), 0);
+      return { abort: vi.fn() };
+    });
+    await expect(fetchPageViaGm('https://exhentai.org/g/1/aaaaaaaaaa/').promise).rejects.toMatchObject({ kind: 'http', status: 403 });
+  });
+
+  it('maps GM timeouts, aborts and network errors', async () => {
+    setGmImpl((details) => {
+      setTimeout(() => details.ontimeout({ status: 0 }), 0);
+      return { abort: vi.fn() };
+    });
+    await expect(fetchPageViaGm('https://exhentai.org/g/1/aaaaaaaaaa/', { timeout: 50 }).promise).rejects.toMatchObject({ kind: 'timeout' });
+
+    setGmImpl((details) => {
+      setTimeout(() => details.onerror({ error: 'network down', status: 0 }), 0);
+      return { abort: vi.fn() };
+    });
+    await expect(fetchPageViaGm('https://exhentai.org/g/1/aaaaaaaaaa/').promise).rejects.toMatchObject({ kind: 'network' });
+
+    const abort = vi.fn();
+    setGmImpl(() => ({ abort }));
+    const handle = fetchPageViaGm('https://exhentai.org/g/1/aaaaaaaaaa/');
+    handle.abort();
+    await expect(handle.promise).rejects.toMatchObject({ kind: 'abort' });
+    expect(abort).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes transport through fetchPageWithRetry', async () => {
+    const calls = [];
+    setGmImpl((details) => {
+      calls.push(details);
+      setTimeout(() => details.onload({ status: 200, responseText: 'ok' }), 0);
+      return { abort: vi.fn() };
+    });
+    const handle = fetchPageWithRetry('https://exhentai.org/g/1/aaaaaaaaaa/', { transport: 'gm', maxRetries: 1 });
+    await expect(handle.promise).resolves.toMatchObject({ responseText: 'ok' });
+    expect(calls.length).toBe(1);
+    expect(calls[0].anonymous).toBe(false);
   });
 });

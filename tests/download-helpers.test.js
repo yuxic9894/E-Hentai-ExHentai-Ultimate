@@ -2,20 +2,17 @@ import { describe, it, expect, vi } from 'vitest';
 import { createDownloadHelpers, updateProgress } from '../src/core/download/helpers.js';
 
 function createNodeList() {
-  const tr = document.createElement('tr');
-  tr.className = 'ehD-pt-item';
-  tr.innerHTML =
-    '<td class="ehD-pt-name"></td>' +
-    '<td class="ehD-pt-progress-outer"><progress class="ehD-pt-progress"></progress><span class="ehD-pt-progress-text"></span></td>' +
-    '<td class="ehD-pt-status"><span class="ehD-pt-status-text"></span><span class="ehD-pt-abort"></span></td>';
+  const updates = [];
   return {
-    current: tr,
-    fileName: tr.getElementsByTagName('td')[0],
-    status: tr.getElementsByTagName('td')[2],
-    statusText: tr.getElementsByClassName('ehD-pt-status-text')[0],
-    progress: tr.getElementsByTagName('progress')[0],
-    progressText: tr.getElementsByTagName('span')[0],
-    abort: tr.getElementsByClassName('ehD-pt-abort')[0],
+    current: { className: 'ehD-page-row' },
+    fileName: { textContent: '' },
+    status: { textContent: '' },
+    statusText: { textContent: '' },
+    progress: { value: 0 },
+    progressText: { textContent: '' },
+    abort: { textContent: '强制中止' },
+    onUpdate: (data) => updates.push(data),
+    updates,
   };
 }
 
@@ -25,16 +22,14 @@ function createHelpers(overrides = {}) {
   ];
   const setting = overrides.setting || { 'retry-count': 3 };
   const retryCount = overrides.retryCount || [0];
-  const dialog = overrides.dialog || document.createElement('div');
-  const pauseButton = overrides.pauseButton || document.createElement('button');
+  const setPauseActions = overrides.setPauseActions || vi.fn();
   const helpers = createDownloadHelpers({
     getImageList: () => imageList,
     getSetting: () => setting,
     getRetryCount: () => retryCount,
-    getDialog: () => dialog,
-    getPauseButton: () => pauseButton,
+    setPauseActions,
   });
-  return { helpers, imageList, setting, retryCount, dialog, pauseButton };
+  return { helpers, imageList, setting, retryCount, setPauseActions };
 }
 
 describe('updateProgress', () => {
@@ -51,7 +46,8 @@ describe('updateProgress', () => {
     expect(nodeList.progress.value).toBe(0.5);
     expect(nodeList.progressText.textContent).toBe('12.34 KB/s');
     expect(nodeList.statusText.textContent).toBe('下载中...');
-    expect(nodeList.current.className).toBe('ehD-pt-item ehD-pt-warning');
+    expect(nodeList.current.className).toBe('ehD-page-row ehD-pt-warning');
+    expect(nodeList.updates.length).toBe(1);
   });
 
   it('ignores NaN progress and leaves unspecified fields untouched', () => {
@@ -61,7 +57,7 @@ describe('updateProgress', () => {
     updateProgress(nodeList, { progress: NaN, class: '' });
     expect(nodeList.progress.value).toBe(0.25);
     expect(nodeList.statusText.textContent).toBe('下载中...');
-    expect(nodeList.current.className).toBe('ehD-pt-item');
+    expect(nodeList.current.className).toBe('ehD-page-row');
   });
 });
 
@@ -77,14 +73,15 @@ describe('download helpers', () => {
     expect(nodeList.statusText.textContent).toBe('失败！(空响应)');
     expect(nodeList.progress.value).toBe(0);
     expect(nodeList.progressText.textContent).toBe('');
-    expect(nodeList.current.className).toBe('ehD-pt-item ehD-pt-warning');
+    expect(nodeList.current.className).toBe('ehD-page-row ehD-pt-warning');
+    expect(nodeList.updates[0]).toMatchObject({ state: 'failed', error: '失败！(空响应)' });
   });
 
   it('markFailed defaults to the warning class', () => {
     const { helpers } = createHelpers();
     const nodeList = createNodeList();
     helpers.markFailed(nodeList, '失败！(MIME 错误)');
-    expect(nodeList.current.className).toBe('ehD-pt-item ehD-pt-warning');
+    expect(nodeList.current.className).toBe('ehD-page-row ehD-pt-warning');
   });
 
   it('markSucceeded sets the image name, success status and full progress', () => {
@@ -97,7 +94,8 @@ describe('download helpers', () => {
     expect(nodeList.statusText.textContent).toBe('成功！');
     expect(nodeList.progress.value).toBe(1);
     expect(nodeList.progressText.textContent).toBe('100%');
-    expect(nodeList.current.className).toBe('ehD-pt-item ehD-pt-succeed');
+    expect(nodeList.current.className).toBe('ehD-page-row ehD-pt-succeed');
+    expect(nodeList.updates[0]).toMatchObject({ state: 'done' });
   });
 
   it('logImage writes the tag and response details lines', () => {
@@ -162,65 +160,34 @@ describe('download helpers', () => {
     expect(retryCount[0]).toBe(1);
     expect(nodeList.statusText.textContent).toBe('重试中 (1/3)...');
     expect(nodeList.progressText.textContent).toBe('');
-    expect(nodeList.current.className).toBe('ehD-pt-item ehD-pt-warning');
+    expect(nodeList.current.className).toBe('ehD-page-row ehD-pt-warning');
+    expect(nodeList.updates[0]).toMatchObject({ state: 'retrying', retry: 1 });
   });
 
-  it('showPauseActions renders reset/continue/cancel buttons and wires callbacks', () => {
-    const { helpers, dialog, pauseButton } = createHelpers();
-    dialog.appendChild(pauseButton);
+  it('showPauseActions stores the actions for the panel', () => {
+    const { helpers, setPauseActions } = createHelpers();
     const onContinue = vi.fn();
     const onCancel = vi.fn();
-
-    const actions = helpers.showPauseActions({
+    helpers.showPauseActions({
       resetLink: 'https://e-hentai.org/home.php',
+      message: 'quota',
       onContinue,
       onCancel,
     });
-
-    expect(dialog.contains(pauseButton)).toBe(false);
-    expect(actions.resetButton).not.toBeNull();
-    expect(actions.resetButton.getAttribute('href')).toBe('https://e-hentai.org/home.php');
-    expect(actions.resetButton.getAttribute('target')).toBe('_blank');
-    expect(actions.resetButton.querySelector('button').textContent).toBe('重置额度');
-    expect(actions.continueButton.textContent).toBe('继续下载');
-    expect(actions.cancelButton.textContent).toBe('取消下载');
-    expect(dialog.contains(actions.resetButton)).toBe(true);
-    expect(dialog.contains(actions.continueButton)).toBe(true);
-    expect(dialog.contains(actions.cancelButton)).toBe(true);
-
-    actions.continueButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
-    expect(dialog.contains(actions.resetButton)).toBe(false);
-    expect(dialog.contains(actions.continueButton)).toBe(false);
-    expect(dialog.contains(actions.cancelButton)).toBe(false);
-    expect(dialog.contains(pauseButton)).toBe(true);
-    expect(onContinue).toHaveBeenCalledTimes(1);
-    expect(onCancel).not.toHaveBeenCalled();
+    expect(setPauseActions).toHaveBeenCalledTimes(1);
+    const actions = setPauseActions.mock.calls[0][0];
+    expect(actions.resetLink).toBe('https://e-hentai.org/home.php');
+    expect(actions.message).toBe('quota');
+    expect(actions.onContinue).toBe(onContinue);
+    expect(actions.onCancel).toBe(onCancel);
   });
 
-  it('showPauseActions cancel removes actions without restoring the pause button', () => {
-    const { helpers, dialog, pauseButton } = createHelpers();
-    dialog.appendChild(pauseButton);
-    const onContinue = vi.fn();
-    const onCancel = vi.fn();
-
-    const actions = helpers.showPauseActions({ onContinue, onCancel });
-    expect(actions.resetButton).toBeNull();
-    expect(dialog.querySelector('a')).toBeNull();
-
-    actions.cancelButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
-    expect(dialog.contains(actions.continueButton)).toBe(false);
-    expect(dialog.contains(actions.cancelButton)).toBe(false);
-    expect(dialog.contains(pauseButton)).toBe(false);
-    expect(onCancel).toHaveBeenCalledTimes(1);
-    expect(onContinue).not.toHaveBeenCalled();
-  });
-
-  it('showPauseActions works when the pause button is not in the dialog', () => {
-    const { helpers, dialog } = createHelpers();
-    const actions = helpers.showPauseActions({});
-    expect(dialog.contains(actions.continueButton)).toBe(true);
-    expect(dialog.contains(actions.cancelButton)).toBe(true);
+  it('showPauseActions fills defaults when options are omitted', () => {
+    const { helpers, setPauseActions } = createHelpers();
+    helpers.showPauseActions({});
+    const actions = setPauseActions.mock.calls[0][0];
+    expect(actions.resetLink).toBe('');
+    expect(typeof actions.onContinue).toBe('function');
+    expect(typeof actions.onCancel).toBe('function');
   });
 });

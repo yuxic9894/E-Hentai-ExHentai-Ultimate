@@ -4,6 +4,8 @@ import { t } from '../../i18n/index.js';
 import { updateProgress } from './helpers.js';
 import { normalizeZipData } from '../zip/zip-builder.js';
 
+var AUTO_RETRY_ROUNDS = 1;
+
 function createPendingQueue(totalCount) {
 	var queue = [];
 	for (var i = 0; i < totalCount; i++) {
@@ -26,11 +28,9 @@ function createScheduler(deps) {
 	var fetchOriginalImage = deps.fetchOriginalImage || function () {};
 	var generateZip = deps.generateZip || function () {};
 	var saveDownloaded = deps.saveDownloaded || function () {};
-	var insertCloseButton = deps.insertCloseButton || function () {};
 	var loadImageLimits = deps.loadImageLimits || function () {};
 	var updateTotalStatus = deps.updateTotalStatus || function () {};
 	var pushDialog = deps.pushDialog || function () {};
-	var confirmDialog = deps.confirm || function () { return false; };
 	var initProgressTable = deps.initProgressTable || function () {};
 	var getProgressRow = deps.getProgressRow || function () { return null; };
 
@@ -46,27 +46,15 @@ function createScheduler(deps) {
 		if (!isActive() || state.isPausing) return;
 		var setting = getSetting();
 		var threadCount = Number(setting['thread-count']) || 5;
-		var delayRequest = Number(setting['delay-request']) || 0;
-		var now = Date.now();
-		if (delayRequest && state.nextSlotTime < now) {
-			state.nextSlotTime = now;
-		}
-		var myId = state.downloadId;
 		var slots = threadCount - state.inFlight.size;
 		while (slots > 0 && state.pendingQueue.length > 0) {
 			var entry = state.pendingQueue.shift();
 			var index = entry.index;
 			if (state.results.has(index) || state.inFlight.has(index) || state.failed.has(index)) continue;
 			slots--;
-			var directImage = entry.mode === 'image' || (state.imageList[index] && setting['never-new-url']);
-			if (directImage) {
+			if (entry.mode === 'image') {
 				state.inFlight.add(index);
 				fetchOriginalImage(index);
-			}
-			else if (delayRequest) {
-				var delay = state.nextSlotTime - now + delayRequest * 1000;
-				state.nextSlotTime += delayRequest * 1000;
-				scheduleDelayed(entry, delay, myId);
 			}
 			else {
 				getPageData(index);
@@ -75,24 +63,9 @@ function createScheduler(deps) {
 		}
 	}
 
-	function scheduleDelayed(entry, delay, myId) {
-		var index = entry.index;
-		setTimeout(function () {
-			if (myId !== state.downloadId) return;
-			var setting = getSetting();
-			var threadCount = Number(setting['thread-count']) || 5;
-			if (!isActive() || state.isPausing || state.inFlight.size >= threadCount) {
-				requeueFront(entry);
-				return;
-			}
-			getPageData(index);
-			state.inFlight.add(index);
-		}, delay);
-	}
-
 	function failedFetching(index, nodeList, forced) {
 		var setting = getSetting();
-		if (!isActive() || (state.isPausing && setting['force-pause']) || !state.inFlight.has(index) || state.results.has(index)) return;
+		if (!isActive() || !state.inFlight.has(index) || state.results.has(index)) return;
 		var handle = state.fetchThread[index];
 		if (handle && typeof handle.abort === 'function') handle.abort();
 		console.error('[EHD] Index >', index + 1, ' | RealIndex >', (state.imageList[index] || {})['realIndex'], ' | Name >', (state.imageList[index] || {})['imageName'], ' | RetryCount >', state.retryCount[index], ' | DownloadedCount >', state.downloadedCount, ' | FetchCount >', state.inFlight.size, ' | FailedCount >', state.failedCount);
@@ -113,7 +86,8 @@ function createScheduler(deps) {
 		}
 
 		updateProgress(nodeList, {
-			class: 'ehD-pt-failed'
+			class: 'ehD-pt-failed',
+			state: 'failed'
 		});
 		if (state.imageList[index]) {
 			state.imageList[index]['imageFinalURL'] = null;
@@ -136,7 +110,8 @@ function createScheduler(deps) {
 				for (var i = 0; i < state.fetchThread.length; i++) {
 					if (state.fetchThread[i] && typeof state.fetchThread[i].abort === 'function') state.fetchThread[i].abort();
 				}
-				if (setting['number-auto-retry'] || confirmDialog(t('dialog.partialFailedConfirm'))) {
+				if (state.autoRetryRounds < AUTO_RETRY_ROUNDS) {
+					state.autoRetryRounds++;
 					retryAllFailed();
 				}
 				else {
@@ -147,12 +122,7 @@ function createScheduler(deps) {
 						}
 					}
 					pushDialog(t('dialog.fetchImagesFailed', { pages: failedPages.join(',') }));
-					if (setting['auto-download-cancel'] || confirmDialog(t('dialog.fetchImagesFailedConfirm'))) {
-						saveDownloaded();
-					}
-					else {
-						insertCloseButton();
-					}
+					saveDownloaded();
 					state.isDownloading = false;
 					loadImageLimits(true);
 				}
@@ -200,7 +170,8 @@ function createScheduler(deps) {
 			status: t('progress.failed.missingData'),
 			progress: '0',
 			progressText: '',
-			class: 'ehD-pt-failed'
+			class: 'ehD-pt-failed',
+			state: 'failed'
 		});
 	}
 
@@ -219,11 +190,17 @@ function createScheduler(deps) {
 		requestDownload();
 	}
 
+	function retryFailedPages() {
+		state.autoRetryRounds = 0;
+		retryAllFailed();
+	}
+
 	return {
 		requestDownload: requestDownload,
 		checkFailed: checkFailed,
 		failedFetching: failedFetching,
-		retryAllFailed: retryAllFailed
+		retryAllFailed: retryAllFailed,
+		retryFailedPages: retryFailedPages
 	};
 }
 

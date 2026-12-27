@@ -6,7 +6,6 @@ import { getSha1Checksum as defaultGetSha1Checksum } from '../checksum.js';
 function createImageResponseHandlers(deps) {
 	deps = deps || {};
 	var getImageList = deps.getImageList || function () { return []; };
-	var getSetting = deps.getSetting || function () { return {}; };
 	var getIsPausing = deps.getIsPausing || function () { return false; };
 	var setIsDownloading = deps.setIsDownloading || function () {};
 	var setIsPausing = deps.setIsPausing || function () {};
@@ -20,9 +19,7 @@ function createImageResponseHandlers(deps) {
 	var releaseResponse = deps.releaseResponse || function () {};
 	var failedFetching = deps.failedFetching || function () {};
 	var storeRes = deps.storeRes || function () {};
-	var getPageData = deps.getPageData || function () {};
 	var saveDownloaded = deps.saveDownloaded || function () {};
-	var insertCloseButton = deps.insertCloseButton || function () {};
 	var abortAllRequests = deps.abortAllRequests || function () {};
 	var loadImageLimits = deps.loadImageLimits || function () {};
 	var updateTotalStatus = deps.updateTotalStatus || function () {};
@@ -30,9 +27,7 @@ function createImageResponseHandlers(deps) {
 	var initProgressTable = deps.initProgressTable || function () {};
 	var checkFailed = deps.checkFailed || function () {};
 	var showPauseActions = deps.showPauseActions || function () {};
-	var confirmDialog = deps.confirm || function () { return false; };
 	var alertDialog = deps.alert || function () {};
-	var openWindow = deps.openWindow || function () {};
 	var getSafeName = deps.getSafeName || function (name) { return name; };
 	var getSha1Checksum = deps.getSha1Checksum || defaultGetSha1Checksum;
 	var hasCrypto = deps.hasCrypto || function () { return typeof crypto !== 'undefined'; };
@@ -78,12 +73,9 @@ function createImageResponseHandlers(deps) {
 			emptyAudio.pause();
 		}
 
-		if (confirmDialog(t('dialog.quotaConfirm'))) {
-			openWindow('https://e-hentai.org/home.php');
-		}
-
 		showPauseActions({
 			resetLink: 'https://e-hentai.org/home.php',
+			message: t('dialog.quotaExceeded'),
 			onContinue: function () {
 				if (myId !== getDownloadId()) return;
 				setIsPausing(false);
@@ -95,12 +87,7 @@ function createImageResponseHandlers(deps) {
 				setIsPausing(false);
 				setIsDownloading(false);
 				abortAllRequests();
-				if (getSetting()['auto-download-cancel'] || confirmDialog(t('dialog.quotaCancelConfirm'))) {
-					saveDownloaded();
-				}
-				else {
-					insertCloseButton();
-				}
+				saveDownloaded();
 				loadImageLimits(true);
 			}
 		});
@@ -133,6 +120,7 @@ function createImageResponseHandlers(deps) {
 		alertDialog(t('dialog.ipBannedAlert') + (expiredTime ? '\n' + expiredTime[0] : ''));
 
 		showPauseActions({
+			message: t('dialog.ipBanned'),
 			onContinue: function () {
 				if (myId !== getDownloadId()) return;
 				setIsPausing(false);
@@ -144,12 +132,7 @@ function createImageResponseHandlers(deps) {
 				setIsPausing(false);
 				setIsDownloading(false);
 				abortAllRequests();
-				if (getSetting()['auto-download-cancel'] || confirmDialog(t('dialog.saveDownloadedConfirm'))) {
-					saveDownloaded();
-				}
-				else {
-					insertCloseButton();
-				}
+				saveDownloaded();
 				loadImageLimits(true);
 			}
 		});
@@ -163,20 +146,13 @@ function createImageResponseHandlers(deps) {
 		markFailed(nodeList, t('progress.failed.suspended'), 'ehD-pt-failed');
 		releaseResponse(res);
 
-		if (getSetting()['force-resized'] || confirmDialog(t('dialog.suspendedConfirm'))) {
-			getSetting()['force-resized'] = true;
-			getPageData(index);
-			return;
-		}
+		incrementFailedCount(index);
+		decrementFetchCount(index);
+		updateTotalStatus();
 
 		setIsDownloading(false);
 		abortAllRequests();
-		if (getSetting()['auto-download-cancel'] || confirmDialog(t('dialog.saveDownloadedConfirm'))) {
-			saveDownloaded();
-		}
-		else {
-			insertCloseButton();
-		}
+		saveDownloaded();
 		loadImageLimits(true);
 	}
 
@@ -204,17 +180,14 @@ function createImageResponseHandlers(deps) {
 		var requestURL = ctx.requestURL;
 		var response = ctx.response;
 		var imageList = getImageList();
-		var setting = getSetting();
 		var myId = ctx.downloadId !== undefined ? ctx.downloadId : getDownloadId();
 
-		// logs in #80 shows sometimes it didn't match the regex, but cannot reproduce right now
 		try {
 			var imageName = imageList[index]['imageName'];
 			if (ehDownloadRegex.resFileName.test(res.responseHeaders)) {
 				imageName = getSafeName(res.responseHeaders.match(ehDownloadRegex.resFileName)[1].trim());
 			} else {
 				var fileNameFromUrl = (res.finalUrl || requestURL).split('/').pop().split('?').shift();
-				// TODO: enum all image file extensions? at least blocks fullimg.php
 				if (fileNameFromUrl.indexOf('.') > 0 && fileNameFromUrl.indexOf('.php') < 0) {
 					imageName = getSafeName(fileNameFromUrl);
 				} else {
@@ -228,13 +201,11 @@ function createImageResponseHandlers(deps) {
 			imageList[index]['_imageName'] = imageList[index]['imageName'];
 		}
 
-		if (setting['checksum'] && hasCrypto()) {
+		if (hasCrypto()) {
 			var parsedImageUrl = parseImageUrl(res.finalUrl || requestURL);
-			// full sha1
 			var checksum = parsedImageUrl.sha1;
 			if (!checksum) {
 				var parsedPageUrl = imageList[index]['pageURL'].match(ehDownloadRegex.pageUrlParse) || [];
-				// segment sha1, only has the first 10 chars
 				checksum = parsedPageUrl[1];
 			}
 
@@ -244,6 +215,7 @@ function createImageResponseHandlers(deps) {
 					status: t('progress.verifying'),
 					progress: '1',
 					progressText: '100%',
+					state: 'downloading'
 				});
 
 				getSha1Checksum(response).then(function (hash) {
@@ -252,12 +224,9 @@ function createImageResponseHandlers(deps) {
 						response = null;
 						return;
 					}
-					// required to be matched at start
-					// hash may be null, which may because the browser doesn't support it
 					if (!hash) {
 						logImage(index, 'Checksum is empty', res, requestURL);
 						console.log('[EHD] #' + (index + 1) + ': Expected Checksum >', checksum, ' | Actual Checksum >', hash);
-						// do not throw error for such case?
 					} else if (hash.indexOf(checksum) !== 0) {
 						logImage(index, 'Checksum mismatch', res, requestURL);
 						console.log('[EHD] #' + (index + 1) + ': Expected Checksum >', checksum, ' | Actual Checksum >', hash);

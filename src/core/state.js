@@ -41,6 +41,16 @@ export var state = {
 	needTitleStatus: false,
 	pretitle: '',
 	isTor: false,
+	autoRetryRounds: 0,
+	cancelRequested: false,
+	currentItemId: null,
+	currentContext: null,
+	currentOptions: null,
+	activity: { kind: 'idle' },
+	pageStates: [],
+	downloadedBytes: 0,
+	speeds: {},
+	pauseActions: null,
 	get status() {
 		if (this.isSaving) return 'saving';
 		if (!this.isDownloading) return 'idle';
@@ -73,6 +83,13 @@ export function resetDownloadState() {
 	state.getAllPagesURLFin = false;
 	state.pendingQueue = [];
 	state.nextSlotTime = 0;
+	state.autoRetryRounds = 0;
+	state.cancelRequested = false;
+	state.activity = { kind: 'idle' };
+	state.pageStates = [];
+	state.downloadedBytes = 0;
+	state.speeds = {};
+	state.pauseActions = null;
 }
 
 export function isActive() {

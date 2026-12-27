@@ -2,38 +2,40 @@
 
 import './core/set-immediate-shim.js';
 import JSZip from 'jszip';
-import { compareVersions, patchTMSerializedGMXhr, revertTMSerializedGMXhrPatch } from './vendor/tm-patch.js';
+import { compareVersions, patchTMSerializedGMXhr } from './vendor/tm-patch.js';
 import { ehDownloadRegex } from './core/regex.js';
-import { replaceHTMLEntites, escapeHTML } from './core/html-entities.js';
-import { getSafeName as getSafeNamePure, getReplacedName as getReplacedNamePure, renameImages, formatImageNumber, sanitizeZipPath, sanitizeZipFileName } from './core/filename.js';
+import { replaceHTMLEntites } from './core/html-entities.js';
+import { getSafeName as getSafeNamePure, getReplacedName as getReplacedNamePure, computeOutputName, renameImages, formatImageNumber, sanitizeZipPath, sanitizeZipFileName } from './core/filename.js';
 import { parsePagesRange } from './core/parse/pages-range.js';
-import { parseFileSizeAndLength } from './core/parse/file-size.js';
 import { parseImagePage } from './core/parse/image-page.js';
 import { classifyImageResponse } from './core/parse/response.js';
 import { parseMpvResponse } from './core/parse/mpv.js';
 import { parseImageLimits, parseResolutionSetting } from './core/parse/limits.js';
 import { preCalculateCost as preCalculateCostPure } from './core/parse/cost.js';
-import { normalizeSetting, migrateSetting, applySetting as applySettingCore, loadSetting, saveSetting } from './core/settings.js';
-import { readGalleryMeta, isRecentGallery, isAncientGallery, isDonator, isGPRequired, isGPRequiredFrom, invalidateDonatorCache } from './core/gallery-meta.js';
+import { normalizeSetting, migrateSetting, applyTheme, loadSetting, saveSetting } from './core/settings.js';
+import { readGalleryMeta, isRecentGallery, isAncientGallery, isGPRequired, invalidateDonatorCache } from './core/gallery-meta.js';
 import { isInPeakHours } from './core/time.js';
 import { getSha1Checksum } from './core/checksum.js';
 import { createGenerateConfig, buildZipStream, clearZip as clearZipEntries, normalizeZipData } from './core/zip/zip-builder.js';
 import { downloadBlob, saveWithFileSystemAccess } from './core/zip/save.js';
 import { isFileSystemAccessSupported, pickSaveFileHandle } from './core/fs/file-system-access.js';
 import { t, setLanguage } from './i18n/index.js';
-import { shouldPassCookies } from './core/security.js';
 import { gmRequest, gmXmlHttpRequest } from './core/net/gm-request.js';
 import { fetchPage, fetchPageWithRetry, fetchPagesPool, PAGE_FETCH_CONCURRENCY, isAbortError } from './core/net/fetch-page.js';
 import { createDownloadHelpers } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
 import { state, resetDownloadState } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
-import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES } from './core/constants.js';
-import { createProgressTable, createStatusUpdater, updateProgress } from './ui/progress-table.js';
-import { createDialogController } from './ui/dialog.js';
-import { createTitleStatusUpdater, createVisibilityHandler } from './ui/visibility.js';
-import { openSettingsPanel } from './ui/settings-panel.js';
-import ehDownloadStyle from './ui/styles.css';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, ESTIMATED_PAGE_SIZE_MB, DOWNLOAD_LIST_MAX_ITEMS } from './core/constants.js';
+import { createProgressTable, updateProgress } from './ui/progress-table.js';
+import { createVisibilityHandler } from './ui/visibility.js';
+import { createDownloadList, resolveSelectedPages } from './core/download-list.js';
+import { createQueueRunner } from './core/queue-runner.js';
+import { parseListingRows, parseGalleryRefFromUrl, isGalleryUrl, isListingDoc } from './core/parse/listing.js';
+import { createGalleryContext, loadGalleryContext } from './core/gallery-context.js';
+import { mountWidget } from './ui/widget.js';
+import { mountListingButtons } from './ui/listing-buttons.js';
+import { fmtNum, formatSize, tp, launcherInfo } from './ui/format.js';
 
 window.JSZip = JSZip;
 
@@ -41,23 +43,17 @@ console.log('[EHD] E-Hentai Ultimate Downloader is running.');
 console.log('[EHD] Bugs Report >', 'https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues');
 console.log('[EHD] To report a bug, it\'s recommended to provide the logs started with "[EHD]", thanks. =w=');
 
-// GM API compatibility shim (loadSetting/saveSetting) lives in core/settings.js.
 var gmInfo = (typeof GM_info !== 'undefined' && GM_info) || (typeof GM !== 'undefined' && GM.info) || {};
 var gmScript = gmInfo.script && typeof gmInfo.script === 'object' ? gmInfo.script : {};
 
-// Opera 12- (Presto) doesn't support generating blob url, and if generate as data url, it may cause crashes.
 if (navigator.userAgent.indexOf('Presto') >= 0) {
 	alert(t('alert.opera'));
 	console.error('[EHD] Opera 12- (Presto) doesn\'t support E-Hentai Ultimate Downloader. UserAgent > ' + navigator.userAgent);
 }
-
-// Remove IE support
 else if (navigator.userAgent.indexOf('Trident') >= 0) {
 	alert(t('alert.ie'));
 	console.error('[EHD] IE doesn\'t support E-Hentai Ultimate Downloader. UserAgent > ' + navigator.userAgent);
 }
-
-// GreaseMonkey 3.2 beta 1 and older version can't load content of GM_xhr.response, and this can't be fix.
 else if (
 	(!gmInfo.scriptHandler || String(gmInfo.scriptHandler).indexOf('GreaseMonkey') >= 0) &&
 	typeof gmInfo.version === 'string' && (
@@ -73,8 +69,6 @@ else if (
 	alert(t('alert.greasemonkey'));
 	console.error('[EHD] GreaseMonkey doesn\'t support E-Hentai Ultimate Downloader. GreaseMonkey Version > ' + gmInfo.version);
 }
-
-var origin = window.location.origin;
 
 function parseJson(text, fallback) {
 	try {
@@ -96,16 +90,13 @@ function readJson(key, fallback) {
 		return fallback;
 	}
 }
+
 var setting = normalizeSetting({});
-var ehDownloadBoxTitleText = null;
-var peakHint = null;
-var ancientHint = null;
 state.pretitle = document.title;
 state.windowFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
 state.isTor = location.hostname === 'exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion';
 state.sharedTextDecoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
 var emptyAudioFile = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU3LjcxLjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAAEAAABVgANTU1NTU1Q0NDQ0NDUFBQUFBQXl5eXl5ea2tra2tra3l5eXl5eYaGhoaGhpSUlJSUlKGhoaGhoaGvr6+vr6+8vLy8vLzKysrKysrX19fX19fX5eXl5eXl8vLy8vLy////////AAAAAExhdmM1Ny44OQAAAAAAAAAAAAAAACQCgAAAAAAAAAVY82AhbwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAALACwAAP/AADwQKVE9YWDGPkQWpT66yk4+zIiYPoTUaT3tnU487uNhOvEmQDaCm1Yz1c6DPjbs6zdZVBk0pdGpMzxF/+MYxA8L0DU0AP+0ANkwmYaAMkOKDDjmYoMtwNMyDxMzDHE/MEsLow9AtDnBlQgDhTx+Eye0GgMHoCyDC8gUswJcMVMABBGj/+MYxBoK4DVpQP8iAtVmDk7LPgi8wvDzI4/MWAwK1T7rxOQwtsItMMQBazAowc4wZMC5MF4AeQAGDpruNuMEzyfjLBJhACU+/+MYxCkJ4DVcAP8MAO9J9THVg6oxRMGNMIqCCTAEwzwwBkINOPAs/iwjgBnMepYyId0PhWo+80PXMVsBFzD/AiwwfcKGMEJB/+MYxDwKKDVkAP8eAF8wMwIxMlpU/OaDPLpNKkEw4dRoBh6qP2FC8jCJQFcweQIPMHOBtTBoAVcwOoCNMYDI0u0Dd8ANTIsy/+MYxE4KUDVsAP8eAFBVpgVVPjdGeTEWQr0wdcDtMCeBgDBkgRgwFYB7Pv/zqx0yQQMCCgKNgonHKj6RRVkxM0GwML0AhDAN/+MYxF8KCDVwAP8MAIHZMDDA3DArAQo3K+TF5WOBDQw0lgcKQUJxhT5sxRcwQQI+EIPWMA7AVBoTABgTgzfBN+ajn3c0lZMe/+MYxHEJyDV0AP7MAA4eEwsqP/PDmzC/gNcwXUGaMBVBIwMEsmB6gaxhVuGkpoqMZMQjooTBwM0+S8FTMC0BcjBTgPwwOQDm/+MYxIQKKDV4AP8WADAzAKQwI4CGPhWOEwCFAiBAYQnQMT+uwXUeGzjBWQVkwTcENMBzA2zAGgFEJfSPkPSZzPXgqFy2h0xB/+MYxJYJCDV8AP7WAE0+7kK7MQrATDAvQRIwOADKMBuA9TAYQNM3AiOSPjGxowgHMKFGcBNMQU1FMy45OS41VVU/31eYM4sK/+MYxKwJaDV8AP7SAI4y1Yq0MmOIADGwBZwwlgIJMztCM0qU5TQPG/MSkn8yEROzCdAxECVMQU1FMy45OS41VTe7Ohk+Pqcx/+MYxMEJMDWAAP6MADVLDFUx+4J6Mq7NsjN2zXo8V5fjVJCXNOhwM0vTCDAxFpMYYQU+RlVMQU1FMy45OS41VVVVVVVVVVVV/+MYxNcJADWAAP7EAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxOsJwDWEAP7SAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPMLoDV8AP+eAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPQL0DVcAP+0AFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
-
 
 var dateOffset = new Date().getTimezoneOffset() * 60000;
 Object.defineProperty(JSZip.defaults, 'date', {
@@ -114,164 +105,354 @@ Object.defineProperty(JSZip.defaults, 'date', {
 	}
 });
 
-var bodyBackground = getComputedStyle(document.body).backgroundColor;
-if (!bodyBackground || bodyBackground === 'transparent' || /^rgba\(0,\s*0,\s*0,\s*0\)$/.test(bodyBackground)) {
-	bodyBackground = '#34353b';
+var downloadList = null;
+var runner = null;
+var widget = null;
+var listingButtons = null;
+var listingRefs = [];
+var currentContext = null;
+var currentDraftOptions = { range: '', numberImages: null, fileName: '', dirName: '' };
+var pageListCache = new Map();
+var refreshTimer = null;
+var limitsTimer = null;
+var mq = null;
+
+function shouldMount() {
+	if (window.top !== window.self) return false;
+	var path = location.pathname || '';
+	var skip = [/^\/gallerypopups\.php/i, /^\/mpv\//i, /^\/uconfig\.php/i, /^\/gallerytorrents\.php/i, /^\/act\.php/i, /^\/api\.php/i, /^\/news\.php/i];
+	for (var i = 0; i < skip.length; i++) {
+		if (skip[i].test(path)) return false;
+	}
+	return true;
 }
 
-function initSetting() {
-	loadSetting().then(function (res) {
-		var parsed;
-		try {
-			parsed = res ? JSON.parse(res) : {};
-		}
-		catch (e) {
-			console.error('[EHD] Failed to parse setting, fallback to default.', e);
-			parsed = {};
-		}
-		var migrated = migrateSetting(parsed);
-		setting = migrated.setting;
-		setLanguage(setting['language']);
-
-		if (localStorage.getItem('ehd-image-limits-g.e-hentai.org')) {
-			localStorage.removeItem('ehd-image-limits-g.e-hentai.org');
-		}
-		if (localStorage.getItem('ehd-image-limits-r.e-hentai.org')) {
-			localStorage.removeItem('ehd-image-limits-r.e-hentai.org');
-		}
-
-		console.log('[EHD] E-Hentai Ultimate Downloader Setting >', res, '-->', JSON.stringify(setting));
-
-		// disable single-thread download
-		if (migrated.legacy.singleThread) {
-			alert(t('alert.singleThread'));
-		}
-		if (migrated.changed || migrated.versionChanged) {
-			saveSetting(JSON.stringify(setting));
-		}
-
-		if (setting['patch-tm-serialized-gm-xhr']) {
-			state.serializedRequestPatched = patchTMSerializedGMXhr();
-		}
-
-		if (setting['recheck-file-name']) toggleFilenameConfirmInput();
-		initVisibilityListener();
-		applySetting(false);
-
-		// if (setting['actions-sticky'] !== false) {
-		// 	ehDownloadBox.classList.add('ehD-box-sticky');
-		// }
-	}).catch(function (e) {
-		console.error('[EHD] Failed to load setting, fallback to default.', e);
-		setting = normalizeSetting({});
-		setLanguage(setting['language']);
-		applySetting(false);
-	});
+function detectScenario() {
+	if (isGalleryUrl(location.href)) return 'gallery';
+	if (isListingDoc(document) && listingRefs.length > 0) return 'listing';
+	return 'none';
 }
 
-function applySetting(forceResolution) {
-	var derived = applySettingCore(setting, {
-		isPausing: state.isPausing,
-		pauseButton: ehDownloadPauseBtn,
-		numberInput: ehDownloadNumberInput.querySelector('input'),
-		forceResolution: forceResolution,
-		stopLimitsPolling: stopLimitsPolling,
-		startLimitsPolling: startLimitsPolling,
-		getResolutionSetting: getResolutionSetting,
-		hideCost: hideCost,
-		showPreCalcCost: showPreCalcCost,
-		refreshUiText: refreshUiText
-	});
-	state.needNumberImages = derived.needNumberImages;
+function getCurrentGalleryRef() {
+	return parseGalleryRefFromUrl(location.href);
+}
+
+function getCurrentGalleryContext() {
+	var ref = getCurrentGalleryRef();
+	if (!ref) return null;
+	if (currentContext && currentContext.gid === ref.gid && currentContext.token === ref.token && currentContext.isLive) return currentContext;
+	currentContext = createGalleryContext(document, ref);
+	return currentContext;
+}
+
+function getListingRefs() {
+	return listingRefs;
+}
+
+function refreshListingRefs() {
+	listingRefs = parseListingRows(document, location.href);
+}
+
+function refreshWidget() {
+	if (refreshTimer !== null) {
+		clearTimeout(refreshTimer);
+		refreshTimer = null;
+	}
+	if (widget) widget.refresh();
+}
+
+function scheduleWidgetRefresh() {
+	if (refreshTimer !== null) return;
+	refreshTimer = setTimeout(function () {
+		refreshTimer = null;
+		if (widget) widget.refresh();
+	}, 120);
+}
+
+function refreshAll() {
+	refreshWidget();
+	if (listingButtons) listingButtons.refresh();
+}
+
+function toast(text) {
+	if (widget) widget.toast(text);
+}
+
+function getImageLimits() {
+	var host = location.hostname;
+	if (host === 'exhentai.org') host = 'e-hentai.org';
+	return readJson('ehd-image-limits-' + host, { timestamp: 0 });
+}
+
+function getLimitsView() {
+	var data = getImageLimits();
+	if (data.suspended) return { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading: false };
+	if (data.ipBanned) return { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading: false };
+	if (data.cur == null || data.total == null) return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: !!state.limitsLoading };
+	var cur = Number(data.cur) || 0;
+	var total = Number(data.total) || 0;
+	return { suspended: false, ipBanned: false, cur: cur, total: total, available: Math.max(0, total - cur), loading: false };
 }
 
 function startLimitsPolling() {
-	if (state.limitsTimer !== null) return;
+	if (limitsTimer !== null) return;
 	loadImageLimits(true);
-	state.limitsTimer = setInterval(loadImageLimits, 60000);
+	limitsTimer = setInterval(loadImageLimits, 60000);
 }
 
-function stopLimitsPolling() {
-	if (state.limitsTimer !== null) {
-		clearInterval(state.limitsTimer);
-		state.limitsTimer = null;
+function loadImageLimits(forced, host) {
+	if (!state.visibleState) return;
+	if (state.limitsLoading) return;
+	host = host || location.hostname;
+	if (host === 'exhentai.org') host = 'e-hentai.org';
+	var url = 'https://' + host + '/home.php';
+	var preData = getImageLimits();
+	if (!forced && new Date() - preData.timestamp < LIMITS_CACHE_TTL) {
+		refreshAll();
+		return;
 	}
-	if (state.limitsRequestHandle && typeof state.limitsRequestHandle.abort === 'function') {
-		state.limitsRequestHandle.abort();
-		state.limitsRequestHandle = null;
+	console.log('[EHD] Request Image Limits From ' + host);
+	state.limitsLoading = true;
+	var attempt = 0;
+	var request = function () {
+		var handle = gmRequest({ method: 'GET', url: url, timeout: 300000 });
+		state.limitsRequestHandle = handle;
+		handle.promise.then(function (res) {
+			state.limitsRequestHandle = null;
+			state.limitsLoading = false;
+			var responseText = res.responseText;
+			if (!responseText) {
+				refreshAll();
+				return;
+			}
+			preData.timestamp = new Date().getTime();
+			var parsedLimits = parseImageLimits(responseText);
+			if (!parsedLimits) {
+				refreshAll();
+				return;
+			}
+			if (parsedLimits.suspended) {
+				preData.suspended = true;
+			}
+			else if (parsedLimits.ipBanned) {
+				preData.ipBanned = true;
+			}
+			else {
+				preData.cur = parsedLimits.cur;
+				preData.total = parsedLimits.total;
+				if (!parsedLimits.complete) {
+					refreshAll();
+					return;
+				}
+				preData.donatorPower = parsedLimits.donatorPower;
+				delete preData.suspended;
+				delete preData.ipBanned;
+			}
+			console.log('[EHD] Image Limits >', JSON.stringify(preData));
+			try {
+				localStorage.setItem('ehd-image-limits-' + host, JSON.stringify(preData));
+			}
+			catch (e) {
+				console.warn('[EHD] Failed to save image limits.', e);
+			}
+			invalidateDonatorCache();
+			refreshAll();
+		}, function (error) {
+			state.limitsRequestHandle = null;
+			if (isAbortError(error)) {
+				state.limitsLoading = false;
+				return;
+			}
+			var res = error && error.response;
+			if (error && error.kind === 'request') {
+				console.warn('[EHD] Failed to request image limits.', res || error);
+			}
+			else if (error && error.kind === 'timeout') {
+				console.warn('[EHD] Timeout loading image limits.', res || error);
+			}
+			else {
+				console.warn('[EHD] Failed to load image limits.', res || error);
+			}
+			if (error && error.retryable === false) {
+				state.limitsLoading = false;
+				refreshAll();
+				return;
+			}
+			if (attempt < LIMITS_MAX_RETRIES) {
+				attempt++;
+				request();
+				return;
+			}
+			state.limitsLoading = false;
+			refreshAll();
+		});
+	};
+	request();
+}
+
+function readResolutionSetting() {
+	if (!state.resolutionSettingCache) {
+		state.resolutionSettingCache = readJson('ehd-resolution', { timestamp: 0 });
 	}
-	state.limitsLoading = false;
+	return state.resolutionSettingCache;
 }
 
-function hideCost() {
-	var costNode = ehDownloadBox.getElementsByClassName('ehD-box-cost')[0];
-	if (costNode) costNode.innerHTML = '';
+function writeResolutionSetting(data) {
+	state.resolutionSettingCache = data;
+	try {
+		localStorage.setItem('ehd-resolution', JSON.stringify(data));
+	}
+	catch (e) {
+		console.warn('[EHD] Failed to save resolution setting.', e);
+	}
 }
 
-// log information
-console.log('[EHD] UserAgent >', navigator.userAgent);
-console.log('[EHD] Script Handler >', gmInfo.scriptHandler || (navigator.userAgent.indexOf('Firefox') >= 0 ? 'GreaseMonkey' : (navigator.userAgent.indexOf('Opera') >= 0 || navigator.userAgent.indexOf('Maxthon') >= 0) ? 'Violentmonkey' : 'Unknown')); // (Only Tampermonkey supports GM_info.scriptHandler)
-console.log('[EHD] Script Handler Version >', gmInfo.version || 'Unknown');
-console.log('[EHD] E-Hentai Ultimate Downloader Version >', gmScript.version || 'Unknown');
-console.log('[EHD] Current URL >', window.location.href);
-console.log('[EHD] Is Logged In >', readGalleryMeta().loggedIn);
-
-
+function getResolutionSetting(forced) {
+	var url = '/uconfig.php';
+	var preData = readResolutionSetting();
+	if (!forced && new Date() - preData.timestamp < RESOLUTION_CACHE_TTL) return;
+	if (state.resolutionLoading) return;
+	if (state.isTor) {
+		writeResolutionSetting({ withoutHentaiAtHome: 0, resolution: 0, timestamp: Date.now() });
+		return;
+	}
+	console.log('[EHD] Request Resolution Setting');
+	state.resolutionLoading = true;
+	var attempt = 0;
+	var request = function () {
+		var handle = fetchPage(url, { timeout: 30000 });
+		handle.promise.then(function (res) {
+			state.resolutionLoading = false;
+			var responseText = res.responseText;
+			if (!responseText) return;
+			var parsedResolution = parseResolutionSetting(responseText);
+			var nextData = {
+				withoutHentaiAtHome: parsedResolution.withoutHentaiAtHome,
+				resolution: parsedResolution.resolution,
+				originalImages: parsedResolution.originalImages,
+				mpvAvailable: parsedResolution.mpvAvailable,
+				timestamp: Date.now()
+			};
+			console.log('[EHD] Resolution Setting >', JSON.stringify(nextData));
+			writeResolutionSetting(nextData);
+			refreshAll();
+		}, function (error) {
+			if (isAbortError(error)) {
+				state.resolutionLoading = false;
+				return;
+			}
+			console.warn('[EHD] Failed to load resolution setting.', error);
+			if (attempt < RESOLUTION_MAX_RETRIES) {
+				attempt++;
+				request();
+				return;
+			}
+			state.resolutionLoading = false;
+		});
+	};
+	request();
+}
 
 function isMPVAvailable() {
 	var curData = readResolutionSetting();
 	return !!curData.mpvAvailable;
 }
 
-function createBlob(abdata, config) {
-	try { // to detect if blob generates successfully
-		return new Blob(abdata, config);
-	}
-	catch (error) {
-		pushDialogText(t('dialog.blobError'));
-		console.error('[EHD] An error occurred when generating Blob object. Error Name >', error.name, '| Error Message >', error.message);
-		if (confirm(t('dialog.blobErrorConfirm', { name: error.name, message: error.message }))) return createBlob(abdata, config);
-
-		abdata = undefined;
-		throw new Error('[EHD] An error occurred when generating Blob object, and user refused to retry.');
-	}
+function preCalculateCostFor(input) {
+	var resolutionSetting = readResolutionSetting();
+	var isUsingOriginal = !state.isTor;
+	var result = preCalculateCostPure({
+		resolutionSetting: resolutionSetting,
+		size: input.size || 0,
+		page: input.page || 0,
+		forceResized: false,
+		isTor: state.isTor,
+		isGPRequired: isUsingOriginal ? !!input.gpRequired : false
+	});
+	return result;
 }
 
-
-// show info in dialog box
-function pushDialogText(str) {
-	dialogController.pushText(str);
+function getCurrentCost(ctx) {
+	if (!ctx) return null;
+	var gpRequired = isGPRequired(undefined, ctx.posted);
+	return preCalculateCostFor({ size: ctx.size || 0, page: ctx.pages || 0, gpRequired: gpRequired });
 }
 
-function pushDialogHTML(html) {
-	dialogController.pushHTML(html);
+function getItemCost(item) {
+	if (!item) return null;
+	var pages = Number(item.totalPages || item.pages) || 0;
+	var size;
+	if (item.sizeKB) size = Number(item.sizeKB) * 1024;
+	else if (item.sizeMB) size = Number(item.sizeMB) * 1024 * 1024;
+	else size = pages * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024;
+	var posted = item.posted || new Date().toISOString();
+	var gpRequired = isGPRequired(undefined, posted);
+	var result = preCalculateCostFor({ size: size, page: pages, gpRequired: gpRequired });
+	return {
+		cost: result.cost,
+		normalCost: result.normalCost,
+		leastCost: result.leastCost,
+		gp: result.gp,
+		isUsingGP: result.isUsingGP,
+		estimated: !item.sizeKB && !item.sizeMB
+	};
 }
 
-
-function textOf(selector) {
-	var node = document.querySelector(selector);
-	return (node && node.textContent) || '';
+function getListingCost(ref) {
+	var pages = Number(ref && ref.pages) || 0;
+	if (!pages) return null;
+	var size = pages * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024;
+	var result = preCalculateCostFor({ size: size, page: pages, gpRequired: false });
+	return { cost: result.cost, normalCost: result.normalCost, leastCost: result.leastCost, gp: result.gp, isUsingGP: result.isUsingGP, estimated: true };
 }
 
 function getSafeName(str, ignoreSlash) {
-	return getSafeNamePure(str, ignoreSlash, setting && setting['replace-with-full-width']);
+	return getSafeNamePure(str, ignoreSlash, false);
 }
 
-// replace dir name and zip filename
-function getReplacedName(str) {
-	var meta = readGalleryMeta();
-	return getReplacedNamePure(str, {
-		gid: meta.gid,
-		token: meta.token,
-		title: textOf('#gn'),
-		subtitle: textOf('#gj'),
-		category: textOf('#gdc .cs'),
-		uploader: textOf('#gdn'),
-		useFullWidth: setting && setting['replace-with-full-width']
-	});
+function resolveFileNames(ctx, options) {
+	var meta = {
+		gid: ctx.gid,
+		token: ctx.token,
+		title: ctx.title,
+		subtitle: ctx.subtitle,
+		category: ctx.category,
+		uploader: ctx.uploader,
+		useFullWidth: false
+	};
+	var dirTemplate = options.dirName || setting['dir-name'] || '{gid}_{token}';
+	var fileTemplate = options.fileName || setting['file-name'] || '{title}';
+	var dirName = getReplacedNamePure(dirTemplate, meta);
+	var fileName = getReplacedNamePure(fileTemplate, meta);
+	if (dirName.trim() === '/') dirName = '';
+	dirName = sanitizeZipPath(dirName);
+	fileName = sanitizeZipFileName(fileName);
+	if (!fileName) fileName = sanitizeZipFileName(ctx.gid + '_' + ctx.token);
+	return { dirName: dirName, fileName: fileName };
 }
 
+function resolveEffectiveOptions(item) {
+	var opts = (item && item.options) || {};
+	return {
+		range: opts.range || '',
+		numberImages: typeof opts.numberImages === 'boolean' ? opts.numberImages : !!setting['number-images'],
+		fileName: opts.fileName || '',
+		dirName: opts.dirName || '',
+		excludedPages: Array.isArray(opts.excludedPages) ? opts.excludedPages : []
+	};
+}
 
+function getCurrentOptions() {
+	var item = downloadList ? downloadList.findByGid(currentContext ? currentContext.gid : '') : null;
+	if (item) return resolveEffectiveOptions(item);
+	return {
+		range: currentDraftOptions.range || '',
+		numberImages: typeof currentDraftOptions.numberImages === 'boolean' ? currentDraftOptions.numberImages : !!setting['number-images'],
+		fileName: currentDraftOptions.fileName || '',
+		dirName: currentDraftOptions.dirName || '',
+		excludedPages: []
+	};
+}
 
 function PageData(pageURL, imageURL, imageName, nextNL, realIndex, imageNumber) {
 	this.pageURL = pageURL.split('?')[0];
@@ -283,21 +464,18 @@ function PageData(pageURL, imageURL, imageName, nextNL, realIndex, imageNumber) 
 	this.imageNumber = imageNumber;
 }
 
-// rename images that have the same name
+function createBlob(abdata, config) {
+	try {
+		return new Blob(abdata, config);
+	}
+	catch (error) {
+		console.error('[EHD] An error occurred when generating Blob object. Error Name >', error.name, '| Error Message >', error.message);
+		throw error;
+	}
+}
 
-// store responsed content from GM_xhr
-// Updated on 1.19: Now the index argument is the page's number - 1 (original is page's number)
-function storeRes(res, index) {
-	if (!state.isDownloading) return;
-	if (state.results.has(index)) return;
-	state.results.set(index, res);
-	state.failed.delete(index);
-	state.inFlight.delete(index);
-	state.downloadedCount++;
-	console.log('[EHD] Index >', index + 1, ' | RealIndex >', state.imageList[index]['realIndex'], ' | Name >', state.imageList[index]['imageName'], ' | RetryCount >', state.retryCount[index], ' | DownloadedCount >', state.downloadedCount, ' | FetchCount >', state.inFlight.size, ' | FailedCount >', state.failedCount);
-
-	updateTotalStatus();
-	if (!state.isPausing) checkFailed();
+function pushDialogText(str) {
+	console.log('[EHD] ' + String(str == null ? '' : str).trim());
 }
 
 function clearZip() {
@@ -311,163 +489,118 @@ function releaseResponse(res) {
 	}
 }
 
-function generateZip(isRetry, forced){
+function finishDownload() {
+	var itemId = state.currentItemId;
+	var cancelled = state.cancelRequested;
+	var failedCount = state.failedCount;
+	var done = state.downloadedCount;
+	var total = state.totalCount;
+	var sizeMB = state.downloadedBytes / 1048576;
+	state.cancelRequested = false;
+	state.isDownloading = false;
+	state.isPausing = false;
+	state.pauseActions = null;
+	state.activity = cancelled
+		? { kind: 'failed', reason: t('list.error.cancelled') }
+		: (failedCount > 0 ? { kind: 'failed', reason: t('list.error.network') } : { kind: 'done' });
+	var item = itemId && downloadList ? downloadList.getItem(itemId) : null;
+	if (item && runner) {
+		if (cancelled) runner.reportFailed('cancelled', { failed: failedCount, done: done, total: total });
+		else if (failedCount > 0) runner.reportFailed('partial', { failed: failedCount, done: done, total: total });
+		else runner.reportDone({ sizeMB: sizeMB });
+	}
+	refreshAll();
+}
+
+function generateZip(isRetry, forced) {
 	state.isSaving = true;
 	var myId = state.downloadId;
+	state.activity = { kind: 'generating' };
+	scheduleWidgetRefresh();
 
-	// remove pause/cancel actions
-	if (!forced && ehDownloadDialog.contains(ehDownloadDialogActions)) {
-		ehDownloadDialog.removeChild(ehDownloadDialogActions);
-		state.fetchThread.length = 0;
-	}
-
-	if (!isRetry) {
-		if ((setting['save-info-list'] || []).indexOf('page-links') >= 0) {
-			state.imageList.forEach(function(elem){
-				// Image URL may useless, see https://github.com/ccloli/E-Hentai-Downloader/issues/6
-				state.infoStr += t('info.page', { index: elem['realIndex'], url: elem['pageURL'], name: elem['imageName'] }) /*+ '\nImage URL: ' + elem['imageURL']*/;
-			});
-		}
-		pushDialogText(t('dialog.downloadFinishedAt', { time: new Date() }));
-		state.infoStr += t('info.downloadedAt', { time: new Date() });
-
-		if (setting['save-info'] === 'file' || !setting['save-info']) {
-			var safeDirName = sanitizeZipPath(state.dirName);
-			var infoTarget = safeDirName ? state.zip.folder(safeDirName) : state.zip;
-			infoTarget.file('info.txt', state.infoStr.replace(/\n/gi, '\r\n'));
-		}
-	}
-
-	pushDialogText(t('dialog.generatingZip'));
-
-	var progress = document.createElement('progress');
-	var curFile = document.createElement('div');
-	progress.className = 'ehD-pt-gen-progress';
-	curFile.className = 'ehD-pt-gen-filename';
-	curFile.textContent = ' ';
-	dialogController.appendNode(progress);
-	dialogController.appendNode(curFile);
-	dialogController.scrollToBottom();
-
-	var saveToBlob = function(abData){
-		curFile.textContent = t('dialog.generatingBlob');
-		var save = function() {
-			if (myId !== state.downloadId) return;
-			// rebuild blob object if "File is not exist" occured
-			var blob = createBlob([abData], {type: setting['save-as-cbz'] ? 'application/vnd.comicbook+zip' : 'application/zip'});
-			downloadBlob(blob, state.fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip'));
-
-			setTimeout(function(){
-				if (myId !== state.downloadId) return;
-				blob = null;
-			}, 10e3); // 10s to fixed Chrome delay downloads
-		};
-		save();
-
-		var redownloadBtn = document.createElement('button');
-		redownloadBtn.type = 'button';
-		redownloadBtn.className = 'ehD-redownload';
-		redownloadBtn.textContent = t('dialog.redownload');
-		redownloadBtn.addEventListener('click', save);
-		dialogController.appendNode(redownloadBtn);
-
+	var saveToBlob = function (abData) {
+		state.activity = { kind: 'saving' };
+		scheduleWidgetRefresh();
+		var blob = createBlob([abData], { type: 'application/zip' });
+		downloadBlob(blob, state.fileName + '.zip');
+		setTimeout(function () {
+			blob = null;
+		}, 10e3);
 		if (!forced) {
-			insertCloseButton(function() {
-				redownloadBtn.removeEventListener('click', save);
-				ehDownloadDialog.removeChild(redownloadBtn);
-				abData = null;
-				save = null;
-			});
+			if (state.emptyAudio) state.emptyAudio.pause();
+			clearZip();
+			state.isSaving = false;
+			finishDownload();
 		}
-		state.isSaving = false;
+		else {
+			state.isSaving = false;
+			refreshWidget();
+		}
 	};
 
 	var errorHandler = function (error) {
 		if (myId !== state.downloadId) return;
-		pushDialogText(t('dialog.zipArrayBufferError'));
-		console.error('[EHD] An error occurred when generating Zip file as ArrayBuffer.');
-		console.error(error);
-		if (confirm(t('dialog.zipArrayBufferErrorConfirm'))) return generateZip(1, forced);
+		console.error('[EHD] An error occurred when generating Zip file as ArrayBuffer.', error);
 		state.isSaving = false;
-		insertCloseButton();
+		if (!forced) {
+			state.isDownloading = false;
+			state.cancelRequested = false;
+			if (runner) runner.reportFailed('network');
+		}
+		refreshAll();
 	};
 
-	var defaultHandle = function() {
-		// build arraybuffer object to detect if it generates successfully
+	var defaultHandle = function () {
 		state.zip.generateAsync(generateConfig, onProgress).then(function (abData) {
 			if (myId !== state.downloadId) return;
-			progress.value = 1;
 			saveToBlob(abData);
-			if (!forced) {
-				if (state.emptyAudio) {
-					state.emptyAudio.pause();
-				}
-				clearZip();
-			}
 			abData = undefined;
 		}).catch(errorHandler);
 	};
 
 	var saveWithStream = function (fileHandle) {
-		curFile.textContent = t('dialog.writingFile');
+		state.activity = { kind: 'saving' };
+		scheduleWidgetRefresh();
 		var stream = buildZipStream(state.zip, generateConfig, onProgress);
 		saveWithFileSystemAccess(stream, fileHandle).then(function () {
 			if (myId !== state.downloadId) return;
-			progress.value = 1;
-			curFile.textContent = ' ';
-			pushDialogText(t('dialog.zipSavedToFile'));
 			if (!forced) {
-				if (state.emptyAudio) {
-					state.emptyAudio.pause();
-				}
+				if (state.emptyAudio) state.emptyAudio.pause();
 				clearZip();
+				state.isSaving = false;
+				finishDownload();
 			}
-			state.isSaving = false;
-			if (!forced) {
-				insertCloseButton();
+			else {
+				state.isSaving = false;
+				refreshWidget();
 			}
 		}).catch(function (error) {
 			if (myId !== state.downloadId) return;
 			console.error('[EHD] An error occurred when writing Zip file with File System Access API.', error);
-			pushDialogText(t('dialog.writeFileError', {
-				name: (error && error.name) || t('dialog.unknownError'),
-				message: (error && error.message) || error
-			}));
 			defaultHandle();
 		});
 	};
 
 	try {
 		var lastMetaTime = 0;
-		var generateConfig = createGenerateConfig(setting, state.infoStr);
+		var generateConfig = createGenerateConfig(setting);
 		var onProgress = function (meta) {
-			// meta update function will be called nearly every 1ms, for performance, update every 300ms
-			// anyway it's still too fast so that you may still cannot see the update
 			var thisMetaTime = Date.now();
-			if (thisMetaTime - lastMetaTime < 300) {
-				return;
-			}
+			if (thisMetaTime - lastMetaTime < 300) return;
 			lastMetaTime = thisMetaTime;
-			progress.value = meta.percent / 100;
-			curFile.textContent = meta.currentFile || t('dialog.calculatingExtra');
+			state.activity = { kind: 'generating', percent: meta.percent };
+			scheduleWidgetRefresh();
 		};
-
 		var handlePromise = null;
 		if (!forced && state.pendingSaveHandlePromise) {
 			handlePromise = state.pendingSaveHandlePromise;
 			state.pendingSaveHandlePromise = null;
 		}
-
 		if (handlePromise) {
-			curFile.textContent = t('dialog.preparingSaveLocation');
 			handlePromise.then(function (fileHandle) {
 				if (myId !== state.downloadId) return;
-				if (fileHandle) {
-					saveWithStream(fileHandle);
-				}
-				else {
-					defaultHandle();
-				}
+				if (fileHandle) saveWithStream(fileHandle);
+				else defaultHandle();
 			}).catch(errorHandler);
 		}
 		else {
@@ -479,37 +612,100 @@ function generateZip(isRetry, forced){
 	}
 }
 
-var titleStatus = createTitleStatusUpdater({
-	getState: function () { return state; },
-	getSetting: function () { return setting; },
-	getTitle: function () { return document.title; },
-	setTitle: function (title) { document.title = title; }
-});
-
-function updateTitleStatus() {
-	titleStatus.update();
+function storeRes(res, index) {
+	if (!state.isDownloading) return;
+	if (state.results.has(index)) return;
+	state.results.set(index, res);
+	state.failed.delete(index);
+	state.inFlight.delete(index);
+	state.downloadedCount++;
+	delete state.speeds[index];
+	if (res && typeof res.byteLength === 'number') state.downloadedBytes += res.byteLength;
+	console.log('[EHD] Index >', index + 1, ' | RealIndex >', state.imageList[index]['realIndex'], ' | Name >', state.imageList[index]['imageName'], ' | RetryCount >', state.retryCount[index], ' | DownloadedCount >', state.downloadedCount, ' | FetchCount >', state.inFlight.size, ' | FailedCount >', state.failedCount);
+	updateTotalStatus();
+	if (!state.isPausing) checkFailed();
 }
 
-var statusUpdater = createStatusUpdater({
-	getStatusElement: function () { return ehDownloadStatus; },
-	getState: function () { return state; },
-	updateTitle: updateTitleStatus
-});
+function getCurrentProgress() {
+	var total = state.totalCount || 0;
+	var done = state.downloadedCount || 0;
+	var failed = state.failedCount || 0;
+	var waiting = Math.max(0, total - done - failed);
+	var percent = total > 0 ? Math.max(0, Math.min(100, Math.round((done / total) * 100))) : 0;
+	var speedSum = 0;
+	Object.keys(state.speeds).forEach(function (key) {
+		speedSum += Number(state.speeds[key]) || 0;
+	});
+	var speed = '';
+	if (speedSum > 0) speed = speedSum >= 1024 ? (speedSum / 1024).toFixed(2) + ' MB/s' : speedSum.toFixed(0) + ' KB/s';
+	return {
+		done: done,
+		failed: failed,
+		waiting: waiting,
+		total: total,
+		percent: percent,
+		speed: speed,
+		sizeMB: state.downloadedBytes / 1048576,
+		pageStates: state.pageStates,
+		activity: state.activity,
+		paused: state.isPausing
+	};
+}
 
-// update ehDownloadStatus
-function updateTotalStatus(){
-	statusUpdater.schedule();
+function buildInitialPageStates(total) {
+	var out = [];
+	var pageList = (state.currentContext && state.currentContext.pageList) || [];
+	for (var i = 0; i < total; i++) {
+		var realIndex = state.pagesRange.length ? state.pagesRange[i] : i + 1;
+		var page = pageList[realIndex - 1];
+		out.push({
+			state: 'waiting',
+			progress: 0,
+			name: page && page.name ? page.name : '',
+			realIndex: realIndex,
+			retry: 0,
+			error: ''
+		});
+	}
+	return out;
+}
+
+function updateTotalStatus() {
+	if (!state.isDownloading && !state.isPausing) {
+		scheduleWidgetRefresh();
+		return;
+	}
+	if (runner) runner.reportProgress(getCurrentProgress());
+	scheduleWidgetRefresh();
 }
 
 var fetchCleanups = new Map();
 
 var progressTableController = createProgressTable({
-	getTable: function () { return state.progressTable; },
 	getRealIndex: function (index) {
 		return state.pagesRange.length ? state.pagesRange[index] : index + 1;
 	},
 	onAbort: handleRowAbort,
-	onNameClick: handleRowNameClick
+	onNameClick: handleRowNameClick,
+	onUpdate: function (index, data) {
+		var ps = state.pageStates[index];
+		if (!ps) {
+			ps = state.pageStates[index] = { state: 'waiting', progress: 0, name: '', retry: 0, error: '' };
+		}
+		if (data.state) ps.state = data.state;
+		if (data.progress !== undefined && data.progress !== '') {
+			var p = Number(data.progress);
+			if (isFinite(p)) ps.progress = Math.max(0, Math.min(1, p));
+		}
+		if (data.state === 'done') ps.progress = 1;
+		if (data.retry !== undefined) ps.retry = data.retry;
+		if (data.error) ps.error = data.error;
+		if (data.name) {
+			var idx = String(data.name).indexOf(': ');
+			if (idx >= 0) ps.name = String(data.name).slice(idx + 2);
+		}
+		scheduleWidgetRefresh();
+	}
 });
 
 function handleRowAbort(index, row) {
@@ -518,17 +714,19 @@ function handleRowAbort(index, row) {
 		fetchCleanups.delete(index);
 		cleanup();
 	}
-	if (!row || row.abort.dataset.initedAbort !== '1') return;
+	if (!row || row.abort.getAttribute('data-inited-abort') !== '1') return;
 	if (!state.isDownloading || state.results.has(index)) return;
 	var handle = state.fetchThread[index];
 	if (handle && typeof handle.abort === 'function') handle.abort();
 	console.log('[EHD] #' + (index + 1) + ': Force Aborted By User');
 	markFailed(row, t('progress.failed.aborted'), 'ehD-pt-warning');
 	failedFetching(index, row);
+	var realIndex = state.pagesRange.length ? state.pagesRange[index] : index + 1;
+	toast(t('progress.page.abortedToast', { n: realIndex }));
 }
 
 function handleRowNameClick(index, row) {
-	if (!row || row.fileName.dataset.initedClick !== '2') return;
+	if (!row || row.fileName.getAttribute('data-inited-click') !== '2') return;
 	if (row.downloadId !== undefined && row.downloadId !== state.downloadId) return;
 	var item = state.imageList[index];
 	if (!item) return;
@@ -539,11 +737,10 @@ function handleRowNameClick(index, row) {
 	catch (e) {}
 }
 
-function saveDownloaded(forced){
+function saveDownloaded(forced) {
 	renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting['number-separator'] });
 	var safeDirName = sanitizeZipPath(state.dirName);
 	var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
-
 	for (var j = 0; j < state.totalCount; j++) {
 		if (state.results.has(j)) {
 			var data = normalizeZipData(state.results.get(j));
@@ -557,8 +754,7 @@ function saveDownloaded(forced){
 	}
 	generateZip(false, forced);
 	if (forced) {
-		// if force download zip file, image data should be recoverd to original content
-		state.imageList.forEach(function(elem) {
+		state.imageList.forEach(function (elem) {
 			elem.imageName = elem._imageName;
 		});
 	}
@@ -566,6 +762,7 @@ function saveDownloaded(forced){
 
 function cancelDownload() {
 	if (!state.isDownloading && !state.isPausing) return;
+	state.cancelRequested = true;
 	state.isPausing = false;
 	state.isDownloading = false;
 	abortAllRequests();
@@ -574,21 +771,40 @@ function cancelDownload() {
 	});
 	fetchCleanups.clear();
 	state.pendingQueue = [];
-	if (ehDownloadDialog.contains(ehDownloadDialogActions)) {
-		ehDownloadDialog.removeChild(ehDownloadDialogActions);
-	}
-	ehDownloadPauseBtn.textContent = setting['force-pause'] ? t('pause.force') : t('pause.normal');
-	if (state.emptyAudio) {
-		state.emptyAudio.pause();
-	}
+	state.pauseActions = null;
+	if (state.emptyAudio) state.emptyAudio.pause();
 	updateTotalStatus();
-	if (setting['auto-download-cancel'] || confirm(t('dialog.saveDownloadedConfirm'))) {
+	if (state.results.size > 0) {
 		saveDownloaded();
 	}
 	else {
-		insertCloseButton();
+		finishDownload();
 	}
 	loadImageLimits(true);
+}
+
+function pauseCurrentDownload() {
+	if (!state.isDownloading || state.isPausing) return;
+	state.isPausing = true;
+	state.activity = { kind: 'paused' };
+	if (state.emptyAudio) state.emptyAudio.pause();
+	updateTotalStatus();
+	refreshWidget();
+}
+
+function resumeCurrentDownload() {
+	if (!state.isPausing) return;
+	state.isPausing = false;
+	state.activity = { kind: 'downloading' };
+	checkFailed();
+	updateTotalStatus();
+	refreshWidget();
+}
+
+function forceSaveCurrent() {
+	if (!state.currentContext) return;
+	saveDownloaded(true);
+	toast(t('progress.forceSaveToast'));
 }
 
 var scheduler = createScheduler({
@@ -597,7 +813,7 @@ var scheduler = createScheduler({
 	fetchOriginalImage: fetchOriginalImage,
 	generateZip: generateZip,
 	saveDownloaded: saveDownloaded,
-	insertCloseButton: insertCloseButton,
+	insertCloseButton: function () {},
 	loadImageLimits: loadImageLimits,
 	updateTotalStatus: updateTotalStatus,
 	pushDialog: pushDialogText,
@@ -613,8 +829,10 @@ var downloadHelpers = createDownloadHelpers({
 	getImageList: function () { return state.imageList; },
 	getSetting: function () { return setting; },
 	getRetryCount: function () { return state.retryCount; },
-	getDialog: function () { return ehDownloadDialog; },
-	getPauseButton: function () { return ehDownloadPauseBtn; }
+	setPauseActions: function (actions) {
+		state.pauseActions = actions;
+		refreshWidget();
+	}
 });
 var logImage = downloadHelpers.logImage;
 var markFailed = downloadHelpers.markFailed;
@@ -647,7 +865,7 @@ var imageResponseHandlers = createImageResponseHandlers({
 	storeRes: storeRes,
 	getPageData: getPageData,
 	saveDownloaded: saveDownloaded,
-	insertCloseButton: insertCloseButton,
+	insertCloseButton: function () {},
 	abortAllRequests: abortAllRequests,
 	loadImageLimits: loadImageLimits,
 	updateTotalStatus: updateTotalStatus,
@@ -663,103 +881,72 @@ var imageResponseHandlers = createImageResponseHandlers({
 	hasCrypto: function () { return typeof crypto !== 'undefined'; }
 });
 
-// Updated on 1.19: Now the index argument is the page's number - 1 (original is page's number)
 function fetchOriginalImage(index, nodeList) {
-	// GM_xhr started supporting responseType for ArrayBuffer responses in GreaseMonkey 2.3 / 2.4
-	// GM_xhr support responseType to fetch ArrayBuffer request on 2.3 / 2.4
-	// https://github.com/greasemonkey/greasemonkey/issues/1834
-	//console.log(imageList[index]);
 	if (!state.isDownloading || state.isPausing) return;
 	var myId = state.downloadId;
 	if (state.retryCount[index] === undefined) state.retryCount[index] = 0;
-
 	var requestURL = state.imageList[index]['imageFinalURL'] || state.imageList[index]['imageURL'];
-
-	if (setting['original-download-domain']) {
-		requestURL = requestURL.replace(location.hostname, setting['original-download-domain']);
-	}
-
 	if (nodeList === undefined) {
 		nodeList = progressTableController.getRow(index, '#' + state.imageList[index]['realIndex'] + ': ' + state.imageList[index]['imageName']);
 	}
-	dialogController.scheduleScrollToBottom();
-
+	updateProgress(nodeList, { state: 'downloading', status: t('progress.downloading'), progress: 0, progressText: '', class: '' });
 	var speedInfo = {
 		lastProgress: 0,
 		lastTimestamp: new Date().getTime(),
 		zeroDetect: null,
 		expiredDetect: null
 	};
-
-	var zeroSpeedHandler = function(res){
+	var zeroSpeedHandler = function (res) {
 		if (myId !== state.downloadId) return;
-		if (state.results.has(index)) { // Has already downloaded
+		if (state.results.has(index)) {
 			markSucceeded(nodeList, index);
 			return;
 		}
-		if (!state.isDownloading) return; // Temporarily fixes #31
-		if (state.isPausing && setting['force-pause']) return;
-
+		if (!state.isDownloading) return;
 		updateProgress(nodeList, { progressText: '0 KB/s' });
-
 		if (setting['speed-detect'] && res.lengthComputable && speedInfo.expiredDetect === null) {
 			speedInfo.expiredDetect = setTimeout(expiredSpeedHandler, setting['speed-expired'] * 1000, res);
 		}
 	};
-
-	var expiredSpeedHandler = function(res){
+	var expiredSpeedHandler = function (res) {
 		if (myId !== state.downloadId) return;
-		if (state.results.has(index)) { // Has already downloaded
+		if (state.results.has(index)) {
 			markSucceeded(nodeList, index);
 			return;
 		}
-		if (!state.isDownloading) return; // Temporarily fixes #31
-		if (state.isPausing && setting['force-pause']) return;
-
+		if (!state.isDownloading) return;
 		if (typeof state.fetchThread[index] !== 'undefined' && 'abort' in state.fetchThread[index]) state.fetchThread[index].abort();
-
 		logImage(index, 'Speed Too Low', res, requestURL);
-
 		markFailed(nodeList, t('progress.failed.lowSpeed'), 'ehD-pt-warning');
 		updateFinalURL(index, res);
 		releaseResponse(res);
-
 		failedFetching(index, nodeList);
 	};
-
-	var removeTimerHandler = function(){
+	var removeTimerHandler = function () {
 		if (speedInfo.expiredDetect !== null) {
 			clearTimeout(speedInfo.expiredDetect);
 			speedInfo.expiredDetect = null;
 		}
-
 		if (speedInfo.zeroDetect !== null) {
 			clearTimeout(speedInfo.zeroDetect);
 			speedInfo.zeroDetect = null;
 		}
 	};
 	fetchCleanups.set(index, removeTimerHandler);
-
 	var requestHeaders = {
 		Referer: state.imageList[index]['pageURL'],
 		'X-Alt-Referer': state.imageList[index]['pageURL']
 	};
-
-	if (setting['pass-cookies'] && shouldPassCookies(requestURL)) {
-		requestHeaders.Cookie = document.cookie;
-	}
-
 	if (ehDownloadRegex.originalImagePattern.test(requestURL)) {
 		requestHeaders['Cache-Control'] = 'no-cache';
 	}
-
 	state.fetchThread[index] = gmXmlHttpRequest({
 		method: 'GET',
 		url: requestURL,
 		responseType: 'arraybuffer',
 		timeout: Number(setting['timeout']) * 1000 || undefined,
 		headers: requestHeaders,
-		onprogress: function(res) {
+		onprogress: function (res) {
 			if (myId !== state.downloadId) return;
 			if (!state.isDownloading) return;
 			var now = new Date().getTime();
@@ -768,28 +955,26 @@ function fetchOriginalImage(index, nodeList) {
 			var speedKBs = res.lengthComputable && elapsed > 0
 				? (res.loaded - speedInfo.lastProgress) / elapsed / 1.024
 				: null;
-
 			if (elapsed >= 1000 || speedInfo.lastProgress === 0) {
 				speedText = speedKBs !== null ? speedKBs.toFixed(2) + ' KB/s' : '';
 				speedInfo.lastProgress = res.loaded;
 				speedInfo.lastTimestamp = now;
 			}
-
+			if (speedKBs !== null) state.speeds[index] = speedKBs;
 			updateProgress(nodeList, {
 				name: '#' + state.imageList[index]['realIndex'] + ': ' + state.imageList[index]['imageName'],
 				progress: res.lengthComputable ? res.loaded / (res.total || 1) : '',
 				progressText: speedText,
 				class: '',
-				status: state.retryCount[index] === 0 ? t('progress.downloading') : t('progress.retrying', { current: state.retryCount[index], max: setting['retry-count'] })
+				status: state.retryCount[index] === 0 ? t('progress.downloading') : t('progress.retrying', { current: state.retryCount[index], max: setting['retry-count'] }),
+				state: state.retryCount[index] === 0 ? 'downloading' : 'retrying',
+				retry: state.retryCount[index]
 			});
-
-			// set showing speed to 0
 			if (speedInfo.zeroDetect !== null) {
 				clearTimeout(speedInfo.zeroDetect);
 				speedInfo.zeroDetect = null;
 			}
 			speedInfo.zeroDetect = setTimeout(zeroSpeedHandler, 3000, res);
-
 			if (setting['speed-detect'] && speedKBs !== null) {
 				if (speedKBs >= Number(setting['speed-min'])) {
 					if (speedInfo.expiredDetect !== null) {
@@ -802,34 +987,25 @@ function fetchOriginalImage(index, nodeList) {
 					console.log('[EHD] Speed detect handler is inited for', index + 1, '!');
 				}
 			}
-
 			updateFinalURL(index, res);
 		},
-		onload: function(res) {
+		onload: function (res) {
 			if (myId !== state.downloadId) {
 				removeTimerHandler();
 				return;
 			}
 			try {
 				removeTimerHandler();
-				if (!state.isDownloading || (state.isPausing && setting['force-pause']) || state.results.has(index)) return; // Temporarily fixes #31
-
-				// cache them to reduce waiting time and CPU usage on Chrome with Tampermonkey
-				// (Tampermonkey uses a dirty way to give res.response, transfer string to arraybuffer every time)
-				// now store progress just spent ~1s instead of ~8s
+				if (!state.isDownloading || state.results.has(index)) return;
 				var response = res.response;
 				var responseHeaders = res.responseHeaders;
-
-				// use regex to fixed compatibility with http/2, as its headers are lower case (at least fixed with Yandex Turbo)
 				var mimeMatch = (responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
 				var mime = mimeMatch ? mimeMatch[1].trim().split('/') : ['', ''];
-
 				var responseText;
 				if (response && mime[0] === 'text') {
 					if (!state.sharedTextDecoder) state.sharedTextDecoder = new TextDecoder();
 					responseText = state.sharedTextDecoder.decode(new DataView(response));
 				}
-
 				var classification = classifyImageResponse(res, responseText, mime);
 				return imageResponseHandlers.handle(classification, {
 					index: index,
@@ -851,94 +1027,72 @@ function fetchOriginalImage(index, nodeList) {
 				}, error);
 			}
 		},
-		onerror: function(res){
+		onerror: function (res) {
 			if (myId !== state.downloadId) {
 				removeTimerHandler();
 				return;
 			}
 			removeTimerHandler();
-			if (!state.isDownloading || (state.isPausing && setting['force-pause']) || state.results.has(index)) return; // Temporarily fixes #31
-
+			if (!state.isDownloading || state.results.has(index)) return;
 			logImage(index, 'Network Error', res, requestURL);
 			markFailed(nodeList, t('progress.failed.network'), 'ehD-pt-warning');
 			updateFinalURL(index, res);
 			releaseResponse(res);
-
 			failedFetching(index, nodeList);
 		},
-		ontimeout: function(res){
+		ontimeout: function (res) {
 			if (myId !== state.downloadId) {
 				removeTimerHandler();
 				return;
 			}
 			removeTimerHandler();
-			if (!state.isDownloading || (state.isPausing && setting['force-pause']) || state.results.has(index)) return; // Temporarily fixes #31
-
+			if (!state.isDownloading || state.results.has(index)) return;
 			logImage(index, 'Timed Out', res, requestURL);
 			markFailed(nodeList, t('progress.failed.timeout'), 'ehD-pt-warning');
 			updateFinalURL(index, res);
 			releaseResponse(res);
-
 			failedFetching(index, nodeList);
 		}
 	});
-
-	if (nodeList.status.dataset.initedAbort !== '2') {
+	if (nodeList.status.getAttribute('data-inited-abort') !== '2') {
 		nodeList.status.setAttribute('data-inited-abort', '2');
 	}
-
-	if (nodeList.fileName.dataset.initedClick !== '2') {
+	if (nodeList.fileName.getAttribute('data-inited-click') !== '2') {
 		nodeList.fileName.setAttribute('data-inited-click', '2');
 	}
 	nodeList.downloadId = myId;
-
 	updateTotalStatus();
 }
 
-function insertCloseButton(handle) {
-	var myId = state.downloadId;
-	var exitButton = document.createElement('button');
-	exitButton.type = 'button';
-	exitButton.className = 'ehD-dialog-close';
-	exitButton.textContent = t('dialog.close');
-	exitButton.onclick = function(){
-		if (myId !== state.downloadId) return;
-		ehDownloadDialog.removeChild(exitButton);
-		ehDownloadDialog.style.display = 'none';
-		clearZip();
-		exitButton.onclick = null;
-		if (handle) {
-			handle();
-		}
-	};
-	dialogController.appendNode(exitButton);
-	dialogController.scrollToBottom();
-
-	if (ehDownloadDialog.contains(forceDownloadTips)) ehDownloadDialog.removeChild(forceDownloadTips);
-	if (ehDownloadDialog.contains(ehDownloadDialogActions)) ehDownloadDialog.removeChild(ehDownloadDialogActions);
+function transportFor(url) {
+	try {
+		return new URL(url, location.href).origin === location.origin ? 'xhr' : 'gm';
+	}
+	catch (e) {
+		return 'xhr';
+	}
 }
 
 function finalizePages() {
 	var wrongPages = state.pagesRange.filter(function (elem) { return elem > state.pageURLs.length; });
 	if (wrongPages.length !== 0) {
 		state.pagesRange = state.pagesRange.filter(function (elem) { return elem <= state.pageURLs.length; });
-		pushDialogText(t('dialog.wrongPages', { pages: wrongPages.join(', ') }));
+		console.warn('[EHD] Page(s) out of range ignored:', wrongPages.join(', '));
 		if (state.pagesRange.length === 0) {
-			pushDialogText(t('dialog.noMatchingPages'));
-			alert(t('dialog.noMatchingPages'));
 			state.isDownloading = false;
-			if (state.emptyAudio) {
-				state.emptyAudio.pause();
-			}
-			insertCloseButton();
+			state.cancelRequested = false;
+			if (state.emptyAudio) state.emptyAudio.pause();
+			if (runner) runner.reportFailed('network');
+			refreshAll();
 			return;
 		}
 	}
 	state.totalCount = state.pagesRange.length || state.pageURLs.length;
-	pushDialogText('\n\n');
 	initProgressTable();
 	state.pendingQueue = createPendingQueue(state.totalCount);
+	state.activity = { kind: 'downloading' };
 	requestDownload();
+	updateTotalStatus();
 }
 
 function handlePagesFetchFailure(error) {
@@ -948,16 +1102,20 @@ function handlePagesFetchFailure(error) {
 	var failMessage = isParse ? t('dialog.parsePagesFailed') : t('dialog.fetchPagesFailed');
 	pushDialogText(t('dialog.failedPrefix', { failMessage: failMessage }));
 	state.isDownloading = false;
-	if (!isParse) alert(failMessage);
+	state.cancelRequested = false;
+	state.activity = { kind: 'failed', reason: failMessage };
+	if (runner) runner.reportFailed('network');
+	refreshAll();
 }
 
 function getPagesURLFromMPV() {
 	var myId = state.downloadId;
-	var meta = readGalleryMeta();
-	var mpvURL = location.origin + '/mpv/' + meta.gid + '/' + meta.token + '/';
-	pushDialogText(t('dialog.fetchingFromMpv'));
-
+	var ctx = state.currentContext;
+	var mpvURL = ctx.mpvUrl || new URL('/mpv/' + ctx.gid + '/' + ctx.token + '/', ctx.url).href;
+	state.activity = { kind: 'fetching', current: 0, total: ctx.pages || 0 };
+	scheduleWidgetRefresh();
 	var handle = fetchPageWithRetry(mpvURL, {
+		transport: transportFor(mpvURL),
 		timeout: 30000,
 		maxRetries: setting['retry-count'],
 		isActive: function () { return myId === state.downloadId && state.isDownloading; },
@@ -985,10 +1143,9 @@ function getPagesURLFromMPV() {
 		if (myId !== state.downloadId) return;
 		if (!state.isDownloading) return;
 		list.forEach(function (elem, index) {
-			var curURL = location.origin + '/s/' + elem.k + '/' + meta.gid + '-' + (index + 1);
+			var curURL = new URL('/s/' + elem.k + '/' + ctx.gid + '-' + (index + 1), ctx.url).href;
 			state.pageURLs.push(curURL);
 		});
-		pushDialogText(t('dialog.succeed'));
 		state.getAllPagesURLFin = true;
 		finalizePages();
 	}, function (error) {
@@ -998,21 +1155,12 @@ function getPagesURLFromMPV() {
 	});
 }
 
-
-function parsePagesRangeInput() {
-	var input = ehDownloadRange.querySelector('input');
-	var text = input ? input.value : '';
-	var result = parsePagesRange(text, getFileSizeAndLength().page);
-	if (String(text || '').trim()) {
-		console.log('[EHD] Pages Range >', text.trim());
-	}
-	return result;
-}
-
 function fetchGalleryPage(pageIndex) {
 	var myId = state.downloadId;
-	var url = location.origin + location.pathname + '?p=' + pageIndex;
+	var ctx = state.currentContext;
+	var url = ctx.url + '?p=' + pageIndex;
 	var handle = fetchPageWithRetry(url, {
+		transport: transportFor(url),
 		timeout: 30000,
 		maxRetries: setting['retry-count'],
 		isActive: function () { return myId === state.downloadId && state.isDownloading; },
@@ -1062,35 +1210,33 @@ function fetchGalleryPage(pageIndex) {
 	};
 }
 
-// /*if pages range is set, then*/ get all pages URL to select needed pages
 function getAllPagesURL() {
-	ehDownloadDialog.style.display = 'block';
 	if (state.getAllPagesURLFin) {
 		finalizePages();
 		return;
 	}
-
 	state.pageURLs = [];
 	var myId = state.downloadId;
-
+	var ctx = state.currentContext;
 	if (isMPVAvailable()) {
 		console.log('[EHD] MPV is available, use MPV to fetch all pages');
 		pushDialogText(t('dialog.mpvAvailable'));
 		return getPagesURLFromMPV();
 	}
-
 	var pagesLength = 0;
-	try { // in case pages has been modified like #56
-		pagesLength = [].reduce.call(document.querySelectorAll('.ptt td'), function (x, y) {
+	try {
+		var doc = ctx.doc || document;
+		pagesLength = [].reduce.call(doc.querySelectorAll('.ptt td'), function (x, y) {
 			var i = Number(y.textContent);
 			if (!isNaN(i)) return x > i ? x : i;
-			else return x;
+			return x;
 		}, 0);
 	}
 	catch (error) {}
-
+	if (!pagesLength) pagesLength = ctx.pages || 0;
+	state.activity = { kind: 'fetching', current: 1, total: pagesLength || 0 };
+	scheduleWidgetRefresh();
 	pushDialogText(t('dialog.fetchingPages', { current: 1, total: pagesLength || '?' }));
-
 	var page0Handle = fetchGalleryPage(0);
 	state.fetchPagesHandle = page0Handle;
 	page0Handle.promise.then(function (firstPage) {
@@ -1106,9 +1252,7 @@ function getAllPagesURL() {
 		for (var i = 0; i < firstPage.urls.length; i++) {
 			state.pageURLs.push(firstPage.urls[i]);
 		}
-		if (!pagesLength) {
-			pagesLength = firstPage.pagesLength || 1;
-		}
+		if (!pagesLength) pagesLength = firstPage.pagesLength || 1;
 		if (pagesLength <= 1) {
 			state.getAllPagesURLFin = true;
 			finalizePages();
@@ -1117,7 +1261,11 @@ function getAllPagesURL() {
 		var remaining = pagesLength - 1;
 		var poolHandle = fetchPagesPool(remaining, function (offset) {
 			var pageIndex = offset + 1;
-			if (myId === state.downloadId) pushDialogText(t('dialog.fetchingPages', { current: pageIndex + 1, total: pagesLength }));
+			if (myId === state.downloadId) {
+				state.activity = { kind: 'fetching', current: pageIndex + 1, total: pagesLength };
+				scheduleWidgetRefresh();
+				pushDialogText(t('dialog.fetchingPages', { current: pageIndex + 1, total: pagesLength }));
+			}
 			return fetchGalleryPage(pageIndex);
 		}, { concurrency: PAGE_FETCH_CONCURRENCY });
 		state.fetchPagesHandle = poolHandle;
@@ -1159,186 +1307,56 @@ function abortAllRequests() {
 	state.fetchPagesHandle = null;
 }
 
-function resolveFileNames() {
-	var nextDirName;
-	var nextFileName;
-	if (setting['recheck-file-name']) {
-		var dirNameNode = document.querySelector('.ehD-box-extend-dirname');
-		var fileNameNode = document.querySelector('.ehD-box-extend-filename');
-
-		if (dirNameNode && dirNameNode.value) {
-			nextDirName = getSafeName(dirNameNode.value, true);
-		}
-		else {
-			nextDirName = getReplacedName(!setting['dir-name'] ? '{gid}_{token}' : setting['dir-name']);
-		}
-
-		if (fileNameNode && fileNameNode.value) {
-			nextFileName = getSafeName(fileNameNode.value);
-		}
-		else {
-			nextFileName = getReplacedName(!setting['file-name'] ? '{title}' : setting['file-name']);
-		}
-	}
-	else {
-		nextDirName = getReplacedName(!setting['dir-name'] ? '{gid}_{token}' : setting['dir-name']);
-		nextFileName = getReplacedName(!setting['file-name'] ? '{title}' : setting['file-name']);
-	}
-
-	if (nextDirName.trim() === '/') nextDirName = '';
-	nextDirName = sanitizeZipPath(nextDirName);
-	nextFileName = sanitizeZipFileName(nextFileName);
-	return { dirName: nextDirName, fileName: nextFileName };
+function initProgressTable() {
+	progressTableController.clear();
+	state.pageStates = buildInitialPageStates(state.totalCount || state.pagesRange.length || state.pageURLs.length || 0);
+	state.progressTable = null;
+	scheduleWidgetRefresh();
 }
 
-function initEHDownload(pages, preResolvedNames) {
-	if (pages === undefined) {
-		var range = parsePagesRangeInput();
-		if (range.error) {
-			alert(t('alert.pagesRangeInvalid'));
-			return;
-		}
-		pages = range.pages;
-	}
+function initEHDownload(pages, resolvedNames, ctx, itemId, options) {
 	state.isDownloading = false;
 	state.isPausing = false;
 	abortAllRequests();
 	resetDownloadState();
 	fetchCleanups.clear();
-	state.pagesRange = pages;
-
-	var resolvedNames = preResolvedNames || resolveFileNames();
+	progressTableController.clear();
+	state.currentItemId = itemId || null;
+	state.currentContext = ctx;
+	state.currentOptions = options;
+	state.pagesRange = pages || [];
 	state.dirName = resolvedNames.dirName;
 	state.fileName = resolvedNames.fileName;
-	state.needNumberImages = ehDownloadNumberInput.querySelector('input').checked;
-
-	var fileSizeInfo = getFileSizeAndLength();
-	var requiredMBs = fileSizeInfo.sizeMB + 0.1;
-
-	if ((!state.isTor && !setting['store-in-fs'] && !setting['never-warn-large-gallery'] && requiredMBs >= 300) && !confirm(t('dialog.largeGalleryConfirm'))) return;
-
-	var infoNeeds = new Set(setting['save-info-list'] || []);
-	var infoLines = [];
-	if (infoNeeds.has('title')) {
-		infoLines.push(escapeHTML(replaceHTMLEntites(
-			textOf('#gn') + '\n' +
-			textOf('#gj') + '\n' +
-			window.location.href + '\n\n'
-		)));
-	}
-
-	if (infoNeeds.has('metas')) {
-		infoLines.push(t('info.category') + escapeHTML(textOf('#gdc .cs').trim()) + '\n' +
-				   t('info.uploader') + escapeHTML(replaceHTMLEntites(textOf('#gdn'))) + '\n');
-		var metaNodes = document.querySelectorAll('#gdd tr');
-		for (var i = 0; i < metaNodes.length; i++) {
-			var c1Node = metaNodes[i].querySelector('.gdt1');
-			var c2Node = metaNodes[i].querySelector('.gdt2');
-			if (!c1Node || !c2Node) continue;
-			infoLines.push(escapeHTML(replaceHTMLEntites(c1Node.textContent)) + ' ' +
-						   escapeHTML(replaceHTMLEntites(c2Node.textContent)) + '\n');
-		}
-		infoLines.push(t('info.rating') + escapeHTML(readGalleryMeta().averageRating) + '\n\n');
-	}
-
-	if (infoNeeds.has('tags')) {
-		var tagsList = document.querySelectorAll('#taglist tr');
-		if (tagsList.length && ((tagsList[0] || {}).textContent || '').trim() !== '') {
-			infoLines.push(t('info.tags'));
-
-			Array.prototype.forEach.call(tagsList, function(elem){
-				var tds = elem.getElementsByTagName('td');
-				if (tds.length < 2) return;
-				infoLines.push('> ' + escapeHTML(tds[0].textContent) + ' ');
-
-				var tags = tds[1].querySelectorAll('a');
-				infoLines.push(escapeHTML(Array.prototype.map.call(tags, function(e){
-					return e.textContent;
-				}).join(', ')) + '\n');
-			});
-
-			infoLines.push('\n');
-		}
-	}
-
-	if (infoNeeds.has('uploader-comment') && document.getElementById('comment_0')) {
-		var commentClone = document.getElementById('comment_0').cloneNode(true);
-		Array.prototype.forEach.call(commentClone.querySelectorAll('br'), function (br) {
-			br.parentNode.replaceChild(document.createTextNode('\n'), br);
-		});
-		infoLines.push(t('info.uploaderComment') + escapeHTML(commentClone.textContent) + '\n\n');
-	}
-	state.infoStr = infoLines.join('');
+	state.needNumberImages = !!options.numberImages;
+	state.cachedFileSize = { sizeKB: ctx.fileSizeKB, sizeMB: ctx.fileSizeMB, size: ctx.size, page: ctx.pages };
+	state.pageStates = buildInitialPageStates(ctx.pages || ctx.pageList.length || 0);
+	state.activity = { kind: 'fetching', current: 0, total: ctx.pages || 0 };
 	state.isDownloading = true;
-	ensureDialogHeader();
-	pushDialogHTML(state.infoStr.replace(/\n/gi, '<br>'));
-
-	pushDialogText(t('dialog.startDownloadingAt', { time: new Date() }));
-	dialogController.appendNode(ehDownloadStatus);
-	if (!ehDownloadDialog.contains(ehDownloadDialogActions)) {
-		ehDownloadDialog.appendChild(ehDownloadDialogActions);
-	}
-
-	// get all pages url to fix 403 forbidden (download request was timed out)
-	getAllPagesURL();
-
-	// init playing music
-	if (setting['play-silent-music'] && !state.emptyAudio) {
+	if (!state.emptyAudio) {
 		state.emptyAudio = new Audio(emptyAudioFile);
 		state.emptyAudio.loop = true;
 	}
-}
-
-function initVisibilityListener() {
-	var handler = createVisibilityHandler({
-		getState: function () { return state; },
-		onVisible: function () { loadImageLimits(); },
-		onTitleChange: updateTitleStatus
-	});
-	document.addEventListener('visibilitychange', handler.handleVisibilityChange);
-	handler.handleVisibilityChange();
-}
-
-function initProgressTable(){
-	if (state.progressTable && state.progressTable.parentNode) {
-		state.progressTable.parentNode.removeChild(state.progressTable);
-	}
-	state.progressTable = document.createElement('table');
-	state.progressTable.className = 'ehD-pt';
-	progressTableController.init(state.progressTable);
-	fetchCleanups.clear();
-	ehDownloadDialog.style.display = 'block';
-	ehDownloadDialog.appendChild(state.progressTable);
-	ehDownloadDialog.appendChild(forceDownloadTips);
-	ehDownloadDialog.appendChild(ehDownloadDialogActions);
-	dialogController.scrollToBottom();
+	getAllPagesURL();
+	updateTotalStatus();
 }
 
 function getPageData(index) {
 	if (!state.isDownloading || state.isPausing) return;
 	var myId = state.downloadId;
-
-	var realIndex;
-	if (state.pagesRange.length) realIndex = state.pagesRange[index];
-	else realIndex = index + 1;
-
+	var realIndex = state.pagesRange.length ? state.pagesRange[index] : index + 1;
 	var nodeList = progressTableController.getRow(index, '#' + realIndex);
-	dialogController.scheduleScrollToBottom();
-
+	updateProgress(nodeList, { state: 'downloading', status: t('progress.downloading'), progress: 0, progressText: '', class: '' });
 	if (state.retryCount[index] === undefined) state.retryCount[index] = 0;
-	var fetchURL = replaceHTMLEntites(state.imageList[index] ? (
-		state.imageList[index]['pageURL'] + (
-			(!setting['never-send-nl'] && state.imageList[index]['nextNL']) ? (
-				state.imageList[index]['pageURL'].indexOf('?') >= 0 ? '&' : '?'
-			) + 'nl=' + state.imageList[index]['nextNL'] : ''
-		)
-	) : state.pageURLs[realIndex - 1])/*.replace(/^https?:/, '')*/;
-
+	var pageData = state.imageList[index];
+	var fetchURL = replaceHTMLEntites(pageData ? (
+		pageData['pageURL'] + (pageData['nextNL'] ? (pageData['pageURL'].indexOf('?') >= 0 ? '&' : '?') + 'nl=' + pageData['nextNL'] : '')
+	) : state.pageURLs[realIndex - 1]);
 	var isActive = function () {
-		return myId === state.downloadId && state.isDownloading && !(state.isPausing && setting['force-pause']);
+		return myId === state.downloadId && state.isDownloading;
 	};
 	var remainingRetries = Math.max(0, setting['retry-count'] - state.retryCount[index]);
 	var handle = fetchPageWithRetry(fetchURL, {
+		transport: transportFor(fetchURL),
 		timeout: 30000,
 		maxRetries: remainingRetries,
 		isActive: isActive,
@@ -1350,9 +1368,9 @@ function getPageData(index) {
 			try {
 				return parseImagePage(res.responseText, {
 					isLoggedIn: readGalleryMeta().loggedIn,
-					forceAsLogin: setting['force-as-login'],
-					forceResized: setting['force-resized'],
-					neverSendNL: setting['never-send-nl'],
+					forceAsLogin: false,
+					forceResized: false,
+					neverSendNL: false,
 					prevNextNL: state.imageList[index] && state.imageList[index]['nextNL']
 				});
 			}
@@ -1363,39 +1381,34 @@ function getPageData(index) {
 			}
 		}
 	});
-	// assign to fetchThread, so that we can abort them and all GM_xhr by one command fetchThread[i].abort()
 	state.fetchThread[index] = handle;
-
 	handle.promise.then(function (parsedPage) {
 		if (myId !== state.downloadId) return;
 		if (!isActive()) return;
 		var imageURL = parsedPage.imageURL;
 		var fileName = parsedPage.fileName;
 		var nextNL = parsedPage.nextNL;
-
 		var imageNumber = formatImageNumber({
 			enabled: state.needNumberImages,
 			index: index,
 			realIndex: realIndex,
 			pagesRangeLength: state.pagesRange.length,
 			pageURLsLength: state.pageURLs.length,
-			numberRealIndex: setting['number-real-index']
+			numberRealIndex: false
 		});
-
-		//imageList.push(new PageData(fetchURL, imageURL, fileName, nextNL, realIndex));
 		state.imageList[index] = new PageData(fetchURL, imageURL, fileName, nextNL, realIndex, imageNumber);
-
+		if (state.pageStates[index]) state.pageStates[index].name = fileName;
 		if (state.isPausing) {
 			updateProgress(nodeList, {
 				name: '#' + realIndex + ': ' + fileName,
 				status: t('progress.autoPaused'),
 				progress: '',
 				progressText: '',
-				class: 'ehD-pt-failed'
+				class: 'ehD-pt-failed',
+				state: 'waiting'
 			});
 			state.inFlight.delete(index);
 			requeuePage({ index: index, mode: 'page' });
-
 			updateTotalStatus();
 		}
 		else {
@@ -1419,708 +1432,672 @@ function getPageData(index) {
 		updateTotalStatus();
 		checkFailed();
 	});
-
 	nodeList.abort.setAttribute('data-inited-abort', '1');
 	nodeList.status.setAttribute('data-inited-abort', '1');
 }
 
-function showSettings() {
-	openSettingsPanel({
-		getSetting: function () { return setting; },
-		meta: readGalleryMeta(),
-		arrow: ehDownloadArrow,
-		isFileSystemAccessSupported: isFileSystemAccessSupported,
-		hasCrypto: function () { return typeof crypto !== 'undefined'; },
-		isTampermonkey532Plus: function () {
-			return gmInfo.scriptHandler === 'Tampermonkey' && compareVersions(gmInfo.version || '', '5.3.2') >= 0;
-		},
-		onSave: function (nextSetting) {
-			setting = nextSetting;
-			if (setting['patch-tm-serialized-gm-xhr'] && !state.serializedRequestPatched) {
-				state.serializedRequestPatched = patchTMSerializedGMXhr();
-				if (!state.serializedRequestPatched) {
-					alert(t('dialog.patchFailed'));
-				}
-			} else if (!setting['patch-tm-serialized-gm-xhr'] && state.serializedRequestPatched) {
-				state.serializedRequestPatched = !revertTMSerializedGMXhrPatch();
-				if (state.serializedRequestPatched) {
-					alert(t('dialog.revertPatchFailed'));
-				}
-			}
-			saveSetting(JSON.stringify(setting));
-		},
-		onClose: function () {
-			if (document.querySelector('.ehD-box-extend')) {
-				toggleFilenameConfirmInput('reset');
-			} else {
-				toggleFilenameConfirmInput(!setting['recheck-file-name']);
-			}
-			applySetting(true);
-		}
-	});
-}
-
-function getImageLimits() {
-	var host = location.hostname;
-	if (host === 'exhentai.org') {
-		host = 'e-hentai.org';
-	}
-
-	var preData = readJson('ehd-image-limits-' + host, { timestamp: 0 });
-	return preData;
-}
-
-function loadImageLimits(forced, host){
-	if (!state.visibleState) {
-		return;
-	}
-	if (state.limitsLoading) {
-		return;
-	}
-	host = host || location.hostname;
-	if (host === 'exhentai.org') {
-		host = 'e-hentai.org';
-	}
-	var url = 'https://' + host + '/home.php';
-
-	var preData = getImageLimits();
-	if (!forced && new Date() - preData.timestamp < LIMITS_CACHE_TTL) {
-		return showImageLimits();
-	}
-
-	console.log('[EHD] Request Image Limits From ' + host);
-
-	state.limitsLoading = true;
-	var attempt = 0;
-	var request = function () {
-		var handle = gmRequest({
-			method: 'GET',
-			url: url,
-			timeout: 300000
-		});
-		state.limitsRequestHandle = handle;
-		handle.promise.then(function (res) {
-			state.limitsRequestHandle = null;
-			state.limitsLoading = false;
-			var responseText = res.responseText;
-			if (!responseText) return;
-			preData.timestamp = new Date().getTime();
-			var parsedLimits = parseImageLimits(responseText);
-			if (!parsedLimits) return;
-			if (parsedLimits.suspended) {
-				preData.suspended = true;
-			}
-			else if (parsedLimits.ipBanned) {
-				preData.ipBanned = true;
-			}
-			else {
-				preData.cur = parsedLimits.cur;
-				preData.total = parsedLimits.total;
-				if (!parsedLimits.complete) return;
-				preData.donatorPower = parsedLimits.donatorPower;
-				delete preData.suspended;
-				delete preData.ipBanned;
-			}
-			console.log('[EHD] Image Limits >', JSON.stringify(preData));
-			try {
-				localStorage.setItem('ehd-image-limits-' + host, JSON.stringify(preData));
-			}
-			catch (e) {
-				console.warn('[EHD] Failed to save image limits.', e);
-			}
-			invalidateDonatorCache();
-			showImageLimits();
-		}, function (error) {
-			state.limitsRequestHandle = null;
-			if (isAbortError(error)) {
-				state.limitsLoading = false;
-				return;
-			}
-			var res = error && error.response;
-			if (error && error.kind === 'request') {
-				console.warn('[EHD] Failed to request image limits.', res || error);
-			}
-			else if (error && error.kind === 'timeout') {
-				console.warn('[EHD] Timeout loading image limits.', res || error);
-			}
-			else {
-				console.warn('[EHD] Failed to load image limits.', res || error);
-			}
-			if (error && error.retryable === false) {
-				state.limitsLoading = false;
-				return;
-			}
-			if (attempt < LIMITS_MAX_RETRIES) {
-				attempt++;
-				request();
-				return;
-			}
-			state.limitsLoading = false;
-		});
-	};
-	request();
-}
-
-function showImageLimits(){
-	// tor doesn't count to normal account since the ip is dynamic, but not sure if it counts for donator/hath perk account
-	// if (isTor) {
-	// 	return;
-	// }
-
-	var list = Object.keys(localStorage).filter(function(elem){
-		return elem.indexOf('ehd-image-limits-') === 0;
-	}).sort().map(function(elem){
-		var curData = readJson(elem, null);
-		if (!curData) return null;
-		if (curData.suspended) {
-			var suspendedLink = document.createElement('a');
-			suspendedLink.href = 'https://forums.e-hentai.org/';
-			suspendedLink.target = '_blank';
-			suspendedLink.className = 'ehD-limit-danger';
-			suspendedLink.textContent = t('box.limit.suspended');
-			return suspendedLink;
-		}
-		if (curData.ipBanned) {
-			var bannedSpan = document.createElement('span');
-			bannedSpan.className = 'ehD-limit-danger';
-			bannedSpan.textContent = t('box.limit.ipBanned');
-			return bannedSpan;
-		}
-		if (curData.cur == null || curData.total == null) return null;
-		if (+curData.cur >= +curData.total) {
-			var limitSpan = document.createElement('span');
-			limitSpan.className = 'ehD-limit-danger';
-			limitSpan.textContent = curData.cur + '/' + curData.total;
-			return limitSpan;
-		}
-		return document.createTextNode(curData.cur + '/' + curData.total);
-	}).filter(function(elem){
-		return elem !== null;
-	});
-
-	var limitNode = ehDownloadBox.getElementsByClassName('ehD-box-limit')[0];
-	if (!limitNode) return;
-	limitNode.textContent = '';
-	var limitLink = document.createElement('a');
-	limitLink.href = 'https://e-hentai.org/home.php';
-	limitLink.target = '_blank';
-	limitLink.appendChild(document.createTextNode(t('box.limit')));
-	list.forEach(function(elem, index) {
-		if (index > 0) limitLink.appendChild(document.createTextNode('; '));
-		limitLink.appendChild(elem);
-	});
-	limitNode.appendChild(limitLink);
-}
-
-
-function getFileSizeAndLength() {
-	// TODO: use api.php if fails
-	if (!state.cachedFileSize) {
-		state.cachedFileSize = parseFileSizeAndLength(
-			(document.getElementById('gdd') || {}).textContent || '',
-			(document.querySelector('.gpc') || {}).textContent || ''
-		);
-	}
-	return state.cachedFileSize;
-}
-
-function toggleFilenameConfirmInput(hide){
-	var extendNodes = document.querySelector('.ehD-box-extend');
-	if (extendNodes) {
-		if (hide === 'reset') {
-			ehDownloadBox.removeChild(extendNodes);
-			if (setting['recheck-file-name']) toggleFilenameConfirmInput();
-		}
-		else if (hide) {
-			extendNodes.style.display = 'none';
-		}
-		else {
-			extendNodes.style.display = 'block';
-		}
-	}
-	else if (!hide) {
-		extendNodes = document.createElement('div');
-		extendNodes.className = 'ehD-box-extend';
-		extendNodes.innerHTML = '<div class="g2 ehD-box-extend-row">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-filename-label">' + escapeHTML(t('box.fileName')) + '</span> <input type="text" class="ehD-text-input ehD-box-extend-filename"></label></a></div>' +
-		                        '<div class="g2 ehD-box-extend-row">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-dirname-label">' + escapeHTML(t('box.dirName')) + '</span> <input type="text" class="ehD-text-input ehD-box-extend-dirname"></label></a></div>';
-		ehDownloadBox.appendChild(extendNodes);
-
-		state.dirName = sanitizeZipPath(getReplacedName(!setting['dir-name'] ? '{gid}_{token}' : setting['dir-name']));
-		state.fileName = sanitizeZipFileName(getReplacedName(!setting['file-name'] ? '{title}' : setting['file-name']));
-		extendNodes.getElementsByClassName('ehD-box-extend-filename')[0].value = state.fileName;
-		extendNodes.getElementsByClassName('ehD-box-extend-dirname')[0].value = state.dirName;
-	}
-}
-
-function readResolutionSetting() {
-	if (!state.resolutionSettingCache) {
-		state.resolutionSettingCache = readJson('ehd-resolution', { timestamp: 0 });
-	}
-	return state.resolutionSettingCache;
-}
-
-function writeResolutionSetting(data) {
-	state.resolutionSettingCache = data;
-	try {
-		localStorage.setItem('ehd-resolution', JSON.stringify(data));
-	}
-	catch (e) {
-		console.warn('[EHD] Failed to save resolution setting.', e);
-	}
-}
-
-function getResolutionSetting(forced){
-	var url = '/uconfig.php';
-
-	var preData = readResolutionSetting();
-	if (!forced && new Date() - preData.timestamp < RESOLUTION_CACHE_TTL) {
-		return;
-	}
-	if (state.resolutionLoading) {
-		return;
-	}
-
-	// tor site don't have original image feature
-	if (state.isTor) {
-		writeResolutionSetting({
-			withoutHentaiAtHome: 0,
-			resolution: 0,
-			timestamp: Date.now()
-		});
-		return;
-	}
-
-	console.log('[EHD] Request Resolution Setting');
-
-	state.resolutionLoading = true;
-	var attempt = 0;
-	var request = function () {
-		var handle = fetchPage(url, { timeout: 30000 });
-		handle.promise.then(function (res) {
-			state.resolutionLoading = false;
-			var responseText = res.responseText;
-			if (!responseText) return;
-			var parsedResolution = parseResolutionSetting(responseText);
-			var nextData = {
-				withoutHentaiAtHome: parsedResolution.withoutHentaiAtHome,
-				resolution: parsedResolution.resolution,
-				originalImages: parsedResolution.originalImages,
-				mpvAvailable: parsedResolution.mpvAvailable,
-				timestamp: Date.now()
-			};
-			console.log('[EHD] Resolution Setting >', JSON.stringify(nextData));
-			writeResolutionSetting(nextData);
-			if (!setting['hide-estimated-cost']) {
-				try {
-					showPreCalcCost();
-				}
-				catch (e) { }
-			}
-		}, function (error) {
-			if (isAbortError(error)) {
-				state.resolutionLoading = false;
-				return;
-			}
-			console.warn('[EHD] Failed to load resolution setting.', error);
-			if (attempt < RESOLUTION_MAX_RETRIES) {
-				attempt++;
-				request();
-				return;
-			}
-			state.resolutionLoading = false;
-		});
-	};
-	request();
-}
-
-function preCalculateCost(gpRequiredOverride){
-	var resolutionSetting = readResolutionSetting();
-	var info = getFileSizeAndLength();
-	var isUsingOriginal = !setting['force-resized'] && !state.isTor;
-	var result = preCalculateCostPure({
-		resolutionSetting: resolutionSetting,
-		size: info.size,
-		page: info.page,
-		forceResized: setting['force-resized'],
-		isTor: state.isTor,
-		isGPRequired: isUsingOriginal ? (gpRequiredOverride === undefined ? isGPRequired() : gpRequiredOverride) : false
-	});
-	console.log('[EHD] Pre-calculate estimated cost >', JSON.stringify(result));
-	return result;
-}
-
-function showPreCalcCost(){
-	var data = preCalculateCost();
-	var isUsingOriginal = data.isUsingOriginal;
-	var isUsingGP = data.isUsingGP;
-	var leastCost = data.leastCost;
-	var gp = data.gp;
-	var cost = data.cost;
-
-	var costNode = ehDownloadBox.getElementsByClassName('ehD-box-cost')[0];
-	if (!costNode) return;
-	var tooltip = '';
-	if (isUsingOriginal && !isUsingGP) {
-		tooltip += t('box.cost.tooltip.extra', { leastCost: leastCost, gp: gp });
-	}
-	tooltip += t('box.cost.tooltip');
-	costNode.innerHTML = '<a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" title="' + tooltip + '">' + escapeHTML(t('box.cost')) + escapeHTML(cost || '???') + '</a>';
-}
-
-// EHD Box, thanks to JingJang@GitHub, source: https://github.com/JingJang/E-Hentai-Downloader
-var ehDownloadIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
-var ehDownloadBox = document.createElement('fieldset');
-ehDownloadBox.className = 'ehD-box';
-ehDownloadBox.style.setProperty('--ehd-body-background', bodyBackground);
-var ehDownloadBoxTitle = document.createElement('legend');
-ehDownloadBoxTitle.className = 'ehD-box-head';
-ehDownloadBoxTitle.innerHTML = '<span class="ehD-brand-mark" aria-hidden="true">' + ehDownloadIcon + '</span><span class="ehD-box-title-text"></span><span class="ehD-box-limit"></span><span class="ehD-box-cost"></span>';
-ehDownloadBoxTitleText = ehDownloadBoxTitle.querySelector('.ehD-box-title-text');
-ehDownloadBoxTitleText.textContent = t('box.title');
-if (origin.indexOf('exhentai.org') >= 0) ehDownloadBoxTitle.classList.add('ehD-box-title--ex');
-ehDownloadBox.appendChild(ehDownloadBoxTitle);
-var ehDownloadStylesheet = document.createElement('style');
-ehDownloadStylesheet.textContent = ehDownloadStyle;
-ehDownloadBox.appendChild(ehDownloadStylesheet);
-
-var extraHint;
-if (isInPeakHours() && !isRecentGallery()) {
-	extraHint = document.createElement('a');
-	extraHint.className = 'ehD-box-hint';
-	extraHint.setAttribute('title', t('box.peakHint'));
-	extraHint.textContent = '[P]';
-	ehDownloadBoxTitle.appendChild(extraHint);
-	peakHint = extraHint;
-}
-if (isAncientGallery()) {
-	extraHint = document.createElement('a');
-	extraHint.className = 'ehD-box-hint';
-	extraHint.setAttribute('title', t('box.ancientHint'));
-	extraHint.textContent = '[A]';
-	ehDownloadBoxTitle.appendChild(extraHint);
-	ancientHint = extraHint;
-}
-
-var ehDownloadArrow = '<img src="data:image/gif;base64,R0lGODlhBQAHALMAAK6vr7OztK+urra2tkJCQsDAwEZGRrKyskdHR0FBQUhISP///wAAAAAAAAAAAAAAACH5BAEAAAsALAAAAAAFAAcAAAQUUI1FlREVpbOUSkTgbZ0CUEhBLREAOw==">';
-
-function bindButtonKeys(link) {
-	link.addEventListener('keydown', function (event) {
-		if (event.key === 'Enter' || event.key === ' ') {
-			event.preventDefault();
-			link.click();
-		}
-	});
-}
-
-var ehDownloadAction = document.createElement('div');
-ehDownloadAction.className = 'g2 ehD-box-action';
-ehDownloadAction.innerHTML = ehDownloadArrow + ' <a class="ehD-btn ehD-btn--primary" role="button" tabindex="0"></a>';
-ehDownloadAction.querySelector('a').textContent = t('box.download');
-bindButtonKeys(ehDownloadAction.querySelector('a'));
-ehDownloadAction.addEventListener('click', function(event){
-	event.preventDefault();
-
-	var range = parsePagesRangeInput();
-	if (range.error) {
-		alert(t('alert.pagesRangeInvalid'));
-		return;
-	}
-
-	var meta = readGalleryMeta();
-	var torrentsNode = document.querySelector('#gd5 a[onclick*="gallerytorrents.php"]');
-	var torrentsMatch = torrentsNode ? torrentsNode.textContent.match(/\d+/) : null;
-	var torrentsCount = torrentsMatch ? torrentsMatch[0] - 0 : 0;
-	if (state.isDownloading && !confirm(t('dialog.runningConfirm'))) return;
-
-	if (!setting['ignore-torrent'] && torrentsCount > 0 && !confirm(t('dialog.torrentConfirm', { count: torrentsCount }))) {
-		return torrentsNode.dispatchEvent(new MouseEvent('click'));
-	}
-
-	if (!state.isTor && !meta.loggedIn && !setting['force-as-login'] && !confirm(t('dialog.notLoggedInConfirm'))) return;
-
-	var isPeak = isInPeakHours();
-	var isRecent = isRecentGallery();
-	var isAncient = isAncientGallery();
-	var donator = isDonator();
-	var gpRequired = isGPRequiredFrom({ peak: isPeak, recent: isRecent, ancient: isAncient, donator: donator });
-	console.log('[EHD] Is Peak Hours >', isPeak, ' | Is Recent Gallery >', isRecent, ' | Is Ancient Gallery >', isAncient, ' | Is Donator >', donator);
-
-	if (
-		!setting['force-resized'] &&
-		!state.isTor &&
-		!setting['never-warn-peak-hours'] &&
-		gpRequired
-	) {
-		if (isAncient && donator < 1) {
-			if (!confirm(t('dialog.ancientConfirm'))) {
-				return;
-			}
-		} else {
-			if (!confirm(t('dialog.peakConfirm'))) {
-				return;
-			}
-		}
-	}
-
-	if (!state.isTor && !setting['never-warn-limits']) {
-		var costData = preCalculateCost(gpRequired);
-		var limitsData = getImageLimits();
-		var totalLimitsCost = +(setting['force-resized'] ? costData.leastCost : costData.normalCost) || 0;
-		if (Number.isNaN(totalLimitsCost)) {
-			totalLimitsCost = 0;
-		}
-		var finalLimits = +(limitsData.cur || 0) + totalLimitsCost;
-		if (finalLimits > limitsData.total) {
-			if (!confirm(t('dialog.limitsConfirm', { cur: limitsData.cur || 0, cost: totalLimitsCost, final: finalLimits, total: limitsData.total }))) {
-				return;
-			}
-		}
-	}
-
-	var resolvedNames = resolveFileNames();
-	state.fileName = resolvedNames.fileName;
-	state.dirName = resolvedNames.dirName;
-	state.pendingSaveHandlePromise = null;
-	if (setting['store-in-fs'] && isFileSystemAccessSupported()) {
-		var fileSizeInfo = getFileSizeAndLength();
-		var requiredMBs = fileSizeInfo.sizeMB + 0.1;
-		if (requiredMBs >= setting['fs-size']) {
-			var suggestedName = state.fileName + (setting['save-as-cbz'] ? '.cbz' : '.zip');
-			state.pendingSaveHandlePromise = pickSaveFileHandle(suggestedName);
-		}
-	}
-
-	ehDownloadDialog.innerHTML = '';
-	dialogController.resetScrollState();
-	progressTableController.clear();
-	fetchCleanups.clear();
-
-	initEHDownload(range.pages, resolvedNames);
-});
-ehDownloadBox.appendChild(ehDownloadAction);
-
-var ehDownloadNumberInput = document.createElement('div');
-ehDownloadNumberInput.className = 'g2 ehD-box-number';
-ehDownloadNumberInput.innerHTML = ehDownloadArrow + ' <a><label><input type="checkbox" class="ehD-input-check"> <span class="ehD-number-label"></span></label></a>';
-ehDownloadNumberInput.querySelector('.ehD-number-label').textContent = t('box.numberImages');
-ehDownloadBox.appendChild(ehDownloadNumberInput);
-
-var ehDownloadRange = document.createElement('div');
-ehDownloadRange.className = 'g2 ehD-box-range';
-ehDownloadRange.innerHTML = ehDownloadArrow + ' <a><label title="' + t('box.range.title') + '"><span class="ehD-range-label">' + escapeHTML(t('box.range')) + '</span> <input type="text" class="ehD-text-input" placeholder="' + escapeHTML(t('box.range.placeholder')) + '"></label></a>';
-ehDownloadBox.appendChild(ehDownloadRange);
-
-var ehDownloadSetting = document.createElement('div');
-ehDownloadSetting.className = 'g2 ehD-box-settings';
-ehDownloadSetting.innerHTML = ehDownloadArrow + ' <a class="ehD-btn ehD-btn--secondary" role="button" tabindex="0"></a>';
-ehDownloadSetting.querySelector('a').textContent = t('box.settings');
-bindButtonKeys(ehDownloadSetting.querySelector('a'));
-ehDownloadSetting.addEventListener('click', function(event){
-	event.preventDefault();
-	showSettings();
-});
-ehDownloadBox.appendChild(ehDownloadSetting);
-
-var ehDownloadBoxAnchor = document.getElementById('asm') || (document.querySelector('.gm') || {}).nextElementSibling || document.body.firstChild;
-document.body.insertBefore(ehDownloadBox, ehDownloadBoxAnchor);
-
-var ehDownloadDialog = document.createElement('div');
-ehDownloadDialog.className = 'ehD-dialog';
-document.body.appendChild(ehDownloadDialog);
-
-var ehDownloadDialogHead = document.createElement('div');
-ehDownloadDialogHead.className = 'ehD-dialog-head';
-ehDownloadDialogHead.innerHTML = '<span class="ehD-brand-mark" aria-hidden="true">' + ehDownloadIcon + '</span><span class="ehD-dialog-title"></span>';
-
-function ensureDialogHeader() {
-	var titleNode = ehDownloadDialogHead.querySelector('.ehD-dialog-title');
-	if (titleNode) titleNode.textContent = t('box.title');
-	if (ehDownloadDialog.firstChild !== ehDownloadDialogHead) {
-		ehDownloadDialog.insertBefore(ehDownloadDialogHead, ehDownloadDialog.firstChild);
-	}
-}
-
-var ehDownloadStatus = document.createElement('div');
-ehDownloadStatus.className = 'ehD-status';
-ehDownloadStatus.setAttribute('role', 'button');
-ehDownloadStatus.setAttribute('tabindex', '0');
-ehDownloadStatus.addEventListener('click', function(event){
-	event.preventDefault();
-	ehDownloadDialog.classList.toggle('hidden');
-});
-ehDownloadStatus.addEventListener('keydown', function(event){
-	if (event.key === 'Enter' || event.key === ' ') {
-		event.preventDefault();
-		ehDownloadDialog.classList.toggle('hidden');
-	}
-});
-
-var ehDownloadPauseBtn = document.createElement('button');
-ehDownloadPauseBtn.type = 'button';
-ehDownloadPauseBtn.className = 'ehD-pause';
-ehDownloadPauseBtn.textContent = t('pause.pause');
-ehDownloadPauseBtn.addEventListener('click', function(){
-	if (!state.isPausing) {
-		state.isPausing = true;
-		ehDownloadPauseBtn.textContent = t('pause.resume');
-		var myId = state.downloadId;
-		
-		if (setting['force-pause']) {
-			// waiting Tampermonkey for transfering string to ArrayBuffer, it may stuck for a second 
-			setTimeout(function(){
-				if (myId !== state.downloadId) return;
-				var indices = Array.from(state.inFlight);
-				for (var i = 0; i < indices.length; i++) {
-					var index = indices[i];
-					var handle = state.fetchThread[index];
-					if (handle && typeof handle.abort === 'function') handle.abort();
-
-					var row = progressTableController.getCachedRow(index);
-					if (row) {
-						updateProgress(row, {
-							status: t('progress.forcePaused'),
-							progressText: ''
-						});
-					}
-
-					state.inFlight.delete(index);
-					requeuePage({ index: index, mode: 'page' });
-				}
-				updateTotalStatus();
-			}, 0);
-		}
-
-		if (state.emptyAudio) {
-			state.emptyAudio.pause();
-		}
-	}
-	else {
+function startGalleryDownload(item, opts) {
+	opts = opts || {};
+	if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0) {
+		state.isDownloading = true;
 		state.isPausing = false;
-		ehDownloadPauseBtn.textContent = setting['force-pause'] ? t('pause.force') : t('pause.normal');
-
-		checkFailed();
+		state.cancelRequested = false;
+		state.activity = { kind: 'downloading' };
+		scheduler.retryFailedPages();
+		updateTotalStatus();
+		return Promise.resolve(true);
 	}
-});
-
-var ehDownloadCancelBtn = document.createElement('button');
-ehDownloadCancelBtn.type = 'button';
-ehDownloadCancelBtn.className = 'ehD-cancel';
-ehDownloadCancelBtn.textContent = t('dialog.cancelDownload');
-ehDownloadCancelBtn.addEventListener('click', function () {
-	cancelDownload();
-});
-
-var ehDownloadDialogActions = document.createElement('div');
-ehDownloadDialogActions.className = 'ehD-dialog-actions';
-ehDownloadDialogActions.appendChild(ehDownloadPauseBtn);
-ehDownloadDialogActions.appendChild(ehDownloadCancelBtn);
-
-var dialogController = createDialogController({
-	getDialog: function () { return ehDownloadDialog; },
-	getPauseButton: function () { return ehDownloadPauseBtn; }
-});
-
-window.addEventListener('focus', function(){
-	state.windowFocused = true;
-	updateTitleStatus();
-});
-
-window.addEventListener('blur', function(){
-	state.windowFocused = false;
-	updateTitleStatus();
-});
-
-var forceDownloadTips = document.createElement('div');
-forceDownloadTips.className = 'ehD-force-download-tips';
-forceDownloadTips.innerHTML = '<span class="ehD-force-download-tips-before"></span><a href="#" style="font-weight: bold; pointer-events: auto;" title=""><span class="ehD-force-download-tips-link"></span></a><span class="ehD-force-download-tips-after"></span>';
-forceDownloadTips.getElementsByTagName('a')[0].addEventListener('click', function(event){
-	// fixed permission denied on GreaseMonkey
-	event.preventDefault();
-	saveDownloaded(true);
-});
-
-var closeTips = document.createElement('div');
-closeTips.className = 'ehD-close-tips';
-closeTips.innerHTML = '<span class="ehD-close-tips-title"></span><br><br><span class="ehD-close-tips-detail"></span>';
-
-function refreshUiText(derived) {
-	if (derived) {
-		state.needNumberImages = derived.needNumberImages;
-	}
-	if (ehDownloadBoxTitleText) ehDownloadBoxTitleText.textContent = t('box.title');
-	var dialogTitle = ehDownloadDialog.querySelector('.ehD-dialog-title');
-	if (dialogTitle) dialogTitle.textContent = t('box.title');
-	if (peakHint) peakHint.setAttribute('title', t('box.peakHint'));
-	if (ancientHint) ancientHint.setAttribute('title', t('box.ancientHint'));
-	var actionLink = ehDownloadAction.querySelector('a');
-	if (actionLink) actionLink.textContent = t('box.download');
-	var numberLabel = ehDownloadNumberInput.querySelector('.ehD-number-label');
-	if (numberLabel) numberLabel.textContent = t('box.numberImages');
-	var rangeLabel = ehDownloadRange.querySelector('label');
-	if (rangeLabel) {
-		rangeLabel.setAttribute('title', t('box.range.title').replace(/&#13;/g, '\r'));
-		var rangeText = rangeLabel.querySelector('.ehD-range-label');
-		if (rangeText) rangeText.textContent = t('box.range');
-		var rangeInput = rangeLabel.querySelector('input');
-		if (rangeInput) rangeInput.setAttribute('placeholder', t('box.range.placeholder'));
-	}
-	var settingLink = ehDownloadSetting.querySelector('a');
-	if (settingLink) settingLink.textContent = t('box.settings');
-	var extendFilenameLabel = document.querySelector('.ehD-extend-filename-label');
-	if (extendFilenameLabel) extendFilenameLabel.textContent = t('box.fileName');
-	var extendDirnameLabel = document.querySelector('.ehD-extend-dirname-label');
-	if (extendDirnameLabel) extendDirnameLabel.textContent = t('box.dirName');
-	var forceBefore = forceDownloadTips.querySelector('.ehD-force-download-tips-before');
-	if (forceBefore) forceBefore.textContent = t('dialog.forceDownloadTips.before');
-	var forceLink = forceDownloadTips.querySelector('a');
-	if (forceLink) {
-		forceLink.setAttribute('title', t('dialog.forceDownloadTips.linkTitle'));
-		var forceLinkText = forceLink.querySelector('.ehD-force-download-tips-link');
-		if (forceLinkText) forceLinkText.textContent = t('dialog.forceDownloadTips.link');
-	}
-	var forceAfter = forceDownloadTips.querySelector('.ehD-force-download-tips-after');
-	if (forceAfter) forceAfter.textContent = t('dialog.forceDownloadTips.after');
-	var closeTitle = closeTips.querySelector('.ehD-close-tips-title');
-	if (closeTitle) closeTitle.textContent = t('dialog.closeTips.title');
-	var closeDetail = closeTips.querySelector('.ehD-close-tips-detail');
-	if (closeDetail) closeDetail.textContent = t('dialog.closeTips.detail');
-	var limitLink = ehDownloadBox.querySelector('.ehD-box-limit a');
-	if (limitLink && limitLink.firstChild && limitLink.firstChild.nodeType === 3) {
-		limitLink.firstChild.nodeValue = t('box.limit');
-	}
-	updateTotalStatus();
+	var ref = { gid: item.gid, token: item.token, url: item.url, host: item.host };
+	return loadGalleryContext(ref).then(function (ctx) {
+		var patch = {};
+		if (ctx.title) patch.title = ctx.title;
+		if (ctx.subtitle) patch.subtitle = ctx.subtitle;
+		if (ctx.category) patch.category = ctx.category;
+		if (ctx.uploader) patch.uploader = ctx.uploader;
+		if (ctx.pages) {
+			patch.pages = ctx.pages;
+			patch.totalPages = ctx.pages;
+		}
+		if (ctx.thumb) patch.thumb = ctx.thumb;
+		if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
+		if (ctx.posted) patch.posted = ctx.posted;
+		if (Object.keys(patch).length) downloadList.update(item.id, patch);
+		pageListCache.set(item.id, { loading: false, error: '', pages: ctx.pageList || [] });
+		var freshItem = downloadList.getItem(item.id) || item;
+		var effective = resolveEffectiveOptions(freshItem);
+		var totalPages = ctx.pages || (ctx.pageList && ctx.pageList.length) || freshItem.pages || 0;
+		if (effective.range) {
+			var parsed = parsePagesRange(effective.range, totalPages);
+			if (parsed.error) {
+				toast(t('alert.pagesRangeInvalid'));
+				var rangeError = new Error('Invalid pages range');
+				rangeError.kind = 'range';
+				throw rangeError;
+			}
+		}
+		var selectedPages = resolveSelectedPages(effective, totalPages);
+		if (totalPages > 0 && selectedPages.length === 0) {
+			toast(t('list.split.noSelection'));
+			var emptyError = new Error('No pages selected');
+			emptyError.kind = 'empty-selection';
+			throw emptyError;
+		}
+		var selected = selectedPages.length === totalPages ? [] : selectedPages;
+		var resolvedNames = resolveFileNames(ctx, effective);
+		state.pendingSaveHandlePromise = null;
+		if (setting['store-in-fs'] && isFileSystemAccessSupported()) {
+			var requiredMBs = (ctx.fileSizeMB || 0) + 0.1;
+			if (requiredMBs >= FS_STREAM_THRESHOLD_MB) {
+				state.pendingSaveHandlePromise = pickSaveFileHandle(resolvedNames.fileName + '.zip');
+			}
+		}
+		initEHDownload(selected, resolvedNames, ctx, item.id, effective);
+		return true;
+	});
 }
 
-refreshUiText();
-
-window.getzip = function(){
-	saveDownloaded(true);
+var engine = {
+	start: startGalleryDownload,
+	pause: pauseCurrentDownload,
+	resume: resumeCurrentDownload,
+	cancel: cancelDownload,
+	forceSave: forceSaveCurrent,
+	isRunning: function () { return state.isDownloading && !state.isPausing; },
+	isPaused: function () { return state.isPausing; },
+	getProgress: getCurrentProgress
 };
 
-initSetting();
+function handleRunnerEvent(event) {
+	var item = event.item;
+	if (event.type === 'busy') {
+		toast(t('list.busyToast'));
+	}
+	else if (event.type === 'item:started') {
+		toast(t(event.retry ? 'list.retryToast' : 'list.startedToast', { title: item ? item.title : '' }));
+	}
+	else if (event.type === 'item:paused') {
+		toast(t('list.pausedToast', { title: item ? item.title : '' }));
+	}
+	else if (event.type === 'item:resumed') {
+		toast(t('list.resumedToast', { title: item ? item.title : '' }));
+	}
+	else if (event.type === 'item:failed' && event.reason === 'cancelled') {
+		toast(t('progress.cancelToast', { title: item ? item.title : '' }));
+	}
+	else if (event.type === 'item:removed') {
+		toast(t('list.removedToast', { title: item ? item.title : '' }));
+	}
+	else if (event.type === 'queue:cleared-done') {
+		toast(tp('list.clearedDoneToast', event.removed, { n: fmtNum(event.removed) }));
+	}
+	else if (event.type === 'queue:cleared') {
+		toast(t('list.clearedAllToast'));
+	}
+	refreshAll();
+}
+
+function addGalleryFromRef(ref, options) {
+	if (!ref) return null;
+	var result = downloadList.add({
+		gid: ref.gid,
+		token: ref.token,
+		url: ref.url,
+		host: ref.host,
+		title: ref.title,
+		subtitle: ref.subtitle,
+		category: ref.category,
+		uploader: ref.uploader,
+		pages: ref.pages,
+		thumb: ref.thumb,
+		options: options || undefined
+	});
+	if (!result.ok) {
+		if (result.reason === 'limit') toast(t('list.limitToast', { max: DOWNLOAD_LIST_MAX_ITEMS }));
+		return null;
+	}
+	return result.item;
+}
+
+function toggleGallery(gid) {
+	var item = downloadList.findByGid(gid);
+	if (item) {
+		if (item.status === 'downloading') {
+			toast(t('list.activeCannotRemove'));
+			return;
+		}
+		runner.removeItem(item.id);
+		return;
+	}
+	var ref = null;
+	for (var i = 0; i < listingRefs.length; i++) {
+		if (listingRefs[i].gid === String(gid)) {
+			ref = listingRefs[i];
+			break;
+		}
+	}
+	if (!ref) {
+		var currentRef = getCurrentGalleryRef();
+		if (currentRef && currentRef.gid === String(gid)) {
+			var ctx = getCurrentGalleryContext();
+			ref = Object.assign({}, currentRef, ctx ? {
+				title: ctx.title,
+				subtitle: ctx.subtitle,
+				category: ctx.category,
+				uploader: ctx.uploader,
+				pages: ctx.pages,
+				thumb: ctx.thumb
+			} : {});
+		}
+	}
+	if (!ref) return;
+	var added = addGalleryFromRef(ref, ref.gid === (getCurrentGalleryRef() || {}).gid ? currentDraftOptions : undefined);
+	if (added) toast(t('gallery.addedToast', { title: added.title }));
+}
+
+function addAllOnPage() {
+	var added = 0;
+	listingRefs.forEach(function (ref) {
+		if (downloadList.findByGid(ref.gid)) return;
+		var result = downloadList.add(ref);
+		if (result.ok) added++;
+	});
+	if (added > 0) toast(tp('listing.addAllToast', added, { n: fmtNum(added) }));
+	else toast(t('listing.addAllInlineDone'));
+}
+
+function requestSplitPages(itemId, opts) {
+	var item = downloadList.getItem(itemId);
+	if (!item) return;
+	var cached = pageListCache.get(itemId);
+	if (cached && cached.pages && cached.pages.length && !(opts && opts.force)) return;
+	if (cached && cached.loading && !(opts && opts.force)) return;
+	pageListCache.set(itemId, { loading: true, error: '', pages: cached ? cached.pages : [] });
+	refreshWidget();
+	loadGalleryContext({ gid: item.gid, token: item.token, url: item.url, host: item.host }).then(function (ctx) {
+		pageListCache.set(itemId, { loading: false, error: '', pages: ctx.pageList || [] });
+		var patch = {};
+		if (ctx.title) patch.title = ctx.title;
+		if (ctx.subtitle) patch.subtitle = ctx.subtitle;
+		if (ctx.category) patch.category = ctx.category;
+		if (ctx.uploader) patch.uploader = ctx.uploader;
+		if (ctx.pages) {
+			patch.pages = ctx.pages;
+			patch.totalPages = ctx.pages;
+		}
+		if (ctx.thumb) patch.thumb = ctx.thumb;
+		if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
+		if (ctx.posted) patch.posted = ctx.posted;
+		if (Object.keys(patch).length) downloadList.update(itemId, patch);
+		refreshAll();
+	}, function (error) {
+		pageListCache.set(itemId, { loading: false, error: (error && error.message) || 'network', pages: [] });
+		refreshWidget();
+	});
+}
+
+function onSplitSelectionChange(itemId, patch) {
+	if (!itemId || !patch) return;
+	downloadList.update(itemId, { options: patch });
+	refreshAll();
+}
+
+function onOptionChange(key, value) {
+	var item = currentContext ? downloadList.findByGid(currentContext.gid) : null;
+	if (item) {
+		var patch = {};
+		patch[key] = value;
+		downloadList.update(item.id, { options: patch });
+	}
+	else {
+		currentDraftOptions[key] = value;
+	}
+	updateOptionOutputPreview();
+}
+
+function updateOptionOutputPreview() {
+	if (!widget) return;
+	var el = widget.getShadow().getElementById('ehd-output-preview');
+	if (!el) return;
+	var ctx = currentContext || getCurrentGalleryContext();
+	if (!ctx) return;
+	var options = getCurrentOptions();
+	var output = computeOutputName(ctx, options, setting);
+	el.textContent = t('list.output', { name: output.outputName });
+}
+
+function handleAction(action, payload) {
+	payload = payload || {};
+	var currentItem = currentContext ? downloadList.findByGid(currentContext.gid) : null;
+	if (action === 'collect-current') {
+		if (!currentContext) return;
+		if (currentItem) {
+			toast(t('gallery.inListToast', { title: currentItem.title }));
+			widget.setTab('list');
+			return;
+		}
+		var ref = Object.assign({}, getCurrentGalleryRef(), {
+			title: currentContext.title,
+			subtitle: currentContext.subtitle,
+			category: currentContext.category,
+			uploader: currentContext.uploader,
+			pages: currentContext.pages,
+			thumb: currentContext.thumb
+		});
+		var added = addGalleryFromRef(ref, currentDraftOptions);
+		if (added) toast(t('gallery.addedToast', { title: added.title }));
+		return;
+	}
+	if (action === 'start-current') {
+		if (!currentContext) return;
+		var active = runner.getActive();
+		if (active && active.gid !== currentContext.gid && active.status === 'downloading') {
+			toast(t('gallery.busyToast'));
+			return;
+		}
+		var item = currentItem;
+		if (!item) {
+			var galleryRef = Object.assign({}, getCurrentGalleryRef(), {
+				title: currentContext.title,
+				subtitle: currentContext.subtitle,
+				category: currentContext.category,
+				uploader: currentContext.uploader,
+				pages: currentContext.pages,
+				thumb: currentContext.thumb
+			});
+			item = addGalleryFromRef(galleryRef, currentDraftOptions);
+		}
+		if (!item) return;
+		if (item.status === 'downloading') {
+			widget.setTab('current');
+			return;
+		}
+		runner.startItem(item.id);
+		widget.setTab('current');
+		return;
+	}
+	if (action === 'pause-current') {
+		if (!currentItem) return;
+		if (currentItem.status === 'paused') runner.resumeItem(currentItem.id);
+		else runner.pauseItem(currentItem.id);
+		return;
+	}
+	if (action === 'cancel-current') {
+		cancelDownload();
+		return;
+	}
+	if (action === 'force-save') {
+		forceSaveCurrent();
+		return;
+	}
+	if (action === 'retry-current' || action === 'redownload-current') {
+		if (currentItem) runner.retryItem(currentItem.id);
+		return;
+	}
+	if (action === 'abort-page') {
+		var pageIndex = Number(payload.page);
+		if (!Number.isNaN(pageIndex)) handleRowAbort(pageIndex, progressTableController.getCachedRow(pageIndex));
+		return;
+	}
+	if (action === 'pause-continue') {
+		var actions = state.pauseActions;
+		state.pauseActions = null;
+		if (actions && typeof actions.onContinue === 'function') actions.onContinue();
+		refreshWidget();
+		return;
+	}
+	if (action === 'pause-cancel') {
+		var cancelActions = state.pauseActions;
+		state.pauseActions = null;
+		if (cancelActions && typeof cancelActions.onCancel === 'function') cancelActions.onCancel();
+		refreshWidget();
+		return;
+	}
+	if (action === 'toggle-gallery') {
+		toggleGallery(payload.gid);
+		return;
+	}
+	if (action === 'add-all') {
+		addAllOnPage();
+		return;
+	}
+	if (action === 'start-item') {
+		runner.startItem(payload.id);
+		return;
+	}
+	if (action === 'pause-item') {
+		runner.pauseItem(payload.id);
+		return;
+	}
+	if (action === 'resume-item') {
+		runner.resumeItem(payload.id);
+		return;
+	}
+	if (action === 'retry-item') {
+		runner.retryItem(payload.id);
+		return;
+	}
+	if (action === 'remove-item') {
+		var result = runner.removeItem(payload.id);
+		if (result && result.reason === 'active') toast(t('list.activeCannotRemove'));
+		return;
+	}
+	if (action === 'start-all') {
+		runner.startAll();
+		return;
+	}
+	if (action === 'pause-all') {
+		runner.pauseAll();
+		return;
+	}
+	if (action === 'resume-all') {
+		runner.resumeAll();
+		return;
+	}
+	if (action === 'clear-done') {
+		runner.clearDone();
+		return;
+	}
+	if (action === 'clear-all') {
+		runner.clearAll();
+		return;
+	}
+}
+
+function onSaveSettings(next) {
+	setting = normalizeSetting(next);
+	saveSetting(JSON.stringify(setting));
+	applySettingToUi();
+	refreshAll();
+}
+
+function onPreviewTheme(theme) {
+	applyTheme(theme, document, widget ? widget.getHost() : null);
+}
+
+function onPreviewLanguage(lang) {
+	setLanguage(lang);
+	refreshAll();
+}
+
+function applySettingToUi() {
+	setLanguage(setting['language']);
+	applyTheme(setting['theme'], document, widget ? widget.getHost() : null);
+	state.needNumberImages = !!setting['number-images'];
+}
+
+function getViewModel(ui) {
+	var scenario = detectScenario();
+	var gallery = scenario === 'gallery' ? getCurrentGalleryContext() : null;
+	var queueState = downloadList.getState();
+	var queue = queueState.items;
+	var activeId = queueState.activeId;
+	var activeItem = activeId ? downloadList.getItem(activeId) : null;
+	var currentItem = gallery ? downloadList.findByGid(gallery.gid) : null;
+	var activeProgress = null;
+	if (activeItem && state.currentItemId === activeItem.id && (activeItem.status === 'downloading' || activeItem.status === 'paused')) {
+		activeProgress = getCurrentProgress();
+	}
+	var currentProgress = null;
+	if (currentItem && state.currentItemId === currentItem.id && (currentItem.status === 'downloading' || currentItem.status === 'paused')) {
+		currentProgress = getCurrentProgress();
+	}
+	var limits = getLimitsView();
+	var cost = gallery ? getCurrentCost(gallery) : null;
+	var warnings = [];
+	if (gallery) {
+		if (limits.suspended) warnings.push({ tone: 'danger', text: t('gallery.suspended.note') });
+		if (limits.ipBanned) warnings.push({ tone: 'danger', text: t('gallery.ipBanned.note') });
+		var posted = gallery.posted;
+		if (isInPeakHours() && !isRecentGallery(undefined, posted)) warnings.push({ tone: 'warn', text: t('gallery.peak.note') });
+		if (isAncientGallery(undefined, posted)) warnings.push({ tone: 'warn', text: t('gallery.ancient.note') });
+		if (gallery.isLive) {
+			var torrentsNode = document.querySelector('#gd5 a[onclick*="gallerytorrents.php"]');
+			var torrentsMatch = torrentsNode ? torrentsNode.textContent.match(/\d+/) : null;
+			var torrentsCount = torrentsMatch ? Number(torrentsMatch[0]) : 0;
+			if (torrentsCount > 0) warnings.push({ tone: 'accent', text: t('gallery.torrent.note', { count: torrentsCount }) });
+		}
+		if (!state.isTor && !readGalleryMeta().loggedIn) warnings.push({ tone: 'warn', text: t('gallery.notLoggedIn.note') });
+		if (gallery.fileSizeMB >= LARGE_GALLERY_WARN_MB) warnings.push({ tone: 'warn', text: t('gallery.large.note', { size: formatSize(gallery.fileSizeMB) }) });
+		if (limits.cur !== null && limits.total !== null && cost) {
+			var costValue = cost.isUsingGP ? cost.leastCost : cost.normalCost;
+			var finalLimits = limits.cur + (Number(costValue) || 0);
+			if (finalLimits > limits.total) {
+				warnings.push({ tone: 'warn', text: t('gallery.limits.note', { cur: fmtNum(limits.cur), cost: fmtNum(costValue), final: fmtNum(finalLimits), total: fmtNum(limits.total) }) });
+			}
+		}
+	}
+	var options = gallery ? getCurrentOptions() : { range: '', numberImages: false, fileName: '', dirName: '' };
+	var optionsOutputName = gallery ? computeOutputName(gallery, options, setting).outputName : '';
+	var queueByGid = {};
+	var itemCosts = {};
+	var itemOutputs = {};
+	queue.forEach(function (item) {
+		queueByGid[item.gid] = item;
+		itemCosts[item.id] = getItemCost(item);
+		itemOutputs[item.id] = computeOutputName(item, item.options, setting);
+	});
+	var listingCosts = {};
+	if (scenario === 'listing') {
+		listingRefs.forEach(function (ref) {
+			listingCosts[ref.gid] = getListingCost(ref);
+		});
+	}
+	var listingAdded = 0;
+	listingRefs.forEach(function (ref) {
+		if (queueByGid[ref.gid]) listingAdded++;
+	});
+	var splitItem = null;
+	var splitPages = null;
+	var splitTotal = 0;
+	var splitSelected = [];
+	if (ui.splitMode && queue.length) {
+		splitItem = ui.splitSelectedId ? downloadList.getItem(ui.splitSelectedId) : null;
+		if (!splitItem) splitItem = activeItem || queue[0];
+		if (splitItem) {
+			var cached = pageListCache.get(splitItem.id);
+			splitPages = cached || { loading: false, error: '', pages: [] };
+			splitTotal = Number(splitItem.totalPages || splitItem.pages) || (splitPages.pages ? splitPages.pages.length : 0);
+			splitSelected = resolveSelectedPages(splitItem.options, splitTotal);
+		}
+	}
+	var currentStatusLabel = currentItem ? (currentItem.status === 'downloading' ? t('list.status.downloading', { percent: currentItem.progress || 0 }) : (currentItem.status === 'paused' ? t('list.status.paused', { percent: currentItem.progress || 0 }) : (currentItem.status === 'done' ? t('list.status.done') : (currentItem.status === 'failed' ? t('list.status.failed') : t('list.status.queued'))))) : '';
+	return {
+		scenario: scenario,
+		gallery: gallery,
+		currentItem: currentItem,
+		currentProgress: currentProgress,
+		currentResult: currentItem ? {
+			durationMs: currentItem.startedAt && currentItem.finishedAt ? currentItem.finishedAt - currentItem.startedAt : 0,
+			failed: currentItem.failed || 0,
+			done: currentItem.downloaded || 0,
+			sizeMB: currentItem.sizeMB || 0,
+			pages: currentItem.totalPages || currentItem.pages || 0
+		} : null,
+		currentStatusLabel: currentStatusLabel,
+		options: options,
+		optionsOutputName: optionsOutputName,
+		limits: limits,
+		cost: cost,
+		isPeak: isInPeakHours(),
+		warnings: warnings,
+		pauseActions: state.pauseActions,
+		retryCount: setting['retry-count'],
+		listing: listingRefs,
+		listingAdded: listingAdded,
+		listingCosts: listingCosts,
+		queue: queue,
+		queueByGid: queueByGid,
+		activeId: activeId,
+		queuePaused: queueState.queuePaused,
+		activeProgress: activeProgress,
+		itemCosts: itemCosts,
+		itemOutputs: itemOutputs,
+		splitItem: splitItem,
+		splitPages: splitPages,
+		splitTotal: splitTotal,
+		splitSelected: splitSelected,
+		isFileSystemAccessSupported: isFileSystemAccessSupported(),
+		launcher: launcherInfo(queueState, activeProgress)
+	};
+}
+
+function initVisibilityListener() {
+	var handler = createVisibilityHandler({
+		getState: function () { return state; },
+		onVisible: function () {
+			loadImageLimits();
+			if (downloadList) downloadList.load().then(refreshAll);
+		},
+		onTitleChange: function () {}
+	});
+	document.addEventListener('visibilitychange', function () {
+		handler.handleVisibilityChange();
+		if (!document.hidden) {
+			loadImageLimits();
+			if (downloadList) downloadList.load().then(refreshAll);
+		}
+	});
+	handler.handleVisibilityChange();
+}
+
+function initSetting() {
+	return loadSetting().then(function (res) {
+		var parsed;
+		try {
+			parsed = res ? JSON.parse(res) : {};
+		}
+		catch (e) {
+			console.error('[EHD] Failed to parse setting, fallback to default.', e);
+			parsed = {};
+		}
+		var migrated = migrateSetting(parsed);
+		setting = migrated.setting;
+		setLanguage(setting['language']);
+		if (localStorage.getItem('ehd-image-limits-g.e-hentai.org')) localStorage.removeItem('ehd-image-limits-g.e-hentai.org');
+		if (localStorage.getItem('ehd-image-limits-r.e-hentai.org')) localStorage.removeItem('ehd-image-limits-r.e-hentai.org');
+		console.log('[EHD] E-Hentai Ultimate Downloader Setting >', res, '-->', JSON.stringify(setting));
+		if (migrated.legacy.singleThread) alert(t('alert.singleThread'));
+		if (migrated.changed || migrated.versionChanged) saveSetting(JSON.stringify(setting));
+		state.needNumberImages = !!setting['number-images'];
+	}).catch(function (e) {
+		console.error('[EHD] Failed to load setting, fallback to default.', e);
+		setting = normalizeSetting({});
+		setLanguage(setting['language']);
+		state.needNumberImages = !!setting['number-images'];
+	});
+}
+
+function setupWidget() {
+	widget = mountWidget({
+		getSettings: function () { return setting; },
+		getViewModel: getViewModel,
+		onAction: handleAction,
+		onOptionChange: onOptionChange,
+		onSaveSettings: onSaveSettings,
+		onPreviewTheme: onPreviewTheme,
+		onPreviewLanguage: onPreviewLanguage,
+		onSplitRequest: requestSplitPages,
+		onSplitSelectionChange: onSplitSelectionChange,
+		onOpenChange: function (open) {
+			if (open) {
+				if (downloadList) downloadList.load().then(refreshAll);
+				loadImageLimits();
+			}
+		}
+	});
+	applyTheme(setting['theme'], document, widget.getHost());
+}
+
+function setupListing() {
+	if (detectScenario() !== 'listing') return;
+	listingButtons = mountListingButtons({
+		getRefs: getListingRefs,
+		isInList: function (gid) { return !!downloadList.findByGid(gid); },
+		onToggle: toggleGallery,
+		onAddAll: addAllOnPage,
+		onMount: function () {
+			refreshListingRefs();
+			scheduleWidgetRefresh();
+		}
+	});
+}
+
+function setupThemeWatcher() {
+	try {
+		mq = window.matchMedia('(prefers-color-scheme: dark)');
+	}
+	catch (e) {
+		mq = null;
+	}
+	if (!mq) return;
+	var onMq = function () {
+		if (setting.theme === 'auto') {
+			applyTheme('auto', document, widget ? widget.getHost() : null);
+			refreshWidget();
+		}
+	};
+	if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onMq);
+	else if (typeof mq.addListener === 'function') mq.addListener(onMq);
+}
+
+function initApp() {
+	console.log('[EHD] UserAgent >', navigator.userAgent);
+	console.log('[EHD] Script Handler >', gmInfo.scriptHandler || 'Unknown');
+	console.log('[EHD] Script Handler Version >', gmInfo.version || 'Unknown');
+	console.log('[EHD] E-Hentai Ultimate Downloader Version >', gmScript.version || 'Unknown');
+	console.log('[EHD] Current URL >', window.location.href);
+	console.log('[EHD] Is Logged In >', readGalleryMeta().loggedIn);
+
+	if (gmInfo.scriptHandler === 'Tampermonkey' && compareVersions(gmInfo.version || '', '5.3.2') >= 0) {
+		state.serializedRequestPatched = patchTMSerializedGMXhr();
+	}
+
+	refreshListingRefs();
+	initSetting().then(function () {
+		downloadList = createDownloadList({});
+		return downloadList.load();
+	}).then(function () {
+		runner = createQueueRunner({ list: downloadList, engine: engine });
+		runner.subscribe(handleRunnerEvent);
+		downloadList.subscribe(function () {
+			refreshAll();
+		});
+		setupWidget();
+		setupListing();
+		setupThemeWatcher();
+		initVisibilityListener();
+		startLimitsPolling();
+		getResolutionSetting(false);
+		refreshAll();
+	}).catch(function (e) {
+		console.error('[EHD] Failed to initialize app.', e);
+	});
+}
+
+window.getzip = function () {
+	saveDownloaded(true);
+};
 
 window.addEventListener('storage', function (event) {
 	if (event && event.key === 'ehd-resolution') {
 		state.resolutionSettingCache = null;
 	}
-	showImageLimits();
+	if (event && event.key === 'ehD-download-list' && downloadList) {
+		downloadList.load().then(refreshAll);
+	}
+	refreshAll();
 });
 
-window.addEventListener('beforeunload', function(event){
-	function clearRubbish(){
-		for (var i = 0; i < state.fetchThread.length; i++) {
-			if (typeof state.fetchThread[i] !== 'undefined' && 'abort' in state.fetchThread[i]) state.fetchThread[i].abort();
-		}
-	}
+window.addEventListener('beforeunload', function (event) {
 	if (state.isDownloading || state.isPausing || state.isSaving) {
-		document.body.appendChild(closeTips);
-
-		setTimeout(function(){
-			document.body.removeChild(closeTips);
-		}, 100);
-
 		event.returnValue = t('dialog.beforeUnload');
 		return event.returnValue;
 	}
-	clearRubbish();
+	for (var i = 0; i < state.fetchThread.length; i++) {
+		if (typeof state.fetchThread[i] !== 'undefined' && 'abort' in state.fetchThread[i]) state.fetchThread[i].abort();
+	}
 });
+
+if (shouldMount()) {
+	initApp();
+}

@@ -1,0 +1,330 @@
+import { describe, it, expect, vi } from 'vitest';
+import { createDownloadList } from '../src/core/download-list.js';
+import { createQueueRunner } from '../src/core/queue-runner.js';
+
+function createMemoryStorage() {
+  const data = {};
+  return {
+    data,
+    get: (key) => data[key],
+    set: (key, value) => {
+      data[key] = value;
+    },
+  };
+}
+
+function makeRef(index) {
+  const gid = String(1000 + index);
+  const token = String(index).padStart(10, 'a').slice(-10);
+  return {
+    gid,
+    token,
+    url: `https://e-hentai.org/g/${gid}/${token}/`,
+    title: `Gallery ${index}`,
+    pages: 10,
+  };
+}
+
+function createHarness() {
+  let clock = 1000;
+  const list = createDownloadList({ storage: createMemoryStorage(), now: () => clock });
+  const engine = {
+    start: vi.fn(() => Promise.resolve(true)),
+    pause: vi.fn(),
+    resume: vi.fn(),
+    cancel: vi.fn(),
+    forceSave: vi.fn(),
+  };
+  const runner = createQueueRunner({ list, engine, now: () => clock });
+  const events = [];
+  runner.subscribe((event) => events.push(event));
+  return {
+    list,
+    engine,
+    runner,
+    events,
+    tick(ms = 10) {
+      clock += ms;
+    },
+  };
+}
+
+describe('queue runner', () => {
+  it('starts an item, marks it downloading, and sets it active', () => {
+    const { list, engine, runner, events } = createHarness();
+    const item = list.add(makeRef(1)).item;
+    const result = runner.startItem(item.id);
+    expect(result.ok).toBe(true);
+    expect(list.getItem(item.id).status).toBe('downloading');
+    expect(list.getState().activeId).toBe(item.id);
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    expect(engine.start.mock.calls[0][0].id).toBe(item.id);
+    expect(events.map((event) => event.type)).toEqual(['item:started']);
+  });
+
+  it('runs items sequentially: done starts the next queued item', () => {
+    const { list, engine, runner, events, tick } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    runner.startItem(a.id);
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    tick(500);
+    runner.reportDone({ sizeMB: 12.5 });
+    expect(list.getItem(a.id).status).toBe('done');
+    expect(list.getItem(a.id).progress).toBe(100);
+    expect(list.getItem(a.id).sizeMB).toBe(12.5);
+    expect(list.getItem(a.id).finishedAt).toBe(1500);
+    expect(list.getItem(b.id).status).toBe('downloading');
+    expect(list.getState().activeId).toBe(b.id);
+    expect(engine.start).toHaveBeenCalledTimes(2);
+    expect(events.map((event) => event.type)).toEqual(['item:started', 'item:done', 'item:started']);
+  });
+
+  it('starts the next queued item after a failure or cancellation', () => {
+    const { list, runner, engine } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    const c = list.add(makeRef(3)).item;
+    runner.startItem(a.id);
+    runner.reportFailed('network');
+    expect(list.getItem(a.id).status).toBe('failed');
+    expect(list.getItem(a.id).error).toBe('network');
+    expect(list.getItem(b.id).status).toBe('downloading');
+    runner.reportFailed('cancelled');
+    expect(list.getItem(b.id).error).toBe('cancelled');
+    expect(list.getItem(c.id).status).toBe('downloading');
+    expect(engine.start).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects starting another item while one is downloading', () => {
+    const { list, runner, engine, events } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    runner.startItem(a.id);
+    const result = runner.startItem(b.id);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe('busy');
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    expect(events.some((event) => event.type === 'busy')).toBe(true);
+  });
+
+  it('puts a paused active item back to queued when starting another item', () => {
+    const { list, runner, engine } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    runner.startItem(a.id);
+    runner.pauseItem(a.id);
+    expect(list.getItem(a.id).status).toBe('paused');
+    expect(engine.pause).toHaveBeenCalledTimes(1);
+    const result = runner.startItem(b.id);
+    expect(result.ok).toBe(true);
+    expect(list.getItem(a.id).status).toBe('queued');
+    expect(list.getItem(b.id).status).toBe('downloading');
+    expect(engine.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('pauses and resumes the active item', () => {
+    const { list, runner, engine, events } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    runner.startItem(a.id);
+    runner.pauseItem(a.id);
+    expect(list.getItem(a.id).status).toBe('paused');
+    expect(engine.pause).toHaveBeenCalledTimes(1);
+    const resumed = runner.resumeItem(a.id);
+    expect(resumed.ok).toBe(true);
+    expect(list.getItem(a.id).status).toBe('downloading');
+    expect(engine.resume).toHaveBeenCalledTimes(1);
+    expect(events.map((event) => event.type)).toEqual(['item:started', 'item:paused', 'item:resumed']);
+  });
+
+  it('resumes a paused item that is not active by starting it', () => {
+    const { list, runner, engine } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    list.update(a.id, { status: 'paused' });
+    const result = runner.resumeItem(a.id);
+    expect(result.ok).toBe(true);
+    expect(list.getItem(a.id).status).toBe('downloading');
+    expect(engine.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a failed item with retryFailed and rejects when busy', () => {
+    const { list, runner, engine } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    list.update(a.id, { status: 'failed', error: 'partial', failed: 2, downloaded: 8, progress: 80 });
+    runner.startItem(b.id);
+    const busy = runner.retryItem(a.id);
+    expect(busy.ok).toBe(false);
+    expect(busy.reason).toBe('busy');
+    runner.reportDone({ sizeMB: 1 });
+    const retried = runner.retryItem(a.id);
+    expect(retried.ok).toBe(true);
+    expect(list.getItem(a.id).status).toBe('downloading');
+    expect(list.getItem(a.id).error).toBe('');
+    expect(list.getItem(a.id).failed).toBe(0);
+    expect(list.getItem(a.id).progress).toBe(0);
+    expect(engine.start.mock.calls[engine.start.mock.calls.length - 1][1]).toEqual({ retryFailed: true });
+  });
+
+  it('removes queued/done items but rejects removing the downloading item', () => {
+    const { list, runner, events } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    runner.startItem(a.id);
+    const rejected = runner.removeItem(a.id);
+    expect(rejected.ok).toBe(false);
+    expect(rejected.reason).toBe('active');
+    expect(list.count()).toBe(2);
+    const removed = runner.removeItem(b.id);
+    expect(removed.ok).toBe(true);
+    expect(list.count()).toBe(1);
+    expect(events.some((event) => event.type === 'item:removed')).toBe(true);
+  });
+
+  it('removing a paused active item cancels the engine and starts the next queued item', () => {
+    const { list, runner, engine } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    runner.startItem(a.id);
+    runner.pauseItem(a.id);
+    const removed = runner.removeItem(a.id);
+    expect(removed.ok).toBe(true);
+    expect(engine.cancel).toHaveBeenCalledTimes(1);
+    expect(list.getItem(b.id).status).toBe('downloading');
+  });
+
+  it('pauseAll pauses the active item and resumeAll resumes it', () => {
+    const { list, runner, engine, events } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    runner.startItem(a.id);
+    runner.pauseAll();
+    expect(list.getState().queuePaused).toBe(true);
+    expect(list.getItem(a.id).status).toBe('paused');
+    expect(engine.pause).toHaveBeenCalledTimes(1);
+    runner.resumeAll();
+    expect(list.getState().queuePaused).toBe(false);
+    expect(list.getItem(a.id).status).toBe('downloading');
+    expect(list.getItem(b.id).status).toBe('queued');
+    expect(engine.resume).toHaveBeenCalledTimes(1);
+    expect(events.some((event) => event.type === 'queue:paused')).toBe(true);
+    expect(events.some((event) => event.type === 'queue:resumed')).toBe(true);
+  });
+
+  it('pauseAll blocks auto-start after a failure until resumeAll starts the next item', () => {
+    const { list, runner, engine } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    runner.startItem(a.id);
+    runner.pauseAll();
+    runner.reportFailed('cancelled');
+    expect(list.getItem(a.id).status).toBe('failed');
+    expect(list.getItem(b.id).status).toBe('queued');
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    runner.resumeAll();
+    expect(list.getItem(b.id).status).toBe('downloading');
+    expect(engine.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('resumeAll starts the next queued item when nothing is active', () => {
+    const { list, runner, engine } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    list.setQueuePaused(true);
+    runner.resumeAll();
+    expect(list.getState().queuePaused).toBe(false);
+    expect(list.getItem(a.id).status).toBe('downloading');
+    expect(engine.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('startAll resumes a paused active item or starts the next queued item', () => {
+    const { list, runner, engine } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    runner.startItem(a.id);
+    runner.pauseItem(a.id);
+    runner.startAll();
+    expect(list.getItem(a.id).status).toBe('downloading');
+    expect(engine.resume).toHaveBeenCalledTimes(1);
+    runner.reportDone({ sizeMB: 1 });
+    expect(list.getItem(b.id).status).toBe('downloading');
+    expect(engine.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports progress with throttled writes and emits item:progress', () => {
+    const { list, runner, events } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    runner.startItem(a.id);
+    const updateSpy = vi.spyOn(list, 'update');
+    runner.reportProgress({ done: 4, failed: 1, total: 10, speed: '1.2 MB/s', sizeMB: 3.5 });
+    expect(updateSpy).toHaveBeenCalledWith(a.id, expect.objectContaining({
+      progress: 50,
+      downloaded: 4,
+      failed: 1,
+      totalPages: 10,
+      speed: '1.2 MB/s',
+      sizeMB: 3.5,
+    }), { immediate: false });
+    expect(list.getItem(a.id).progress).toBe(50);
+    expect(events.some((event) => event.type === 'item:progress')).toBe(true);
+  });
+
+  it('reportFailed normalizes unknown reasons and keeps partial counts', () => {
+    const { list, runner } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    runner.startItem(a.id);
+    runner.reportFailed('partial', { failed: 3, done: 7, total: 10 });
+    const item = list.getItem(a.id);
+    expect(item.status).toBe('failed');
+    expect(item.error).toBe('partial');
+    expect(item.failed).toBe(3);
+    expect(item.downloaded).toBe(7);
+    expect(item.totalPages).toBe(10);
+
+    const b = list.add(makeRef(2)).item;
+    runner.startItem(b.id);
+    runner.reportFailed('weird');
+    expect(list.getItem(b.id).error).toBe('network');
+  });
+
+  it('clearDone removes done items and emits queue:cleared-done', () => {
+    const { list, runner, events } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    list.update(a.id, { status: 'done' });
+    list.update(b.id, { status: 'queued' });
+    expect(list.getItem(b.id).status).toBe('queued');
+    const removed = runner.clearDone();
+    expect(removed).toBe(1);
+    expect(list.count()).toBe(1);
+    expect(events.some((event) => event.type === 'queue:cleared-done' && event.removed === 1)).toBe(true);
+  });
+
+  it('clearAll cancels the active download, clears the list, and ignores late reports', () => {
+    const { list, runner, engine, events } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    list.add(makeRef(2));
+    runner.startItem(a.id);
+    const removed = runner.clearAll();
+    expect(removed).toBe(2);
+    expect(engine.cancel).toHaveBeenCalledTimes(1);
+    expect(list.count()).toBe(0);
+    expect(list.getState().activeId).toBeNull();
+    expect(events.some((event) => event.type === 'queue:cleared')).toBe(true);
+    runner.reportFailed('cancelled');
+    runner.reportDone({ sizeMB: 1 });
+    expect(list.count()).toBe(0);
+  });
+
+  it('reports a failed start as a network failure and moves on', () => {
+    const { list, engine, runner } = createHarness();
+    engine.start.mockImplementationOnce(() => Promise.reject(new Error('context failed')));
+    const a = list.add(makeRef(1)).item;
+    const b = list.add(makeRef(2)).item;
+    runner.startItem(a.id);
+    return Promise.resolve().then(() => Promise.resolve()).then(() => {
+      expect(list.getItem(a.id).status).toBe('failed');
+      expect(list.getItem(a.id).error).toBe('network');
+      expect(list.getItem(b.id).status).toBe('downloading');
+    });
+  });
+});

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import JSZip from 'jszip';
+import { createHash } from 'node:crypto';
 
 const mocks = vi.hoisted(() => ({
   fetchPage: vi.fn(),
@@ -56,8 +57,10 @@ function galleryHtml(pageCount) {
 </body></html>`;
 }
 
+const PAGE_TOKEN = createHash('sha1').update(Buffer.alloc(100)).digest('hex').slice(0, 10);
+
 function galleryPageResponse(pageIndex, pageCount) {
-  const link = `https://e-hentai.org/s/aaa${pageIndex}/12345-${pageIndex + 1}`;
+  const link = `https://e-hentai.org/s/${PAGE_TOKEN}/12345-${pageIndex + 1}`;
   const cells = [];
   for (let i = 0; i < pageCount; i++) {
     cells.push(`<td><a href="?p=${i}">${i + 1}</a></td>`);
@@ -265,19 +268,9 @@ function createEnv(options = {}) {
 
 function settingsFor(overrides = {}) {
   return {
-    'hide-image-limits': true,
-    'hide-estimated-cost': true,
-    'never-warn-peak-hours': true,
-    'never-warn-limits': true,
-    'never-warn-large-gallery': true,
-    'save-info': 'none',
-    'checksum': false,
     'thread-count': 1,
     'retry-count': 1,
     'store-in-fs': false,
-    'save-as-cbz': false,
-    'auto-download-cancel': true,
-    'number-auto-retry': false,
     ...overrides,
   };
 }
@@ -294,34 +287,91 @@ function flushFrames() {
 }
 
 async function flush() {
-  await vi.advanceTimersByTimeAsync(0);
-  await Promise.resolve();
-  await Promise.resolve();
-  await new Promise((resolve) => realSetTimeout(resolve, 0));
-  await Promise.resolve();
+  for (let i = 0; i < 8; i++) {
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.resolve();
+    await new Promise((resolve) => realSetTimeout(resolve, 0));
+  }
   flushFrames();
   await Promise.resolve();
 }
 
 async function flushAll() {
-  await vi.runAllTimersAsync();
-  await new Promise((resolve) => realSetTimeout(resolve, 0));
+  for (let i = 0; i < 4; i++) {
+    await vi.advanceTimersByTimeAsync(500);
+    await new Promise((resolve) => realSetTimeout(resolve, 0));
+    await Promise.resolve();
+    flushFrames();
+  }
   await Promise.resolve();
-  flushFrames();
-  await Promise.resolve();
+}
+
+function getShadow() {
+  const host = document.getElementById('ehd-root');
+  return host ? host.shadowRoot : null;
+}
+
+function panelText() {
+  const shadow = getShadow();
+  const panel = shadow ? shadow.querySelector('.ehD-panel') : null;
+  return panel ? panel.textContent : '';
+}
+
+function rowEl(index = 0) {
+  const shadow = getShadow();
+  return shadow ? shadow.querySelector(`.ehD-page-row[data-page-row="${index}"]`) : null;
+}
+
+function rowStatus(index = 0) {
+  const row = rowEl(index);
+  const el = row ? row.querySelector('.ehD-page-status') : null;
+  return el ? el.textContent : null;
+}
+
+function rowClass(index = 0) {
+  const row = rowEl(index);
+  return row ? row.className : null;
+}
+
+function resultPill() {
+  const shadow = getShadow();
+  const el = shadow ? shadow.querySelector('.ehD-task-well .ehD-state-pill') : null;
+  return el ? el.textContent : null;
+}
+
+function clickAction(action, selector = '') {
+  const shadow = getShadow();
+  const target = shadow && shadow.querySelector(`[data-action="${action}"]${selector}`);
+  if (!target) throw new Error(`action not found: ${action}${selector}`);
+  target.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  return target;
+}
+
+function clickDownload() {
+  return clickAction('start-current');
 }
 
 async function loadApp(env, options = {}) {
   const settings = settingsFor(options.settings || {});
   const settingsJson = JSON.stringify(settings);
+  const oldHost = document.getElementById('ehd-root');
+  if (oldHost) oldHost.remove();
   document.body.innerHTML = galleryHtml(env.pageCount);
   window.history.replaceState({}, '', '/g/12345/abcdef0123/');
   document.title = 'Gallery';
   localStorage.clear();
+  env.storedList = null;
   globalThis.GM.getValue.mockImplementation(async () => settingsJson);
-  globalThis.GM_getValue.mockImplementation(() => settingsJson);
-  globalThis.GM_setValue.mockImplementation(() => {});
-  globalThis.GM.setValue.mockImplementation(async () => {});
+  globalThis.GM_getValue.mockImplementation((key) => {
+    if (key === 'ehD-download-list') return env.storedList;
+    return settingsJson;
+  });
+  globalThis.GM_setValue.mockImplementation((key, value) => {
+    if (key === 'ehD-download-list') env.storedList = value;
+  });
+  globalThis.GM.setValue.mockImplementation(async (key, value) => {
+    if (key === 'ehD-download-list') env.storedList = value;
+  });
   window.alert = vi.fn((message) => env.alerts.push(String(message)));
   window.confirm = vi.fn((message) => {
     env.confirms.push(String(message));
@@ -337,48 +387,23 @@ async function loadApp(env, options = {}) {
   window.HTMLAnchorElement.prototype.click = function () {
     env.clickedDownloads.push({ href: this.getAttribute('href'), download: this.download });
   };
-  if (options.range) {
-    // range input is created during import; set after import
-  }
   vi.resetModules();
   await import('../src/main.js');
   await flush();
+  if (!getShadow()) {
+    await flush();
+  }
   if (options.range) {
-    const rangeInput = document.querySelector('.ehD-range-label')?.parentElement?.querySelector('input')
-      || Array.from(document.querySelectorAll('.ehD-box input[type="text"]')).find((el) => el.placeholder && el.placeholder.includes('例如'));
-    if (rangeInput) rangeInput.value = options.range;
+    const rangeInput = getShadow().getElementById('ehd-range');
+    if (rangeInput) {
+      rangeInput.value = options.range;
+      rangeInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+    }
   }
   return env;
 }
 
-function clickDownload() {
-  const links = Array.from(document.querySelectorAll('.ehD-box .g2 a'));
-  const target = links.find((link) => link.textContent.includes('下载压缩包'));
-  if (!target) throw new Error('download link not found');
-  target.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
-}
-
-function statusText() {
-  const el = document.querySelector('.ehD-status');
-  return el ? el.textContent : null;
-}
-
-function rowStatus(index) {
-  const el = document.querySelector(`.ehD-pt tr[data-index="${index}"] .ehD-pt-status-text`);
-  return el ? el.textContent : null;
-}
-
-function rowClass(index) {
-  const el = document.querySelector(`.ehD-pt tr[data-index="${index}"]`);
-  return el ? el.className : null;
-}
-
-function dialogText() {
-  const el = document.querySelector('.ehD-dialog');
-  return el ? el.textContent : '';
-}
-
-describe('download scheduler behavior (baseline)', () => {
+describe('download scheduler behavior (v2)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     frames.length = 0;
@@ -404,6 +429,8 @@ describe('download scheduler behavior (baseline)', () => {
   afterEach(() => {
     vi.useRealTimers();
     document.body.innerHTML = '';
+    const host = document.getElementById('ehd-root');
+    if (host) host.remove();
   });
 
   it('enforces thread-count concurrency and backfills freed slots', async () => {
@@ -436,12 +463,11 @@ describe('download scheduler behavior (baseline)', () => {
     await flushAll();
 
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
-    expect(statusText()).toContain('总计：4');
-    expect(statusText()).toContain('成功：4');
-    expect(statusText()).toContain('失败：0');
+    expect(resultPill()).toBe('已完成');
+    expect(panelText()).toContain('4 页');
   });
 
-  it('retries failed image requests up to retry-count and counts final failures', async () => {
+  it('retries failed image requests up to retry-count, auto-retries once, then marks the item failed', async () => {
     const env = createEnv({ pageCount: 1 });
     await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 2 } });
     clickDownload();
@@ -458,17 +484,23 @@ describe('download scheduler behavior (baseline)', () => {
 
     env.fail(env.imageRequests[2]);
     await flush();
-    expect(env.imageRequests.length).toBe(3);
-    expect(env.imagePageRequests().length).toBe(3);
-    expect(rowClass(0)).toBe('ehD-pt-item ehD-pt-failed');
-    expect(dialogText()).toContain('获取图片失败');
-    expect(dialogText()).toContain('失败页：1');
-    expect(statusText()).toContain('总计：1');
-    expect(statusText()).toContain('成功：0');
-    expect(statusText()).toContain('失败：1');
-
+    // auto-retry round (built-in number-auto-retry) re-fetches the failed page
+    expect(env.imageRequests.length).toBe(4);
+    env.fail(env.imageRequests[3]);
+    await flush();
+    expect(env.imageRequests.length).toBe(5);
+    env.fail(env.imageRequests[4]);
+    await flush();
+    expect(env.imageRequests.length).toBe(6);
+    env.fail(env.imageRequests[5]);
+    await flush();
     await flushAll();
+
+    expect(env.imageRequests.length).toBe(6);
+    expect(env.imagePageRequests().length).toBe(6);
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    expect(resultPill()).toBe('失败');
+    expect(panelText()).toContain('失败');
   });
 
   it('succeeds when a retried image request eventually returns an image', async () => {
@@ -487,9 +519,8 @@ describe('download scheduler behavior (baseline)', () => {
     await flushAll();
 
     expect(env.imageRequests.length).toBe(2);
-    expect(rowStatus(0)).toBe('成功！');
-    expect(rowClass(0)).toBe('ehD-pt-item ehD-pt-succeed');
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    expect(resultPill()).toBe('已完成');
     const zip = await loadZip(env.createdBlobs[0]);
     expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
   });
@@ -523,7 +554,7 @@ describe('download scheduler behavior (baseline)', () => {
     env.respondSuccess(env.imageRequests[1]);
     await flush();
     await flushAll();
-    expect(rowStatus(0)).toBe('成功！');
+    expect(resultPill()).toBe('已完成');
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
     const zip = await loadZip(env.createdBlobs[0]);
     expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
@@ -531,22 +562,20 @@ describe('download scheduler behavior (baseline)', () => {
 
   it('pauses without scheduling new requests and resumes from checkFailed', async () => {
     const env = createEnv({ pageCount: 2 });
-    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1, 'force-pause': false } });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
     clickDownload();
     await flush();
     expect(env.imageRequests.length).toBe(1);
 
-    const pauseButton = document.querySelector('.ehD-pause');
-    pauseButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    expect(pauseButton.textContent).toBe('继续');
+    clickAction('pause-current');
+    expect(getShadow().querySelector('[data-action="pause-current"]').textContent).toContain('继续');
+    expect(panelText()).toContain('已暂停');
 
     env.respondSuccess(env.imageRequests[0]);
     await flush();
     expect(env.imageRequests.length).toBe(1);
-    expect(statusText()).toContain('成功：1');
 
-    pauseButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    expect(pauseButton.textContent).toBe('暂停（正在下载的图片会继续完成）');
+    clickAction('pause-current');
     await flush();
     expect(env.imageRequests.length).toBe(2);
     expect(env.imageRequestForPage(2)).toBeTruthy();
@@ -562,19 +591,17 @@ describe('download scheduler behavior (baseline)', () => {
 
   it('releases a failed retry slot while paused and re-fetches it on resume', async () => {
     const env = createEnv({ pageCount: 1 });
-    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1, 'force-pause': false } });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
     clickDownload();
     await flush();
     expect(env.imageRequests.length).toBe(1);
 
-    const pauseButton = document.querySelector('.ehD-pause');
-    pauseButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    clickAction('pause-current');
     env.fail(env.imageRequests[0]);
     await flush();
     expect(env.imageRequests.length).toBe(1);
-    expect(statusText()).toContain('下载中：0');
 
-    pauseButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    clickAction('pause-current');
     await flush();
     expect(env.imageRequests.length).toBe(2);
     expect(env.imagePageRequests().length).toBe(2);
@@ -587,44 +614,9 @@ describe('download scheduler behavior (baseline)', () => {
     expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
   });
 
-  it('force-pause aborts in-flight requests and resumes them after unpausing', async () => {
-    const env = createEnv({ pageCount: 2 });
-    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1, 'force-pause': true } });
-    clickDownload();
-    await flush();
-    expect(env.imageRequests.length).toBe(1);
-    const firstRequest = env.imageRequests[0];
-
-    const pauseButton = document.querySelector('.ehD-pause');
-    pauseButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    await flush();
-    expect(firstRequest.aborted).toBe(true);
-    expect(rowStatus(0)).toBe('已强制暂停');
-    expect(env.imageRequests.length).toBe(1);
-    expect(statusText()).toContain('下载中：0');
-
-    pauseButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    await flush();
-    expect(env.imageRequests.length).toBe(2);
-    expect(env.imageRequestForPage(1)).toBeTruthy();
-    expect(env.imageRequestForPage(2)).toBeUndefined();
-
-    env.respondSuccess(env.imageRequestForPage(1));
-    await flush();
-    expect(env.imageRequests.length).toBe(3);
-    expect(env.imageRequestForPage(2)).toBeTruthy();
-    env.respondSuccess(env.imageRequestForPage(2));
-    await flush();
-    await flushAll();
-    expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
-    const zip = await loadZip(env.createdBlobs[0]);
-    expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
-    expect(zip.file('12345_abcdef0123/page-2.jpg')).not.toBeNull();
-  });
-
   it('cancels a quota-paused download by aborting in-flight requests and saving downloaded images', async () => {
     const env = createEnv({ pageCount: 2 });
-    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1, 'auto-download-cancel': true } });
+    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1 } });
     clickDownload();
     await flush();
     expect(env.imageRequests.length).toBe(2);
@@ -633,13 +625,10 @@ describe('download scheduler behavior (baseline)', () => {
     env.respondQuota(env.imageRequestForPage(1));
     await flush();
     expect(rowStatus(0)).toBe('失败！(额度/GP 不足)');
-    expect(rowClass(0)).toBe('ehD-pt-item ehD-pt-failed');
-    expect(statusText()).toContain('失败：1');
-    const cancelButton = Array.from(document.querySelectorAll('.ehD-dialog button'))
-      .find((button) => button.textContent === '取消下载');
-    expect(cancelButton).toBeTruthy();
+    expect(rowClass(0)).toBe('ehD-page-row ehD-page-row--failed');
+    expect(getShadow().querySelector('[data-action="pause-cancel"]')).not.toBeNull();
 
-    cancelButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    clickAction('pause-cancel');
     expect(secondRequest.aborted).toBe(true);
     await flush();
     await flushAll();
@@ -658,56 +647,6 @@ describe('download scheduler behavior (baseline)', () => {
     expect(env.clickedDownloads.length).toBe(1);
   });
 
-  it('throttles page requests with delay-request using next slot timing', async () => {
-    const env = createEnv({ pageCount: 3 });
-    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1, 'delay-request': 1 } });
-    clickDownload();
-    await flush();
-
-    expect(env.imagePageRequests().length).toBe(0);
-    expect(env.imageRequests.length).toBe(0);
-
-    await vi.advanceTimersByTimeAsync(999);
-    await flush();
-    expect(env.imagePageRequests().length).toBe(0);
-    expect(env.imageRequests.length).toBe(0);
-
-    await vi.advanceTimersByTimeAsync(1);
-    await flush();
-    expect(env.imagePageRequests().length).toBe(1);
-    expect(env.imageRequests.length).toBe(1);
-    expect(env.imageRequestForPage(1)).toBeTruthy();
-
-    await vi.advanceTimersByTimeAsync(1000);
-    await flush();
-    expect(env.imagePageRequests().length).toBe(2);
-    expect(env.imageRequests.length).toBe(2);
-    expect(env.imageRequestForPage(2)).toBeTruthy();
-
-    env.respondSuccess(env.imageRequestForPage(1));
-    await flush();
-    expect(env.imageRequests.length).toBe(2);
-
-    await vi.advanceTimersByTimeAsync(999);
-    await flush();
-    expect(env.imageRequests.length).toBe(2);
-
-    await vi.advanceTimersByTimeAsync(1);
-    await flush();
-    expect(env.imageRequests.length).toBe(3);
-    expect(env.imageRequestForPage(3)).toBeTruthy();
-
-    env.respondSuccess(env.imageRequestForPage(2));
-    env.respondSuccess(env.imageRequestForPage(3));
-    await flush();
-    await flushAll();
-    expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
-    const zip = await loadZip(env.createdBlobs[0]);
-    expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
-    expect(zip.file('12345_abcdef0123/page-2.jpg')).not.toBeNull();
-    expect(zip.file('12345_abcdef0123/page-3.jpg')).not.toBeNull();
-  });
-
   it('maps pagesRange to imageData indices and fetches only the selected pages', async () => {
     const env = createEnv({ pageCount: 4 });
     await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1 }, range: '2-3' });
@@ -716,18 +655,17 @@ describe('download scheduler behavior (baseline)', () => {
 
     const imagePageUrls = env.imagePageRequests().map((handle) => handle.url).sort();
     expect(imagePageUrls).toEqual([
-      'https://e-hentai.org/s/aaa1/12345-2',
-      'https://e-hentai.org/s/aaa2/12345-3',
+      `https://e-hentai.org/s/${PAGE_TOKEN}/12345-2`,
+      `https://e-hentai.org/s/${PAGE_TOKEN}/12345-3`,
     ]);
     expect(env.imageRequests.length).toBe(2);
     expect(env.imageRequestForPage(2)).toBeTruthy();
     expect(env.imageRequestForPage(3)).toBeTruthy();
     expect(env.imageRequestForPage(1)).toBeUndefined();
     expect(env.imageRequestForPage(4)).toBeUndefined();
-    expect(document.querySelectorAll('.ehD-pt tr').length).toBe(2);
-    expect(document.querySelector('.ehD-pt tr[data-index="0"] .ehD-pt-name').textContent).toContain('#2');
-    expect(document.querySelector('.ehD-pt tr[data-index="1"] .ehD-pt-name').textContent).toContain('#3');
-    expect(statusText()).toContain('总计：2');
+    expect(getShadow().querySelectorAll('.ehD-page-row').length).toBe(2);
+    expect(rowEl(0).querySelector('.ehD-page-idx').textContent).toBe('#02');
+    expect(rowEl(1).querySelector('.ehD-page-idx').textContent).toBe('#03');
 
     env.respondSuccess(env.imageRequestForPage(2));
     env.respondSuccess(env.imageRequestForPage(3));
@@ -761,9 +699,7 @@ describe('download scheduler behavior (baseline)', () => {
     await flushAll();
 
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
-    expect(dialogText()).toContain('正在生成 Zip 文件');
-    expect(dialogText()).toContain('下载完成时间');
-    expect(statusText()).toContain('成功：2');
+    expect(resultPill()).toBe('已完成');
     const zip = await loadZip(env.createdBlobs[0]);
     expect(zip.file('12345_abcdef0123/001.jpg')).not.toBeNull();
     expect(zip.file('12345_abcdef0123/001 (2).jpg')).not.toBeNull();
@@ -771,7 +707,7 @@ describe('download scheduler behavior (baseline)', () => {
 
   it('handles partial failures through checkFailed and saves the downloaded images', async () => {
     const env = createEnv({ pageCount: 2 });
-    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1, 'auto-download-cancel': true } });
+    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1 } });
     clickDownload();
     await flush();
     expect(env.imageRequests.length).toBe(2);
@@ -783,24 +719,27 @@ describe('download scheduler behavior (baseline)', () => {
     expect(env.imageRequests.length).toBe(3);
     env.fail(env.imageRequestForPage(2));
     await flush();
+    // auto-retry round
+    expect(env.imageRequests.length).toBe(4);
+    env.fail(env.imageRequestForPage(2));
+    await flush();
+    expect(env.imageRequests.length).toBe(5);
+    env.fail(env.imageRequestForPage(2));
+    await flush();
 
-    expect(env.imageRequests.length).toBe(3);
-    expect(dialogText()).toContain('获取图片失败');
-    expect(dialogText()).toContain('失败页：2');
-    expect(statusText()).toContain('总计：2');
-    expect(statusText()).toContain('成功：1');
-    expect(statusText()).toContain('失败：1');
-
+    expect(env.imageRequests.length).toBe(5);
     await flushAll();
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    expect(resultPill()).toBe('失败');
+    expect(panelText()).toContain('1 页失败');
     const zip = await loadZip(env.createdBlobs[0]);
     expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
     expect(zip.file('12345_abcdef0123/page-2.jpg')).toBeNull();
   });
 
-  it('retries all failed pages when number-auto-retry is enabled', async () => {
+  it('auto-retries failed pages once and succeeds when the retry returns an image', async () => {
     const env = createEnv({ pageCount: 2 });
-    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1, 'number-auto-retry': true } });
+    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1 } });
     clickDownload();
     await flush();
     expect(env.imageRequests.length).toBe(2);
@@ -816,28 +755,34 @@ describe('download scheduler behavior (baseline)', () => {
     expect(env.imageRequests.length).toBe(4);
     expect(env.imagePageRequests().length).toBe(4);
     expect(env.imageRequestForPage(2)).toBeTruthy();
-    expect(statusText()).toContain('失败：0');
 
     env.respondSuccess(env.imageRequestForPage(2));
     await flush();
     await flushAll();
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    expect(resultPill()).toBe('已完成');
     const zip = await loadZip(env.createdBlobs[0]);
     expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
     expect(zip.file('12345_abcdef0123/page-2.jpg')).not.toBeNull();
   });
 
-  it('ignores stale callbacks from a previous download after restarting', async () => {
+  it('ignores stale callbacks from a previous download after retrying', async () => {
     const env = createEnv({ pageCount: 1 });
-    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 }, confirm: () => true });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
     clickDownload();
     await flush();
     expect(env.imageRequests.length).toBe(1);
     const staleRequest = env.imageRequests[0];
 
-    clickDownload();
+    clickAction('cancel-current');
     await flush();
     expect(staleRequest.aborted).toBe(true);
+    expect(resultPill()).toBe('失败');
+
+    clickAction('retry-current');
+    await flush();
+    await flush();
+    await flush();
     expect(env.imageRequests.length).toBe(2);
     const currentRequest = env.imageRequests[1];
 
@@ -850,14 +795,13 @@ describe('download scheduler behavior (baseline)', () => {
       response: new ArrayBuffer(100),
     });
     await flush();
-    expect(statusText()).toContain('成功：0');
     expect(env.clickedDownloads.length).toBe(0);
 
     env.respondSuccess(currentRequest);
     await flush();
     await flushAll();
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
-    expect(statusText()).toContain('成功：1');
+    expect(resultPill()).toBe('已完成');
   });
 
   it('counts page fetch failures as failed pages', async () => {
@@ -876,70 +820,15 @@ describe('download scheduler behavior (baseline)', () => {
         }
       },
     });
-    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1, 'auto-download-cancel': true } });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
     clickDownload();
     await flush();
 
     expect(env.imageRequests.length).toBe(0);
-    expect(rowStatus(0)).toBe('获取链接失败');
-    expect(rowClass(0)).toBe('ehD-pt-item ehD-pt-failed');
-    expect(dialogText()).toContain('获取图片失败');
-    expect(dialogText()).toContain('失败页：1');
-    expect(statusText()).toContain('失败：1');
-
     await flushAll();
+    expect(env.imagePageRequests().length).toBe(2);
+    expect(resultPill()).toBe('失败');
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
-  });
-
-  it('shows progress in the title when blurred or hidden and restores it on focus', async () => {
-    const env = createEnv({ pageCount: 1 });
-    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1, 'status-in-title': 'blur' } });
-    clickDownload();
-    await flush();
-    expect(env.imageRequests.length).toBe(1);
-    expect(document.title).toBe('Gallery');
-
-    window.dispatchEvent(new window.Event('blur'));
-    expect(document.title).toBe('[↓ 0/1] Gallery');
-
-    window.dispatchEvent(new window.Event('focus'));
-    expect(document.title).toBe('Gallery');
-
-    let hidden = true;
-    Object.defineProperty(document, 'hidden', {
-      configurable: true,
-      get: () => hidden,
-    });
-    try {
-      document.dispatchEvent(new window.Event('visibilitychange'));
-      expect(document.title).toBe('[↓ 0/1] Gallery');
-
-      hidden = false;
-      document.dispatchEvent(new window.Event('visibilitychange'));
-      expect(document.title).toBe('Gallery');
-    } finally {
-      delete document.hidden;
-    }
-
-    env.respondSuccess(env.imageRequests[0]);
-    await flush();
-    await flushAll();
-    expect(env.clickedDownloads.length).toBe(1);
-  });
-
-  it('keeps the title status visible in always mode', async () => {
-    const env = createEnv({ pageCount: 1 });
-    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1, 'status-in-title': 'always' } });
-    expect(document.title).toBe('[↓] Gallery');
-
-    clickDownload();
-    await flush();
-    expect(document.title).toBe('[↓ 0/1] Gallery');
-
-    env.respondSuccess(env.imageRequests[0]);
-    await flush();
-    await flushAll();
-    expect(document.title).toBe('[√] Gallery');
   });
 
   it('aborts an in-flight image request through the delegated abort button', async () => {
@@ -950,91 +839,24 @@ describe('download scheduler behavior (baseline)', () => {
     expect(env.imageRequests.length).toBe(1);
     const firstRequest = env.imageRequests[0];
 
-    const abortButton = document.querySelector('.ehD-pt tr[data-index="0"] .ehD-pt-abort');
+    const abortButton = getShadow().querySelector('.ehD-page-row[data-page-row="0"] .ehD-page-abort');
     expect(abortButton).not.toBeNull();
     abortButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     await flush();
 
     expect(firstRequest.aborted).toBe(true);
-    expect(rowStatus(0)).toBe('失败！(用户中止)');
     expect(env.imageRequests.length).toBe(2);
 
     env.respondSuccess(env.imageRequests[1]);
     await flush();
     await flushAll();
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    expect(resultPill()).toBe('已完成');
   });
 
-  it('opens the image URL on ctrl/alt click of the row name', async () => {
-    const env = createEnv({ pageCount: 1 });
-    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
-    clickDownload();
-    await flush();
-    expect(env.imageRequests.length).toBe(1);
-
-    const nameCell = document.querySelector('.ehD-pt tr[data-index="0"] .ehD-pt-name');
-    expect(nameCell).not.toBeNull();
-
-    nameCell.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    expect(window.open).not.toHaveBeenCalled();
-
-    nameCell.dispatchEvent(new window.MouseEvent('click', { bubbles: true, ctrlKey: true }));
-    expect(window.open).toHaveBeenCalledTimes(1);
-    expect(window.open).toHaveBeenCalledWith('https://img.example/fullimg.php?page=1');
-
-    nameCell.dispatchEvent(new window.MouseEvent('click', { bubbles: true, altKey: true }));
-    expect(window.open).toHaveBeenCalledTimes(2);
-
-    env.respondSuccess(env.imageRequests[0]);
-    await flush();
-    await flushAll();
-  });
-
-  it('keeps the dialog actions as the last dialog child during a download', async () => {
-    const env = createEnv({ pageCount: 1 });
-    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
-    clickDownload();
-    await flush();
-    expect(env.imageRequests.length).toBe(1);
-
-    const dialog = document.querySelector('.ehD-dialog');
-    const actions = dialog.querySelector('.ehD-dialog-actions');
-    expect(actions).not.toBeNull();
-    expect(actions.querySelector('.ehD-pause')).not.toBeNull();
-    expect(actions.querySelector('.ehD-cancel')).not.toBeNull();
-    expect(dialog.lastElementChild).toBe(actions);
-
-    env.respondSuccess(env.imageRequests[0]);
-    await flush();
-    await flushAll();
-  });
-
-  it('exposes the status bar as a keyboard-accessible button', async () => {
-    const env = createEnv({ pageCount: 1 });
-    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
-    clickDownload();
-    await flush();
-    expect(env.imageRequests.length).toBe(1);
-
-    const status = document.querySelector('.ehD-status');
-    expect(status).not.toBeNull();
-    expect(status.getAttribute('role')).toBe('button');
-    expect(status.getAttribute('tabindex')).toBe('0');
-    const dialog = document.querySelector('.ehD-dialog');
-    expect(dialog.classList.contains('hidden')).toBe(false);
-    status.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    expect(dialog.classList.contains('hidden')).toBe(true);
-    status.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
-    expect(dialog.classList.contains('hidden')).toBe(false);
-
-    env.respondSuccess(env.imageRequests[0]);
-    await flush();
-    await flushAll();
-  });
-
-  it('cancels an in-flight download from the dialog cancel button and saves downloaded images', async () => {
+  it('cancels an in-flight download from the panel cancel button and saves downloaded images', async () => {
     const env = createEnv({ pageCount: 2 });
-    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1, 'auto-download-cancel': true } });
+    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1 } });
     clickDownload();
     await flush();
     expect(env.imageRequests.length).toBe(2);
@@ -1045,10 +867,8 @@ describe('download scheduler behavior (baseline)', () => {
     await flush();
     expect(secondRequest.aborted).toBe(false);
 
-    const cancelButton = document.querySelector('.ehD-cancel');
-    expect(cancelButton).not.toBeNull();
-    expect(cancelButton.textContent).toBe('取消下载');
-    cancelButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const cancelButton = clickAction('cancel-current');
+    expect(cancelButton.textContent).toContain('取消下载');
     await flush();
     await flushAll();
 
@@ -1058,29 +878,27 @@ describe('download scheduler behavior (baseline)', () => {
     const zip = await loadZip(env.createdBlobs[0]);
     expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
     expect(zip.file('12345_abcdef0123/page-2.jpg')).toBeNull();
-    expect(document.querySelector('.ehD-dialog-actions')).toBeNull();
+    expect(resultPill()).toBe('失败');
   });
 
-  it('cancels without saving when auto-download-cancel is disabled and the user declines', async () => {
+  it('cancels without saving when no page has been downloaded yet', async () => {
     const env = createEnv({ pageCount: 1 });
-    await loadApp(env, {
-      settings: { 'thread-count': 1, 'retry-count': 1, 'auto-download-cancel': false },
-      confirm: () => false,
-    });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
     clickDownload();
     await flush();
     expect(env.imageRequests.length).toBe(1);
     const request = env.imageRequests[0];
 
-    const cancelButton = document.querySelector('.ehD-cancel');
-    cancelButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    clickAction('cancel-current');
     await flush();
+    await flushAll();
 
     expect(request.aborted).toBe(true);
-    expect(env.confirms.some((message) => message.includes('是否保存已下载的图片'))).toBe(true);
     expect(env.clickedDownloads).toEqual([]);
-    expect(Array.from(document.querySelectorAll('.ehD-dialog button')).some((button) => button.textContent === '关闭')).toBe(true);
-    expect(document.querySelector('.ehD-dialog-actions')).toBeNull();
+    expect(resultPill()).toBe('失败');
+    const saved = JSON.parse(env.storedList);
+    expect(saved.items[0].status).toBe('failed');
+    expect(saved.items[0].error).toBe('cancelled');
   });
 });
 

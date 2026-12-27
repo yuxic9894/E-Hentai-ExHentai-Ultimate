@@ -1,0 +1,625 @@
+import { t } from '../i18n/index.js';
+import { icon } from './icons.js';
+import { esc } from './format.js';
+import { renderCurrentTab } from './panel-current.js';
+import { renderListingTab } from './panel-listing.js';
+import { renderListTab, renderListFooter } from './panel-list.js';
+import { renderSettingsTab, renderSettingsFooter, settingsDirty } from './panel-settings.js';
+import { normalizeSetting } from '../core/settings.js';
+import { invertSelection, clearAllPages, applyRangeSelection, togglePageSelection } from '../core/download-list.js';
+import { SPLIT_PAGE_WINDOW } from '../core/constants.js';
+import ehDownloadStyle from './styles.css';
+
+var VERSION = '2.0.0';
+
+function mountWidget(deps) {
+	deps = deps || {};
+	var doc = deps.document || (typeof document !== 'undefined' ? document : null);
+	if (!doc) throw new Error('mountWidget requires a document');
+	var win = deps.window || (typeof window !== 'undefined' ? window : null);
+	var initialSettings = normalizeSetting(deps.getSettings ? deps.getSettings() : {});
+	var ui = {
+		open: true,
+		tab: 'current',
+		settingsTab: 'basic',
+		filesOpen: true,
+		notesOpen: false,
+		confirmClearAll: false,
+		panelAnim: 'enter',
+		panelClosing: false,
+		settingsDraft: normalizeSetting(initialSettings),
+		settingsSaved: normalizeSetting(initialSettings),
+		splitMode: false,
+		splitSelectedId: null,
+		splitRangeDraft: '',
+		splitRangeError: '',
+		splitPageWindow: SPLIT_PAGE_WINDOW,
+		scrollByTab: {},
+		lastTab: null,
+		pageListScroll: { firstActive: null, scrollTop: 0 }
+	};
+	var lastCtx = null;
+	var confirmTimer = null;
+	var closingTimer = null;
+	var destroyed = false;
+
+	var host = doc.createElement('div');
+	host.id = 'ehd-root';
+	host.setAttribute('data-theme', 'light');
+	var shadow = host.attachShadow ? host.attachShadow({ mode: 'open' }) : null;
+	if (!shadow) throw new Error('Shadow DOM is not supported');
+	shadow.innerHTML = '<style>' + ehDownloadStyle + '</style><div class="ehD-layer"><div id="ehd-widget"></div><div class="ehD-toasts" id="ehd-toasts" role="status" aria-live="polite"></div></div>';
+	(doc.documentElement || doc.body).appendChild(host);
+	var widgetEl = shadow.getElementById('ehd-widget');
+	var toastsEl = shadow.getElementById('ehd-toasts');
+
+	function getViewModel() {
+		var ctx = deps.getViewModel ? deps.getViewModel(ui) : {};
+		ctx = ctx || {};
+		ctx.tab = ui.tab;
+		ctx.settingsTab = ui.settingsTab;
+		ctx.filesOpen = ui.filesOpen;
+		ctx.notesOpen = ui.notesOpen;
+		ctx.confirmClearAll = ui.confirmClearAll;
+		ctx.splitMode = ui.splitMode;
+		ctx.splitSelectedId = ui.splitSelectedId;
+		ctx.splitRangeDraft = ui.splitRangeDraft !== '' ? ui.splitRangeDraft : ((ctx.splitItem && ctx.splitItem.options && ctx.splitItem.options.range) || '');
+		ctx.splitRangeError = ui.splitRangeError;
+		ctx.splitPageWindow = ui.splitPageWindow;
+		ctx.settings = ui.settingsSaved;
+		ctx.settingsDraft = ui.settingsDraft;
+		ctx.settingsDirty = settingsDirty(ui.settingsDraft, ui.settingsSaved);
+		ctx.version = VERSION;
+		return ctx;
+	}
+
+	function captureFocus() {
+		var el = shadow.activeElement || (doc.activeElement && doc.activeElement === host ? null : null);
+		if (!el) return null;
+		return {
+			id: el.id || null,
+			action: el.dataset ? el.dataset.action : null,
+			setting: el.dataset ? el.dataset.setting : null,
+			value: el.dataset ? el.dataset.value : null,
+			start: typeof el.selectionStart === 'number' ? el.selectionStart : null,
+			end: typeof el.selectionEnd === 'number' ? el.selectionEnd : null
+		};
+	}
+
+	function restoreFocus(focus) {
+		if (!focus) return;
+		var el = null;
+		if (focus.id) el = shadow.getElementById(focus.id);
+		if (!el && focus.setting) el = shadow.querySelector('[data-setting="' + focus.setting + '"]');
+		if (!el && focus.action) el = shadow.querySelector('[data-action="' + focus.action + '"]' + (focus.value ? '[data-value="' + focus.value + '"]' : ''));
+		if (el && typeof el.focus === 'function') {
+			try {
+				el.focus({ preventScroll: true });
+			}
+			catch (e) {
+				try { el.focus(); } catch (e2) {}
+			}
+			if (focus.start !== null && typeof el.setSelectionRange === 'function') {
+				try { el.setSelectionRange(focus.start, focus.end); } catch (e3) {}
+			}
+		}
+	}
+
+	function firstActivePageIndex(listEl) {
+		if (!listEl) return null;
+		var rows = listEl.querySelectorAll('.ehD-page-row');
+		for (var i = 0; i < rows.length; i++) {
+			if (!rows[i].classList.contains('ehD-page-row--done')) {
+				return rows[i].getAttribute('data-page-row');
+			}
+		}
+		return null;
+	}
+
+	function scrollPageListToActive() {
+		var listEl = shadow.getElementById('ehd-page-list');
+		if (!listEl) return;
+		var row = listEl.querySelector('.ehD-page-row:not(.ehD-page-row--done)');
+		if (row) {
+			var top = row.offsetTop || 0;
+			listEl.scrollTop = Math.max(0, top - 30);
+		}
+	}
+
+	function renderLauncherHtml(anim, ctx) {
+		var info = ctx.launcher || { text: '', tone: '' };
+		var aria = info.text ? t('launcher.aria', { meta: info.text }) : t('launcher.open');
+		return '<button class="ehD-launcher' + (anim === 'enter' ? ' ehD-launcher--enter' : '') + '" id="ehd-launcher" type="button" data-action="open-panel" aria-label="' + esc(aria) + '" title="' + esc(t('launcher.open')) + '">' +
+			'<span class="ehD-brand-mark" aria-hidden="true">' + icon('download') + '</span>' +
+			'<span class="ehD-launcher-label">' + esc(t('launcher.label')) + '</span>' +
+			'<span class="ehD-launcher-meta"' + (info.tone ? ' data-tone="' + info.tone + '"' : '') + '>' + esc(info.text) + '</span>' +
+		'</button>';
+	}
+
+	function renderPanelHtml(anim, ctx) {
+		var scenario = ctx.scenario || 'none';
+		var tabs = [
+			{ id: 'current', label: scenario === 'listing' ? t('tab.listing') : t('tab.current') },
+			{ id: 'list', label: t('tab.list'), count: (ctx.queue || []).length },
+			{ id: 'settings', label: t('tab.settings') }
+		];
+		var tabHtml = tabs.map(function (tab) {
+			return '<button class="ehD-tab" type="button" role="tab" id="ehd-tab-' + tab.id + '" data-action="tab" data-tab="' + tab.id + '" aria-selected="' + (ctx.tab === tab.id ? 'true' : 'false') + '" aria-controls="ehd-tabpanel">' +
+				'<span>' + esc(tab.label) + '</span>' + (tab.count !== undefined ? '<span class="ehD-tab-count">' + tab.count + '</span>' : '') + '</button>';
+		}).join('');
+		var body = '';
+		if (ctx.tab === 'list') body = renderListTab(ctx);
+		else if (ctx.tab === 'settings') body = renderSettingsTab(ctx);
+		else if (scenario === 'listing') body = renderListingTab(ctx);
+		else body = renderCurrentTab(ctx);
+		var footer = '';
+		if (ctx.tab === 'settings') footer = renderSettingsFooter(ctx);
+		else if (ctx.tab === 'list') footer = renderListFooter(ctx);
+		return '<section class="ehD-panel' + (anim === 'enter' ? ' ehD-panel--enter' : (anim === 'closing' ? ' ehD-panel--closing' : '')) + '" id="ehd-panel" role="dialog" aria-label="' + esc(t('panel.title')) + '">' +
+			'<header class="ehD-panel-header">' +
+				'<span class="ehD-brand-mark" aria-hidden="true">' + icon('download') + '</span>' +
+				'<div class="ehD-panel-brand"><div class="ehD-panel-title"><strong>' + esc(t('panel.title')) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div></div>' +
+				'<button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t('panel.minimize')) + '" title="' + esc(t('panel.minimize')) + '">' + icon('minus') + '</button>' +
+			'</header>' +
+			'<div class="ehD-tabs" role="tablist" aria-label="' + esc(t('panel.title')) + '">' + tabHtml + '</div>' +
+			'<div class="ehD-panel-scroll" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + '</div>' +
+			footer +
+		'</section>';
+	}
+
+	function render() {
+		if (destroyed) return;
+		var focus = captureFocus();
+		var oldScroll = shadow.querySelector('.ehD-panel-scroll');
+		if (oldScroll && ui.lastTab) ui.scrollByTab[ui.lastTab] = oldScroll.scrollTop;
+		var oldPageList = shadow.getElementById('ehd-page-list');
+		if (oldPageList) {
+			ui.pageListScroll = {
+				firstActive: firstActivePageIndex(oldPageList),
+				scrollTop: oldPageList.scrollTop
+			};
+		}
+		var ctx = getViewModel();
+		lastCtx = ctx;
+		var anim = ui.panelClosing ? 'closing' : ui.panelAnim;
+		var html = ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx);
+		widgetEl.innerHTML = html;
+		if (ui.panelAnim) ui.panelAnim = '';
+		var entering = widgetEl.querySelector('.ehD-panel--enter, .ehD-launcher--enter');
+		if (entering) {
+			entering.addEventListener('animationend', function () {
+				entering.classList.remove('ehD-panel--enter', 'ehD-launcher--enter');
+			}, { once: true });
+		}
+		if (ui.open) {
+			var newScroll = shadow.querySelector('.ehD-panel-scroll');
+			if (newScroll) newScroll.scrollTop = ui.scrollByTab[ctx.tab] || 0;
+			ui.lastTab = ctx.tab;
+			var newPageList = shadow.getElementById('ehd-page-list');
+			if (newPageList) {
+				var firstActive = firstActivePageIndex(newPageList);
+				if (ui.pageListScroll.firstActive !== firstActive) {
+					scrollPageListToActive();
+				}
+				else {
+					newPageList.scrollTop = ui.pageListScroll.scrollTop || 0;
+				}
+			}
+		}
+		toastsEl.classList.toggle('ehD-toasts--raised', !ui.open);
+		restoreFocus(focus);
+	}
+
+	function setPanelOpen(open) {
+		if (open) {
+			if (ui.open && !ui.panelClosing) return;
+			if (closingTimer !== null) {
+				clearTimeout(closingTimer);
+				closingTimer = null;
+			}
+			ui.panelClosing = false;
+			ui.open = true;
+			ui.panelAnim = 'enter';
+			if (typeof deps.onOpenChange === 'function') deps.onOpenChange(true);
+			render();
+			return;
+		}
+		if (!ui.open || ui.panelClosing) return;
+		ui.panelClosing = true;
+		render();
+		closingTimer = setTimeout(function () {
+			closingTimer = null;
+			if (!ui.panelClosing) return;
+			ui.panelClosing = false;
+			ui.open = false;
+			ui.panelAnim = 'enter';
+			if (typeof deps.onOpenChange === 'function') deps.onOpenChange(false);
+			render();
+		}, 160);
+	}
+
+	function toast(text) {
+		if (!text) return;
+		var el = doc.createElement('div');
+		el.className = 'ehD-toast';
+		var span = doc.createElement('span');
+		span.textContent = String(text);
+		el.appendChild(span);
+		toastsEl.appendChild(el);
+		while (toastsEl.children.length > 3) toastsEl.removeChild(toastsEl.firstChild);
+		setTimeout(function () {
+			el.classList.add('is-leaving');
+			setTimeout(function () {
+				if (el.parentNode) el.parentNode.removeChild(el);
+			}, 240);
+		}, 2400);
+	}
+
+	function updateDirtyIndicator() {
+		var footer = shadow.querySelector('.ehD-panel-footer');
+		if (!footer) return;
+		var existing = footer.querySelector('.ehD-dirty-dot');
+		var dirty = settingsDirty(ui.settingsDraft, ui.settingsSaved);
+		if (dirty && !existing) {
+			var dot = doc.createElement('span');
+			dot.className = 'ehD-dirty-dot';
+			dot.textContent = t('settings.dirty');
+			var spacer = footer.querySelector('.ehD-footer-spacer');
+			footer.insertBefore(dot, spacer || null);
+		}
+		else if (!dirty && existing) {
+			existing.remove();
+		}
+	}
+
+	function updateFilesSummary() {
+		var summary = shadow.querySelector('.ehD-disclosure-summary');
+		if (!summary) return;
+		var input = shadow.getElementById('ehd-filename');
+		var dirInput = shadow.getElementById('ehd-dirname');
+		if (input || dirInput) {
+			summary.textContent = ((input && input.value) || '{title}') + ' · ' + ((dirInput && dirInput.value) || '{gid}_{token}');
+		}
+	}
+
+	function currentSplitItem() {
+		if (!lastCtx) return null;
+		return lastCtx.splitItem || null;
+	}
+
+	function currentSplitTotal() {
+		if (!lastCtx) return 0;
+		return Number(lastCtx.splitTotal) || 0;
+	}
+
+	function currentSplitOptions() {
+		var item = currentSplitItem();
+		return item && item.options ? item.options : { range: '', excludedPages: [] };
+	}
+
+	function applySplitSelection(patch) {
+		var item = currentSplitItem();
+		if (!item || !patch) return;
+		if (typeof deps.onSplitSelectionChange === 'function') deps.onSplitSelectionChange(item.id, patch);
+	}
+
+	function handleUiAction(action, el) {
+		if (action === 'noop') return true;
+		if (action === 'minimize') {
+			setPanelOpen(false);
+			return true;
+		}
+		if (action === 'open-panel') {
+			setPanelOpen(true);
+			return true;
+		}
+		if (action === 'tab') {
+			ui.tab = el.dataset.tab || 'current';
+			ui.confirmClearAll = false;
+			render();
+			return true;
+		}
+		if (action === 'settings-tab') {
+			ui.settingsTab = el.dataset.subtab === 'advanced' ? 'advanced' : 'basic';
+			render();
+			return true;
+		}
+		if (action === 'toggle-files') {
+			ui.filesOpen = !ui.filesOpen;
+			render();
+			return true;
+		}
+		if (action === 'toggle-notes') {
+			ui.notesOpen = !ui.notesOpen;
+			render();
+			return true;
+		}
+		if (action === 'set-theme') {
+			ui.settingsDraft.theme = el.dataset.value;
+			if (typeof deps.onPreviewTheme === 'function') deps.onPreviewTheme(ui.settingsDraft.theme);
+			render();
+			return true;
+		}
+		if (action === 'set-lang') {
+			ui.settingsDraft.language = el.dataset.value;
+			if (typeof deps.onPreviewLanguage === 'function') deps.onPreviewLanguage(ui.settingsDraft.language);
+			render();
+			return true;
+		}
+		if (action === 'settings-save') {
+			var next = normalizeSetting(ui.settingsDraft);
+			ui.settingsSaved = normalizeSetting(next);
+			ui.settingsDraft = normalizeSetting(next);
+			if (typeof deps.onSaveSettings === 'function') deps.onSaveSettings(next);
+			toast(t('settings.savedToast'));
+			render();
+			return true;
+		}
+		if (action === 'settings-cancel') {
+			ui.settingsDraft = normalizeSetting(ui.settingsSaved);
+			if (typeof deps.onPreviewTheme === 'function') deps.onPreviewTheme(ui.settingsDraft.theme);
+			if (typeof deps.onPreviewLanguage === 'function') deps.onPreviewLanguage(ui.settingsDraft.language);
+			render();
+			return true;
+		}
+		if (action === 'feedback') {
+			if (win && typeof win.open === 'function') {
+				try { win.open('https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues', '_blank'); } catch (e) {}
+			}
+			return true;
+		}
+		if (action === 'toggle-split') {
+			ui.splitMode = !ui.splitMode;
+			ui.splitRangeDraft = '';
+			ui.splitRangeError = '';
+			if (ui.splitMode) {
+				var queue = (lastCtx && lastCtx.queue) || [];
+				var activeId = lastCtx && lastCtx.activeId;
+				var target = null;
+				for (var i = 0; i < queue.length; i++) {
+					if (queue[i].id === activeId) {
+						target = queue[i];
+						break;
+					}
+				}
+				if (!target) target = queue[0] || null;
+				ui.splitSelectedId = target ? target.id : null;
+				if (target && typeof deps.onSplitRequest === 'function') deps.onSplitRequest(target.id);
+			}
+			render();
+			return true;
+		}
+		if (action === 'open-split') {
+			ui.splitMode = true;
+			ui.splitSelectedId = el.dataset.id || null;
+			ui.splitRangeDraft = '';
+			ui.splitRangeError = '';
+			if (ui.splitSelectedId && typeof deps.onSplitRequest === 'function') deps.onSplitRequest(ui.splitSelectedId);
+			render();
+			return true;
+		}
+		if (action === 'split-select') {
+			ui.splitSelectedId = el.dataset.id || null;
+			ui.splitRangeDraft = '';
+			ui.splitRangeError = '';
+			if (ui.splitSelectedId && typeof deps.onSplitRequest === 'function') deps.onSplitRequest(ui.splitSelectedId);
+			render();
+			return true;
+		}
+		if (action === 'split-select-all') {
+			applySplitSelection({ range: '', excludedPages: [] });
+			ui.splitRangeDraft = '';
+			ui.splitRangeError = '';
+			render();
+			return true;
+		}
+		if (action === 'split-invert') {
+			var total = currentSplitTotal();
+			var patch = invertSelection(currentSplitOptions(), total);
+			applySplitSelection(patch);
+			ui.splitRangeDraft = '';
+			ui.splitRangeError = '';
+			render();
+			return true;
+		}
+		if (action === 'split-clear') {
+			var totalClear = currentSplitTotal();
+			applySplitSelection(clearAllPages(totalClear));
+			ui.splitRangeDraft = '';
+			ui.splitRangeError = '';
+			render();
+			return true;
+		}
+		if (action === 'split-apply-range') {
+			var input = shadow.querySelector('[data-split-range]');
+			var text = input ? input.value : ui.splitRangeDraft;
+			var result = applyRangeSelection(currentSplitOptions(), text, currentSplitTotal());
+			if (result.error) {
+				ui.splitRangeError = t('list.split.rangeInvalid');
+				render();
+				return true;
+			}
+			ui.splitRangeDraft = result.range;
+			ui.splitRangeError = '';
+			applySplitSelection(result);
+			render();
+			return true;
+		}
+		if (action === 'split-more') {
+			ui.splitPageWindow += SPLIT_PAGE_WINDOW;
+			render();
+			return true;
+		}
+		if (action === 'split-retry') {
+			var retryItem = currentSplitItem();
+			if (retryItem && typeof deps.onSplitRequest === 'function') deps.onSplitRequest(retryItem.id, { force: true });
+			render();
+			return true;
+		}
+		if (action === 'clear-all') {
+			if (!ui.confirmClearAll) {
+				ui.confirmClearAll = true;
+				render();
+				if (confirmTimer !== null) clearTimeout(confirmTimer);
+				confirmTimer = setTimeout(function () {
+					confirmTimer = null;
+					if (ui.confirmClearAll) {
+						ui.confirmClearAll = false;
+						render();
+					}
+				}, 3000);
+				return true;
+			}
+			ui.confirmClearAll = false;
+			if (confirmTimer !== null) {
+				clearTimeout(confirmTimer);
+				confirmTimer = null;
+			}
+			if (typeof deps.onAction === 'function') deps.onAction('clear-all', {});
+			render();
+			return true;
+		}
+		return false;
+	}
+
+	function onClick(event) {
+		var target = event.target;
+		if (!target || typeof target.closest !== 'function') return;
+		var el = target.closest('[data-action]');
+		if (!el) return;
+		var action = el.dataset.action;
+		if (action === 'split-toggle-page') return;
+		if (handleUiAction(action, el)) {
+			if (action === 'noop') event.preventDefault();
+			return;
+		}
+		var payload = {
+			id: el.dataset.id || null,
+			gid: el.dataset.gid || null,
+			page: el.dataset.page !== undefined ? Number(el.dataset.page) : null,
+			tab: el.dataset.tab || null
+		};
+		if (typeof deps.onAction === 'function') deps.onAction(action, payload, event);
+		render();
+	}
+
+	function onInput(event) {
+		var el = event.target;
+		if (!el || !el.dataset) return;
+		if (el.dataset.option) {
+			var key = el.dataset.option;
+			var value = el.type === 'checkbox' ? !!el.checked : el.value;
+			if (typeof deps.onOptionChange === 'function') deps.onOptionChange(key, value);
+			if (key === 'fileName' || key === 'dirName') updateFilesSummary();
+			return;
+		}
+		if (el.dataset.splitRange !== undefined) {
+			ui.splitRangeDraft = el.value;
+			return;
+		}
+		if (el.dataset.setting) {
+			var settingKey = el.dataset.setting;
+			if (el.type === 'checkbox') {
+				ui.settingsDraft[settingKey] = !!el.checked;
+			}
+			else if (el.type === 'number') {
+				var num = Number(el.value);
+				ui.settingsDraft[settingKey] = isNaN(num) ? 0 : num;
+			}
+			else {
+				ui.settingsDraft[settingKey] = el.value;
+			}
+			updateDirtyIndicator();
+		}
+	}
+
+	function onChange(event) {
+		var el = event.target;
+		if (!el || !el.dataset) return;
+		if (el.dataset.option === 'numberImages') {
+			if (typeof deps.onOptionChange === 'function') deps.onOptionChange('numberImages', !!el.checked);
+			return;
+		}
+		if (el.dataset.action === 'split-toggle-page') {
+			var page = Number(el.dataset.page);
+			var total = currentSplitTotal();
+			var patch = togglePageSelection(currentSplitOptions(), page, total);
+			applySplitSelection(patch);
+			ui.splitRangeDraft = '';
+			ui.splitRangeError = '';
+			render();
+			return;
+		}
+		if (el.dataset.setting) {
+			var key = el.dataset.setting;
+			if (el.type === 'checkbox') ui.settingsDraft[key] = !!el.checked;
+			else ui.settingsDraft[key] = el.value;
+			updateDirtyIndicator();
+		}
+	}
+
+	function onKeydown(event) {
+		if (event.key === 'Escape' && ui.open) {
+			event.preventDefault();
+			setPanelOpen(false);
+			return;
+		}
+		var target = event.target;
+		if (!target || typeof target.closest !== 'function') return;
+		var tab = target.closest('.ehD-tab');
+		if (tab && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+			var ids = ['current', 'list', 'settings'];
+			var idx = ids.indexOf(ui.tab);
+			idx = (idx + (event.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
+			ui.tab = ids[idx];
+			render();
+			var next = shadow.getElementById('ehd-tab-' + ui.tab);
+			if (next && typeof next.focus === 'function') next.focus();
+		}
+	}
+
+	shadow.addEventListener('click', onClick);
+	shadow.addEventListener('input', onInput);
+	shadow.addEventListener('change', onChange);
+	shadow.addEventListener('keydown', onKeydown);
+	doc.addEventListener('keydown', onKeydown);
+
+	function destroy() {
+		destroyed = true;
+		if (confirmTimer !== null) clearTimeout(confirmTimer);
+		if (closingTimer !== null) clearTimeout(closingTimer);
+		shadow.removeEventListener('click', onClick);
+		shadow.removeEventListener('input', onInput);
+		shadow.removeEventListener('change', onChange);
+		shadow.removeEventListener('keydown', onKeydown);
+		doc.removeEventListener('keydown', onKeydown);
+		if (host.parentNode) host.parentNode.removeChild(host);
+	}
+
+	render();
+
+	return {
+		open: function () { setPanelOpen(true); },
+		close: function () { setPanelOpen(false); },
+		setTab: function (tab) {
+			ui.tab = tab;
+			render();
+		},
+		toast: toast,
+		refresh: render,
+		destroy: destroy,
+		getHost: function () { return host; },
+		getShadow: function () { return shadow; },
+		getUi: function () { return ui; },
+		setTheme: function (resolved) {
+			host.setAttribute('data-theme', resolved === 'dark' ? 'dark' : 'light');
+		},
+		syncSettings: function (setting) {
+			ui.settingsSaved = normalizeSetting(setting);
+			ui.settingsDraft = normalizeSetting(setting);
+		},
+		render: render
+	};
+}
+
+export { mountWidget, VERSION };

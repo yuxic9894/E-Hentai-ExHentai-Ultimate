@@ -217,10 +217,22 @@ function createPoolEnv(options = {}) {
   };
 }
 
+function getShadow(w) {
+  const host = w.document.getElementById('ehd-root');
+  return host ? host.shadowRoot : null;
+}
+
 function clickDownload(w) {
-  const links = Array.from(w.document.querySelectorAll('.ehD-box .g2 a'));
-  const target = links.find((link) => link.textContent.includes('下载压缩包'));
-  if (!target) throw new Error('download link not found');
+  const shadow = getShadow(w);
+  const target = shadow && shadow.querySelector('[data-action="start-current"]');
+  if (!target) throw new Error('download button not found');
+  target.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+}
+
+function clickAction(w, action) {
+  const shadow = getShadow(w);
+  const target = shadow && shadow.querySelector(`[data-action="${action}"]`);
+  if (!target) throw new Error(`action not found: ${action}`);
   target.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
 }
 
@@ -252,25 +264,28 @@ describe('parallel gallery page fetching smoke test', () => {
     }
   });
 
-  it('retries a failing gallery page and stops the download after exhausting retries', async () => {
+  it('retries a failing gallery page and marks the item failed after exhausting retries', async () => {
     const env = createPoolEnv({ pageCount: 4, failingPages: [2], delays: [0, 5, 5, 5] });
     try {
       await wait(20);
       clickDownload(env.w);
-      await waitFor(() => env.w.alert.mock.calls.length > 0);
+      await waitFor(() => {
+        const shadow = getShadow(env.w);
+        return !!(shadow && shadow.querySelector('.ehD-task-well .ehD-state-pill--danger'));
+      });
 
       const page2Requests = env.galleryRequests.filter((url) => url.endsWith('?p=2'));
       expect(page2Requests.length).toBe(2);
       expect(env.imagePageRequests).toEqual([]);
-      expect(env.w.alert).toHaveBeenCalledTimes(1);
-      expect(env.w.alert.mock.calls[0][0]).toContain('获取画廊页面链接失败');
+      const shadow = getShadow(env.w);
+      expect(shadow.querySelector('.ehD-task-note--danger').textContent).toContain('失败');
       expect(env.logs.error).toEqual([]);
     } finally {
       env.dom.window.close();
     }
   });
 
-  it('aborts in-flight page requests when a new download starts', async () => {
+  it('aborts in-flight page requests when the download is cancelled', async () => {
     const env = createPoolEnv({ pageCount: 6, delays: [0, 200, 200, 200, 200, 200] });
     try {
       await wait(20);
@@ -282,10 +297,9 @@ describe('parallel gallery page fetching smoke test', () => {
       );
       expect(inFlight.length).toBeGreaterThan(0);
 
-      clickDownload(env.w);
+      clickAction(env.w, 'cancel-current');
       await wait(20);
       expect(inFlight.some((xhr) => xhr.aborted)).toBe(true);
-      expect(env.galleryRequests.filter((url) => url.endsWith('?p=0')).length).toBe(2);
       expect(env.logs.error).toEqual([]);
     } finally {
       env.dom.window.close();
