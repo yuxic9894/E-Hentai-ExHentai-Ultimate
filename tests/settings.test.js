@@ -1,5 +1,14 @@
-import { describe, it, expect } from 'vitest';
-import { normalizeSetting, migrateSetting } from '../src/core/settings.js';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import {
+  SETTING_KEY,
+  normalizeSetting,
+  migrateSetting,
+  applySetting,
+  loadSetting,
+  saveSetting,
+} from '../src/core/settings.js';
+import { SETTINGS_VERSION } from '../src/core/constants.js';
+import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('normalizeSetting', () => {
   it('fills defaults', () => {
@@ -111,6 +120,19 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting('bad')['thread-count']).toBe(5);
     expect(normalizeSetting([])['thread-count']).toBe(5);
   });
+
+  it('defaults language to zh-CN and validates supported languages', () => {
+    expect(normalizeSetting({}).language).toBe('zh-CN');
+    expect(normalizeSetting({ language: 'en' }).language).toBe('en');
+    expect(normalizeSetting({ language: 'zh-CN' }).language).toBe('zh-CN');
+    expect(normalizeSetting({ language: 'fr' }).language).toBe('zh-CN');
+    expect(normalizeSetting({ language: null }).language).toBe('zh-CN');
+  });
+
+  it('sets the current settings schema version', () => {
+    expect(normalizeSetting({}).__version).toBe(SETTINGS_VERSION);
+    expect(normalizeSetting({ __version: 0 }).__version).toBe(SETTINGS_VERSION);
+  });
 });
 
 describe('migrateSetting', () => {
@@ -173,5 +195,173 @@ describe('migrateSetting', () => {
   it('handles null and undefined input', () => {
     expect(migrateSetting(null).changed).toBe(false);
     expect(migrateSetting(undefined).setting['thread-count']).toBe(5);
+  });
+
+  it('adds __version and reports version changes', () => {
+    const fresh = migrateSetting({});
+    expect(fresh.setting.__version).toBe(SETTINGS_VERSION);
+    expect(fresh.previousVersion).toBe(0);
+    expect(fresh.versionChanged).toBe(true);
+
+    const current = migrateSetting({ __version: SETTINGS_VERSION });
+    expect(current.setting.__version).toBe(SETTINGS_VERSION);
+    expect(current.previousVersion).toBe(SETTINGS_VERSION);
+    expect(current.versionChanged).toBe(false);
+
+    const old = migrateSetting({ __version: 0, 'image-limits-both': true });
+    expect(old.setting.__version).toBe(SETTINGS_VERSION);
+    expect(old.previousVersion).toBe(0);
+    expect(old.versionChanged).toBe(true);
+    expect(old.changed).toBe(true);
+  });
+
+  it('ignores invalid __version values', () => {
+    expect(migrateSetting({ __version: 'bad' }).previousVersion).toBe(0);
+    expect(migrateSetting({ __version: NaN }).previousVersion).toBe(0);
+  });
+});
+
+describe('applySetting', () => {
+  afterEach(() => {
+    setLanguage('zh-CN');
+  });
+
+  function createDeps(overrides = {}) {
+    return {
+      isPausing: false,
+      pauseButton: { textContent: '' },
+      numberInput: { checked: false },
+      forceResolution: false,
+      stopLimitsPolling: vi.fn(),
+      startLimitsPolling: vi.fn(),
+      getResolutionSetting: vi.fn(),
+      hideCost: vi.fn(),
+      showPreCalcCost: vi.fn(),
+      refreshUiText: vi.fn(),
+      ...overrides,
+    };
+  }
+
+  it('applies derived state, pause text and callbacks', () => {
+    const deps = createDeps({ forceResolution: true });
+    const derived = applySetting(
+      {
+        'number-images': true,
+        'status-in-title': 'always',
+        'force-pause': false,
+        'hide-image-limits': false,
+        'hide-estimated-cost': false,
+        language: 'zh-CN',
+      },
+      deps
+    );
+    expect(derived).toEqual({ needNumberImages: true, needTitleStatus: true });
+    expect(deps.pauseButton.textContent).toBe('暂停（正在下载的图片会继续完成）');
+    expect(deps.numberInput.checked).toBe(true);
+    expect(deps.getResolutionSetting).toHaveBeenCalledWith(true);
+    expect(deps.startLimitsPolling).toHaveBeenCalledTimes(1);
+    expect(deps.stopLimitsPolling).not.toHaveBeenCalled();
+    expect(deps.showPreCalcCost).toHaveBeenCalledTimes(1);
+    expect(deps.hideCost).not.toHaveBeenCalled();
+    expect(deps.refreshUiText).toHaveBeenCalledWith(derived);
+  });
+
+  it('switches language and updates pause text', () => {
+    const deps = createDeps({ isPausing: true });
+    applySetting({ language: 'en', 'force-pause': true }, deps);
+    expect(getLanguage()).toBe('en');
+    expect(deps.pauseButton.textContent).toBe('Resume');
+    const deps2 = createDeps({ isPausing: false });
+    applySetting({ language: 'en', 'force-pause': true }, deps2);
+    expect(deps2.pauseButton.textContent).toBe('Pause (Downloading images will be aborted)');
+  });
+
+  it('stops limits polling and hides cost when disabled', () => {
+    const deps = createDeps();
+    applySetting(
+      {
+        'hide-image-limits': true,
+        'hide-estimated-cost': true,
+        language: 'zh-CN',
+      },
+      deps
+    );
+    expect(deps.stopLimitsPolling).toHaveBeenCalledTimes(1);
+    expect(deps.startLimitsPolling).not.toHaveBeenCalled();
+    expect(deps.getResolutionSetting).not.toHaveBeenCalled();
+    expect(deps.hideCost).toHaveBeenCalledTimes(1);
+    expect(deps.showPreCalcCost).not.toHaveBeenCalled();
+  });
+
+  it('swallows errors from showPreCalcCost', () => {
+    const deps = createDeps({
+      showPreCalcCost: vi.fn(() => {
+        throw new Error('boom');
+      }),
+    });
+    expect(() => applySetting({ language: 'zh-CN' }, deps)).not.toThrow();
+  });
+
+  it('works without deps', () => {
+    expect(applySetting({ 'number-images': true, language: 'zh-CN' })).toEqual({
+      needNumberImages: true,
+      needTitleStatus: false,
+    });
+  });
+});
+
+describe('loadSetting / saveSetting', () => {
+  const originalGM = globalThis.GM;
+  const originalGetValue = globalThis.GM_getValue;
+  const originalSetValue = globalThis.GM_setValue;
+
+  afterEach(() => {
+    globalThis.GM = originalGM;
+    globalThis.GM_getValue = originalGetValue;
+    globalThis.GM_setValue = originalSetValue;
+    localStorage.clear();
+  });
+
+  it('uses async GM.* API when available', async () => {
+    const getValue = vi.fn(async () => 'stored');
+    const setValue = vi.fn(async () => {});
+    globalThis.GM = { getValue, setValue, xmlHttpRequest: vi.fn() };
+    await expect(loadSetting()).resolves.toBe('stored');
+    expect(getValue).toHaveBeenCalledWith(SETTING_KEY);
+    await saveSetting('value');
+    expect(setValue).toHaveBeenCalledWith(SETTING_KEY, 'value');
+  });
+
+  it('catches rejected GM.setValue promises', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    globalThis.GM = {
+      getValue: vi.fn(async () => undefined),
+      setValue: vi.fn(() => Promise.reject(new Error('storage full'))),
+      xmlHttpRequest: vi.fn(),
+    };
+    await expect(saveSetting('value')).resolves.toBeUndefined();
+    expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it('falls back to legacy GM_getValue/GM_setValue', async () => {
+    delete globalThis.GM;
+    const getValue = vi.fn(() => 'legacy');
+    const setValue = vi.fn();
+    globalThis.GM_getValue = getValue;
+    globalThis.GM_setValue = setValue;
+    await expect(loadSetting()).resolves.toBe('legacy');
+    expect(getValue).toHaveBeenCalledWith(SETTING_KEY);
+    await saveSetting('legacy-value');
+    expect(setValue).toHaveBeenCalledWith(SETTING_KEY, 'legacy-value');
+  });
+
+  it('falls back to localStorage', async () => {
+    delete globalThis.GM;
+    delete globalThis.GM_getValue;
+    delete globalThis.GM_setValue;
+    localStorage.setItem(SETTING_KEY, 'local');
+    await expect(loadSetting()).resolves.toBe('local');
+    await saveSetting('local-value');
+    expect(localStorage.getItem(SETTING_KEY)).toBe('local-value');
   });
 });

@@ -39,8 +39,10 @@ var DEFAULT_SETTINGS = {
 	'force-as-login': false,
 	'original-download-domain': '',
 	'checksum': true,
-	'patch-tm-serialized-gm-xhr': false
+	'patch-tm-serialized-gm-xhr': false,
+	'language': 'zh-CN'
 };
+var SETTINGS_VERSION = 1;
 var NUMERIC_SETTING_LIMITS = {
 	'thread-count': { min: 1 },
 	'timeout': { min: 0 },
@@ -85,6 +87,7 @@ var ANCIENT_GALLERY_DAYS = 365;
 
 export {
 	DEFAULT_SETTINGS,
+	SETTINGS_VERSION,
 	NUMERIC_SETTING_LIMITS,
 	IMAGE_MIME_PREFIXES,
 	ERROR_RESPONSE_BYTES,

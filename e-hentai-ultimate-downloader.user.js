@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2.5
+// @version      1.36.2.6
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -116,10 +116,10 @@
         }
       })(function() {
         var define2, module2, exports2;
-        return (function e(t, n, r) {
+        return (function e(t2, n, r) {
           function s(o2, u) {
             if (!n[o2]) {
-              if (!t[o2]) {
+              if (!t2[o2]) {
                 var a = typeof __require == "function" && __require;
                 if (!u && a) return a(o2, true);
                 if (i) return i(o2, true);
@@ -127,10 +127,10 @@
                 throw f.code = "MODULE_NOT_FOUND", f;
               }
               var l = n[o2] = { exports: {} };
-              t[o2][0].call(l.exports, function(e2) {
-                var n2 = t[o2][1][e2];
+              t2[o2][0].call(l.exports, function(e2) {
+                var n2 = t2[o2][1][e2];
                 return s(n2 ? n2 : e2);
-              }, l, l.exports, e, t, n, r);
+              }, l, l.exports, e, t2, n, r);
             }
             return n[o2].exports;
           }
@@ -278,18 +278,18 @@
           }
           var crcTable = makeTable();
           function crc32(crc, buf, len, pos) {
-            var t = crcTable, end = pos + len;
+            var t2 = crcTable, end = pos + len;
             crc = crc ^ -1;
             for (var i = pos; i < end; i++) {
-              crc = crc >>> 8 ^ t[(crc ^ buf[i]) & 255];
+              crc = crc >>> 8 ^ t2[(crc ^ buf[i]) & 255];
             }
             return crc ^ -1;
           }
           function crc32str(crc, str, len, pos) {
-            var t = crcTable, end = pos + len;
+            var t2 = crcTable, end = pos + len;
             crc = crc ^ -1;
             for (var i = pos; i < end; i++) {
-              crc = crc >>> 8 ^ t[(crc ^ str.charCodeAt(i)) & 255];
+              crc = crc >>> 8 ^ t2[(crc ^ str.charCodeAt(i)) & 255];
             }
             return crc ^ -1;
           }
@@ -3937,10 +3937,10 @@
           }
           var crcTable = makeTable();
           function crc32(crc, buf, len, pos) {
-            var t = crcTable, end = pos + len;
+            var t2 = crcTable, end = pos + len;
             crc ^= -1;
             for (var i = pos; i < end; i++) {
-              crc = crc >>> 8 ^ t[(crc ^ buf[i]) & 255];
+              crc = crc >>> 8 ^ t2[(crc ^ buf[i]) & 255];
             }
             return crc ^ -1;
           }
@@ -7678,60 +7678,60 @@
       }
       var _excluded = ["onload", "onloadend", "onerror", "onabort", "ontimeout"], _excluded2 = ["onload", "ontimeout", "onerror"];
       function ownKeys(e, r) {
-        var t = Object.keys(e);
+        var t2 = Object.keys(e);
         if (Object.getOwnPropertySymbols) {
           var o = Object.getOwnPropertySymbols(e);
           r && (o = o.filter(function(r2) {
             return Object.getOwnPropertyDescriptor(e, r2).enumerable;
-          })), t.push.apply(t, o);
+          })), t2.push.apply(t2, o);
         }
-        return t;
+        return t2;
       }
       function _objectSpread(e) {
         for (var r = 1; r < arguments.length; r++) {
-          var t = null != arguments[r] ? arguments[r] : {};
-          r % 2 ? ownKeys(Object(t), true).forEach(function(r2) {
-            _defineProperty(e, r2, t[r2]);
-          }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function(r2) {
-            Object.defineProperty(e, r2, Object.getOwnPropertyDescriptor(t, r2));
+          var t2 = null != arguments[r] ? arguments[r] : {};
+          r % 2 ? ownKeys(Object(t2), true).forEach(function(r2) {
+            _defineProperty(e, r2, t2[r2]);
+          }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t2)) : ownKeys(Object(t2)).forEach(function(r2) {
+            Object.defineProperty(e, r2, Object.getOwnPropertyDescriptor(t2, r2));
           });
         }
         return e;
       }
-      function _defineProperty(e, r, t) {
-        return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: true, configurable: true, writable: true }) : e[r] = t, e;
+      function _defineProperty(e, r, t2) {
+        return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t2, enumerable: true, configurable: true, writable: true }) : e[r] = t2, e;
       }
-      function _toPropertyKey(t) {
-        var i = _toPrimitive(t, "string");
+      function _toPropertyKey(t2) {
+        var i = _toPrimitive(t2, "string");
         return "symbol" == typeof i ? i : i + "";
       }
-      function _toPrimitive(t, r) {
-        if ("object" != typeof t || !t) return t;
-        var e = t[Symbol.toPrimitive];
+      function _toPrimitive(t2, r) {
+        if ("object" != typeof t2 || !t2) return t2;
+        var e = t2[Symbol.toPrimitive];
         if (void 0 !== e) {
-          var i = e.call(t, r || "default");
+          var i = e.call(t2, r || "default");
           if ("object" != typeof i) return i;
           throw new TypeError("@@toPrimitive must return a primitive value.");
         }
-        return ("string" === r ? String : Number)(t);
+        return ("string" === r ? String : Number)(t2);
       }
-      function _objectWithoutProperties(e, t) {
+      function _objectWithoutProperties(e, t2) {
         if (null == e) return {};
-        var o, r, i = _objectWithoutPropertiesLoose(e, t);
+        var o, r, i = _objectWithoutPropertiesLoose(e, t2);
         if (Object.getOwnPropertySymbols) {
           var n = Object.getOwnPropertySymbols(e);
-          for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
+          for (r = 0; r < n.length; r++) o = n[r], -1 === t2.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
         }
         return i;
       }
       function _objectWithoutPropertiesLoose(r, e) {
         if (null == r) return {};
-        var t = {};
+        var t2 = {};
         for (var n in r) if ({}.hasOwnProperty.call(r, n)) {
           if (-1 !== e.indexOf(n)) continue;
-          t[n] = r[n];
+          t2[n] = r[n];
         }
-        return t;
+        return t2;
       }
       /*!
        * https://github.com/Tampermonkey/tampermonkey/issues/2215
@@ -8094,6 +8094,22 @@
     var value = useRange ? opts.index + 1 : opts.realIndex;
     return (padding + value).slice(0 - len);
   }
+  function sanitizeZipPath(dirName2) {
+    var raw = String(dirName2 == null ? "" : dirName2).replace(/\\/g, "/");
+    var segments = raw.split("/").filter(function(segment) {
+      return segment !== "" && segment !== "." && segment !== "..";
+    }).map(function(segment) {
+      return getSafeName(segment);
+    }).filter(function(segment) {
+      return segment !== "";
+    });
+    return segments.join("/");
+  }
+  function sanitizeZipFileName(fileName2) {
+    var path = sanitizeZipPath(fileName2);
+    if (!path) return "";
+    return path.split("/").join("-");
+  }
 
   // src/core/parse/pages-range.js
   function parsePagesRange(text, lastPage) {
@@ -8113,9 +8129,9 @@
         var end = Number(m[2]) || lastPage;
         if (!end || end < 1) end = begin;
         if (begin > end) {
-          var t = begin;
+          var t2 = begin;
           begin = end;
-          end = t;
+          end = t2;
         }
         var step = Number(m[3]) || 1;
         for (var i = begin; i <= end; i += step) selected.push(i);
@@ -8260,8 +8276,10 @@
     "force-as-login": false,
     "original-download-domain": "",
     "checksum": true,
-    "patch-tm-serialized-gm-xhr": false
+    "patch-tm-serialized-gm-xhr": false,
+    "language": "zh-CN"
   };
+  var SETTINGS_VERSION = 1;
   var NUMERIC_SETTING_LIMITS = {
     "thread-count": { min: 1 },
     "timeout": { min: 0 },
@@ -8415,7 +8433,496 @@
     };
   }
 
+  // src/i18n/zh-CN.js
+  var zh_CN_default = {
+    "alert.opera": "当前 Opera 不支持 E-Hentai 下载器，请升级到 Opera 15 或更高版本。",
+    "alert.ie": "当前浏览器不支持 E-Hentai 下载器，请换用其他浏览器。",
+    "alert.greasemonkey": "当前 GreaseMonkey 不支持 E-Hentai 下载器。最低支持版本为 GreaseMonkey 3.2 beta 2，请先升级。",
+    "alert.singleThread": "单线程下载已不可用，相关代码过旧，难以继续维护新功能。\n\n如果仍需要该功能，请回退到最后支持的版本 1.17.4。\n\n获取地址：\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions（需登录并开启成人内容）\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions",
+    "alert.pagesRangeInvalid": "页码范围格式不正确。",
+    "box.title": "E-Hentai 下载器",
+    "box.download": "下载压缩包",
+    "box.numberImages": "为图片编号",
+    "box.range": "页码范围",
+    "box.range.placeholder": "例如 -10,!8,12,14-20,!15-17,30-40/2,50-60/3,70-",
+    "box.range.title": "按页码范围下载，多个范围用逗号 (,) 分隔&#13;以 ! 开头表示排除该范围&#13;示例：&#13;  -10：下载第 1 到 10 页&#13;  !8：排除第 8 页&#13;  12：下载第 12 页&#13;  14-20：下载第 14 到 20 页&#13;  !15-17：排除第 15 到 17 页&#13;  30-40/2：在 30-40 中每隔 2 页下载（30, 32, 34, 36, 38, 40）&#13;  50-60/3：在 50-60 中每隔 3 页下载（50, 53, 56, 59）&#13;  70-：从第 70 页下载到最后一页&#13;范围按书写顺序生效，排除范围可去掉已选页面，后面的正范围可再加回来&#13;示例：&#13;  !10-20：下载除第 10 到 20 页以外的全部页面&#13;  1-10,!1-8/2,!4,5：先选 1 到 10 页，去掉 1、3、5、7 和 4，再把 5 加回（结果为 2, 5, 6, 8, 9, 10）",
+    "box.settings": "设置",
+    "box.peakHint": "高峰时段：当前处于高峰时段，下载 90 天前画廊的原图会消耗 GP",
+    "box.ancientHint": "旧画廊：下载 1 年前画廊的原图会消耗 GP",
+    "box.fileName": "文件名",
+    "box.dirName": "文件夹名",
+    "box.limit": "图片额度：",
+    "box.limit.suspended": "！账号已停用！",
+    "box.limit.ipBanned": "！IP 已被封禁！",
+    "box.cost": "预估消耗：",
+    "box.cost.tooltip.extra": "……若浏览额度不足，则消耗 {leastCost} + {gp} GP。&#10;",
+    "box.cost.tooltip": "自 2019 年 8 月起，每 0.1 MB 消耗 1 点额度，不足 0.1 MB 也按 0.1 MB 计算。&#10;高峰时段下载原图会消耗 GP。&#10;自 2023 年 7 月起，下载上传超过 1 年的画廊原图会消耗 GP。&#10;消耗的 GP 与重置浏览额度相同。&#10;预估 GP 消耗比使用官方归档下载略高，因为逐张图片大小之和可能大于打包后的体积。",
+    "pause.pause": "暂停",
+    "pause.resume": "继续",
+    "pause.force": "暂停（正在下载的图片会被中断）",
+    "pause.normal": "暂停（正在下载的图片会继续完成）",
+    "progress.waiting": "等待中...",
+    "progress.downloading": "下载中...",
+    "progress.retrying": "重试中 ({current}/{max}) ...",
+    "progress.retryingPage": "重试中 ({current}/{max})...",
+    "progress.success": "成功！",
+    "progress.verifying": "校验中...",
+    "progress.failed.lowSpeed": "失败！(速度过低)",
+    "progress.failed.empty": "失败！(空响应)",
+    "progress.failed.403": "失败！(错误 403)",
+    "progress.failed.quota": "失败！(额度/GP 不足)",
+    "progress.failed.ipBanned": "失败！(IP 被封)",
+    "progress.failed.suspended": "失败！(账号已停用)",
+    "progress.failed.status": "失败！(状态 {status})",
+    "progress.failed.mime": "失败！(MIME 错误)",
+    "progress.failed.checksumMismatch": "失败！(校验不匹配)",
+    "progress.failed.checksumError": "失败！(校验出错)",
+    "progress.failed.unknown": "失败！(未知错误)",
+    "progress.failed.network": "失败！(网络错误)",
+    "progress.failed.timeout": "失败！(超时)",
+    "progress.failed.aborted": "失败！(用户中止)",
+    "progress.failed.fetchUrl": "获取链接失败",
+    "progress.failed.response": "响应错误",
+    "progress.autoPaused": "已自动暂停",
+    "progress.forcePaused": "已强制暂停",
+    "progress.abort": "强制中止",
+    "status.total": "总计：{total} | 下载中：{fetching} | 成功：{success} | 失败：{failed}",
+    "dialog.blobError": "生成 Blob 对象时出错。",
+    "dialog.blobErrorConfirm": "生成 Blob 对象时出错。\n\n错误名称：{name}\n错误信息：{message}\n\n是否重试？",
+    "dialog.downloadFinishedAt": "\n下载完成时间：{time}\n",
+    "dialog.generatingZip": "\n\n正在生成 Zip 文件...\n",
+    "dialog.generatingBlob": "正在生成 Blob 对象...",
+    "dialog.redownload": "没有开始下载？点此重新下载",
+    "dialog.zipArrayBufferError": "将 Zip 生成为 ArrayBuffer 时出错。",
+    "dialog.zipArrayBufferErrorConfirm": "将 Zip 生成为 ArrayBuffer 时出错。是否重试？",
+    "dialog.writingFile": "正在写入文件...",
+    "dialog.zipSavedToFile": "\n\nZip 已保存到所选文件。\n",
+    "dialog.writeFileError": "写入文件时出错。\n错误名称：{name}\n错误信息：{message}\n\n已改用浏览器下载。",
+    "dialog.unknownError": "未知错误",
+    "dialog.calculatingExtra": "正在计算额外数据...",
+    "dialog.preparingSaveLocation": "正在准备保存位置...",
+    "dialog.partialFailedConfirm": "部分图片下载失败，是否重试？",
+    "dialog.fetchImagesFailed": "\n获取图片失败。\n失败页：{pages}\n",
+    "dialog.fetchImagesFailedConfirm": "获取图片失败，请稍后再试。\n\n是否保存已下载的图片？",
+    "dialog.quotaExceeded": "已超出图片浏览额度，或需要 GP 才能下载。\n",
+    "dialog.quotaConfirm": "暂时达到了可浏览图片数量上限。\n额度不足、处于高峰时段，或画廊上传时间过久时，下载原图需要 GP，但当前 GP 不足以增加额度。\n\n增加浏览额度的方法：\n- 未登录时先登录以获得额度。\n- 运行 Hentai@Home，用获得的积分提高额度。\n- 过几小时额度会缓慢恢复（默认每分钟 3 点）。\n- 可用 GP 或 Credits 重置额度。\n\n获得 GP 的方法：\n- 上传画廊，通过访问量和官方压缩包下载获得 GP。\n- 运行 Hentai@Home，通过命中获得 GP。\n- 上传种子。\n- 写评论并获得他人投票。\n- 用 Credits、Hath 兑换，或捐赠。\n- 等待额度恢复或高峰时段结束。\n\n若要立即用 GP/Credits 重置额度或兑换 GP，请选「确定」并在打开的窗口中操作；若想稍等额度恢复后再继续，请选「取消」。",
+    "dialog.resetLimits": "重置额度",
+    "dialog.continueDownload": "继续下载",
+    "dialog.cancelDownload": "取消下载",
+    "dialog.quotaCancelConfirm": "已超出图片浏览额度。是否保存已下载的图片？",
+    "dialog.ipBanned": "你的 IP 已被暂时封禁。\n",
+    "dialog.ipBannedAlert": "你的 IP 已被暂时封禁。\n\n						请确认下载设置没有过快。如果规则已经比较保守，请检查电脑是否中毒，或是否与他人共用 IP。\n						如果可以更换 IP（例如使用代理）或等到解封后再继续下载；也可以取消下载并保存已下好的图片。\n\n",
+    "dialog.saveDownloadedConfirm": "是否保存已下载的图片？",
+    "dialog.suspendedConfirm": "你的账号已被停用。\n\n						E-Hentai 已停用该账号，可在论坛查看解封时间。此时无法访问任何用户相关页面，也无法下载原图。\n						仍可下载缩放图，是否改为下载缩放图？",
+    "dialog.retrying": "失败！正在重试... ",
+    "dialog.failedPrefix": "失败！\n{failMessage}",
+    "dialog.fetchPagesFailed": "获取画廊页面链接失败，请稍后再试。",
+    "dialog.parsePagesFailed": "无法从响应内容中解析页面链接。",
+    "dialog.succeed": "成功！",
+    "dialog.wrongPages": "\n第 {pages} 页不存在，将被忽略。\n",
+    "dialog.noMatchingPages": "没有匹配指定页码范围的页面，已停止下载。",
+    "dialog.fetchingFromMpv": "正在从 MPV 获取画廊页面链接...",
+    "dialog.mpvAvailable": "可使用 MPV，改为通过 MPV 获取全部页面。\n",
+    "dialog.mpvLink": "页面链接为 MPV 地址\n",
+    "dialog.fetchingPages": "\n正在获取画廊页面链接 ({current}/{total}) ... ",
+    "dialog.startDownloadingAt": "开始下载时间：{time}\n",
+    "dialog.largeGalleryConfirm": "这个压缩包体积较大（按原图估算），建议换一种方式下载。\n\n浏览器允许的大致上限：Chrome 56 及更早 500MB | Chrome 57+ 2 GB | Firefox 约 800 MB（取决于内存）\n\n请同时注意系统可用内存，生成 ZIP 时可能占用大约两倍压缩包大小的内存。\n\n* 若继续，内存不足时可能出现「Failed - No File」或「内存不足」，导致无法保存。\n\n* 若使用 Chrome / Edge，可在设置中启用「使用 File System Access API 流式保存大型 Zip」。\n\n* 也可设置页码范围分段下载。若已启用页码范围，可忽略本提示。\n\n确定继续下载？",
+    "dialog.runningConfirm": "E-Hentai 下载器正在运行，确定要停止当前任务并开始新的下载吗？",
+    "dialog.torrentConfirm": "这个画廊有 {count} 个种子可用。用种子下载更稳定、可控，还不消耗图片额度，有时还能得到额外内容。\n\n继续用 E-Hentai 下载器下载请选「确定」，直接使用种子请选「取消」。\n（可在设置中关闭此提示）",
+    "dialog.notLoggedInConfirm": "尚未登录 E-Hentai 论坛，因此无法下载原图。\n如果其实已经登录，请先登出再重新登录。\n是否继续下载缩放图？",
+    "dialog.ancientConfirm": "这个画廊上传时间很久了，下载原图会消耗 GP 而不是浏览额度。\n可以改下缩放图，或在脚本设置中关闭此提示。\n\n仍要下载原图吗？",
+    "dialog.peakConfirm": "当前是高峰时段，下载原图会消耗 GP 而不是浏览额度。\n可以改下缩放图，或在脚本设置中关闭此提示。\n\n仍要下载原图吗？",
+    "dialog.limitsConfirm": "图片额度可能已经用尽或即将用尽。超出额度后会改消耗 GP，GP 用尽则会消耗 Credits。\n已用 + 预估 = {cur} + {cost} = {final} > {total}\n\n仍要继续下载吗？",
+    "dialog.patchFailed": "修补 GM_xhr 失败，可能需要强制刷新页面后才会生效。",
+    "dialog.revertPatchFailed": "撤销 GM_xhr 补丁失败，可能需要强制刷新页面后才会生效。",
+    "dialog.close": "关闭",
+    "dialog.forceDownloadTips.before": "如果出错导致脚本无法继续，可点",
+    "dialog.forceDownloadTips.link": "这里",
+    "dialog.forceDownloadTips.after": "强制保存已下载的图片。",
+    "dialog.forceDownloadTips.linkTitle": "强制保存不会中止当前下载任务。",
+    "dialog.closeTips.title": "E-Hentai 下载器仍在运行，请等下载完成后再关闭此标签页。",
+    "dialog.closeTips.detail": "如果脚本出错无法继续，可将鼠标移到进度框上，在离开前强制保存已下载的图片。",
+    "dialog.beforeUnload": "E-Hentai 下载器仍在运行，请等下载完成后再关闭此标签页。",
+    "info.page": "\n\n页面 {index}：{url}\n图片 {index}：{name}",
+    "info.downloadedAt": "\n\n下载时间：{time}\n\n由 E-Hentai Ultimate Downloader 生成。https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader（基于 ccloli/E-Hentai-Downloader）",
+    "info.category": "分类：",
+    "info.uploader": "上传者：",
+    "info.rating": "评分：",
+    "info.tags": "标签：\n",
+    "info.uploaderComment": "上传者评论：\n",
+    "settings.tab.basic": "基础",
+    "settings.tab.advanced": "高级",
+    "settings.feedback": "反馈",
+    "settings.threadCount": "同时下载 {input} 张图片（建议不超过 5）",
+    "settings.timeout": "当前图片下载超过 {input} 秒后中止（0 表示永不中止）",
+    "settings.speedDetect": "若速度连续 {expired} 秒低于 {min} KB/s，则中止当前图片",
+    "settings.retryCount": "重试 {input} 次后跳过当前图片",
+    "settings.delayRequest": "请求下一张图片前延迟 {input} 秒",
+    "settings.numberImages": "为图片编号（001：01.jpg, 002：01_theme.jpg...）（分隔符 {separator}）",
+    "settings.numberRealIndex": "设置了页码范围时，仍使用原始页码编号",
+    "settings.numberAutoRetry": "图片下载失败时自动重试",
+    "settings.autoDownloadCancel": "取消下载时自动保存已下载的图片",
+    "settings.dirName": '文件夹名称设为 {input}（不想创建文件夹请填 "<code>/</code>"）*',
+    "settings.fileName": "Zip 文件名设为 {input} *",
+    "settings.recheckFileName": "下载前显示输入框以确认文件名和文件夹名",
+    "settings.ignoreTorrent": "有种子可用时不再提示",
+    "settings.statusInTitle": "{select} 在标题栏显示下载进度",
+    "settings.statusInTitle.never": "从不",
+    "settings.statusInTitle.blur": "当前标签页未聚焦时",
+    "settings.statusInTitle.always": "始终",
+    "settings.hideImageLimits": "不请求、不显示图片浏览额度",
+    "settings.hideEstimatedCost": "不预先计算额度消耗",
+    "settings.language": "界面语言 {select}",
+    "settings.language.zh-CN": "简体中文",
+    "settings.language.en": "English",
+    "settings.template.note": "* 可用模板： ",
+    "settings.template.gid": "<code>{gid}</code> 画廊 GID",
+    "settings.template.gid.title": "可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/",
+    "settings.template.token": "<code>{token}</code> 画廊 token",
+    "settings.template.title": "<code>{title}</code> 画廊标题",
+    "settings.template.title.title": "英文标题或拉丁转写，通常是标题第一行。",
+    "settings.template.subtitle": "<code>{subtitle}</code> 画廊副标题",
+    "settings.template.subtitle.title": "原语言标题，通常是标题第二行。",
+    "settings.template.category": "<code>{tag}</code>、<code>{category}</code> 画廊分类",
+    "settings.template.category.title": "画廊分类名称，输出为大写。",
+    "settings.template.uploader": "<code>{uploader}</code> 上传者",
+    "settings.template.uploader.title": "可在画廊页面左侧找到。",
+    "settings.compressionLevel": "压缩级别设为 {input}（0 ~ 9，0 表示仅存储）",
+    "settings.fileDescriptor": "以流式方式写入并使用文件描述符创建 Zip",
+    "settings.forceResized": "强制下载缩放图（从不下载原图）",
+    "settings.neverNewUrl": "下载失败时不再获取新的图片链接",
+    "settings.neverSendNl": '获取新图片链接时不发送 "nl" 参数',
+    "settings.neverWarnPeakHours": "高峰时段不再弹出警告",
+    "settings.neverWarnLimits": "开始下载时若额度可能耗尽也不再警告",
+    "settings.neverWarnLargeGallery": "下载大型画廊（≥ 300 MB）时不再警告",
+    "settings.storeInFs": "使用 File System Access API 流式保存大型 Zip",
+    "settings.storeInFs.unsupported": "仅 Chrome / Edge 支持此功能",
+    "settings.fsSize": "当画廊大于 {input} MB 时启用（0 表示始终启用）",
+    "settings.playSilentMusic": "下载过程中播放静音音频，避免后台冻结",
+    "settings.saveInfo": "将画廊信息保存为 {select}",
+    "settings.saveInfo.file": "文件 info.txt",
+    "settings.saveInfo.comment": "Zip 注释",
+    "settings.saveInfo.none": "不保存",
+    "settings.saveInfoList": "包含：",
+    "settings.saveInfoList.title": "标题和画廊链接",
+    "settings.saveInfoList.metas": "元数据",
+    "settings.saveInfoList.tags": "标签",
+    "settings.saveInfoList.uploaderComment": "上传者评论",
+    "settings.saveInfoList.pageLinks": "页面链接",
+    "settings.replaceWithFullWidth": "用全角字符替换非法字符，而不是用短横线 (-)",
+    "settings.forcePause": "暂停时强制丢弃正在下载的图片数据",
+    "settings.saveAsCbz": "保存为 CBZ（漫画压缩包）",
+    "settings.passCookies": "下载图片时手动附带 Cookie（仅 E-Hentai 域）",
+    "settings.forceAsLogin": "强制视为已登录（实际登录状态：{loggedIn}，uid：{uid})",
+    "settings.loggedIn.yes": "是",
+    "settings.loggedIn.no": "否",
+    "settings.originalDownloadDomain": "从 {select} 下载原图",
+    "settings.originalDownloadDomain.current": "当前站点",
+    "settings.checksum": "校验已下载图片的校验和",
+    "settings.checksum.unsupported": "当前环境没有 Crypto API",
+    "settings.patchTm": "为 Chrome Manifest v3 扩展修补 Tampermonkey 序列化请求",
+    "settings.patchTm.unsupported": "该补丁仅适用于 Tampermonkey 5.3.2+",
+    "settings.note.compression": "(1) 更高的压缩级别可以得到更小的文件且不损失数据，但更耗时。CPU 较好可设高一些；macOS 建议至少设为 1。",
+    "settings.note.fileDescriptor": '(2) 可降低内存占用，但部分解压软件可能不支持生成的 Zip。详见 <a href="https://stuk.github.io/jszip/documentation/api_jszip/generate_async.html" target="_blank" style="color: #ffffff;">JSZip 文档</a>。',
+    "settings.note.neverNewUrl": '(3) 启用后将不会从普通图床加载（相当于强制走 H@H）。这样可能节省浏览额度 <a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" style="color: #ffffff;">（见 Wiki）</a>，但也可能导致下载问题，尤其是网络连不上特定 H@H 节点时。',
+    "settings.note.storeInFs": "(4) 需要 Chrome / Edge。启用后会在开始下载前选择保存位置，并以流式方式写入 Zip，内存占用更低，可保存更大的 Zip。",
+    "settings.note.playSilentMusic": '(5) 启用后会播放静音音频，避免页面在后台时下载被冻结 <a href="https://github.com/ccloli/E-Hentai-Downloader/issues/65" target="_blank">（见相关议题）</a>。仅在遇到该问题时启用，因为播放图标可能比较碍眼。',
+    "settings.note.saveAsCbz": '(6) <a href="https://en.wikipedia.org/wiki/Comic_book_archive">Comic book archive</a> 是漫画图片压缩格式，可用 CDisplay/CDisplayEX 等阅读器打开，也可当 Zip 解压。为保持顺序，建议同时启用图片编号。',
+    "settings.note.passCookies": "(7) 若无法下载原图，但已登录且账号未被封、额度也未用尽，可能是 Cookie 没有发给服务器。此功能会把当前 Cookie 附到下载请求上；为降低凭据泄露风险，仅对 e-hentai.org / exhentai.org（含子域）生效，H@H 节点不会附带 Cookie。请仅在完全无法下载原图时启用。",
+    "settings.note.forceAsLogin": "(8) 若实际已登录，但脚本检测为未登录，可启用此项跳过登录检查。如果其实并未登录，脚本可能无法按预期工作。",
+    "settings.note.originalDownloadDomain": "(9) 若在当前站点下载异常（例如会话错乱），可强制把原图下载链接转到另一域名。可能需要同时手动附带 Cookie。",
+    "settings.note.checksum": "(10) 下载后校验图片 SHA-1，以防服务器（多为 H@H）返回损坏文件或出现网络杂错。",
+    "settings.note.patchTm": '(11) 启用后可能修复最新 Chrome（Manifest V3 扩展）+ Tampermonkey 5.3.2+ 的序列化请求问题，但下载进度、速度检测和超时中止可能失效 <a href="https://github.com/Tampermonkey/tampermonkey/issues/2215" target="_blank">（见相关议题）</a>。',
+    "settings.save": "保存",
+    "settings.cancel": "取消"
+  };
+
+  // src/i18n/en.js
+  var en_default = {
+    "alert.opera": "Your Opera doesn't support E-Hentai Downloader. You need to upgrade it to Opera 15+.",
+    "alert.ie": "Your browser doesn't support E-Hentai Downloader. You need to switch to other browsers.",
+    "alert.greasemonkey": "Your GreaseMonkey doesn't support E-Hentai Downloader. The first supported version is GreaseMonkey 3.2 beta 2. Please update your GreaseMonkey to enjoy. =w=",
+    "alert.singleThread": "Single-thread download is unavailable now, because its code is too old and it's hard to add new features on it.\n\nIf you still need it, please roll back to the last-supported version (1.17.4).\n\nYou can get it at:\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions (requires log in and enable Adult content)\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions",
+    "alert.pagesRangeInvalid": "The format of Pages Range is incorrect.",
+    "box.title": "E-Hentai Downloader",
+    "box.download": "Download Archive",
+    "box.numberImages": "Number Images",
+    "box.range": "Pages Range",
+    "box.range.placeholder": "eg. -10,!8,12,14-20,!15-17,30-40/2,50-60/3,70-",
+    "box.range.title": "Download ranges of pages, split each range with comma (,)&#13;Ranges prefixed with ! means negative range, pages in these range will be excluded&#13;Example: &#13;  -10:   Download from page 1 to 10&#13;  !8:   Exclude page 8&#13;  12:   Download page 12&#13;  14-20:   Download from page 14 to 20&#13;  15-17:   Exclude page 15 to 17&#13;  30-40/2:   Download each 2 pages in 30-40 (30, 32, 34, 36, 38, 40)&#13;  50-60/3:   Download each 3 pages in 50-60 (50, 53, 56, 59)&#13;  70-:   Download from page 70 to the last page&#13;Pages range follows your order, a negative range can drop previous selected pages, the latter positive range can add it back&#13;Example: &#13;  !10-20:   Download every page except page 10 to 20&#13;  1-10,!1-8/2,!4,5:   Download page 1 to 10 but remove 1, 3, 5, 7 and 4, then add 5 back (2, 5, 6, 8, 9, 10)",
+    "box.settings": "Settings",
+    "box.peakHint": "Peak Hours: It's in peak hours now, during peak hours, downloading original images of 90 days ago cost GPs",
+    "box.ancientHint": "Ancient Gallery: Downloading original images of 1 year ago cost GPs",
+    "box.fileName": "File Name",
+    "box.dirName": "Path Name",
+    "box.limit": "Image Limits: ",
+    "box.limit.suspended": "! Account Suspended !",
+    "box.limit.ipBanned": "! IP Banned !",
+    "box.cost": "Estimated Costs: ",
+    "box.cost.tooltip.extra": "...or {leastCost} + {gp} GP if you don't have enough viewing limits.&#10;",
+    "box.cost.tooltip": "1 point per 0.1 MB since August 2019, less than 0.1 MB will also be counted.&#10;During peak hours, downloading original images will cost GPs.&#10;For gallery uploaded 1 year ago, downloading original images will cost GPs since July 2023.&#10;The GP cost is the same as resetting viewing limits.&#10;Estimated GP cost is a bit more than using offical archive download, in case the sum of each images will be larger than the packed.",
+    "pause.pause": "Pause",
+    "pause.resume": "Resume",
+    "pause.force": "Pause (Downloading images will be aborted)",
+    "pause.normal": "Pause (Downloading images will keep downloading)",
+    "progress.waiting": "Waiting...",
+    "progress.downloading": "Downloading...",
+    "progress.retrying": "Retrying ({current}/{max}) ...",
+    "progress.retryingPage": "Retrying ({current}/{max})...",
+    "progress.success": "Succeed!",
+    "progress.verifying": "Verifying...",
+    "progress.failed.lowSpeed": "Failed! (Low Speed)",
+    "progress.failed.empty": "Failed! (Empty Response)",
+    "progress.failed.403": "Failed! (Error 403)",
+    "progress.failed.quota": "Failed! (Exceed Limits/GPs)",
+    "progress.failed.ipBanned": "Failed! (IP banned)",
+    "progress.failed.suspended": "Failed! (Suspended)",
+    "progress.failed.status": "Failed! (Status {status})",
+    "progress.failed.mime": "Failed! (Wrong MIME)",
+    "progress.failed.checksumMismatch": "Failed! (Checksum Mismatch)",
+    "progress.failed.checksumError": "Failed! (Checksum Error)",
+    "progress.failed.unknown": "Failed! (Unknown)",
+    "progress.failed.network": "Failed! (Network Error)",
+    "progress.failed.timeout": "Failed! (Timed Out)",
+    "progress.failed.aborted": "Failed! (User Aborted)",
+    "progress.failed.fetchUrl": "Failed getting URL",
+    "progress.failed.response": "Response Error",
+    "progress.autoPaused": "Auto Paused",
+    "progress.forcePaused": "Force Paused",
+    "progress.abort": "Force Abort",
+    "status.total": "Total: {total} | Downloading: {fetching} | Succeed: {success} | Failed: {failed}",
+    "dialog.blobError": "An error occurred when generating Blob object.",
+    "dialog.blobErrorConfirm": "An error occurred when generating Blob object.\n\nError Name: {name}\nError Message: {message}\n\nTry again?",
+    "dialog.downloadFinishedAt": "\nFinish downloading at {time}\n",
+    "dialog.generatingZip": "\n\nGenerating Zip file...\n",
+    "dialog.generatingBlob": "Generating Blob object...",
+    "dialog.redownload": "Not download? Click here to download",
+    "dialog.zipArrayBufferError": "An error occurred when generating Zip file as ArrayBuffer.",
+    "dialog.zipArrayBufferErrorConfirm": "An error occurred when generating Zip file as ArrayBuffer. Try again?",
+    "dialog.writingFile": "Writing file...",
+    "dialog.zipSavedToFile": "\n\nZip saved to the selected file.\n",
+    "dialog.writeFileError": "An error occurred when writing file.\nError Name: {name}\nError Message: {message}\n\nFalling back to browser download.",
+    "dialog.unknownError": "Unknown Error",
+    "dialog.calculatingExtra": "Calculating extra data...",
+    "dialog.preparingSaveLocation": "Preparing save location...",
+    "dialog.partialFailedConfirm": "Some images failed to download. Would you like to try them again?",
+    "dialog.fetchImagesFailed": "\nFetch images failed.\nFailed Pages: {pages}\n",
+    "dialog.fetchImagesFailedConfirm": "Fetch images failed, Please try again later.\n\nWould you like to download downloaded images?",
+    "dialog.quotaExceeded": "You have exceeded your image viewing limits, or you need GP to download.\n",
+    "dialog.quotaConfirm": "You have temporarily reached the limit for how many images you can browse.\nIf you don't have enough limit, or it's in site's peak hours, or the gallery is uploaded for a long time, you need to use GP to download, but you don't have enough GP to add quota.\n\nTo increase viewing limits, you can:\n- If you are not signed in, sign in to get quota.\n- Run Hentai@Home to get points which you can pay to increase your limit.\n- Check back in a few hours, and it'll slowly recovered (3 points per minute by default).\n- You can reset it by paying your GPs or credits.\n\nTo gain GP, you can:\n- Upload galleries and earn GP from visits and users using offical archive download.\n- Run Hentai@Home to earn GP from hit.\n- Upload torrents.\n- Write comments and gain from others voting.\n- Exchange GP with credits or hath, or donation.\n- Wait till your limits recovered or the peak hours passed.\n\nIf you want to reset your limits by paying your GPs or credits right now, or exchange GPs, choose YES, and do it in the opened window. Or if you want to wait a few minutes until you have enough free limit, then continue, choose NO.",
+    "dialog.resetLimits": "Reset Limits",
+    "dialog.continueDownload": "Continue Download",
+    "dialog.cancelDownload": "Cancel Download",
+    "dialog.quotaCancelConfirm": "You have exceeded your image viewing limits. Would you like to save downloaded images?",
+    "dialog.ipBanned": "Your IP address has been temporarily banned.\n",
+    "dialog.ipBannedAlert": "Your IP address has been temporarily banned. \n\nMake sure your download settings are not configured to download too fast. If you are using conservative rules, check if your computer is infected with malware, or if you are using a shared IP with others.\nIf you can change your IP (like using a proxy) or wait until you're unblocked, you can then continue your download; or cancel your download and get downloaded images.\n\n",
+    "dialog.saveDownloadedConfirm": "Would you like to save downloaded images?",
+    "dialog.suspendedConfirm": "Your account has been suspended.\n\nYour account is suspended by E-Hentai, and you can check your unblock time on E-Hentai forum. At this time, you cannot access to any user-related page and download original images.\nYou can still access to resized images, would you like to switch to download resized images?",
+    "dialog.retrying": "Failed! Retrying... ",
+    "dialog.failedPrefix": "Failed!\n{failMessage}",
+    "dialog.fetchPagesFailed": "Fetch Pages' URL failed, Please try again later.",
+    "dialog.parsePagesFailed": "Can't get pages URL from response content.",
+    "dialog.succeed": "Succeed!",
+    "dialog.wrongPages": "\nPage(s) {pages} do not exist and will be ignored.\n",
+    "dialog.noMatchingPages": "Nothing matches provided pages range, stop downloading.",
+    "dialog.fetchingFromMpv": "Fetching Gallery Pages URL From MPV...",
+    "dialog.mpvAvailable": "MPV is available, use MPV to fetch all pages.\n",
+    "dialog.mpvLink": "Pages URL is MPV link\n",
+    "dialog.fetchingPages": "\nFetching Gallery Pages URL ({current}/{total}) ... ",
+    "dialog.startDownloadingAt": "Start downloading at {time}\n",
+    "dialog.largeGalleryConfirm": `This archive is too large (original size), please consider downloading this archive in a different way.
+
+Maximum allowed file size: Chrome 56- 500MB | Chrome 57+ 2 GB | Firefox ~800 MB (depends on your RAM)
+
+Please also consider your operating system's free memory (RAM), it may take about DOUBLE the size of archive file size when generating ZIP file.
+
+* If you continue, you would probably get an error like "Failed - No File" or "Out Of Memory" if you don't have enough RAM and can't save the file successfully.
+
+* If you are using Chrome / Edge, you can enable "Use File System Access API to stream large Zip files" in the settings.
+
+* You can set Pages Range to download this archive in parts. If you have already enabled it, please ignore this message.
+
+Are you sure to continue downloading?`,
+    "dialog.runningConfirm": "E-Hentai Downloader is working now, are you sure to stop downloading and start a new download?",
+    "dialog.torrentConfirm": "There are {count} torrent(s) available for this gallery. You can download the torrent(s) to get a stable and controllable download experience without spending your image limits, or even get bonus content.\n\nContinue downloading with E-Hentai Downloader (Yes) or use torrent(s) directly (No)?\n(You can disable this notification in the Settings)",
+    "dialog.notLoggedInConfirm": "You are not logged in to E-Hentai Forums, so you can't download original images.\nIf you've already logged in, please try logout and login again.\nContinue with resized images?",
+    "dialog.ancientConfirm": "The gallery has been uploaded for a very long time, downloading original images will cost your GPs instead of viewing limits.\nYou can download resized images or disable this notification in script's settings.\n\nContinue downloading with original images?",
+    "dialog.peakConfirm": "It's peak hours now, downloading original images will cost your GPs instead of viewing limits.\nYou can download resized images or disable this notification in script's settings.\n\nContinue downloading with original images?",
+    "dialog.limitsConfirm": "You may used up your image limits or will run it out, downloading images exceed your limits will cost GPs instead, or credits if you run out of GPs.\nUsed + Estimated = {cur} + {cost} = {final} > {total}\n\nContinue downloading?",
+    "dialog.patchFailed": "Patch GM_xhr failed, you may need a hard reload to take effect.",
+    "dialog.revertPatchFailed": "Revert GM_xhr patch failed, you may need a hard reload to take effect.",
+    "dialog.close": "Close",
+    "dialog.forceDownloadTips.before": "If an error occurred and the script doesn't work, click ",
+    "dialog.forceDownloadTips.link": "here",
+    "dialog.forceDownloadTips.after": " to force get your downloaded images.",
+    "dialog.forceDownloadTips.linkTitle": "Force download won't stop current downloading task.",
+    "dialog.closeTips.title": "E-Hentai Downloader is still running, please don't close this tab until it finished downloading.",
+    "dialog.closeTips.detail": "If any bug occurred and the script doesn't work correctly, you can move your mouse pointer onto the progress box, and force to save downloaded images before you leave.",
+    "dialog.beforeUnload": "E-Hentai Downloader is still running, please don't close this tab until it finished downloading.",
+    "info.page": "\n\nPage {index}: {url}\nImage {index}: {name}",
+    "info.downloadedAt": "\n\nDownloaded at {time}\n\nGenerated by E-Hentai Ultimate Downloader. https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader (based on ccloli/E-Hentai-Downloader)",
+    "info.category": "Category: ",
+    "info.uploader": "Uploader: ",
+    "info.rating": "Rating: ",
+    "info.tags": "Tags:\n",
+    "info.uploaderComment": "Uploader Comment:\n",
+    "settings.tab.basic": "Basic",
+    "settings.tab.advanced": "Advanced",
+    "settings.feedback": "Feedback",
+    "settings.threadCount": "Download {input} images at the same time (≤ 5 is recommended)",
+    "settings.timeout": "Abort downloading current image after {input} second(s) (0 is never abort)",
+    "settings.speedDetect": "Abort downloading current image if speed is less than {min} KB/s in {expired} second(s)",
+    "settings.retryCount": "Skip current image after retried {input} time(s)",
+    "settings.delayRequest": "Delay {input} second(s) before requesting next image",
+    "settings.numberImages": "Number images (001：01.jpg, 002：01_theme.jpg, 003：02.jpg...) (Separator {separator})",
+    "settings.numberRealIndex": "Number images with original page number if pages range is set",
+    "settings.numberAutoRetry": "Retry automatically when images download failed",
+    "settings.autoDownloadCancel": "Get downloaded images automatically when canceled downloading",
+    "settings.dirName": `Set folder name as {input} (if you don't want to create folder, use "<code>/</code>") *`,
+    "settings.fileName": "Set Zip file name as {input} *",
+    "settings.recheckFileName": "Show inputs to recheck file name and folder name before downloading",
+    "settings.ignoreTorrent": "Never show notification if torrents are available",
+    "settings.statusInTitle": "{select} show download progress in title",
+    "settings.statusInTitle.never": "Never",
+    "settings.statusInTitle.blur": "When current tab is not focused",
+    "settings.statusInTitle.always": "Always",
+    "settings.hideImageLimits": "Disable requesting and showing image limits",
+    "settings.hideEstimatedCost": "Disable pre-calculating image limits cost",
+    "settings.language": "Language {select}",
+    "settings.language.zh-CN": "简体中文",
+    "settings.language.en": "English",
+    "settings.template.note": "* Available templates: ",
+    "settings.template.gid": "<code>{gid}</code> Gallery GID",
+    "settings.template.gid.title": "You can find GID and token at the address bar like this: exhentai.org/g/[GID]/[Token]/",
+    "settings.template.token": "<code>{token}</code> Gallery token",
+    "settings.template.title": "<code>{title}</code> Gallery title",
+    "settings.template.title.title": "This title is the English title or Latin transliteration, you can find it as the first line of the title.",
+    "settings.template.subtitle": "<code>{subtitle}</code> Gallery sub-title",
+    "settings.template.subtitle.title": "This title is the original language title, you can find it as the second line of the title.",
+    "settings.template.category": "<code>{tag}</code>, <code>{category}</code> Gallery category",
+    "settings.template.category.title": "This tag means the sort name of the gallery, and its output string is upper.",
+    "settings.template.uploader": "<code>{uploader}</code> Gallery uploader",
+    "settings.template.uploader.title": "You can find it at the left of the gallery page.",
+    "settings.compressionLevel": "Set compression level as {input} (0 ~ 9, 0 is only store)",
+    "settings.fileDescriptor": "Stream files and create Zip with file descriptors",
+    "settings.forceResized": "Force download resized image (never download original image)",
+    "settings.neverNewUrl": "Never get new image URL when failed to download image",
+    "settings.neverSendNl": 'Never send "nl" GET parameter when getting new image URL',
+    "settings.neverWarnPeakHours": "Never show warning when it's in peak hours now",
+    "settings.neverWarnLimits": "Never show warning if image limits will probably used out on starting download",
+    "settings.neverWarnLargeGallery": "Never show warning when downloading a large gallery (>= 300 MB)",
+    "settings.storeInFs": "Use File System Access API to stream large Zip files",
+    "settings.storeInFs.unsupported": "Only Chrome / Edge supports this feature",
+    "settings.fsSize": "when gallery is larger than {input} MB (0 is always)",
+    "settings.playSilentMusic": "Play silent music during the process to avoid downloading freeze",
+    "settings.saveInfo": "Record and save gallery info as {select}",
+    "settings.saveInfo.file": "File info.txt",
+    "settings.saveInfo.comment": "Zip comment",
+    "settings.saveInfo.none": "None",
+    "settings.saveInfoList": "...which includes ",
+    "settings.saveInfoList.title": "Title & Gallery Link",
+    "settings.saveInfoList.metas": "Metadatas",
+    "settings.saveInfoList.tags": "Tags",
+    "settings.saveInfoList.uploaderComment": "Uploader Comment",
+    "settings.saveInfoList.pageLinks": "Page Links",
+    "settings.replaceWithFullWidth": "Replace forbidden characters with full-width characters instead of dash (-)",
+    "settings.forcePause": "Force drop downloaded images data when pausing download",
+    "settings.saveAsCbz": "Save as CBZ (Comic book archive) file",
+    "settings.passCookies": "Pass cookies manually when downloading images (E-Hentai domains only)",
+    "settings.forceAsLogin": "Force as logged in (actual login state: {loggedIn}, uid: {uid})",
+    "settings.loggedIn.yes": "yes",
+    "settings.loggedIn.no": "no",
+    "settings.originalDownloadDomain": "Download original images from {select}",
+    "settings.originalDownloadDomain.current": "current origin",
+    "settings.checksum": "Validate downloaded image checksum",
+    "settings.checksum.unsupported": "Crypto API is not available",
+    "settings.patchTm": "Patch Tampermonkey serialized request for Chrome Manifest v3 Extension",
+    "settings.patchTm.unsupported": "The patch only applies to Tampermonkey 5.3.2+",
+    "settings.note.compression": "(1) Higher compression level can get smaller file without lossing any data, but may takes more time. If you have a decent CPU you can set it higher, and if you're using macOS set it to at least 1.",
+    "settings.note.fileDescriptor": '(2) This may reduce memory usage but some decompress softwares may not support the Zip file. See <a href="https://stuk.github.io/jszip/documentation/api_jszip/generate_async.html" target="_blank" style="color: #ffffff;">JSZip Docs</a> for more info.',
+    "settings.note.neverNewUrl": '(3) Enable these option will never let you to load from regular image server (or say force loaded from H@H). This may save your image viewing limits <a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" style="color: #ffffff;">(See wiki)</a>, but may also cause some download problems, especially if your network cannot connect to specific H@H node.',
+    "settings.note.storeInFs": "(4) Requires Chrome / Edge. When enabled, you choose the save location before downloading starts and the Zip is streamed to disk, using less memory and allowing larger Zip files.",
+    "settings.note.playSilentMusic": '(5) If enabled the script will play slient music to avoid downloading freeze when page is in background <a href="https://github.com/ccloli/E-Hentai-Downloader/issues/65" target="_blank">(See issue)</a>. Only needed if you have the problem, because the audio-playing icon maybe annoying.',
+    "settings.note.saveAsCbz": '(6) <a href="https://en.wikipedia.org/wiki/Comic_book_archive">Comic book archive</a> is a file type to archive comic images, you can open it with some comic viewer like CDisplay/CDisplayEX, or just extract it as a Zip file. To keep the order of images, you can also enable numbering images.',
+    "settings.note.passCookies": "(7) If you cannot download original images, but you've already logged in and your account is not blocked or used up your limits, it may be caused by your cookies not being sent to the server. This feature passes your current cookies to download requests; to reduce credential leakage, it only applies to e-hentai.org / exhentai.org (including subdomains) and never sends cookies to H@H nodes. Please enable it ONLY if you cannot download any original images.",
+    "settings.note.forceAsLogin": "(8) If you have already logged in, but the script detects that you're not logged in, you can enable this to skip login check. Please note that if you are not logged in actually, the script will not work as expect.",
+    "settings.note.originalDownloadDomain": "(9) If you have problem to download on the same site, like account session is misleading, you can force redirect original download link to another domain. Pass cookies manually may be needed.",
+    "settings.note.checksum": "(10) Check the image file SHA-1 after downloading, in case the server (mostly H@H server) may return a broken file, or network miscellaneous errors.",
+    "settings.note.patchTm": '(11) If enabled it may fix the serialized request on latest Chrome (with Manifest V3 extension) + Tampermonkey 5.3.2+, but downloading progress, speed detect and timed out abort may be broken <a href="https://github.com/Tampermonkey/tampermonkey/issues/2215" target="_blank">(See issue)</a>.',
+    "settings.save": "Save",
+    "settings.cancel": "Cancel"
+  };
+
+  // src/i18n/index.js
+  var LANGUAGES = ["zh-CN", "en"];
+  var tables = {
+    "zh-CN": zh_CN_default,
+    "en": en_default
+  };
+  var current = "zh-CN";
+  function setLanguage(lang) {
+    current = tables[lang] ? lang : "zh-CN";
+    return current;
+  }
+  function t(key, params) {
+    var table = tables[current] || tables["zh-CN"];
+    var str = Object.prototype.hasOwnProperty.call(table, key) ? table[key] : tables["zh-CN"][key];
+    if (str === void 0) return key;
+    if (!params) return str;
+    return str.replace(/\{(\w+)\}/g, function(match, name) {
+      return params[name] !== void 0 && params[name] !== null ? String(params[name]) : match;
+    });
+  }
+
   // src/core/settings.js
+  var SETTING_KEY = "ehD-setting";
+  function hasAsyncGmApi() {
+    return typeof GM !== "undefined" && GM && typeof GM.getValue === "function" && typeof GM.setValue === "function" && typeof GM.xmlHttpRequest === "function";
+  }
+  function hasLegacyGmApi() {
+    return typeof GM_getValue === "function" && typeof GM_setValue === "function";
+  }
+  function loadSetting() {
+    if (hasAsyncGmApi()) {
+      return Promise.resolve().then(function() {
+        return GM.getValue(SETTING_KEY);
+      });
+    }
+    if (hasLegacyGmApi()) {
+      return new Promise(function(resolve, reject) {
+        try {
+          resolve(GM_getValue(SETTING_KEY));
+        } catch (e) {
+          reject(e);
+        }
+      });
+    }
+    return new Promise(function(resolve, reject) {
+      try {
+        resolve(localStorage.getItem(SETTING_KEY));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+  function saveSetting(value) {
+    try {
+      var result;
+      if (hasAsyncGmApi()) {
+        result = GM.setValue(SETTING_KEY, value);
+      } else if (hasLegacyGmApi()) {
+        result = GM_setValue(SETTING_KEY, value);
+      } else {
+        result = localStorage.setItem(SETTING_KEY, value);
+      }
+      return Promise.resolve(result).catch(function(e) {
+        console.error("[EHD] Failed to save setting.", e);
+      });
+    } catch (e) {
+      console.error("[EHD] Failed to save setting.", e);
+      return Promise.resolve();
+    }
+  }
   function normalizeSetting(raw) {
     var s = {};
     Object.keys(DEFAULT_SETTINGS).forEach(function(key) {
@@ -8430,6 +8937,7 @@
     if (s["status-in-title"] === true) s["status-in-title"] = "blur";
     if (["never", "blur", "always"].indexOf(s["status-in-title"]) < 0) s["status-in-title"] = "never";
     if (["file", "comment", "none"].indexOf(s["save-info"]) < 0) s["save-info"] = "file";
+    if (LANGUAGES.indexOf(s["language"]) < 0) s["language"] = "zh-CN";
     if (!s["number-separator"]) s["number-separator"] = "：";
     if (!Array.isArray(s["save-info-list"])) {
       s["save-info-list"] = s["save-info-list"] ? String(s["save-info-list"]).split(",") : DEFAULT_SETTINGS["save-info-list"].slice();
@@ -8445,9 +8953,14 @@
       if (limits.max !== void 0 && num > limits.max) num = limits.max;
       s[key] = num;
     });
+    s.__version = SETTINGS_VERSION;
     return s;
   }
   function migrateSetting(raw) {
+    var previousVersion = 0;
+    if (raw && typeof raw === "object" && !Array.isArray(raw) && typeof raw.__version === "number" && isFinite(raw.__version)) {
+      previousVersion = raw.__version;
+    }
     var s = normalizeSetting(raw);
     var legacy = {
       imageLimitsBoth: false,
@@ -8461,11 +8974,45 @@
       delete s["enable-multi-threading"];
       legacy.singleThread = true;
     }
+    s.__version = SETTINGS_VERSION;
     return {
       setting: s,
       changed: legacy.imageLimitsBoth || legacy.singleThread,
-      legacy
+      legacy,
+      previousVersion,
+      versionChanged: previousVersion !== SETTINGS_VERSION
     };
+  }
+  function applySetting(setting2, deps) {
+    deps = deps || {};
+    var s = setting2 || {};
+    setLanguage(s["language"]);
+    var derived = {
+      needNumberImages: !!s["number-images"],
+      needTitleStatus: s["status-in-title"] === "always"
+    };
+    if (deps.pauseButton) {
+      deps.pauseButton.textContent = deps.isPausing ? t("pause.resume") : s["force-pause"] ? t("pause.force") : t("pause.normal");
+    }
+    if (deps.numberInput) {
+      deps.numberInput.checked = derived.needNumberImages;
+    }
+    if (s["hide-image-limits"]) {
+      if (typeof deps.stopLimitsPolling === "function") deps.stopLimitsPolling();
+    } else {
+      if (typeof deps.getResolutionSetting === "function") deps.getResolutionSetting(deps.forceResolution);
+      if (typeof deps.startLimitsPolling === "function") deps.startLimitsPolling();
+    }
+    if (s["hide-estimated-cost"]) {
+      if (typeof deps.hideCost === "function") deps.hideCost();
+    } else if (typeof deps.showPreCalcCost === "function") {
+      try {
+        deps.showPreCalcCost();
+      } catch (e) {
+      }
+    }
+    if (typeof deps.refreshUiText === "function") deps.refreshUiText(derived);
+    return derived;
   }
 
   // src/core/time.js
@@ -8477,13 +9024,118 @@
   }
   function isRecentGallery(postedTime, now) {
     var time = typeof postedTime === "number" ? postedTime : Date.parse(String(postedTime) + "+0000");
-    var current = now === void 0 ? Date.now() : now;
-    return current - time < RECENT_GALLERY_DAYS * DAY_MS;
+    var current2 = now === void 0 ? Date.now() : now;
+    return current2 - time < RECENT_GALLERY_DAYS * DAY_MS;
   }
   function isAncientGallery(postedTime, now) {
     var time = typeof postedTime === "number" ? postedTime : Date.parse(String(postedTime) + "+0000");
-    var current = now === void 0 ? Date.now() : now;
-    return current - time >= ANCIENT_GALLERY_DAYS * DAY_MS;
+    var current2 = now === void 0 ? Date.now() : now;
+    return current2 - time >= ANCIENT_GALLERY_DAYS * DAY_MS;
+  }
+
+  // src/core/gallery-meta.js
+  var DONATOR_CACHE_TTL = 60 * 1e3;
+  var galleryMeta = null;
+  var postedTimeCache = null;
+  var donatorCache = null;
+  function invalidateDonatorCache() {
+    donatorCache = null;
+  }
+  function readGalleryMeta() {
+    if (galleryMeta) return galleryMeta;
+    var pathMatch = (location.pathname || "").match(/\/g\/(\d+)\/([0-9a-f]+)/i) || [];
+    var hasDocument = typeof document !== "undefined" && document;
+    var cookieText = hasDocument && document.cookie || "";
+    var cookieMatch = cookieText.match(/(?:^|;\s*)ipb_member_id=(\d+)/);
+    var apiuid = cookieMatch ? Number(cookieMatch[1]) : -1;
+    var loggedIn = apiuid !== -1;
+    if (!loggedIn && hasDocument && typeof document.getElementById === "function") {
+      var nav = document.getElementById("nb");
+      if (nav) {
+        var navText = nav.textContent || "";
+        if (navText.indexOf("Settings") >= 0 || navText.indexOf("Logout") >= 0 || typeof nav.querySelector === "function" && nav.querySelector('a[href*="uconfig.php"]')) {
+          loggedIn = true;
+        }
+      }
+    }
+    var ratingEl = hasDocument && typeof document.getElementById === "function" ? document.getElementById("rating_label") : null;
+    var averageRating = ratingEl ? (ratingEl.textContent.match(/[\d.]+/) || [""])[0] : "";
+    galleryMeta = {
+      gid: pathMatch[1] || "",
+      token: pathMatch[2] || "",
+      apiuid,
+      loggedIn,
+      averageRating
+    };
+    return galleryMeta;
+  }
+  function getPostedTime() {
+    if (postedTimeCache !== null) return postedTimeCache;
+    var posted = "";
+    if (typeof document !== "undefined" && document) {
+      var rows = typeof document.querySelectorAll === "function" ? document.querySelectorAll("#gdd tr") : [];
+      for (var i = 0; i < rows.length; i++) {
+        var labelNode = rows[i].querySelector(".gdt1");
+        var valueNode = rows[i].querySelector(".gdt2");
+        if (!labelNode || !valueNode) continue;
+        var label = (labelNode.textContent || "").trim();
+        if (/^Posted:?$/i.test(label)) {
+          posted = (valueNode.textContent || "").trim();
+          break;
+        }
+      }
+      if (!posted) {
+        var gdd = typeof document.getElementById === "function" ? document.getElementById("gdd") : null;
+        if (gdd) {
+          var match = (gdd.innerHTML || "").match(ehDownloadRegex.postedTime);
+          if (match) posted = match[1];
+        }
+      }
+    }
+    postedTimeCache = posted;
+    return postedTimeCache;
+  }
+  function isRecentGallery2(now) {
+    return isRecentGallery(getPostedTime(), now === void 0 ? Date.now() : now);
+  }
+  function isAncientGallery2(now) {
+    return isAncientGallery(getPostedTime(), now === void 0 ? Date.now() : now);
+  }
+  function isDonator(now) {
+    var current2 = now === void 0 ? Date.now() : now;
+    if (donatorCache && current2 - donatorCache.timestamp < DONATOR_CACHE_TTL) {
+      return donatorCache.value;
+    }
+    var value = false;
+    try {
+      if (typeof localStorage !== "undefined" && localStorage) {
+        value = Object.keys(localStorage).filter(function(elem) {
+          return elem.indexOf("ehd-image-limits-") === 0;
+        }).some(function(elem) {
+          try {
+            var curData = JSON.parse(localStorage.getItem(elem));
+            return curData && curData.donatorPower;
+          } catch (err) {
+            console.error(err);
+            return 0;
+          }
+        });
+      }
+    } catch (e) {
+      value = false;
+    }
+    donatorCache = {
+      value,
+      timestamp: current2
+    };
+    return value;
+  }
+  function isGPRequired(now) {
+    var peak = isInPeakHours(now === void 0 ? void 0 : new Date(now));
+    var recent = isRecentGallery2(now);
+    var ancient = isAncientGallery2(now);
+    var donator = isDonator(now);
+    return peak && !recent && !donator || ancient && donator < 1;
   }
 
   // src/core/checksum.js
@@ -8652,65 +9304,32 @@
     });
   }
 
+  // src/core/security.js
+  var COOKIE_ALLOWED_DOMAINS = ["e-hentai.org", "exhentai.org"];
+  function isCookieAllowedHost(hostname) {
+    var host = String(hostname || "").toLowerCase().replace(/\.$/, "");
+    if (!host) return false;
+    return COOKIE_ALLOWED_DOMAINS.some(function(domain) {
+      return host === domain || host.slice(-(domain.length + 1)) === "." + domain;
+    });
+  }
+  function shouldPassCookies(url) {
+    try {
+      var parsed = new URL(url, typeof location !== "undefined" ? location.href : void 0);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+      return isCookieAllowedHost(parsed.hostname);
+    } catch (e) {
+      return false;
+    }
+  }
+
   // src/main.js
   window.JSZip = import_jszip.default;
   console.log("[EHD] E-Hentai Ultimate Downloader is running.");
   console.log("[EHD] Bugs Report >", "https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues");
   console.log(`[EHD] To report a bug, it's recommended to provide the logs started with "[EHD]", thanks. =w=`);
-  var SETTING_KEY = "ehD-setting";
   var gmInfo = typeof GM_info !== "undefined" && GM_info || typeof GM !== "undefined" && GM.info || {};
   var gmScript = gmInfo.script && typeof gmInfo.script === "object" ? gmInfo.script : {};
-  var hasAsyncGM = typeof GM !== "undefined" && GM && typeof GM.getValue === "function" && typeof GM.setValue === "function" && typeof GM.xmlHttpRequest === "function";
-  var hasLegacyGM = typeof GM_getValue === "function" && typeof GM_setValue === "function";
-  var loadSetting;
-  var saveSetting;
-  var rawSaveSetting;
-  if (hasAsyncGM) {
-    loadSetting = function() {
-      return Promise.resolve().then(function() {
-        return GM.getValue(SETTING_KEY);
-      });
-    };
-    rawSaveSetting = function(value) {
-      return GM.setValue(SETTING_KEY, value);
-    };
-  } else if (hasLegacyGM) {
-    loadSetting = function() {
-      return new Promise(function(resolve, reject) {
-        try {
-          resolve(GM_getValue(SETTING_KEY));
-        } catch (e) {
-          reject(e);
-        }
-      });
-    };
-    rawSaveSetting = function(value) {
-      return GM_setValue(SETTING_KEY, value);
-    };
-  } else {
-    loadSetting = function() {
-      return new Promise(function(resolve, reject) {
-        try {
-          resolve(localStorage.getItem(SETTING_KEY));
-        } catch (e) {
-          reject(e);
-        }
-      });
-    };
-    rawSaveSetting = function(value) {
-      localStorage.setItem(SETTING_KEY, value);
-    };
-  }
-  saveSetting = function(value) {
-    try {
-      return Promise.resolve(rawSaveSetting(value)).catch(function(e) {
-        console.error("[EHD] Failed to save setting.", e);
-      });
-    } catch (e) {
-      console.error("[EHD] Failed to save setting.", e);
-      return Promise.resolve();
-    }
-  };
   function gmXmlHttpRequest(details) {
     var impl = null;
     if (typeof GM !== "undefined" && GM && typeof GM.xmlHttpRequest === "function") {
@@ -8739,13 +9358,13 @@
     return impl(details);
   }
   if (navigator.userAgent.indexOf("Presto") >= 0) {
-    alert("当前 Opera 不支持 E-Hentai 下载器，请升级到 Opera 15 或更高版本。");
+    alert(t("alert.opera"));
     console.error("[EHD] Opera 12- (Presto) doesn't support E-Hentai Ultimate Downloader. UserAgent > " + navigator.userAgent);
   } else if (navigator.userAgent.indexOf("Trident") >= 0) {
-    alert("当前浏览器不支持 E-Hentai 下载器，请换用其他浏览器。");
+    alert(t("alert.ie"));
     console.error("[EHD] IE doesn't support E-Hentai Ultimate Downloader. UserAgent > " + navigator.userAgent);
   } else if ((!gmInfo.scriptHandler || String(gmInfo.scriptHandler).indexOf("GreaseMonkey") >= 0) && typeof gmInfo.version === "string" && (gmInfo.version.split(".")[0] - 0 < 3 || gmInfo.version.split(".")[0] - 0 == 3 && ((gmInfo.version.split(".")[1] || "").split("beta")[0] - 0 <= 2 && gmInfo.version.indexOf("beta") >= 0 && gmInfo.version.split("beta")[1] - 0 < 2))) {
-    alert("当前 GreaseMonkey 不支持 E-Hentai 下载器。最低支持版本为 GreaseMonkey 3.2 beta 2，请先升级。");
+    alert(t("alert.greasemonkey"));
     console.error("[EHD] GreaseMonkey doesn't support E-Hentai Ultimate Downloader. GreaseMonkey Version > " + gmInfo.version);
   }
   var zip;
@@ -8772,7 +9391,9 @@
     }
   }
   var setting = normalizeSetting({});
-  var galleryMeta = null;
+  var ehDownloadBoxTitleText = null;
+  var peakHint = null;
+  var ancientHint = null;
   var limitsTimer = null;
   var limitsLoading = false;
   var sharedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
@@ -8821,18 +9442,18 @@
       }
       var migrated = migrateSetting(parsed);
       setting = migrated.setting;
+      setLanguage(setting["language"]);
       if (localStorage.getItem("ehd-image-limits-g.e-hentai.org")) {
         localStorage.removeItem("ehd-image-limits-g.e-hentai.org");
-      }
-      if (migrated.legacy.imageLimitsBoth) {
-        saveSetting(JSON.stringify(setting));
       }
       if (localStorage.getItem("ehd-image-limits-r.e-hentai.org")) {
         localStorage.removeItem("ehd-image-limits-r.e-hentai.org");
       }
       console.log("[EHD] E-Hentai Ultimate Downloader Setting >", res, "-->", JSON.stringify(setting));
       if (migrated.legacy.singleThread) {
-        alert("单线程下载已不可用，相关代码过旧，难以继续维护新功能。\n\n如果仍需要该功能，请回退到最后支持的版本 1.17.4。\n\n获取地址：\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions（需登录并开启成人内容）\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions");
+        alert(t("alert.singleThread"));
+      }
+      if (migrated.changed || migrated.versionChanged) {
         saveSetting(JSON.stringify(setting));
       }
       if (setting["patch-tm-serialized-gm-xhr"]) {
@@ -8840,33 +9461,29 @@
       }
       if (setting["recheck-file-name"]) toggleFilenameConfirmInput();
       initVisibilityListener();
-      applySetting(true);
+      applySetting2(true);
     }).catch(function(e) {
       console.error("[EHD] Failed to load setting, fallback to default.", e);
       setting = normalizeSetting({});
-      applySetting(true);
+      setLanguage(setting["language"]);
+      applySetting2(true);
     });
   }
-  function applySetting(forceResolution) {
-    needNumberImages = !!setting["number-images"];
-    needTitleStatus = setting["status-in-title"] === "always";
-    ehDownloadPauseBtn.textContent = isPausing ? "继续" : setting["force-pause"] ? "暂停（正在下载的图片会被中断）" : "暂停（正在下载的图片会继续完成）";
-    var numberInput = ehDownloadNumberInput.querySelector("input");
-    if (numberInput) numberInput.checked = needNumberImages;
-    if (setting["hide-image-limits"]) {
-      stopLimitsPolling();
-    } else {
-      getResolutionSetting(forceResolution);
-      startLimitsPolling();
-    }
-    if (setting["hide-estimated-cost"]) {
-      hideCost();
-    } else {
-      try {
-        showPreCalcCost();
-      } catch (e) {
-      }
-    }
+  function applySetting2(forceResolution) {
+    var derived = applySetting(setting, {
+      isPausing,
+      pauseButton: ehDownloadPauseBtn,
+      numberInput: ehDownloadNumberInput.querySelector("input"),
+      forceResolution,
+      stopLimitsPolling,
+      startLimitsPolling,
+      getResolutionSetting,
+      hideCost,
+      showPreCalcCost,
+      refreshUiText
+    });
+    needNumberImages = derived.needNumberImages;
+    needTitleStatus = derived.needTitleStatus;
   }
   function startLimitsPolling() {
     if (limitsTimer !== null) return;
@@ -8889,42 +9506,17 @@
   console.log("[EHD] E-Hentai Ultimate Downloader Version >", gmScript.version || "Unknown");
   console.log("[EHD] Current URL >", window.location.href);
   console.log("[EHD] Is Logged In >", readGalleryMeta().loggedIn);
-  function getPostedTime() {
-    return (document.documentElement.innerHTML.match(ehDownloadRegex.postedTime) || [])[1];
-  }
-  function isRecentGallery2() {
-    return isRecentGallery(getPostedTime(), Date.now());
-  }
-  function isAncientGallery2() {
-    return isAncientGallery(getPostedTime(), Date.now());
-  }
-  function isDonator() {
-    return Object.keys(localStorage).filter(function(elem) {
-      return elem.indexOf("ehd-image-limits-") === 0;
-    }).some(function(elem) {
-      try {
-        var curData = JSON.parse(localStorage.getItem(elem));
-        return curData.donatorPower;
-      } catch (err) {
-        console.error(err);
-        return 0;
-      }
-    });
-  }
   function isMPVAvailable() {
     var curData = readJson("ehd-resolution", { timestamp: 0 });
     return !!curData.mpvAvailable;
-  }
-  function isGPRequired() {
-    return isInPeakHours() && !isRecentGallery2() && !isDonator() || isAncientGallery2() && isDonator() < 1;
   }
   function createBlob(abdata, config) {
     try {
       return new Blob(abdata, config);
     } catch (error) {
-      pushDialog("生成 Blob 对象时出错。");
+      pushDialog(t("dialog.blobError"));
       console.error("[EHD] An error occurred when generating Blob object. Error Name >", error.name, "| Error Message >", error.message);
-      if (confirm("生成 Blob 对象时出错。\n\n错误名称：" + error.name + "\n错误信息：" + error.message + "\n\n是否重试？")) return createBlob(abdata, config);
+      if (confirm(t("dialog.blobErrorConfirm", { name: error.name, message: error.message }))) return createBlob(abdata, config);
       abdata = void 0;
       throw new Error("[EHD] An error occurred when generating Blob object, and user refused to retry.");
     }
@@ -8946,34 +9538,6 @@
   function textOf(selector) {
     var node = document.querySelector(selector);
     return node && node.textContent || "";
-  }
-  function readGalleryMeta() {
-    if (galleryMeta) return galleryMeta;
-    var pathMatch = (location.pathname || "").match(/\/g\/(\d+)\/([0-9a-f]+)/i) || [];
-    var hasDocument = typeof document !== "undefined" && document;
-    var cookieText = hasDocument && document.cookie || "";
-    var cookieMatch = cookieText.match(/(?:^|;\s*)ipb_member_id=(\d+)/);
-    var apiuid = cookieMatch ? Number(cookieMatch[1]) : -1;
-    var loggedIn = apiuid !== -1;
-    if (!loggedIn && hasDocument && typeof document.getElementById === "function") {
-      var nav = document.getElementById("nb");
-      if (nav) {
-        var navText = nav.textContent || "";
-        if (navText.indexOf("Settings") >= 0 || navText.indexOf("Logout") >= 0 || typeof nav.querySelector === "function" && nav.querySelector('a[href*="uconfig.php"]')) {
-          loggedIn = true;
-        }
-      }
-    }
-    var ratingEl = hasDocument && typeof document.getElementById === "function" ? document.getElementById("rating_label") : null;
-    var averageRating = ratingEl ? (ratingEl.textContent.match(/[\d.]+/) || [""])[0] : "";
-    galleryMeta = {
-      gid: pathMatch[1] || "",
-      token: pathMatch[2] || "",
-      apiuid,
-      loggedIn,
-      averageRating
-    };
-    return galleryMeta;
   }
   function getSafeName2(str, ignoreSlash) {
     return getSafeName(str, ignoreSlash, setting && setting["replace-with-full-width"]);
@@ -9029,17 +9593,18 @@
     if (!isRetry) {
       if ((setting["save-info-list"] || []).indexOf("page-links") >= 0) {
         imageList.forEach(function(elem) {
-          infoStr += "\n\n页面 " + elem["realIndex"] + "：" + elem["pageURL"] + "\n图片 " + elem["realIndex"] + "：" + elem["imageName"];
+          infoStr += t("info.page", { index: elem["realIndex"], url: elem["pageURL"], name: elem["imageName"] });
         });
       }
-      pushDialog("\n下载完成时间：" + /* @__PURE__ */ new Date() + "\n");
-      infoStr += "\n\n下载时间：" + /* @__PURE__ */ new Date() + "\n\n由 E-Hentai Ultimate Downloader 生成。https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader（基于 ccloli/E-Hentai-Downloader）";
+      pushDialog(t("dialog.downloadFinishedAt", { time: /* @__PURE__ */ new Date() }));
+      infoStr += t("info.downloadedAt", { time: /* @__PURE__ */ new Date() });
       if (setting["save-info"] === "file" || !setting["save-info"]) {
-        var infoTarget = dirName && !ehDownloadRegex.slashOnly.test(dirName) ? zip.folder(dirName) : zip;
+        var safeDirName = sanitizeZipPath(dirName);
+        var infoTarget = safeDirName ? zip.folder(safeDirName) : zip;
         infoTarget.file("info.txt", infoStr.replace(/\n/gi, "\r\n"));
       }
     }
-    pushDialog("\n\n正在生成 Zip 文件...\n");
+    pushDialog(t("dialog.generatingZip"));
     var progress = document.createElement("progress");
     var curFile = document.createElement("div");
     progress.className = "ehD-pt-gen-progress";
@@ -9049,7 +9614,7 @@
     ehDownloadDialog.appendChild(curFile);
     ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
     var saveToBlob = function(abData) {
-      curFile.textContent = "正在生成 Blob 对象...";
+      curFile.textContent = t("dialog.generatingBlob");
       var save = function() {
         var blob = createBlob([abData], { type: setting["save-as-cbz"] ? "application/vnd.comicbook+zip" : "application/zip" });
         downloadBlob(blob, fileName + (setting["save-as-cbz"] ? ".cbz" : ".zip"));
@@ -9059,7 +9624,7 @@
       };
       save();
       var redownloadBtn = document.createElement("button");
-      redownloadBtn.textContent = "没有开始下载？点此重新下载";
+      redownloadBtn.textContent = t("dialog.redownload");
       redownloadBtn.addEventListener("click", save);
       ehDownloadDialog.appendChild(redownloadBtn);
       if (!forced) {
@@ -9073,10 +9638,10 @@
       isSaving = false;
     };
     var errorHandler = function(error) {
-      pushDialog("将 Zip 生成为 ArrayBuffer 时出错。");
+      pushDialog(t("dialog.zipArrayBufferError"));
       console.error("[EHD] An error occurred when generating Zip file as ArrayBuffer.");
       console.error(error);
-      if (confirm("将 Zip 生成为 ArrayBuffer 时出错。是否重试？")) return generateZip(1, forced);
+      if (confirm(t("dialog.zipArrayBufferErrorConfirm"))) return generateZip(1, forced);
       isSaving = false;
       insertCloseButton();
     };
@@ -9094,12 +9659,12 @@
       }).catch(errorHandler);
     };
     var saveWithStream = function(fileHandle) {
-      curFile.textContent = "正在写入文件...";
+      curFile.textContent = t("dialog.writingFile");
       var stream = buildZipStream(zip, generateConfig, onProgress);
       saveWithFileSystemAccess(stream, fileHandle).then(function() {
         progress.value = 1;
         curFile.textContent = " ";
-        pushDialog("\n\nZip 已保存到所选文件。\n");
+        pushDialog(t("dialog.zipSavedToFile"));
         if (!forced) {
           if (emptyAudio) {
             emptyAudio.pause();
@@ -9112,7 +9677,10 @@
         }
       }).catch(function(error) {
         console.error("[EHD] An error occurred when writing Zip file with File System Access API.", error);
-        pushDialog("写入文件时出错。\n错误名称：" + (error && error.name || "未知错误") + "\n错误信息：" + (error && error.message || error) + "\n\n已改用浏览器下载。");
+        pushDialog(t("dialog.writeFileError", {
+          name: error && error.name || t("dialog.unknownError"),
+          message: error && error.message || error
+        }));
         defaultHandle();
       });
     };
@@ -9126,7 +9694,7 @@
         }
         lastMetaTime = thisMetaTime;
         progress.value = meta.percent / 100;
-        curFile.textContent = meta.currentFile || "正在计算额外数据...";
+        curFile.textContent = meta.currentFile || t("dialog.calculatingExtra");
       };
       var handlePromise = null;
       if (!forced && pendingSaveHandlePromise) {
@@ -9134,7 +9702,7 @@
         pendingSaveHandlePromise = null;
       }
       if (handlePromise) {
-        curFile.textContent = "正在准备保存位置...";
+        curFile.textContent = t("dialog.preparingSaveLocation");
         handlePromise.then(function(fileHandle) {
           if (fileHandle) {
             saveWithStream(fileHandle);
@@ -9157,7 +9725,7 @@
     if (data.class !== void 0) nodeList.current.className = ["ehD-pt-item", data.class].join(" ").trim();
   }
   function updateTotalStatus() {
-    ehDownloadStatus.textContent = "总计：" + totalCount + " | 下载中：" + fetchCount + " | 成功：" + downloadedCount + " | 失败：" + failedCount;
+    ehDownloadStatus.textContent = t("status.total", { total: totalCount, fetching: fetchCount, success: downloadedCount, failed: failedCount });
     if (needTitleStatus) document.title = "[" + (isPausing ? "❙❙" : downloadedCount < totalCount ? "↓ " + downloadedCount + "/" + totalCount : totalCount === 0 ? "↓" : "√") + "] " + pretitle;
   }
   function failedFetching(index, nodeList, forced) {
@@ -9188,10 +9756,11 @@
   }
   function saveDownloaded(forced) {
     renameImages(imageList, { needNumberImages, numberSeparator: setting["number-separator"] });
-    var target = dirName && !ehDownloadRegex.slashOnly.test(dirName) ? zip.folder(dirName) : zip;
+    var safeDirName = sanitizeZipPath(dirName);
+    var target = safeDirName ? zip.folder(safeDirName) : zip;
     for (var j = 0; j < imageData.length; j++) {
       if (imageData[j] != null && imageData[j] !== "Fetching") {
-        target.file(imageList[j]["imageName"], imageData[j]);
+        target.file(sanitizeZipFileName(imageList[j]["imageName"]), imageData[j]);
         if (!forced) imageData[j] = null;
       }
     }
@@ -9211,7 +9780,7 @@
         for (var i = 0; i < fetchThread.length; i++) {
           if (typeof fetchThread[i] !== "undefined" && "abort" in fetchThread[i]) fetchThread[i].abort();
         }
-        if (setting["number-auto-retry"] || confirm("部分图片下载失败，是否重试？")) {
+        if (setting["number-auto-retry"] || confirm(t("dialog.partialFailedConfirm"))) {
           retryAllFailed();
         } else {
           var failedPages = [];
@@ -9220,8 +9789,8 @@
               failedPages.push(i + 1);
             }
           }
-          pushDialog("\n获取图片失败。\n失败页：" + failedPages.join(",") + "\n");
-          if (setting["auto-download-cancel"] || confirm("获取图片失败，请稍后再试。\n\n是否保存已下载的图片？")) {
+          pushDialog(t("dialog.fetchImagesFailed", { pages: failedPages.join(",") }));
+          if (setting["auto-download-cancel"] || confirm(t("dialog.fetchImagesFailedConfirm"))) {
             saveDownloaded();
           } else {
             insertCloseButton();
@@ -9232,9 +9801,10 @@
       }
     } else {
       renameImages(imageList, { needNumberImages, numberSeparator: setting["number-separator"] });
-      var target = dirName && !ehDownloadRegex.slashOnly.test(dirName) ? zip.folder(dirName) : zip;
+      var safeDirName = sanitizeZipPath(dirName);
+      var target = safeDirName ? zip.folder(safeDirName) : zip;
       for (var j = 0; j < totalCount; j++) {
-        target.file(imageList[j]["imageName"], imageData[j]);
+        target.file(sanitizeZipFileName(imageList[j]["imageName"]), imageData[j]);
         imageData[j] = null;
       }
       generateZip();
@@ -9256,7 +9826,7 @@
         node = document.createElement("tr");
         node.className = "ehD-pt-item";
         node.setAttribute("data-index", index);
-        node.innerHTML = '				<td class="ehD-pt-name">#' + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"] + '</td>				<td class="ehD-pt-progress-outer">					<progress class="ehD-pt-progress"></progress>					<span class="ehD-pt-progress-text"></span>				</td>				<td class="ehD-pt-status">					<span class="ehD-pt-status-text">等待中...</span>					<span class="ehD-pt-abort">强制中止</span>				</td>';
+        node.innerHTML = '				<td class="ehD-pt-name">#' + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"] + '</td>				<td class="ehD-pt-progress-outer">					<progress class="ehD-pt-progress"></progress>					<span class="ehD-pt-progress-text"></span>				</td>				<td class="ehD-pt-status">					<span class="ehD-pt-status-text">' + escapeHTML(t("progress.waiting")) + '</span>					<span class="ehD-pt-abort">' + escapeHTML(t("progress.abort")) + "</span>				</td>";
         progressTable.appendChild(node);
       }
       nodeList = {
@@ -9282,7 +9852,7 @@
       if (imageData[index] instanceof ArrayBuffer) {
         updateProgress(nodeList, {
           name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
-          status: "成功！",
+          status: t("progress.success"),
           progress: "1",
           progressText: "100%",
           class: "ehD-pt-succeed"
@@ -9300,7 +9870,7 @@
       if (imageData[index] instanceof ArrayBuffer) {
         updateProgress(nodeList, {
           name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
-          status: "成功！",
+          status: t("progress.success"),
           progress: "1",
           progressText: "100%",
           class: "ehD-pt-succeed"
@@ -9313,7 +9883,7 @@
       console.log("[EHD] #" + (index + 1) + ": Speed Too Low");
       console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
       updateProgress(nodeList, {
-        status: "失败！(速度过低)",
+        status: t("progress.failed.lowSpeed"),
         progress: "0",
         progressText: "",
         class: "ehD-pt-warning"
@@ -9338,7 +9908,7 @@
       Referer: imageList[index]["pageURL"],
       "X-Alt-Referer": imageList[index]["pageURL"]
     };
-    if (setting["pass-cookies"]) {
+    if (setting["pass-cookies"] && shouldPassCookies(requestURL)) {
       requestHeaders.Cookie = document.cookie;
     }
     if (ehDownloadRegex.originalImagePattern.test(requestURL)) {
@@ -9352,21 +9922,21 @@
       headers: requestHeaders,
       onprogress: function(res) {
         if (!isDownloading) return;
-        var t = (/* @__PURE__ */ new Date()).getTime();
-        var elapsed = t - speedInfo.lastTimestamp;
+        var now = (/* @__PURE__ */ new Date()).getTime();
+        var elapsed = now - speedInfo.lastTimestamp;
         var speedText;
         var speedKBs = res.lengthComputable && elapsed > 0 ? (res.loaded - speedInfo.lastProgress) / elapsed / 1.024 : null;
         if (elapsed >= 1e3 || speedInfo.lastProgress === 0) {
           speedText = speedKBs !== null ? speedKBs.toFixed(2) + " KB/s" : "";
           speedInfo.lastProgress = res.loaded;
-          speedInfo.lastTimestamp = t;
+          speedInfo.lastTimestamp = now;
         }
         updateProgress(nodeList, {
           name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
           progress: res.lengthComputable ? res.loaded / (res.total || 1) : "",
           progressText: speedText,
           class: "",
-          status: retryCount[index] === 0 ? "下载中..." : "重试中 (" + retryCount[index] + "/" + setting["retry-count"] + ") ..."
+          status: retryCount[index] === 0 ? t("progress.downloading") : t("progress.retrying", { current: retryCount[index], max: setting["retry-count"] })
         });
         if (speedInfo.zeroDetect !== null) {
           clearTimeout(speedInfo.zeroDetect);
@@ -9406,7 +9976,7 @@
             console.log("[EHD] #" + (index + 1) + ": Empty Response (See: https://github.com/ccloli/E-Hentai-Downloader/issues/16 )");
             console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
             updateProgress(nodeList, {
-              status: "失败！(空响应)",
+              status: t("progress.failed.empty"),
               progress: "0",
               progressText: "",
               class: "ehD-pt-warning"
@@ -9419,7 +9989,7 @@
               console.log("[EHD] #" + (index + 1) + ": 403 Access Denied");
               console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
               updateProgress(nodeList, {
-                status: "失败！(错误 403)",
+                status: t("progress.failed.403"),
                 progress: "0",
                 progressText: "",
                 class: "ehD-pt-warning"
@@ -9430,7 +10000,7 @@
               console.log("[EHD] #" + (index + 1) + ": An error has occurred. (403)");
               console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
               updateProgress(nodeList, {
-                status: "失败！(错误 403)",
+                status: t("progress.failed.403"),
                 progress: "0",
                 progressText: "",
                 class: "ehD-pt-warning"
@@ -9443,7 +10013,7 @@
             console.log("[EHD] #" + (index + 1) + ": Exceed Image Viewing Limits / 509 Bandwidth Exceeded");
             console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
             updateProgress(nodeList, {
-              status: "失败！(额度/GP 不足)",
+              status: t("progress.failed.quota"),
               progress: "0",
               progressText: "",
               class: "ehD-pt-failed"
@@ -9453,7 +10023,7 @@
             fetchCount--;
             updateTotalStatus();
             if (isPausing) return;
-            pushDialog("已超出图片浏览额度，或需要 GP 才能下载。\n");
+            pushDialog(t("dialog.quotaExceeded"));
             isPausing = true;
             updateTotalStatus();
             if (emptyAudio) {
@@ -9462,16 +10032,16 @@
             if (ehDownloadDialog.contains(ehDownloadPauseBtn)) {
               ehDownloadDialog.removeChild(ehDownloadPauseBtn);
             }
-            if (confirm("暂时达到了可浏览图片数量上限。\n额度不足、处于高峰时段，或画廊上传时间过久时，下载原图需要 GP，但当前 GP 不足以增加额度。\n\n增加浏览额度的方法：\n- 未登录时先登录以获得额度。\n- 运行 Hentai@Home，用获得的积分提高额度。\n- 过几小时额度会缓慢恢复（默认每分钟 3 点）。\n- 可用 GP 或 Credits 重置额度。\n\n获得 GP 的方法：\n- 上传画廊，通过访问量和官方压缩包下载获得 GP。\n- 运行 Hentai@Home，通过命中获得 GP。\n- 上传种子。\n- 写评论并获得他人投票。\n- 用 Credits、Hath 兑换，或捐赠。\n- 等待额度恢复或高峰时段结束。\n\n若要立即用 GP/Credits 重置额度或兑换 GP，请选「确定」并在打开的窗口中操作；若想稍等额度恢复后再继续，请选「取消」。")) {
+            if (confirm(t("dialog.quotaConfirm"))) {
               window.open("https://e-hentai.org/home.php");
             }
             var resetButton = document.createElement("a");
-            resetButton.innerHTML = "<button>重置额度</button>";
+            resetButton.innerHTML = "<button>" + escapeHTML(t("dialog.resetLimits")) + "</button>";
             resetButton.setAttribute("href", "https://e-hentai.org/home.php");
             resetButton.setAttribute("target", "_blank");
             ehDownloadDialog.appendChild(resetButton);
             var continueButton = document.createElement("button");
-            continueButton.innerHTML = "继续下载";
+            continueButton.textContent = t("dialog.continueDownload");
             continueButton.addEventListener("click", function() {
               ehDownloadDialog.removeChild(resetButton);
               ehDownloadDialog.removeChild(continueButton);
@@ -9483,7 +10053,7 @@
             });
             ehDownloadDialog.appendChild(continueButton);
             var cancelButton = document.createElement("button");
-            cancelButton.innerHTML = "取消下载";
+            cancelButton.textContent = t("dialog.cancelDownload");
             cancelButton.addEventListener("click", function() {
               ehDownloadDialog.removeChild(resetButton);
               ehDownloadDialog.removeChild(continueButton);
@@ -9491,7 +10061,7 @@
               isPausing = false;
               isDownloading = false;
               abortAllRequests();
-              if (setting["auto-download-cancel"] || confirm("已超出图片浏览额度。是否保存已下载的图片？")) {
+              if (setting["auto-download-cancel"] || confirm(t("dialog.quotaCancelConfirm"))) {
                 saveDownloaded();
               } else {
                 insertCloseButton();
@@ -9505,7 +10075,7 @@
             console.log("[EHD] #" + (index + 1) + ": IP address banned");
             console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
             updateProgress(nodeList, {
-              status: "失败！(IP 被封)",
+              status: t("progress.failed.ipBanned"),
               progress: "0",
               progressText: "",
               class: "ehD-pt-failed"
@@ -9515,7 +10085,7 @@
             fetchCount--;
             updateTotalStatus();
             if (isPausing) return;
-            pushDialog("你的 IP 已被暂时封禁。\n");
+            pushDialog(t("dialog.ipBanned"));
             isPausing = true;
             updateTotalStatus();
             if (emptyAudio) {
@@ -9525,11 +10095,9 @@
               ehDownloadDialog.removeChild(ehDownloadPauseBtn);
             }
             var expiredTime = classification.expires;
-            alert(
-              "你的 IP 已被暂时封禁。\n\n						请确认下载设置没有过快。如果规则已经比较保守，请检查电脑是否中毒，或是否与他人共用 IP。\n						如果可以更换 IP（例如使用代理）或等到解封后再继续下载；也可以取消下载并保存已下好的图片。\n\n" + (expiredTime ? "\n" + expiredTime[0] : "")
-            );
+            alert(t("dialog.ipBannedAlert") + (expiredTime ? "\n" + expiredTime[0] : ""));
             continueButton = document.createElement("button");
-            continueButton.innerHTML = "继续下载";
+            continueButton.textContent = t("dialog.continueDownload");
             continueButton.addEventListener("click", function() {
               ehDownloadDialog.removeChild(continueButton);
               ehDownloadDialog.removeChild(cancelButton);
@@ -9540,14 +10108,14 @@
             });
             ehDownloadDialog.appendChild(continueButton);
             cancelButton = document.createElement("button");
-            cancelButton.innerHTML = "取消下载";
+            cancelButton.textContent = t("dialog.cancelDownload");
             cancelButton.addEventListener("click", function() {
               ehDownloadDialog.removeChild(continueButton);
               ehDownloadDialog.removeChild(cancelButton);
               isPausing = false;
               isDownloading = false;
               abortAllRequests();
-              if (setting["auto-download-cancel"] || confirm("是否保存已下载的图片？")) {
+              if (setting["auto-download-cancel"] || confirm(t("dialog.saveDownloadedConfirm"))) {
                 saveDownloaded();
               } else {
                 insertCloseButton();
@@ -9561,20 +10129,20 @@
             console.log("[EHD] #" + (index + 1) + ": Account Suspended");
             console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
             updateProgress(nodeList, {
-              status: "失败！(账号已停用)",
+              status: t("progress.failed.suspended"),
               progress: "0",
               progressText: "",
               class: "ehD-pt-failed"
             });
             releaseResponse(res);
-            if (setting["force-resized"] || confirm("你的账号已被停用。\n\n						E-Hentai 已停用该账号，可在论坛查看解封时间。此时无法访问任何用户相关页面，也无法下载原图。\n						仍可下载缩放图，是否改为下载缩放图？")) {
+            if (setting["force-resized"] || confirm(t("dialog.suspendedConfirm"))) {
               setting["force-resized"] = true;
               getPageData(index);
               return;
             }
             isDownloading = false;
             abortAllRequests();
-            if (setting["auto-download-cancel"] || confirm("是否保存已下载的图片？")) {
+            if (setting["auto-download-cancel"] || confirm(t("dialog.saveDownloadedConfirm"))) {
               saveDownloaded();
             } else {
               insertCloseButton();
@@ -9586,7 +10154,7 @@
             console.log("[EHD] #" + (index + 1) + ": Wrong Response Status (" + res.status + ")");
             console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
             updateProgress(nodeList, {
-              status: "失败！(状态 " + res.status + ")",
+              status: t("progress.failed.status", { status: res.status }),
               progress: "0",
               progressText: "",
               class: "ehD-pt-warning"
@@ -9598,7 +10166,7 @@
             console.log("[EHD] #" + (index + 1) + ": Wrong Content-Type");
             console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
             updateProgress(nodeList, {
-              status: "失败！(MIME 错误)",
+              status: t("progress.failed.mime"),
               progress: "0",
               progressText: "",
               class: "ehD-pt-warning"
@@ -9634,7 +10202,7 @@
             if (checksum) {
               updateProgress(nodeList, {
                 name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
-                status: "校验中...",
+                status: t("progress.verifying"),
                 progress: "1",
                 progressText: "100%"
               });
@@ -9648,7 +10216,7 @@
                   console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
                   console.log("[EHD] #" + (index + 1) + ": Expected Checksum >", checksum, " | Actual Checksum >", hash);
                   updateProgress(nodeList, {
-                    status: "失败！(校验不匹配)",
+                    status: t("progress.failed.checksumMismatch"),
                     progress: "0",
                     progressText: "",
                     class: "ehD-pt-warning"
@@ -9659,7 +10227,7 @@
                 }
                 updateProgress(nodeList, {
                   name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
-                  status: "成功！",
+                  status: t("progress.success"),
                   progress: "1",
                   progressText: "100%",
                   class: "ehD-pt-succeed"
@@ -9672,7 +10240,7 @@
                 console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
                 console.error(error);
                 updateProgress(nodeList, {
-                  status: "失败！(校验出错)",
+                  status: t("progress.failed.checksumError"),
                   progress: "0",
                   progressText: "",
                   class: "ehD-pt-failed"
@@ -9685,7 +10253,7 @@
           }
           updateProgress(nodeList, {
             name: "#" + imageList[index]["realIndex"] + ": " + imageList[index]["imageName"],
-            status: "成功！",
+            status: t("progress.success"),
             progress: "1",
             progressText: "100%",
             class: "ehD-pt-succeed"
@@ -9698,7 +10266,7 @@
           console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
           console.error(error);
           updateProgress(nodeList, {
-            status: "失败！(未知错误)",
+            status: t("progress.failed.unknown"),
             progress: "0",
             progressText: "",
             class: "ehD-pt-failed"
@@ -9713,7 +10281,7 @@
         console.log("[EHD] #" + (index + 1) + ": Network Error");
         console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
         updateProgress(nodeList, {
-          status: "失败！(网络错误)",
+          status: t("progress.failed.network"),
           progress: "0",
           progressText: "",
           class: "ehD-pt-warning"
@@ -9730,7 +10298,7 @@
         console.log("[EHD] #" + (index + 1) + ": Timed Out");
         console.log("[EHD] #" + (index + 1) + ": RealIndex >", imageList[index]["realIndex"], " | ReadyState >", res.readyState, " | Status >", res.status, " | StatusText >", res.statusText + "\nRequest URL >", requestURL, "\nFinal URL >", res.finalUrl, "\nResposeHeaders >" + res.responseHeaders);
         updateProgress(nodeList, {
-          status: "失败！(超时)",
+          status: t("progress.failed.timeout"),
           progress: "0",
           progressText: "",
           class: "ehD-pt-warning"
@@ -9779,7 +10347,7 @@
     var exitButton = document.createElement("button");
     exitButton.style.display = "block";
     exitButton.style.margin = "0 auto";
-    exitButton.textContent = "关闭";
+    exitButton.textContent = t("dialog.close");
     exitButton.onclick = function() {
       ehDownloadDialog.removeChild(exitButton);
       ehDownloadDialog.style.display = "none";
@@ -9800,13 +10368,13 @@
     var xhr = new XMLHttpRequest();
     var retryOrFail = function(failMessage, showAlert) {
       if (retryCount2 < setting["retry-count"]) {
-        pushDialog("失败！正在重试... ");
+        pushDialog(t("dialog.retrying"));
         retryCount2++;
         xhr.open("GET", mpvURL);
         xhr.timeout = 3e4;
         xhr.send();
       } else {
-        pushDialog("失败！\n" + failMessage);
+        pushDialog(t("dialog.failedPrefix", { failMessage }));
         isDownloading = false;
         if (showAlert) alert(failMessage);
       }
@@ -9815,7 +10383,7 @@
       if (!isDownloading) return;
       var responseText = xhr.responseText;
       if (xhr.status !== 200 || !responseText) {
-        retryOrFail("获取画廊页面链接失败，请稍后再试。", true);
+        retryOrFail(t("dialog.fetchPagesFailed"), true);
         return;
       }
       var parsedMpv = parseMpvResponse(responseText);
@@ -9824,7 +10392,7 @@
       }
       if (parsedMpv.error) {
         console.error("[EHD] Response content is incorrect!");
-        retryOrFail("无法从响应内容中解析页面链接。", false);
+        retryOrFail(t("dialog.parsePagesFailed"), false);
         return;
       }
       var list = parsedMpv.list;
@@ -9832,7 +10400,7 @@
         var curURL = location.origin + "/s/" + elem.k + "/" + meta.gid + "-" + (index + 1);
         pageURLsList.push(curURL);
       });
-      pushDialog("成功！");
+      pushDialog(t("dialog.succeed"));
       getAllPagesURLFin = true;
       var wrongPages = pagesRange.filter(function(elem) {
         return elem > pageURLsList.length;
@@ -9841,10 +10409,10 @@
         pagesRange = pagesRange.filter(function(elem) {
           return elem <= pageURLsList.length;
         });
-        pushDialog("\n第 " + wrongPages.join(", ") + " 页不存在，将被忽略。\n");
+        pushDialog(t("dialog.wrongPages", { pages: wrongPages.join(", ") }));
         if (pagesRange.length === 0) {
-          pushDialog("没有匹配指定页码范围的页面，已停止下载。");
-          alert("没有匹配指定页码范围的页面，已停止下载。");
+          pushDialog(t("dialog.noMatchingPages"));
+          alert(t("dialog.noMatchingPages"));
           isDownloading = false;
           if (emptyAudio) {
             emptyAudio.pause();
@@ -9860,18 +10428,18 @@
     };
     xhr.onerror = xhr.ontimeout = function() {
       if (!isDownloading) return;
-      retryOrFail("获取画廊页面链接失败，请稍后再试。", true);
+      retryOrFail(t("dialog.fetchPagesFailed"), true);
     };
     xhr.open("GET", mpvURL);
     xhr.timeout = 3e4;
     xhr.send();
-    pushDialog("正在从 MPV 获取画廊页面链接...");
+    pushDialog(t("dialog.fetchingFromMpv"));
   }
   function parsePagesRangeInput() {
     var input = ehDownloadRange.querySelector("input");
     var text = input ? input.value : "";
     var result = parsePagesRange(text, getFileSizeAndLength().page);
-    if (String(text || "").replace(/，/g, ",").trim()) {
+    if (String(text || "").trim()) {
       console.log("[EHD] Pages Range >", text.trim());
     }
     return result;
@@ -9883,7 +10451,7 @@
       pageURLsList = [];
       if (isMPVAvailable()) {
         console.log("[EHD] MPV is available, use MPV to fetch all pages");
-        pushDialog("可使用 MPV，改为通过 MPV 获取全部页面。\n");
+        pushDialog(t("dialog.mpvAvailable"));
         return getPagesURLFromMPV();
       }
       var pagesLength = 0;
@@ -9899,13 +10467,13 @@
       var xhr = fetchPagesXHR;
       var retryOrFail = function(failMessage, showAlert) {
         if (retryCount2 < setting["retry-count"]) {
-          pushDialog("失败！正在重试... ");
+          pushDialog(t("dialog.retrying"));
           retryCount2++;
           xhr.open("GET", location.origin + location.pathname + "?p=" + curPage);
           xhr.timeout = 3e4;
           xhr.send();
         } else {
-          pushDialog("失败！\n" + failMessage);
+          pushDialog(t("dialog.failedPrefix", { failMessage }));
           isDownloading = false;
           if (showAlert) alert(failMessage);
         }
@@ -9914,13 +10482,13 @@
         if (!isDownloading) return;
         var responseText = xhr.responseText;
         if (xhr.status !== 200 || !responseText) {
-          retryOrFail("获取画廊页面链接失败，请稍后再试。", true);
+          retryOrFail(t("dialog.fetchPagesFailed"), true);
           return;
         }
         var gdtStart = responseText.indexOf('<div id="gdt"');
         if (gdtStart < 0) {
           console.error("[EHD] Response content is incorrect!");
-          retryOrFail("无法从响应内容中解析页面链接。", false);
+          retryOrFail(t("dialog.parsePagesFailed"), false);
           return;
         }
         var gdtEnd = responseText.indexOf('<div class="gtb"', gdtStart);
@@ -9928,19 +10496,19 @@
         var pagesURL = gdtHtml.match(ehDownloadRegex.pagesURL);
         if (!pagesURL) {
           console.error("[EHD] Response content is incorrect!");
-          retryOrFail("无法从响应内容中解析页面链接。", false);
+          retryOrFail(t("dialog.parsePagesFailed"), false);
           return;
         }
         if (pagesURL[0].indexOf("/mpv/") >= 0) {
           console.log("[EHD] Page 1 URL > " + pagesURL[0] + " , use MPV fetch");
-          pushDialog("页面链接为 MPV 地址\n");
+          pushDialog(t("dialog.mpvLink"));
           getPagesURLFromMPV();
           return;
         }
         for (var i = 0; i < pagesURL.length; i++) {
           pageURLsList.push(replaceHTMLEntites(pagesURL[i].split('"')[1]));
         }
-        pushDialog("成功！");
+        pushDialog(t("dialog.succeed"));
         curPage++;
         if (!pagesLength) {
           var pagesLengthMatch = responseText.match(ehDownloadRegex.pagesLength);
@@ -9955,10 +10523,10 @@
             pagesRange = pagesRange.filter(function(elem) {
               return elem <= pageURLsList.length;
             });
-            pushDialog("\n第 " + wrongPages2.join(", ") + " 页不存在，将被忽略。\n");
+            pushDialog(t("dialog.wrongPages", { pages: wrongPages2.join(", ") }));
             if (pagesRange.length === 0) {
-              pushDialog("没有匹配指定页码范围的页面，已停止下载。");
-              alert("没有匹配指定页码范围的页面，已停止下载。");
+              pushDialog(t("dialog.noMatchingPages"));
+              alert(t("dialog.noMatchingPages"));
               isDownloading = false;
               insertCloseButton();
               return;
@@ -9971,17 +10539,17 @@
         } else {
           xhr.open("GET", location.origin + location.pathname + "?p=" + curPage);
           xhr.send();
-          pushDialog("\n正在获取画廊页面链接 (" + (curPage + 1) + "/" + pagesLength + ") ... ");
+          pushDialog(t("dialog.fetchingPages", { current: curPage + 1, total: pagesLength }));
         }
       };
       xhr.ontimeout = xhr.onerror = function() {
         if (!isDownloading) return;
-        retryOrFail("获取画廊页面链接失败，请稍后再试。", true);
+        retryOrFail(t("dialog.fetchPagesFailed"), true);
       };
       xhr.open("GET", location.origin + location.pathname + "?p=" + curPage);
       xhr.timeout = 3e4;
       xhr.send();
-      pushDialog("\n正在获取画廊页面链接 (" + (curPage + 1) + "/" + (pagesLength || "?") + ") ... ");
+      pushDialog(t("dialog.fetchingPages", { current: curPage + 1, total: pagesLength || "?" }));
     } else {
       var wrongPages = pagesRange.filter(function(elem) {
         return elem > pageURLsList.length;
@@ -9990,10 +10558,10 @@
         pagesRange = pagesRange.filter(function(elem) {
           return elem <= pageURLsList.length;
         });
-        pushDialog("\n第 " + wrongPages.join(", ") + " 页不存在，将被忽略。\n");
+        pushDialog(t("dialog.wrongPages", { pages: wrongPages.join(", ") }));
         if (pagesRange.length === 0) {
-          pushDialog("没有匹配指定页码范围的页面，已停止下载。");
-          alert("没有匹配指定页码范围的页面，已停止下载。");
+          pushDialog(t("dialog.noMatchingPages"));
+          alert(t("dialog.noMatchingPages"));
           isDownloading = false;
           insertCloseButton();
           return;
@@ -10033,13 +10601,15 @@
       nextFileName = getReplacedName2(!setting["file-name"] ? "{title}" : setting["file-name"]);
     }
     if (nextDirName.trim() === "/") nextDirName = "";
+    nextDirName = sanitizeZipPath(nextDirName);
+    nextFileName = sanitizeZipFileName(nextFileName);
     return { dirName: nextDirName, fileName: nextFileName };
   }
   function initEHDownload(pages) {
     if (pages === void 0) {
       var range = parsePagesRangeInput();
       if (range.error) {
-        alert(range.error);
+        alert(t("alert.pagesRangeInvalid"));
         return;
       }
       pages = range.pages;
@@ -10062,7 +10632,7 @@
     needNumberImages = ehDownloadNumberInput.querySelector("input").checked;
     var fileSizeInfo = getFileSizeAndLength();
     var requiredMBs = fileSizeInfo.sizeMB + 0.1;
-    if (!isTor && !setting["store-in-fs"] && !setting["never-warn-large-gallery"] && requiredMBs >= 300 && !confirm("这个压缩包体积较大（按原图估算），建议换一种方式下载。\n\n浏览器允许的大致上限：Chrome 56 及更早 500MB | Chrome 57+ 2 GB | Firefox 约 800 MB（取决于内存）\n\n请同时注意系统可用内存，生成 ZIP 时可能占用大约两倍压缩包大小的内存。\n\n* 若继续，内存不足时可能出现「Failed - No File」或「内存不足」，导致无法保存。\n\n* 若使用 Chrome / Edge，可在设置中启用「使用 File System Access API 流式保存大型 Zip」。\n\n* 也可设置页码范围分段下载。若已启用页码范围，可忽略本提示。\n\n确定继续下载？")) return;
+    if (!isTor && !setting["store-in-fs"] && !setting["never-warn-large-gallery"] && requiredMBs >= 300 && !confirm(t("dialog.largeGalleryConfirm"))) return;
     var infoNeeds = new Set(setting["save-info-list"] || []);
     var infoLines = [];
     if (infoNeeds.has("title")) {
@@ -10071,7 +10641,7 @@
       )));
     }
     if (infoNeeds.has("metas")) {
-      infoLines.push("分类：" + escapeHTML(textOf("#gdc .cs").trim()) + "\n上传者：" + escapeHTML(replaceHTMLEntites(textOf("#gdn"))) + "\n");
+      infoLines.push(t("info.category") + escapeHTML(textOf("#gdc .cs").trim()) + "\n" + t("info.uploader") + escapeHTML(replaceHTMLEntites(textOf("#gdn"))) + "\n");
       var metaNodes = document.querySelectorAll("#gdd tr");
       for (var i = 0; i < metaNodes.length; i++) {
         var c1Node = metaNodes[i].querySelector(".gdt1");
@@ -10079,12 +10649,12 @@
         if (!c1Node || !c2Node) continue;
         infoLines.push(escapeHTML(replaceHTMLEntites(c1Node.textContent)) + " " + escapeHTML(replaceHTMLEntites(c2Node.textContent)) + "\n");
       }
-      infoLines.push("评分：" + escapeHTML(readGalleryMeta().averageRating) + "\n\n");
+      infoLines.push(t("info.rating") + escapeHTML(readGalleryMeta().averageRating) + "\n\n");
     }
     if (infoNeeds.has("tags")) {
       var tagsList = document.querySelectorAll("#taglist tr");
       if (tagsList.length && ((tagsList[0] || {}).textContent || "").trim() !== "") {
-        infoLines.push("标签：\n");
+        infoLines.push(t("info.tags"));
         Array.prototype.forEach.call(tagsList, function(elem) {
           var tds = elem.getElementsByTagName("td");
           if (tds.length < 2) return;
@@ -10102,12 +10672,12 @@
       Array.prototype.forEach.call(commentClone.querySelectorAll("br"), function(br) {
         br.parentNode.replaceChild(document.createTextNode("\n"), br);
       });
-      infoLines.push("上传者评论：\n" + escapeHTML(commentClone.textContent) + "\n\n");
+      infoLines.push(t("info.uploaderComment") + escapeHTML(commentClone.textContent) + "\n\n");
     }
     infoStr = infoLines.join("");
     isDownloading = true;
     pushDialog(infoStr);
-    pushDialog("开始下载时间：" + /* @__PURE__ */ new Date() + "\n");
+    pushDialog(t("dialog.startDownloadingAt", { time: /* @__PURE__ */ new Date() }));
     ehDownloadDialog.appendChild(ehDownloadStatus);
     getAllPagesURL();
     if (setting["play-silent-music"] && !emptyAudio) {
@@ -10211,7 +10781,7 @@
       node = document.createElement("tr");
       node.className = "ehD-pt-item";
       node.setAttribute("data-index", index);
-      node.innerHTML = '			<td class="ehD-pt-name">#' + realIndex + '</td>			<td class="ehD-pt-progress-outer">				<progress class="ehD-pt-progress"></progress>				<span class="ehD-pt-progress-text"></span>			</td>			<td class="ehD-pt-status">				<span class="ehD-pt-status-text">等待中...</span>				<span class="ehD-pt-abort">强制中止</span>			</td>';
+      node.innerHTML = '			<td class="ehD-pt-name">#' + realIndex + '</td>			<td class="ehD-pt-progress-outer">				<progress class="ehD-pt-progress"></progress>				<span class="ehD-pt-progress-text"></span>			</td>			<td class="ehD-pt-status">				<span class="ehD-pt-status-text">' + escapeHTML(t("progress.waiting")) + '</span>				<span class="ehD-pt-abort">' + escapeHTML(t("progress.abort")) + "</span>			</td>";
       progressTable.appendChild(node);
     }
     if (needScrollIntoView) {
@@ -10236,7 +10806,7 @@
         if (retryCount[index] < setting["retry-count"]) {
           retryCount[index]++;
           updateProgress(nodeList, {
-            status: "重试中 (" + retryCount[index] + "/" + setting["retry-count"] + ")...",
+            status: t("progress.retryingPage", { current: retryCount[index], max: setting["retry-count"] }),
             progress: "",
             progressText: "",
             class: "ehD-pt-warning"
@@ -10249,7 +10819,7 @@
           fetchCount--;
           console.error("[EHD] #" + realIndex + ": Failed getting image URL");
           updateProgress(nodeList, {
-            status: "获取链接失败",
+            status: t("progress.failed.fetchUrl"),
             progress: "0",
             progressText: "",
             class: "ehD-pt-failed"
@@ -10275,7 +10845,7 @@
         if (retryCount[index] < setting["retry-count"]) {
           retryCount[index]++;
           updateProgress(nodeList, {
-            status: "重试中 (" + retryCount[index] + "/" + setting["retry-count"] + ")...",
+            status: t("progress.retryingPage", { current: retryCount[index], max: setting["retry-count"] }),
             progress: "",
             progressText: "",
             class: "ehD-pt-warning"
@@ -10288,7 +10858,7 @@
           fetchCount--;
           console.error("[EHD] #" + realIndex + ": Can't get request content from response content");
           updateProgress(nodeList, {
-            status: "响应错误",
+            status: t("progress.failed.response"),
             progress: "0",
             progressText: "",
             class: "ehD-pt-failed"
@@ -10310,7 +10880,7 @@
       if (isPausing) {
         updateProgress(nodeList, {
           name: "#" + realIndex + ": " + fileName2,
-          status: "已自动暂停",
+          status: t("progress.autoPaused"),
           progress: "",
           progressText: "",
           class: "ehD-pt-failed"
@@ -10327,7 +10897,7 @@
       if (retryCount[index] < setting["retry-count"]) {
         retryCount[index]++;
         updateProgress(nodeList, {
-          status: "重试中 (" + retryCount[index] + "/" + setting["retry-count"] + ")...",
+          status: t("progress.retryingPage", { current: retryCount[index], max: setting["retry-count"] }),
           progress: "",
           progressText: "",
           class: "ehD-pt-warning"
@@ -10340,7 +10910,7 @@
         fetchCount--;
         console.error("[EHD] #" + realIndex + ": Failed getting image URL");
         updateProgress(nodeList, {
-          status: "获取链接失败",
+          status: t("progress.failed.fetchUrl"),
           progress: "0",
           progressText: "",
           class: "ehD-pt-failed"
@@ -10358,7 +10928,7 @@
         if (typeof fetchThread[index] !== "undefined" && "abort" in fetchThread[index]) fetchThread[index].abort();
         console.log("[EHD] #" + (index + 1) + ": Force Aborted By User");
         updateProgress(nodeList, {
-          status: "失败！(用户中止)",
+          status: t("progress.failed.aborted"),
           progress: "0",
           progressText: "",
           class: "ehD-pt-warning"
@@ -10375,7 +10945,103 @@
     var ehDownloadSettingPanel = document.createElement("div");
     ehDownloadSettingPanel.className = "ehD-setting";
     ehDownloadSettingPanel.setAttribute("data-active-setting", "basic");
-    ehDownloadSettingPanel.innerHTML = '		<ul class="ehD-setting-tab">			<li data-target-setting="basic">基础</li>			<li data-target-setting="advanced">高级</li>		</ul>		<div class="ehD-feedback">			' + ehDownloadArrow + ' <strong>反馈</strong>			<a href="https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues" target="_blank">GitHub</a>		</div>		<div class="ehD-setting-main">			<div class="ehD-setting-wrapper">				<div data-setting-page="basic" class="ehD-setting-content">					<div class="g2"><label>同时下载 <input type="number" data-ehd-setting="thread-count" min="1" placeholder="5" style="width: 46px;"> 张图片（建议不超过 5）</label></div>					<div class="g2"><label>当前图片下载超过 <input type="number" data-ehd-setting="timeout" min="0" placeholder="300" style="width: 46px;"> 秒后中止（0 表示永不中止）</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="speed-detect"> 若速度连续 <input type="number" data-ehd-setting="speed-expired" min="1" placeholder="30" style="width: 46px;"> 秒低于 <input type="number" data-ehd-setting="speed-min" min="0" placeholder="5" style="width: 46px;"> KB/s，则中止当前图片</label></div>					<div class="g2"><label>重试 <input type="number" data-ehd-setting="retry-count" min="1" placeholder="3" style="width: 46px;"> 次后跳过当前图片</label></div>					<div class="g2"><label>请求下一张图片前延迟 <input type="number" data-ehd-setting="delay-request" min="0" placeholder="0" step="0.1" style="width: 46px;"> 秒</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-images"> 为图片编号（001：01.jpg, 002：01_theme.jpg...）（分隔符 <input type="text" data-ehd-setting="number-separator" style="width: 46px;" placeholder="：">）</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-real-index"> 设置了页码范围时，仍使用原始页码编号</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-auto-retry"> 图片下载失败时自动重试</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="auto-download-cancel"> 取消下载时自动保存已下载的图片</label></div>					<div class="g2"><label>文件夹名称设为 <input type="text" data-ehd-setting="dir-name" placeholder="{gid}_{token}" style="width: 110px;">（不想创建文件夹请填 "<code>/</code>"）*</label></div>					<div class="g2"><label>Zip 文件名设为 <input type="text" data-ehd-setting="file-name" placeholder="{title}" style="width: 110px;"> *</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="recheck-file-name"> 下载前显示输入框以确认文件名和文件夹名</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="ignore-torrent"> 有种子可用时不再提示</label></div>					<div class="g2"><label><select data-ehd-setting="status-in-title"><option value="never">从不</option><option value="blur">当前标签页未聚焦时</option><option value="always">始终</option></select> 在标题栏显示下载进度</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="hide-image-limits"> 不请求、不显示图片浏览额度</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="hide-estimated-cost"> 不预先计算额度消耗</label></div>					<!--<div class="g2"><label><input type="checkbox" data-ehd-setting="actions-sticky"> Pin download actions box at the top of the page</label></div>-->					<div class="ehD-setting-note">						<div class="g2">							* 可用模板： 							<span title="可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/"><code>{gid}</code> 画廊 GID</span> | 							<span title="可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/"><code>{token}</code> 画廊 token</span> | 							<span title="英文标题或拉丁转写，通常是标题第一行。"><code>{title}</code> 画廊标题</span> | 							<span title="原语言标题，通常是标题第二行。"><code>{subtitle}</code> 画廊副标题</span> | 							<span title="画廊分类名称，输出为大写。"><code>{tag}</code>、<code>{category}</code> 画廊分类</span> | 							<span title="可在画廊页面左侧找到。"><code>{uploader}</code> 上传者</span>						</div>					</div>				</div>				<div data-setting-page="advanced" class="ehD-setting-content">					<div class="g2"><label>压缩级别设为 <input type="number" data-ehd-setting="compression-level" min="0" max="9" placeholder="0" style="width: 46px;">（0 ~ 9，0 表示仅存储）</label><sup>(1)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="file-descriptor"> 以流式方式写入并使用文件描述符创建 Zip </label><sup>(2)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-resized"> 强制下载缩放图（从不下载原图）</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-new-url"> 下载失败时不再获取新的图片链接 </label><sup>(3)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-send-nl"> 获取新图片链接时不发送 "nl" 参数 </label><sup>(3)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-peak-hours"> 高峰时段不再弹出警告 </label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-limits"> 开始下载时若额度可能耗尽也不再警告</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-large-gallery"> 下载大型画廊（≥ 300 MB）时不再警告 </label></div>					<div class="g2"' + (isFileSystemAccessSupported() ? "" : ' style="opacity: 0.5;" title="仅 Chrome / Edge 支持此功能"') + '><label><input type="checkbox" data-ehd-setting="store-in-fs"> 使用 File System Access API 流式保存大型 Zip</label> <label>当画廊大于 <input type="number" data-ehd-setting="fs-size" min="0" placeholder="200" style="width: 46px;"> MB 时启用（0 表示始终启用）</label><sup>(4)</sup></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="play-silent-music"> 下载过程中播放静音音频，避免后台冻结 </label><sup>(5)</sup></div>					<div class="g2"><label>将画廊信息保存为 <select data-ehd-setting="save-info"><option value="file">文件 info.txt</option><option value="comment">Zip 注释</option><option value="none">不保存</option></select></label></div>					<div class="g2">包含：<label><input type="checkbox" data-ehd-setting="save-info-list[]" value="title">标题和画廊链接</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="metas">元数据</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="tags">标签</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="uploader-comment">上传者评论</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="page-links">页面链接</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="replace-with-full-width"> 用全角字符替换非法字符，而不是用短横线 (-)</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-pause"> 暂停时强制丢弃正在下载的图片数据</label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="save-as-cbz"> 保存为 CBZ（漫画压缩包）<sup>(6)</sup></label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="pass-cookies"> 下载图片时手动附带 Cookie <sup>(7)</sup></label></div>					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-as-login"> 强制视为已登录（实际登录状态：' + (meta.loggedIn ? "是" : "否") + "，uid：" + meta.apiuid + ') <sup>(8)</sup></label></div>					<div class="g2"><label>从 <select data-ehd-setting="original-download-domain"><option value="">当前站点</option><option value="e-hentai.org">e-hentai.org</option><option value="exhentai.org">exhentai.org</option></select> 下载原图 <sup>(9)</sup></label></div>					<div class="g2"' + (typeof crypto === "undefined" ? ' style="opacity: 0.5;" title="当前环境没有 Crypto API"' : "") + '><label><input type="checkbox" data-ehd-setting="checksum"> 校验已下载图片的校验和 <sup>(10)</sup></label></div>					<div class="g2"' + (gmInfo.scriptHandler === "Tampermonkey" && compareVersions(gmInfo.version || "", "5.3.2") >= 0 ? ' style="opacity: 0.5;" title="该补丁仅适用于 Tampermonkey 5.3.2+"' : "") + '><label><input type="checkbox" data-ehd-setting="patch-tm-serialized-gm-xhr"> 为 Chrome Manifest v3 扩展修补 Tampermonkey 序列化请求 <sup>(11)</sup></label></div>					<div class="ehD-setting-note">						<div class="g2">							(1) 更高的压缩级别可以得到更小的文件且不损失数据，但更耗时。CPU 较好可设高一些；macOS 建议至少设为 1。						</div>						<div class="g2">							(2) 可降低内存占用，但部分解压软件可能不支持生成的 Zip。详见 <a href="https://stuk.github.io/jszip/documentation/api_jszip/generate_async.html" target="_blank" style="color: #ffffff;">JSZip 文档</a>。						</div>						<div class="g2">							(3) 启用后将不会从普通图床加载（相当于强制走 H@H）。这样可能节省浏览额度 <a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" style="color: #ffffff;">（见 Wiki）</a>，但也可能导致下载问题，尤其是网络连不上特定 H@H 节点时。						</div>						<div class="g2">							(4) 需要 Chrome / Edge。启用后会在开始下载前选择保存位置，并以流式方式写入 Zip，内存占用更低，可保存更大的 Zip。						</div>						<div class="g2">							(5) 启用后会播放静音音频，避免页面在后台时下载被冻结 <a href="https://github.com/ccloli/E-Hentai-Downloader/issues/65" target="_blank">（见相关议题）</a>。仅在遇到该问题时启用，因为播放图标可能比较碍眼。						</div>						<div class="g2">							(6) <a href="https://en.wikipedia.org/wiki/Comic_book_archive">Comic book archive</a> 是漫画图片压缩格式，可用 CDisplay/CDisplayEX 等阅读器打开，也可当 Zip 解压。为保持顺序，建议同时启用图片编号。						</div>						<div class="g2">							(7) 若无法下载原图，但已登录且账号未被封、额度也未用尽，可能是 Cookie 没有发给服务器。此功能会把当前 Cookie 附到下载请求上；请仅在完全无法下载原图时启用。						</div>						<div class="g2">							(8) 若实际已登录，但脚本检测为未登录，可启用此项跳过登录检查。如果其实并未登录，脚本可能无法按预期工作。						</div>						<div class="g2">							(9) 若在当前站点下载异常（例如会话错乱），可强制把原图下载链接转到另一域名。可能需要同时手动附带 Cookie。						</div>						<div class="g2">							(10) 下载后校验图片 SHA-1，以防服务器（多为 H@H）返回损坏文件或出现网络杂错。						</div>						<div class="g2">							(11) 启用后可能修复最新 Chrome（Manifest V3 扩展）+ Tampermonkey 5.3.2+ 的序列化请求问题，但下载进度、速度检测和超时中止可能失效 <a href="https://github.com/Tampermonkey/tampermonkey/issues/2215" target="_blank">（见相关议题）</a>。						</div>					</div>				</div>			</div>		</div>		<div class="ehD-setting-footer" style="text-align: center">			<button data-action="save">保存</button> <button data-action="cancel">取消</button>		</div>';
+    var threadCountInput = '<input type="number" data-ehd-setting="thread-count" min="1" placeholder="5" style="width: 46px;">';
+    var timeoutInput = '<input type="number" data-ehd-setting="timeout" min="0" placeholder="300" style="width: 46px;">';
+    var speedExpiredInput = '<input type="number" data-ehd-setting="speed-expired" min="1" placeholder="30" style="width: 46px;">';
+    var speedMinInput = '<input type="number" data-ehd-setting="speed-min" min="0" placeholder="5" style="width: 46px;">';
+    var retryCountInput = '<input type="number" data-ehd-setting="retry-count" min="1" placeholder="3" style="width: 46px;">';
+    var delayRequestInput = '<input type="number" data-ehd-setting="delay-request" min="0" placeholder="0" step="0.1" style="width: 46px;">';
+    var numberSeparatorInput = '<input type="text" data-ehd-setting="number-separator" style="width: 46px;" placeholder="：">';
+    var dirNameInput = '<input type="text" data-ehd-setting="dir-name" placeholder="{gid}_{token}" style="width: 110px;">';
+    var fileNameInput = '<input type="text" data-ehd-setting="file-name" placeholder="{title}" style="width: 110px;">';
+    var statusSelect = '<select data-ehd-setting="status-in-title"><option value="never">' + t("settings.statusInTitle.never") + '</option><option value="blur">' + t("settings.statusInTitle.blur") + '</option><option value="always">' + t("settings.statusInTitle.always") + "</option></select>";
+    var languageSelect = '<select data-ehd-setting="language"><option value="zh-CN">' + t("settings.language.zh-CN") + '</option><option value="en">' + t("settings.language.en") + "</option></select>";
+    var compressionInput = '<input type="number" data-ehd-setting="compression-level" min="0" max="9" placeholder="0" style="width: 46px;">';
+    var fsSizeInput = '<input type="number" data-ehd-setting="fs-size" min="0" placeholder="200" style="width: 46px;">';
+    var saveInfoSelect = '<select data-ehd-setting="save-info"><option value="file">' + t("settings.saveInfo.file") + '</option><option value="comment">' + t("settings.saveInfo.comment") + '</option><option value="none">' + t("settings.saveInfo.none") + "</option></select>";
+    var originalDomainSelect = '<select data-ehd-setting="original-download-domain"><option value="">' + t("settings.originalDownloadDomain.current") + '</option><option value="e-hentai.org">e-hentai.org</option><option value="exhentai.org">exhentai.org</option></select>';
+    ehDownloadSettingPanel.innerHTML = `
+		<ul class="ehD-setting-tab">
+			<li data-target-setting="basic">${t("settings.tab.basic")}</li>
+			<li data-target-setting="advanced">${t("settings.tab.advanced")}</li>
+		</ul>
+		<div class="ehD-feedback">
+			${ehDownloadArrow} <strong>${t("settings.feedback")}</strong>
+			<a href="https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues" target="_blank">GitHub</a>
+		</div>
+		<div class="ehD-setting-main">
+			<div class="ehD-setting-wrapper">
+				<div data-setting-page="basic" class="ehD-setting-content">
+					<div class="g2"><label>${t("settings.threadCount", { input: threadCountInput })}</label></div>
+					<div class="g2"><label>${t("settings.timeout", { input: timeoutInput })}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="speed-detect"> ${t("settings.speedDetect", { expired: speedExpiredInput, min: speedMinInput })}</label></div>
+					<div class="g2"><label>${t("settings.retryCount", { input: retryCountInput })}</label></div>
+					<div class="g2"><label>${t("settings.delayRequest", { input: delayRequestInput })}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-images"> ${t("settings.numberImages", { separator: numberSeparatorInput })}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-real-index"> ${t("settings.numberRealIndex")}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="number-auto-retry"> ${t("settings.numberAutoRetry")}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="auto-download-cancel"> ${t("settings.autoDownloadCancel")}</label></div>
+					<div class="g2"><label>${t("settings.dirName", { input: dirNameInput })}</label></div>
+					<div class="g2"><label>${t("settings.fileName", { input: fileNameInput })}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="recheck-file-name"> ${t("settings.recheckFileName")}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="ignore-torrent"> ${t("settings.ignoreTorrent")}</label></div>
+					<div class="g2"><label>${t("settings.statusInTitle", { select: statusSelect })}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="hide-image-limits"> ${t("settings.hideImageLimits")}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="hide-estimated-cost"> ${t("settings.hideEstimatedCost")}</label></div>
+					<div class="g2"><label>${t("settings.language", { select: languageSelect })}</label></div>
+					<!--<div class="g2"><label><input type="checkbox" data-ehd-setting="actions-sticky"> Pin download actions box at the top of the page</label></div>-->
+					<div class="ehD-setting-note">
+						<div class="g2">
+							${t("settings.template.note")}
+							<span title="${t("settings.template.gid.title")}">${t("settings.template.gid")}</span> |
+							<span title="${t("settings.template.gid.title")}">${t("settings.template.token")}</span> |
+							<span title="${t("settings.template.title.title")}">${t("settings.template.title")}</span> |
+							<span title="${t("settings.template.subtitle.title")}">${t("settings.template.subtitle")}</span> |
+							<span title="${t("settings.template.category.title")}">${t("settings.template.category")}</span> |
+							<span title="${t("settings.template.uploader.title")}">${t("settings.template.uploader")}</span>
+						</div>
+					</div>
+				</div>
+				<div data-setting-page="advanced" class="ehD-setting-content">
+					<div class="g2"><label>${t("settings.compressionLevel", { input: compressionInput })}</label><sup>(1)</sup></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="file-descriptor"> ${t("settings.fileDescriptor")} </label><sup>(2)</sup></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-resized"> ${t("settings.forceResized")}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-new-url"> ${t("settings.neverNewUrl")} </label><sup>(3)</sup></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-send-nl"> ${t("settings.neverSendNl")} </label><sup>(3)</sup></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-peak-hours"> ${t("settings.neverWarnPeakHours")} </label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-limits"> ${t("settings.neverWarnLimits")}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="never-warn-large-gallery"> ${t("settings.neverWarnLargeGallery")} </label></div>
+					<div class="g2"${isFileSystemAccessSupported() ? "" : ` style="opacity: 0.5;" title="${t("settings.storeInFs.unsupported")}"`}><label><input type="checkbox" data-ehd-setting="store-in-fs"> ${t("settings.storeInFs")}</label> <label>${t("settings.fsSize", { input: fsSizeInput })}</label><sup>(4)</sup></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="play-silent-music"> ${t("settings.playSilentMusic")} </label><sup>(5)</sup></div>
+					<div class="g2"><label>${t("settings.saveInfo", { select: saveInfoSelect })}</label></div>
+					<div class="g2">${t("settings.saveInfoList")}<label><input type="checkbox" data-ehd-setting="save-info-list[]" value="title">${t("settings.saveInfoList.title")}</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="metas">${t("settings.saveInfoList.metas")}</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="tags">${t("settings.saveInfoList.tags")}</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="uploader-comment">${t("settings.saveInfoList.uploaderComment")}</label> <label><input type="checkbox" data-ehd-setting="save-info-list[]" value="page-links">${t("settings.saveInfoList.pageLinks")}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="replace-with-full-width"> ${t("settings.replaceWithFullWidth")}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-pause"> ${t("settings.forcePause")}</label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="save-as-cbz"> ${t("settings.saveAsCbz")}<sup>(6)</sup></label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="pass-cookies"> ${t("settings.passCookies")} <sup>(7)</sup></label></div>
+					<div class="g2"><label><input type="checkbox" data-ehd-setting="force-as-login"> ${t("settings.forceAsLogin", { loggedIn: meta.loggedIn ? t("settings.loggedIn.yes") : t("settings.loggedIn.no"), uid: meta.apiuid })} <sup>(8)</sup></label></div>
+					<div class="g2"><label>${t("settings.originalDownloadDomain", { select: originalDomainSelect })} <sup>(9)</sup></label></div>
+					<div class="g2"${typeof crypto === "undefined" ? ` style="opacity: 0.5;" title="${t("settings.checksum.unsupported")}"` : ""}><label><input type="checkbox" data-ehd-setting="checksum"> ${t("settings.checksum")} <sup>(10)</sup></label></div>
+					<div class="g2"${gmInfo.scriptHandler === "Tampermonkey" && compareVersions(gmInfo.version || "", "5.3.2") >= 0 ? ` style="opacity: 0.5;" title="${t("settings.patchTm.unsupported")}"` : ""}><label><input type="checkbox" data-ehd-setting="patch-tm-serialized-gm-xhr"> ${t("settings.patchTm")} <sup>(11)</sup></label></div>
+					<div class="ehD-setting-note">
+						<div class="g2">${t("settings.note.compression")}</div>
+						<div class="g2">${t("settings.note.fileDescriptor")}</div>
+						<div class="g2">${t("settings.note.neverNewUrl")}</div>
+						<div class="g2">${t("settings.note.storeInFs")}</div>
+						<div class="g2">${t("settings.note.playSilentMusic")}</div>
+						<div class="g2">${t("settings.note.saveAsCbz")}</div>
+						<div class="g2">${t("settings.note.passCookies")}</div>
+						<div class="g2">${t("settings.note.forceAsLogin")}</div>
+						<div class="g2">${t("settings.note.originalDownloadDomain")}</div>
+						<div class="g2">${t("settings.note.checksum")}</div>
+						<div class="g2">${t("settings.note.patchTm")}</div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="ehD-setting-footer" style="text-align: center">
+			<button data-action="save">${t("settings.save")}</button> <button data-action="cancel">${t("settings.cancel")}</button>
+		</div>`;
     document.body.appendChild(ehDownloadSettingPanel);
     for (var i in setting) {
       if (setting[i] instanceof Array) {
@@ -10445,15 +11111,16 @@
             }
           }
           setting = normalizeSetting(setting);
+          setLanguage(setting["language"]);
           if (setting["patch-tm-serialized-gm-xhr"] && !serializedRequestPatched) {
             serializedRequestPatched = patchTMSerializedGMXhr();
             if (!serializedRequestPatched) {
-              alert("修补 GM_xhr 失败，可能需要强制刷新页面后才会生效。");
+              alert(t("dialog.patchFailed"));
             }
           } else if (!setting["patch-tm-serialized-gm-xhr"] && serializedRequestPatched) {
             serializedRequestPatched = !revertTMSerializedGMXhrPatch();
             if (serializedRequestPatched) {
-              alert("撤销 GM_xhr 补丁失败，可能需要强制刷新页面后才会生效。");
+              alert(t("dialog.revertPatchFailed"));
             }
           }
           saveSetting(JSON.stringify(setting));
@@ -10464,7 +11131,7 @@
         } else {
           toggleFilenameConfirmInput(!setting["recheck-file-name"]);
         }
-        applySetting();
+        applySetting2();
       }
     });
     Array.prototype.forEach.call(ehDownloadSettingPanel.getElementsByClassName("ehD-setting-content"), function(elem) {
@@ -10526,6 +11193,7 @@
           }
           console.log("[EHD] Image Limits >", JSON.stringify(preData));
           localStorage.setItem("ehd-image-limits-" + host, JSON.stringify(preData));
+          invalidateDonatorCache();
           showImageLimits();
         },
         onerror: function(res) {
@@ -10553,13 +11221,13 @@
         suspendedLink.href = "https://forums.e-hentai.org/";
         suspendedLink.target = "_blank";
         suspendedLink.style.color = "#f00";
-        suspendedLink.textContent = "！账号已停用！";
+        suspendedLink.textContent = t("box.limit.suspended");
         return suspendedLink;
       }
       if (curData.ipBanned) {
         var bannedSpan = document.createElement("span");
         bannedSpan.style.color = "#f00";
-        bannedSpan.textContent = "！IP 已被封禁！";
+        bannedSpan.textContent = t("box.limit.ipBanned");
         return bannedSpan;
       }
       if (curData.cur == null || curData.total == null) return null;
@@ -10580,7 +11248,7 @@
     var limitLink = document.createElement("a");
     limitLink.href = "https://e-hentai.org/home.php";
     limitLink.target = "_blank";
-    limitLink.appendChild(document.createTextNode("图片额度："));
+    limitLink.appendChild(document.createTextNode(t("box.limit")));
     list.forEach(function(elem, index) {
       if (index > 0) limitLink.appendChild(document.createTextNode("; "));
       limitLink.appendChild(elem);
@@ -10611,10 +11279,10 @@
     } else if (!hide) {
       extendNodes = document.createElement("div");
       extendNodes.className = "ehD-box-extend";
-      extendNodes.innerHTML = '<div class="g2">' + ehDownloadArrow + ' <a><label>文件名 <input type="text" class="ehD-box-extend-filename"></label></a></div><div class="g2">' + ehDownloadArrow + ' <a><label>文件夹名 <input type="text" class="ehD-box-extend-dirname"></label></a></div>';
+      extendNodes.innerHTML = '<div class="g2">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-filename-label">' + escapeHTML(t("box.fileName")) + '</span> <input type="text" class="ehD-box-extend-filename"></label></a></div><div class="g2">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-dirname-label">' + escapeHTML(t("box.dirName")) + '</span> <input type="text" class="ehD-box-extend-dirname"></label></a></div>';
       ehDownloadBox.appendChild(extendNodes);
-      dirName = getReplacedName2(!setting["dir-name"] ? "{gid}_{token}" : setting["dir-name"]);
-      fileName = getReplacedName2(!setting["file-name"] ? "{title}" : setting["file-name"]);
+      dirName = sanitizeZipPath(getReplacedName2(!setting["dir-name"] ? "{gid}_{token}" : setting["dir-name"]));
+      fileName = sanitizeZipFileName(getReplacedName2(!setting["file-name"] ? "{title}" : setting["file-name"]));
       extendNodes.getElementsByClassName("ehD-box-extend-filename")[0].value = fileName;
       extendNodes.getElementsByClassName("ehD-box-extend-dirname")[0].value = dirName;
     }
@@ -10682,12 +11350,19 @@
     var cost = data.cost;
     var costNode = ehDownloadBox.getElementsByClassName("ehD-box-cost")[0];
     if (!costNode) return;
-    costNode.innerHTML = ' | 		<a 			href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" 			target="_blank" 			title="' + (isUsingOriginal && !isUsingGP ? "……若浏览额度不足，则消耗 " + leastCost + " + " + gp + " GP。&#10;" : "") + '自 2019 年 8 月起，每 0.1 MB 消耗 1 点额度，不足 0.1 MB 也按 0.1 MB 计算。&#10;高峰时段下载原图会消耗 GP。&#10;自 2023 年 7 月起，下载上传超过 1 年的画廊原图会消耗 GP。&#10;消耗的 GP 与重置浏览额度相同。&#10;预估 GP 消耗比使用官方归档下载略高，因为逐张图片大小之和可能大于打包后的体积。">预估消耗：' + (cost || "???") + "</a>";
+    var tooltip = "";
+    if (isUsingOriginal && !isUsingGP) {
+      tooltip += t("box.cost.tooltip.extra", { leastCost, gp });
+    }
+    tooltip += t("box.cost.tooltip");
+    costNode.innerHTML = ' | <a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" title="' + tooltip + '">' + escapeHTML(t("box.cost")) + escapeHTML(cost || "???") + "</a>";
   }
   var ehDownloadBox = document.createElement("fieldset");
   ehDownloadBox.className = "ehD-box";
   var ehDownloadBoxTitle = document.createElement("legend");
-  ehDownloadBoxTitle.innerHTML = 'E-Hentai 下载器 <span class="ehD-box-limit"></span> <span class="ehD-box-cost"></span> ';
+  ehDownloadBoxTitle.innerHTML = '<span class="ehD-box-title-text"></span> <span class="ehD-box-limit"></span> <span class="ehD-box-cost"></span> ';
+  ehDownloadBoxTitleText = ehDownloadBoxTitle.querySelector(".ehD-box-title-text");
+  ehDownloadBoxTitleText.textContent = t("box.title");
   if (origin.indexOf("exhentai.org") >= 0) ehDownloadBoxTitle.style.color = "#ffff66";
   ehDownloadBox.appendChild(ehDownloadBoxTitle);
   var ehDownloadStylesheet = document.createElement("style");
@@ -10696,43 +11371,46 @@
   var extraHint;
   if (isInPeakHours() && !isRecentGallery2()) {
     extraHint = document.createElement("a");
-    extraHint.setAttribute("title", "高峰时段：当前处于高峰时段，下载 90 天前画廊的原图会消耗 GP");
+    extraHint.setAttribute("title", t("box.peakHint"));
     extraHint.textContent = "[P]";
     ehDownloadBoxTitle.appendChild(extraHint);
+    peakHint = extraHint;
   }
   if (isAncientGallery2()) {
     extraHint = document.createElement("a");
-    extraHint.setAttribute("title", "旧画廊：下载 1 年前画廊的原图会消耗 GP");
+    extraHint.setAttribute("title", t("box.ancientHint"));
     extraHint.textContent = "[A]";
     ehDownloadBoxTitle.appendChild(extraHint);
+    ancientHint = extraHint;
   }
   var ehDownloadArrow = '<img src="data:image/gif;base64,R0lGODlhBQAHALMAAK6vr7OztK+urra2tkJCQsDAwEZGRrKyskdHR0FBQUhISP///wAAAAAAAAAAAAAAACH5BAEAAAsALAAAAAAFAAcAAAQUUI1FlREVpbOUSkTgbZ0CUEhBLREAOw==">';
   var ehDownloadAction = document.createElement("div");
   ehDownloadAction.className = "g2";
-  ehDownloadAction.innerHTML = ehDownloadArrow + " <a>下载压缩包</a>";
+  ehDownloadAction.innerHTML = ehDownloadArrow + " <a></a>";
+  ehDownloadAction.querySelector("a").textContent = t("box.download");
   ehDownloadAction.addEventListener("click", function(event) {
     event.preventDefault();
     var range = parsePagesRangeInput();
     if (range.error) {
-      alert(range.error);
+      alert(t("alert.pagesRangeInvalid"));
       return;
     }
     var torrentsNode = document.querySelector('#gd5 a[onclick*="gallerytorrents.php"]');
     var torrentsMatch = torrentsNode ? torrentsNode.textContent.match(/\d+/) : null;
     var torrentsCount = torrentsMatch ? torrentsMatch[0] - 0 : 0;
-    if (isDownloading && !confirm("E-Hentai 下载器正在运行，确定要停止当前任务并开始新的下载吗？")) return;
-    if (!setting["ignore-torrent"] && torrentsCount > 0 && !confirm("这个画廊有 " + torrentsCount + " 个种子可用。用种子下载更稳定、可控，还不消耗图片额度，有时还能得到额外内容。\n\n继续用 E-Hentai 下载器下载请选「确定」，直接使用种子请选「取消」。\n（可在设置中关闭此提示）")) {
+    if (isDownloading && !confirm(t("dialog.runningConfirm"))) return;
+    if (!setting["ignore-torrent"] && torrentsCount > 0 && !confirm(t("dialog.torrentConfirm", { count: torrentsCount }))) {
       return torrentsNode.dispatchEvent(new MouseEvent("click"));
     }
-    if (!isTor && !readGalleryMeta().loggedIn && !setting["force-as-login"] && !confirm("尚未登录 E-Hentai 论坛，因此无法下载原图。\n如果其实已经登录，请先登出再重新登录。\n是否继续下载缩放图？")) return;
+    if (!isTor && !readGalleryMeta().loggedIn && !setting["force-as-login"] && !confirm(t("dialog.notLoggedInConfirm"))) return;
     console.log("[EHD] Is Peak Hours >", isInPeakHours(), " | Is Recent Gallery >", isRecentGallery2(), " | Is Ancient Gallery >", isAncientGallery2(), " | Is Donator >", isDonator());
     if (!setting["force-resized"] && !isTor && !setting["never-warn-peak-hours"] && isGPRequired()) {
       if (isAncientGallery2() && isDonator() < 1) {
-        if (!confirm("这个画廊上传时间很久了，下载原图会消耗 GP 而不是浏览额度。\n可以改下缩放图，或在脚本设置中关闭此提示。\n\n仍要下载原图吗？")) {
+        if (!confirm(t("dialog.ancientConfirm"))) {
           return;
         }
       } else {
-        if (!confirm("当前是高峰时段，下载原图会消耗 GP 而不是浏览额度。\n可以改下缩放图，或在脚本设置中关闭此提示。\n\n仍要下载原图吗？")) {
+        if (!confirm(t("dialog.peakConfirm"))) {
           return;
         }
       }
@@ -10746,7 +11424,7 @@
       }
       var finalLimits = +(limitsData.cur || 0) + totalLimitsCost;
       if (finalLimits > limitsData.total) {
-        if (!confirm("图片额度可能已经用尽或即将用尽。超出额度后会改消耗 GP，GP 用尽则会消耗 Credits。\n已用 + 预估 = " + (limitsData.cur || 0) + " + " + totalLimitsCost + " = " + finalLimits + " > " + limitsData.total + "\n\n仍要继续下载吗？")) {
+        if (!confirm(t("dialog.limitsConfirm", { cur: limitsData.cur || 0, cost: totalLimitsCost, final: finalLimits, total: limitsData.total }))) {
           return;
         }
       }
@@ -10769,15 +11447,17 @@
   ehDownloadBox.appendChild(ehDownloadAction);
   var ehDownloadNumberInput = document.createElement("div");
   ehDownloadNumberInput.className = "g2";
-  ehDownloadNumberInput.innerHTML = ehDownloadArrow + ' <a><label><input type="checkbox" style="vertical-align: middle; margin: 0;"> 为图片编号</label></a>';
+  ehDownloadNumberInput.innerHTML = ehDownloadArrow + ' <a><label><input type="checkbox" style="vertical-align: middle; margin: 0;"> <span class="ehD-number-label"></span></label></a>';
+  ehDownloadNumberInput.querySelector(".ehD-number-label").textContent = t("box.numberImages");
   ehDownloadBox.appendChild(ehDownloadNumberInput);
   var ehDownloadRange = document.createElement("div");
   ehDownloadRange.className = "g2";
-  ehDownloadRange.innerHTML = ehDownloadArrow + ' <a><label title="按页码范围下载，多个范围用逗号 (,) 分隔&#13;以 ! 开头表示排除该范围&#13;示例：&#13;  -10：下载第 1 到 10 页&#13;  !8：排除第 8 页&#13;  12：下载第 12 页&#13;  14-20：下载第 14 到 20 页&#13;  !15-17：排除第 15 到 17 页&#13;  30-40/2：在 30-40 中每隔 2 页下载（30, 32, 34, 36, 38, 40）&#13;  50-60/3：在 50-60 中每隔 3 页下载（50, 53, 56, 59）&#13;  70-：从第 70 页下载到最后一页&#13;范围按书写顺序生效，排除范围可去掉已选页面，后面的正范围可再加回来&#13;示例：&#13;  !10-20：下载除第 10 到 20 页以外的全部页面&#13;  1-10,!1-8/2,!4,5：先选 1 到 10 页，去掉 1、3、5、7 和 4，再把 5 加回（结果为 2, 5, 6, 8, 9, 10）">页码范围 <input type="text" placeholder="例如 -10,!8,12,14-20,!15-17,30-40/2,50-60/3,70-"></label></a>';
+  ehDownloadRange.innerHTML = ehDownloadArrow + ' <a><label title="' + t("box.range.title") + '"><span class="ehD-range-label">' + escapeHTML(t("box.range")) + '</span> <input type="text" placeholder="' + escapeHTML(t("box.range.placeholder")) + '"></label></a>';
   ehDownloadBox.appendChild(ehDownloadRange);
   var ehDownloadSetting = document.createElement("div");
   ehDownloadSetting.className = "g2";
-  ehDownloadSetting.innerHTML = ehDownloadArrow + " <a>设置</a>";
+  ehDownloadSetting.innerHTML = ehDownloadArrow + " <a></a>";
+  ehDownloadSetting.querySelector("a").textContent = t("box.settings");
   ehDownloadSetting.addEventListener("click", function(event) {
     event.preventDefault();
     showSettings();
@@ -10796,18 +11476,18 @@
   });
   var ehDownloadPauseBtn = document.createElement("button");
   ehDownloadPauseBtn.className = "ehD-pause";
-  ehDownloadPauseBtn.textContent = "暂停";
+  ehDownloadPauseBtn.textContent = t("pause.pause");
   ehDownloadPauseBtn.addEventListener("click", function() {
     if (!isPausing) {
       isPausing = true;
-      ehDownloadPauseBtn.textContent = "继续";
+      ehDownloadPauseBtn.textContent = t("pause.resume");
       if (setting["force-pause"]) {
         setTimeout(function() {
           for (var i = 0; i < fetchThread.length; i++) {
             if (typeof fetchThread[i] !== "undefined" && "abort" in fetchThread[i]) fetchThread[i].abort();
             if (imageData[i] === "Fetching" && fetchThread[i]) {
               var elem = progressTable.querySelector('tr[data-index="' + i + '"] .ehD-pt-status-text');
-              if (elem) elem.textContent = "已强制暂停";
+              if (elem) elem.textContent = t("progress.forcePaused");
               elem = progressTable.querySelector('tr[data-index="' + i + '"] .ehD-pt-progress-text');
               if (elem) elem.textContent = "";
               imageData[i] = null;
@@ -10822,7 +11502,7 @@
       }
     } else {
       isPausing = false;
-      ehDownloadPauseBtn.textContent = setting["force-pause"] ? "暂停（正在下载的图片会被中断）" : "暂停（正在下载的图片会继续完成）";
+      ehDownloadPauseBtn.textContent = setting["force-pause"] ? t("pause.force") : t("pause.normal");
       checkFailed();
     }
   });
@@ -10841,14 +11521,61 @@
   });
   var forceDownloadTips = document.createElement("div");
   forceDownloadTips.className = "ehD-force-download-tips";
-  forceDownloadTips.innerHTML = '如果出错导致脚本无法继续，可点<a href="#" style="font-weight: bold; pointer-events: auto;" title="强制保存不会中止当前下载任务。">这里</a>强制保存已下载的图片。';
+  forceDownloadTips.innerHTML = '<span class="ehD-force-download-tips-before"></span><a href="#" style="font-weight: bold; pointer-events: auto;" title=""><span class="ehD-force-download-tips-link"></span></a><span class="ehD-force-download-tips-after"></span>';
   forceDownloadTips.getElementsByTagName("a")[0].addEventListener("click", function(event) {
     event.preventDefault();
     saveDownloaded(true);
   });
   var closeTips = document.createElement("div");
   closeTips.className = "ehD-close-tips";
-  closeTips.innerHTML = "E-Hentai 下载器仍在运行，请等下载完成后再关闭此标签页。<br><br>如果脚本出错无法继续，可将鼠标移到进度框上，在离开前强制保存已下载的图片。";
+  closeTips.innerHTML = '<span class="ehD-close-tips-title"></span><br><br><span class="ehD-close-tips-detail"></span>';
+  function refreshUiText(derived) {
+    if (derived) {
+      needNumberImages = derived.needNumberImages;
+      needTitleStatus = derived.needTitleStatus;
+    }
+    if (ehDownloadBoxTitleText) ehDownloadBoxTitleText.textContent = t("box.title");
+    if (peakHint) peakHint.setAttribute("title", t("box.peakHint"));
+    if (ancientHint) ancientHint.setAttribute("title", t("box.ancientHint"));
+    var actionLink = ehDownloadAction.querySelector("a");
+    if (actionLink) actionLink.textContent = t("box.download");
+    var numberLabel = ehDownloadNumberInput.querySelector(".ehD-number-label");
+    if (numberLabel) numberLabel.textContent = t("box.numberImages");
+    var rangeLabel = ehDownloadRange.querySelector("label");
+    if (rangeLabel) {
+      rangeLabel.setAttribute("title", t("box.range.title").replace(/&#13;/g, "\r"));
+      var rangeText = rangeLabel.querySelector(".ehD-range-label");
+      if (rangeText) rangeText.textContent = t("box.range");
+      var rangeInput = rangeLabel.querySelector("input");
+      if (rangeInput) rangeInput.setAttribute("placeholder", t("box.range.placeholder"));
+    }
+    var settingLink = ehDownloadSetting.querySelector("a");
+    if (settingLink) settingLink.textContent = t("box.settings");
+    var extendFilenameLabel = document.querySelector(".ehD-extend-filename-label");
+    if (extendFilenameLabel) extendFilenameLabel.textContent = t("box.fileName");
+    var extendDirnameLabel = document.querySelector(".ehD-extend-dirname-label");
+    if (extendDirnameLabel) extendDirnameLabel.textContent = t("box.dirName");
+    var forceBefore = forceDownloadTips.querySelector(".ehD-force-download-tips-before");
+    if (forceBefore) forceBefore.textContent = t("dialog.forceDownloadTips.before");
+    var forceLink = forceDownloadTips.querySelector("a");
+    if (forceLink) {
+      forceLink.setAttribute("title", t("dialog.forceDownloadTips.linkTitle"));
+      var forceLinkText = forceLink.querySelector(".ehD-force-download-tips-link");
+      if (forceLinkText) forceLinkText.textContent = t("dialog.forceDownloadTips.link");
+    }
+    var forceAfter = forceDownloadTips.querySelector(".ehD-force-download-tips-after");
+    if (forceAfter) forceAfter.textContent = t("dialog.forceDownloadTips.after");
+    var closeTitle = closeTips.querySelector(".ehD-close-tips-title");
+    if (closeTitle) closeTitle.textContent = t("dialog.closeTips.title");
+    var closeDetail = closeTips.querySelector(".ehD-close-tips-detail");
+    if (closeDetail) closeDetail.textContent = t("dialog.closeTips.detail");
+    var limitLink = ehDownloadBox.querySelector(".ehD-box-limit a");
+    if (limitLink && limitLink.firstChild && limitLink.firstChild.nodeType === 3) {
+      limitLink.firstChild.nodeValue = t("box.limit");
+    }
+    updateTotalStatus();
+  }
+  refreshUiText();
   window.getzip = function() {
     saveDownloaded(true);
   };
@@ -10865,7 +11592,7 @@
       setTimeout(function() {
         document.body.removeChild(closeTips);
       }, 100);
-      event.returnValue = "E-Hentai 下载器仍在运行，请等下载完成后再关闭此标签页。";
+      event.returnValue = t("dialog.beforeUnload");
       return event.returnValue;
     }
     clearRubbish();

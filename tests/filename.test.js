@@ -5,6 +5,7 @@ import {
   renameImages,
   formatImageNumber,
   sanitizeZipPath,
+  sanitizeZipFileName,
 } from '../src/core/filename.js';
 
 describe('getSafeName', () => {
@@ -259,5 +260,32 @@ describe('sanitizeZipPath', () => {
     expect(sanitizeZipPath(undefined)).toBe('');
     expect(sanitizeZipPath('')).toBe('');
     expect(sanitizeZipPath('///')).toBe('');
+  });
+});
+
+describe('sanitizeZipFileName', () => {
+  it('removes parent directory segments and path separators', () => {
+    expect(sanitizeZipFileName('../evil')).toBe('evil');
+    expect(sanitizeZipFileName('..\\..\\evil')).toBe('evil');
+    expect(sanitizeZipFileName('a/b/c')).toBe('a-b-c');
+    expect(sanitizeZipFileName('/etc/passwd')).toBe('etc-passwd');
+  });
+
+  it('removes empty segments and dots', () => {
+    expect(sanitizeZipFileName('a//b/./c')).toBe('a-b-c');
+    expect(sanitizeZipFileName('..')).toBe('');
+    expect(sanitizeZipFileName('.')).toBe('');
+  });
+
+  it('sanitizes dangerous characters and keeps normal names', () => {
+    expect(sanitizeZipFileName('a:b*c?.zip')).toBe('a-b-c-.zip');
+    expect(sanitizeZipFileName('normal.zip')).toBe('normal.zip');
+    expect(sanitizeZipFileName('001：01.jpg')).toBe('001：01.jpg');
+  });
+
+  it('handles null, undefined and empty input', () => {
+    expect(sanitizeZipFileName(null)).toBe('');
+    expect(sanitizeZipFileName(undefined)).toBe('');
+    expect(sanitizeZipFileName('')).toBe('');
   });
 });

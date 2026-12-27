@@ -118,7 +118,7 @@ async function setupGallery(options = {}) {
   };
   const settingsJson = JSON.stringify(settings);
 
-  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.5' } };
+  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.6' } };
   w.GM_getValue = () => settingsJson;
   w.GM_setValue = () => {};
 
@@ -325,6 +325,33 @@ describe('streaming save smoke test', () => {
       clickDownload(ctx.w);
       expect(ctx.confirms.some((message) => message.includes('使用 File System Access API 流式保存大型 Zip'))).toBe(true);
       expect(ctx.confirms.some((message) => message.includes('使用 File System 处理大型 Zip'))).toBe(false);
+    } finally {
+      ctx.dom.window.close();
+    }
+  });
+
+  it('sanitizes malicious dir-name and file-name settings (zip-slip)', async () => {
+    const ctx = await setupGallery({
+      settings: {
+        'dir-name': '../../evil',
+        'file-name': '../evil',
+        'save-info': 'file',
+        'save-info-list': ['title'],
+      },
+    });
+    try {
+      clickDownload(ctx.w);
+
+      expect(ctx.showSaveFilePicker).toHaveBeenCalledWith({ suggestedName: 'evil.zip' });
+      await waitFor(() => ctx.writer.close.mock.calls.length > 0);
+
+      const loaded = await JSZip.loadAsync(concatChunks(ctx.writer.chunks));
+      const names = Object.keys(loaded.files).filter((name) => !loaded.files[name].dir);
+      expect(names).toContain('evil/001.jpg');
+      expect(names).toContain('evil/info.txt');
+      expect(names.every((name) => !name.includes('..') && !name.startsWith('/'))).toBe(true);
+      expect(ctx.errors).toEqual([]);
+      assertNotSaving(ctx.w);
     } finally {
       ctx.dom.window.close();
     }

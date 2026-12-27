@@ -91,10 +91,17 @@ function sanitizeZipPath(dirName) {
 	return segments.join('/');
 }
 
+function sanitizeZipFileName(fileName) {
+	var path = sanitizeZipPath(fileName);
+	if (!path) return '';
+	return path.split('/').join('-');
+}
+
 export {
 	getSafeName,
 	getReplacedName,
 	renameImages,
 	formatImageNumber,
-	sanitizeZipPath
+	sanitizeZipPath,
+	sanitizeZipFileName
 };

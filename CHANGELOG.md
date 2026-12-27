@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.36.2.6] - 2026-12-27
+
+- 国际化（i18n）：新增 `src/i18n/zh-CN.js`、`src/i18n/en.js` 与 `src/i18n/index.js`，提供 `t(key, params)`（`{name}` 插值）、`setLanguage` / `getLanguage` 与 `LANGUAGES`；默认 `zh-CN`，缺失键回退 `zh-CN`；`src/main.js` 中全部界面文案改由 `t()` 提供（`main.js` 不再包含中文字符串）；设置面板新增界面语言选择，保存后通过 `refreshUiText` 即时更新静态标签、状态、额度链接与提示文案；中文界面输出与上一版本保持一致（仅「附带 Cookie」标签/说明因域名限制更新，并新增语言选项）。
+- 设置模块整合：`src/core/settings.js` 导出 `SETTING_KEY`、`loadSetting`、`saveSetting`（异步 `GM.*` → 旧式 `GM_*` → `localStorage`，同步/异步保存失败均捕获并记录 `[EHD] Failed to save setting.`）、`normalizeSetting`（校验语言并写入 `__version`）、`migrateSetting` 与 `applySetting(setting, deps)`；`DEFAULT_SETTINGS` 新增 `language: 'zh-CN'`，新增 `SETTINGS_VERSION = 1`；`migrateSetting` 增加版本迁移字段 `__version`、`previousVersion`、`versionChanged`，保留原有 `changed` / `legacy` 语义；`initSetting` 在 `migrated.changed || migrated.versionChanged` 时保存设置。
+- 画廊元数据模块（P1-13）：新增 `src/core/gallery-meta.js`，集中 `readGalleryMeta`、`getAverageRating`、`getPostedTime`、`isRecentGallery`、`isAncientGallery`、`isDonator`、`isGPRequired`、`resetGalleryMetaCache` 与 `invalidateDonatorCache`；缓存画廊元数据与发布时间，`isDonator` 保持布尔返回语义并缓存 60 秒，额度更新后失效缓存。
+- 安全加固（P1-20）：新增 `src/core/security.js`（`COOKIE_ALLOWED_DOMAINS`、`isCookieAllowedHost`、`shouldPassCookies`），`pass-cookies` 仅对 `e-hentai.org` / `exhentai.org` 及其子域名的 http/https 请求附带 Cookie，不再向 H@H 等第三方域名泄露；`src/core/filename.js` 新增 `sanitizeZipFileName`，`resolveFileNames` / `toggleFilenameConfirmInput` 分别用 `sanitizeZipPath` 与 `sanitizeZipFileName` 清理目录名和文件名，`zip.folder` 与图片条目名同样清理，防止 Zip Slip 路径穿越。
+- 测试：新增 `tests/i18n.test.js`（中英文键与占位符一致、插值、`main.js` 无中文字符串）、`tests/security.test.js`、`tests/gallery-meta.test.js`；扩展 `tests/settings.test.js`、`tests/filename.test.js` 与 `tests/streaming-save-smoke.test.js`（Zip Slip 冒烟用例）。
+- 版本 1.36.2.5 → 1.36.2.6。
+
 ## [1.36.2.5] - 2026-12-27
 
 - 大画廊流式保存：用 File System Access API（`showSaveFilePicker` + `createWritable` + `generateInternalStream`）替换已废弃的 FileSystem API；在点击「下载压缩包」的用户手势内选择保存位置，下载完成后分块流式写盘并 `close()`，写入失败时提示错误并回退到 Blob 下载；不支持 `showSaveFilePicker` 的浏览器（Firefox / Safari）继续使用 Blob 路径。
