@@ -174,6 +174,18 @@ var SETTINGS_SCHEMA = [
 		]
 	},
 	{
+		key: 'theme',
+		type: 'select',
+		group: 'basic',
+		labelKey: 'settings.theme',
+		default: 'auto',
+		options: [
+			{ value: 'auto', labelKey: 'settings.theme.auto' },
+			{ value: 'light', labelKey: 'settings.theme.light' },
+			{ value: 'dark', labelKey: 'settings.theme.dark' }
+		]
+	},
+	{
 		key: 'compression-level',
 		type: 'number',
 		group: 'advanced',
@@ -407,7 +419,7 @@ function getNoteNumbers() {
 function renderControl(entry) {
 	var keyAttr = entry.type === 'checkbox-group' ? entry.key + '[]' : entry.key;
 	if (entry.type === 'number') {
-		var attrs = 'type="number" data-ehd-setting="' + escapeAttr(keyAttr) + '"';
+		var attrs = 'type="number" class="ehD-input ehD-input--number" data-ehd-setting="' + escapeAttr(keyAttr) + '"';
 		if (entry.min !== undefined) attrs += ' min="' + entry.min + '"';
 		if (entry.max !== undefined) attrs += ' max="' + entry.max + '"';
 		if (entry.step !== undefined) attrs += ' step="' + entry.step + '"';
@@ -417,26 +429,26 @@ function renderControl(entry) {
 		return '<input ' + attrs + '>';
 	}
 	if (entry.type === 'text') {
-		var textAttrs = 'type="text" data-ehd-setting="' + escapeAttr(keyAttr) + '"';
+		var textAttrs = 'type="text" class="ehD-input ehD-input--text" data-ehd-setting="' + escapeAttr(keyAttr) + '"';
 		if (entry.placeholder !== undefined) textAttrs += ' placeholder="' + escapeAttr(entry.placeholder) + '"';
 		if (entry.inputWidth) textAttrs += ' style="width: ' + entry.inputWidth + ';"';
 		return '<input ' + textAttrs + '>';
 	}
 	if (entry.type === 'checkbox') {
-		return '<input type="checkbox" data-ehd-setting="' + escapeAttr(keyAttr) + '">';
+		return '<input type="checkbox" class="ehD-input-check" data-ehd-setting="' + escapeAttr(keyAttr) + '">';
 	}
 	if (entry.type === 'select') {
 		var optionsHtml = (entry.options || []).map(function (opt) {
 			var label = opt.labelKey ? t(opt.labelKey) : opt.label;
 			return '<option value="' + escapeAttr(opt.value) + '">' + label + '</option>';
 		}).join('');
-		return '<select data-ehd-setting="' + escapeAttr(keyAttr) + '">' + optionsHtml + '</select>';
+		return '<select class="ehD-select-control" data-ehd-setting="' + escapeAttr(keyAttr) + '">' + optionsHtml + '</select>';
 	}
 	if (entry.type === 'checkbox-group') {
-		return (entry.options || []).map(function (opt) {
+		return '<span class="ehD-check-group">' + (entry.options || []).map(function (opt) {
 			var label = opt.labelKey ? t(opt.labelKey) : opt.label;
-			return '<label><input type="checkbox" data-ehd-setting="' + escapeAttr(keyAttr) + '" value="' + escapeAttr(opt.value) + '">' + label + '</label>';
-		}).join(' ');
+			return '<label><input type="checkbox" class="ehD-input-check" data-ehd-setting="' + escapeAttr(keyAttr) + '" value="' + escapeAttr(opt.value) + '">' + label + '</label>';
+		}).join(' ') + '</span>';
 	}
 	return '';
 }
@@ -472,25 +484,25 @@ function renderSettingRow(entry, ctx, noteNumbers) {
 		var control = renderControl(entry);
 		var labelText = t(entry.labelKey, params);
 		if (entry.supInLabel) {
-			rowContent = '<label>' + control + ' ' + labelText + (sup ? ' ' + sup : '') + '</label>';
+			rowContent = '<label class="ehD-setting-label">' + control + ' ' + labelText + (sup ? ' ' + sup : '') + '</label>';
 		}
 		else {
-			rowContent = '<label>' + control + ' ' + labelText + '</label>' +
+			rowContent = '<label class="ehD-setting-label">' + control + ' ' + labelText + '</label>' +
 				extraLabels.map(function (label) { return ' ' + label; }).join('') + sup;
 		}
 	}
 	else if (entry.type === 'checkbox-group') {
-		rowContent = t(entry.labelKey) + renderControl(entry);
+		rowContent = '<span class="ehD-setting-label">' + t(entry.labelKey) + '</span>' + renderControl(entry);
 	}
 	else if (entry.type === 'select') {
 		params.select = renderControl(entry);
-		rowContent = '<label>' + t(entry.labelKey, params) + (sup ? ' ' + sup : '') + '</label>';
+		rowContent = '<label class="ehD-setting-label">' + t(entry.labelKey, params) + (sup ? ' ' + sup : '') + '</label>';
 	}
 	else {
 		params.input = renderControl(entry);
-		rowContent = '<label>' + t(entry.labelKey, params) + '</label>' + sup;
+		rowContent = '<label class="ehD-setting-label">' + t(entry.labelKey, params) + '</label>' + sup;
 	}
-	return '<div class="g2"' + disabledAttrs + '>' + rowContent + '</div>';
+	return '<div class="g2 ehD-setting-row"' + disabledAttrs + '>' + rowContent + '</div>';
 }
 
 function renderTemplateNote() {
@@ -517,6 +529,8 @@ function renderAdvancedNotes() {
 	return '<div class="ehD-setting-note">' + notes.join('') + '</div>';
 }
 
+var SETTINGS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
+
 function renderSettingsPanelHtml(ctx) {
 	ctx = ctx || {};
 	var noteNumbers = getNoteNumbers();
@@ -530,21 +544,32 @@ function renderSettingsPanelHtml(ctx) {
 		return '<div data-setting-page="' + group + '" class="ehD-setting-content">' + rowsHtml + notesHtml + '</div>';
 	}).join('');
 	return `
-		<ul class="ehD-setting-tab">
-			<li data-target-setting="basic">${t('settings.tab.basic')}</li>
-			<li data-target-setting="advanced">${t('settings.tab.advanced')}</li>
-		</ul>
-		<div class="ehD-feedback">
-			${ctx.arrow || ''} <strong>${t('settings.feedback')}</strong>
-			<a href="https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues" target="_blank">GitHub</a>
+		<div class="ehD-setting-head">
+			<div class="ehD-setting-brand">
+				<span class="ehD-brand-mark" aria-hidden="true">${SETTINGS_ICON}</span>
+				<div class="ehD-setting-heading">
+					<strong class="ehD-setting-title">${t('box.title')}</strong>
+					<span class="ehD-setting-sub">${t('box.settings')}</span>
+				</div>
+			</div>
+			<ul class="ehD-setting-tab" role="tablist">
+				<li data-target-setting="basic" role="tab" aria-selected="true">${t('settings.tab.basic')}</li>
+				<li data-target-setting="advanced" role="tab" aria-selected="false">${t('settings.tab.advanced')}</li>
+			</ul>
+			<div class="ehD-feedback">
+				${ctx.arrow || ''} <strong>${t('settings.feedback')}</strong>
+				<a href="https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues" target="_blank">GitHub</a>
+			</div>
+			<button type="button" class="ehD-setting-close" data-action="close" aria-label="${escapeAttr(t('dialog.close'))}">×</button>
 		</div>
 		<div class="ehD-setting-main">
 			<div class="ehD-setting-wrapper">
 				${pagesHtml}
 			</div>
 		</div>
-		<div class="ehD-setting-footer" style="text-align: center">
-			<button data-action="save">${t('settings.save')}</button> <button data-action="cancel">${t('settings.cancel')}</button>
+		<div class="ehD-setting-footer">
+			<button type="button" data-action="cancel">${t('settings.cancel')}</button>
+			<button type="button" data-action="save">${t('settings.save')}</button>
 		</div>`;
 }
 
@@ -635,12 +660,25 @@ function openSettingsPanel(deps) {
 	fillSettingsPanel(panel, deps.getSetting ? deps.getSetting() : {});
 	document.body.appendChild(panel);
 
+	function setActiveTab(group) {
+		panel.setAttribute('data-active-setting', group);
+		var tabs = panel.querySelectorAll('.ehD-setting-tab li');
+		Array.prototype.forEach.call(tabs, function (tab) {
+			tab.setAttribute('aria-selected', tab.dataset.targetSetting === group ? 'true' : 'false');
+		});
+	}
+
+	function closePanel() {
+		if (panel.parentNode) panel.parentNode.removeChild(panel);
+		if (typeof deps.onClose === 'function') deps.onClose();
+	}
+
 	var tabNode = panel.getElementsByClassName('ehD-setting-tab')[0];
 	if (tabNode) {
 		tabNode.addEventListener('click', function (event) {
 			var target = event.target;
 			if (target && target.tagName && target.tagName.toLowerCase() === 'li') {
-				panel.setAttribute('data-active-setting', target.dataset.targetSetting);
+				setActiveTab(target.dataset.targetSetting);
 			}
 		});
 	}
@@ -655,14 +693,28 @@ function openSettingsPanel(deps) {
 				setLanguage(nextSetting['language']);
 				if (typeof deps.onSave === 'function') deps.onSave(nextSetting);
 			}
-			if (panel.parentNode) panel.parentNode.removeChild(panel);
-			if (typeof deps.onClose === 'function') deps.onClose();
+			closePanel();
 		});
 	}
 
+	var closeNode = panel.getElementsByClassName('ehD-setting-close')[0];
+	if (closeNode) {
+		closeNode.addEventListener('click', function (event) {
+			event.preventDefault();
+			closePanel();
+		});
+	}
+
+	panel.addEventListener('keydown', function (event) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			closePanel();
+		}
+	});
+
 	Array.prototype.forEach.call(panel.getElementsByClassName('ehD-setting-content'), function (elem) {
 		elem.addEventListener('focusin', function () {
-			panel.setAttribute('data-active-setting', this.dataset.settingPage);
+			setActiveTab(this.dataset.settingPage);
 			panel.scrollLeft = 0;
 		}, true);
 	});

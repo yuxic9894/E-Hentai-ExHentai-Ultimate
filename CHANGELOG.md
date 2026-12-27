@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.36.2.13] - 2026-12-27
+
+- UI 重设计（Pawchive 设计语言）：移植 Pawchive Ultimate Downloader 的设计 token（浅色默认 + 暗色 + `@media (prefers-color-scheme: dark)` + `html[data-ehd-theme]` 手动覆盖）、字体栈（`--font-sans` / `--font-mono`，13px 基准、1.45 行高）、按钮 / 输入框 / 下拉 / checkbox / 卡片 / chip / 进度条 / tab / task-row / setting-row 等组件样式；所有选择器限定在 `.ehD-*` 作用域内并做必要 reset，不污染 E-Hentai 页面。
+- 下载框（`ehDownloadBox`）：改为 Pawchive 风格卡片（`--bg-window`、细边框、14px 圆角、`--shadow-window`），头部为 brand-mark + 标题 + 图片额度 / 预估消耗 chips（高峰 / 旧画廊提示为 warning chip）；「下载压缩包」为 accent 主按钮，编号 checkbox、页码范围输入框、设置按钮改为 Pawchive 控件风格；保留 `.ehD-box`、`.g2`、`a`、`input`、`.ehD-box-extend`、`.ehD-box-sticky` 等 DOM 钩子与全部事件绑定。
+- 进度对话框（`ehDownloadDialog`）：改为 Pawchive 风格浮动面板（`--bg-window`、细边框、14px 圆角、`--shadow-dialog`），新增标题栏（brand-mark + 标题）；进度表行改为 task-row 风格（等宽文件名、accent 进度条、success / warning / danger 状态色、强制中止），底部粘性操作区使用 Pawchive 按钮（暂停 / 继续、取消下载），关闭 / 重新下载按钮统一为次要按钮；保留 `.ehD-dialog`、`.ehD-pause`、`.ehD-dialog-actions`、`.ehD-pt-*` 与滚动到底部、隐藏切换、强制保存提示等行为。
+- 状态栏（`ehDownloadStatus`）：改为 Pawchive 风格状态条（`--bg-window`、细边框、圆角、轻阴影、等宽数字），保留点击 / Enter / Space 切换对话框行为。
+- 设置面板（`ehDownloadSetting` / `src/ui/settings-panel.js`）：改为 Pawchive 风格浮动面板（`--bg-window`、14px 圆角、`--shadow-dialog` + overlay），标题栏包含 brand-mark、标题、关闭按钮（支持 Esc 关闭）；基础 / 高级切换改为 Pawchive segmented tab（`aria-selected`）；设置项使用 setting-row + setting-label + helper 说明，输入框 / 下拉 / checkbox 使用 Pawchive 控件风格；保留 schema 驱动渲染、全部 `data-ehd-setting` 属性、保存 / 取消 / 重置行为与语言下拉，新增主题下拉。
+- 提示 / Toast：`ehD-force-download-tips` 与 `ehD-close-tips` 改为 Pawchive 卡片 / toast 风格。
+- 主题设置：新增 `theme` 设置（`auto` 默认 / `light` / `dark`），同步更新 `DEFAULT_SETTINGS`、`normalizeSetting` 校验、`SETTINGS_SCHEMA`、i18n（zh-CN / en）与 `applySetting`（写入 `document.documentElement` 的 `data-ehd-theme`，保存后立即生效）；CSS 支持浅色默认、系统暗色媒体查询与手动覆盖。
+- 测试：更新 `tests/styles.test.js`（Pawchive token / 主题选择器 / 允许的 webkit 前缀）、`tests/settings-panel.test.js`（主题下拉、基础页 18 行、aria-selected、关闭按钮与 Esc）、`tests/settings.test.js`（主题默认值 / 校验 / applyTheme / applySetting）与冒烟测试版本号；全量 499 项测试通过。
+- 版本 1.36.2.12 → 1.36.2.13。
+
 ## [1.36.2.12] - 2026-12-27
 
 - 图片页解析（P1-2）：`parseImagePage` 优先使用 `DOMParser` 解析 `/s/` 页面（`#img` 原图/缩放图链接、`#i3`/`#i6` 文件名、`nl(...)` 脚本），解析失败、`DOMParser` 不可用或元素缺失时回退现有正则；抽出 `parseImagePageWithDom` / `parseImagePageWithRegex` 便于测试，登录/未登录、`forceAsLogin`、`forceResized`、`prevNextNL`、`neverSendNL` 组合行为与正则路径保持一致。

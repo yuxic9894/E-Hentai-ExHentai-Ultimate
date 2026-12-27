@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   SETTING_KEY,
+  THEMES,
+  applyTheme,
   normalizeSetting,
   migrateSetting,
   applySetting,
@@ -129,6 +131,16 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({ language: null }).language).toBe('zh-CN');
   });
 
+  it('defaults theme to auto and validates supported themes', () => {
+    expect(THEMES).toEqual(['auto', 'light', 'dark']);
+    expect(normalizeSetting({}).theme).toBe('auto');
+    expect(normalizeSetting({ theme: 'light' }).theme).toBe('light');
+    expect(normalizeSetting({ theme: 'dark' }).theme).toBe('dark');
+    expect(normalizeSetting({ theme: 'auto' }).theme).toBe('auto');
+    expect(normalizeSetting({ theme: 'sepia' }).theme).toBe('auto');
+    expect(normalizeSetting({ theme: null }).theme).toBe('auto');
+  });
+
   it('sets the current settings schema version', () => {
     expect(normalizeSetting({}).__version).toBe(SETTINGS_VERSION);
     expect(normalizeSetting({ __version: 0 }).__version).toBe(SETTINGS_VERSION);
@@ -224,6 +236,27 @@ describe('migrateSetting', () => {
 describe('applySetting', () => {
   afterEach(() => {
     setLanguage('zh-CN');
+    document.documentElement.removeAttribute('data-ehd-theme');
+  });
+
+  it('applies the theme attribute to the document root', () => {
+    applyTheme('dark');
+    expect(document.documentElement.getAttribute('data-ehd-theme')).toBe('dark');
+    applyTheme('light');
+    expect(document.documentElement.getAttribute('data-ehd-theme')).toBe('light');
+    applyTheme('auto');
+    expect(document.documentElement.getAttribute('data-ehd-theme')).toBe('auto');
+    applyTheme('bogus');
+    expect(document.documentElement.getAttribute('data-ehd-theme')).toBe('auto');
+  });
+
+  it('applies the theme from settings', () => {
+    applySetting({ language: 'zh-CN', theme: 'dark' });
+    expect(document.documentElement.getAttribute('data-ehd-theme')).toBe('dark');
+    applySetting({ language: 'zh-CN', theme: 'light' });
+    expect(document.documentElement.getAttribute('data-ehd-theme')).toBe('light');
+    applySetting({ language: 'zh-CN' });
+    expect(document.documentElement.getAttribute('data-ehd-theme')).toBe('auto');
   });
 
   function createDeps(overrides = {}) {

@@ -40,7 +40,8 @@ var DEFAULT_SETTINGS = {
 	'original-download-domain': '',
 	'checksum': true,
 	'patch-tm-serialized-gm-xhr': false,
-	'language': 'zh-CN'
+	'language': 'zh-CN',
+	'theme': 'auto'
 };
 var SETTINGS_VERSION = 1;
 var NUMERIC_SETTING_LIMITS = {

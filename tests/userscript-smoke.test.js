@@ -38,7 +38,7 @@ describe('built userscript smoke test', () => {
     w.console.log = () => {};
     w.console.info = () => {};
 
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.12' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.13' } };
     w.GM_getValue = () => JSON.stringify({ 'patch-tm-serialized-gm-xhr': true });
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = function () {
@@ -87,6 +87,7 @@ describe('built userscript smoke test', () => {
       expect(w.document.querySelector('.ehD-box style').textContent).toContain('--ehd-dialog-height: 300px');
       expect(w.document.querySelector('.ehD-box style').textContent).not.toMatch(/-(moz|ms|o)-/i);
       expect(w.document.querySelector('.ehD-box').style.getPropertyValue('--ehd-body-background')).toBe('#34353b');
+      expect(w.document.documentElement.getAttribute('data-ehd-theme')).toBe('auto');
       expect(w.document.querySelector('.ehD-setting')).toBeNull();
       expect(typeof w.GM_xmlhttpRequestOrig).toBe('function');
       expect(typeof w.GM.xmlHttpRequestOrig).toBe('function');
@@ -111,11 +112,11 @@ describe('built userscript smoke test', () => {
     w.console.log = () => {};
     w.console.info = () => {};
 
-    const getValue = vi.fn(async (key) => (key === 'ehD-setting' ? JSON.stringify({ 'number-images': true }) : undefined));
+    const getValue = vi.fn(async (key) => (key === 'ehD-setting' ? JSON.stringify({ 'number-images': true, theme: 'dark' }) : undefined));
     const setValue = vi.fn(async () => {});
     const xmlHttpRequest = vi.fn(() => ({ abort() {} }));
     w.GM = {
-      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '1.36.2.12' } },
+      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '1.36.2.13' } },
       getValue,
       setValue,
       xmlHttpRequest,
@@ -150,6 +151,7 @@ describe('built userscript smoke test', () => {
       expect(w.document.querySelector('.ehD-box')).not.toBeNull();
       expect(w.document.querySelector('.ehD-dialog')).not.toBeNull();
       expect(w.document.querySelector('.ehD-box input[type="checkbox"]').checked).toBe(true);
+      expect(w.document.documentElement.getAttribute('data-ehd-theme')).toBe('dark');
       expect(xmlHttpRequest).toHaveBeenCalled();
       expect(xmlHttpRequest.mock.calls.some(([details]) => /\/home\.php$/.test(details.url))).toBe(true);
       expect(errors).toEqual([]);

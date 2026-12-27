@@ -2,7 +2,7 @@
 
 E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts）。
 
-- **版本：** 1.36.2.12（基于上游 1.36.2）
+- **版本：** 1.36.2.13（基于上游 1.36.2）
 - **脚本文件：** `e-hentai-ultimate-downloader.user.js`
 - **基于：** [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader) v1.36.2（作者 [864907600cc](https://github.com/ccloli)，GPL-3.0）
 - **本仓库：** 中文本地化与持续维护版本，项目信息与发布地址改为 yuxic9894
@@ -45,6 +45,7 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
 - **高级选项**：压缩级别、强制缩放图、校验和校验、手动附带 Cookie（仅限 e-hentai.org / exhentai.org 及其子域名）、强制视为已登录、下载域名切换、后台静音音频防冻结、Tampermonkey 序列化请求修补等。
 - **进度与恢复**：显示下载进度与速度，支持暂停 / 继续、取消下载（可按设置自动保存已下载图片）、强制保存已下载图片、失败重试与强制中止单张图片。
 - **界面语言**：支持简体中文（默认）与 English，可在设置面板中切换并即时生效。
+- **界面外观**：沿用 Pawchive Ultimate Downloader 的设计语言（浅色 / 深色主题，默认跟随系统，可在设置中切换）；下载框、进度对话框、状态栏、设置面板与提示 Toast 均采用卡片 / 细边框 / 轻阴影 / accent 主按钮的 Pawchive 风格，样式限定在 `.ehD-*` 作用域内，不污染 E-Hentai 页面。
 - **脚本管理器兼容**：Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts；GM API 按异步 `GM.*` → 同步 `GM_*` → `localStorage` 顺序回退，不依赖 `unsafeWindow`。
 
 ## 与上游的关系 / 跟进上游
@@ -58,6 +59,7 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
   - JSZip 3.10.1（npm 依赖，由 esbuild 打包）与 Tampermonkey 序列化请求补丁。
   - 正确性与安全修复（取消/暂停竞态、404 处理、Zip Slip、HTML 转义、JSON 解析保护等）。
   - 模块化重构：`src/core/`、`src/ui/`、`src/i18n/`、`src/vendor/`，esbuild 构建、ESLint、Vitest 与 GitHub Actions CI；图片页解析优先使用 DOMParser 并保留正则回退。
+  - 界面重设计：沿用 Pawchive Ultimate Downloader 的设计语言（设计 token、浅色 / 深色主题、`theme` 设置、卡片式下载框 / 进度对话框 / 设置面板 / 状态栏 / Toast），保持原有功能与 DOM 钩子不变。
 - **如何跟进上游**：本地仓库已配置 `upstream` remote（仅本地配置，不推送）：
 
   ```bash
@@ -74,6 +76,13 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
   4. 运行 `npm run check`，确认测试、lint、构建与元数据校验全部通过后提交。
 
   建议每季度或上游发布新版本时跟进一次。
+
+## 界面与主题
+
+- **设计语言**：沿用 Pawchive Ultimate Downloader 的视觉体系——13px 基准字号、`--font-sans` / `--font-mono` 字体栈、圆角 6–14px、细边框 + 轻阴影、accent 蓝主按钮、次要按钮浅灰、危险操作红色 ghost、胶囊 chip 与 task-row / setting-row 布局。
+- **浅色 / 深色主题**：默认浅色；`theme` 设置支持 `auto`（跟随系统 `prefers-color-scheme`）、`light`、`dark`，保存后立即写入 `document.documentElement` 的 `data-ehd-theme` 属性并生效。
+- **组件**：画廊页内联下载框（卡片 + brand-mark + 额度 / 消耗 chips + 主按钮 + 编号 / 页码范围 / 设置控件）、右下角进度对话框（标题栏 + task-row 进度行 + 粘性操作区）、状态栏、设置面板（基础 / 高级 segmented tab + setting-row + helper 说明 + 保存 / 取消 / 关闭）、强制保存提示与关闭提示 Toast。
+- **作用域隔离**：所有样式均以 `.ehD-*` 为根作用域并做必要 reset，不修改 E-Hentai 页面自身样式；主题 token 定义在 `.ehD-box`、`.ehD-dialog`、`.ehD-status`、`.ehD-setting`、`.ehD-close-tips`、`.ehD-force-download-tips` 上。
 
 ## 中文本地化说明
 
@@ -116,7 +125,7 @@ src/
     gallery-meta.js    画廊元数据与缓存
     security.js        Cookie 域限制等安全辅助
     ...                常量、正则、文件名、校验和、时间、HTML 实体等
-  ui/                  设置面板、进度表、对话框、可见性、rAF、styles.css
+  ui/                  设置面板、进度表、对话框、可见性、rAF、styles.css（Pawchive 风格 token 与组件样式）
   i18n/                语言表（zh-CN.js、en.js、index.js）
   vendor/              Tampermonkey 序列化请求补丁
 tests/                 Vitest 测试与 fixtures

@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      1.36.2.12
+// @version      1.36.2.13
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8292,7 +8292,8 @@
     "original-download-domain": "",
     "checksum": true,
     "patch-tm-serialized-gm-xhr": false,
-    "language": "zh-CN"
+    "language": "zh-CN",
+    "theme": "auto"
   };
   var SETTINGS_VERSION = 1;
   var NUMERIC_SETTING_LIMITS = {
@@ -8594,6 +8595,10 @@
     "settings.language": "界面语言 {select}",
     "settings.language.zh-CN": "简体中文",
     "settings.language.en": "English",
+    "settings.theme": "界面主题 {select}",
+    "settings.theme.auto": "跟随系统",
+    "settings.theme.light": "浅色",
+    "settings.theme.dark": "深色",
     "settings.template.note": "* 可用模板： ",
     "settings.template.gid": "<code>{gid}</code> 画廊 GID",
     "settings.template.gid.title": "可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/",
@@ -8810,6 +8815,10 @@ Are you sure to continue downloading?`,
     "settings.language": "Language {select}",
     "settings.language.zh-CN": "简体中文",
     "settings.language.en": "English",
+    "settings.theme": "Theme {select}",
+    "settings.theme.auto": "System",
+    "settings.theme.light": "Light",
+    "settings.theme.dark": "Dark",
     "settings.template.note": "* Available templates: ",
     "settings.template.gid": "<code>{gid}</code> Gallery GID",
     "settings.template.gid.title": "You can find GID and token at the address bar like this: exhentai.org/g/[GID]/[Token]/",
@@ -8895,6 +8904,13 @@ Are you sure to continue downloading?`,
 
   // src/core/settings.js
   var SETTING_KEY = "ehD-setting";
+  var THEMES = ["auto", "light", "dark"];
+  function applyTheme(theme, doc) {
+    var target = doc || (typeof document !== "undefined" ? document : null);
+    if (!target || !target.documentElement) return;
+    var value = THEMES.indexOf(theme) >= 0 ? theme : "auto";
+    target.documentElement.setAttribute("data-ehd-theme", value);
+  }
   function hasAsyncGmApi() {
     return typeof GM !== "undefined" && GM && typeof GM.getValue === "function" && typeof GM.setValue === "function" && typeof GM.xmlHttpRequest === "function";
   }
@@ -8957,6 +8973,7 @@ Are you sure to continue downloading?`,
     if (["never", "blur", "always"].indexOf(s["status-in-title"]) < 0) s["status-in-title"] = "never";
     if (["file", "comment", "none"].indexOf(s["save-info"]) < 0) s["save-info"] = "file";
     if (LANGUAGES.indexOf(s["language"]) < 0) s["language"] = "zh-CN";
+    if (THEMES.indexOf(s["theme"]) < 0) s["theme"] = "auto";
     if (!s["number-separator"]) s["number-separator"] = "：";
     if (!Array.isArray(s["save-info-list"])) {
       s["save-info-list"] = s["save-info-list"] ? String(s["save-info-list"]).split(",") : DEFAULT_SETTINGS["save-info-list"].slice();
@@ -9006,6 +9023,7 @@ Are you sure to continue downloading?`,
     deps = deps || {};
     var s = setting2 || {};
     setLanguage(s["language"]);
+    applyTheme(s["theme"], deps.document);
     var derived = {
       needNumberImages: !!s["number-images"],
       needTitleStatus: s["status-in-title"] === "always"
@@ -11187,6 +11205,18 @@ Are you sure to continue downloading?`,
       ]
     },
     {
+      key: "theme",
+      type: "select",
+      group: "basic",
+      labelKey: "settings.theme",
+      default: "auto",
+      options: [
+        { value: "auto", labelKey: "settings.theme.auto" },
+        { value: "light", labelKey: "settings.theme.light" },
+        { value: "dark", labelKey: "settings.theme.dark" }
+      ]
+    },
+    {
       key: "compression-level",
       type: "number",
       group: "advanced",
@@ -11412,7 +11442,7 @@ Are you sure to continue downloading?`,
   function renderControl(entry) {
     var keyAttr = entry.type === "checkbox-group" ? entry.key + "[]" : entry.key;
     if (entry.type === "number") {
-      var attrs = 'type="number" data-ehd-setting="' + escapeAttr(keyAttr) + '"';
+      var attrs = 'type="number" class="ehD-input ehD-input--number" data-ehd-setting="' + escapeAttr(keyAttr) + '"';
       if (entry.min !== void 0) attrs += ' min="' + entry.min + '"';
       if (entry.max !== void 0) attrs += ' max="' + entry.max + '"';
       if (entry.step !== void 0) attrs += ' step="' + entry.step + '"';
@@ -11422,26 +11452,26 @@ Are you sure to continue downloading?`,
       return "<input " + attrs + ">";
     }
     if (entry.type === "text") {
-      var textAttrs = 'type="text" data-ehd-setting="' + escapeAttr(keyAttr) + '"';
+      var textAttrs = 'type="text" class="ehD-input ehD-input--text" data-ehd-setting="' + escapeAttr(keyAttr) + '"';
       if (entry.placeholder !== void 0) textAttrs += ' placeholder="' + escapeAttr(entry.placeholder) + '"';
       if (entry.inputWidth) textAttrs += ' style="width: ' + entry.inputWidth + ';"';
       return "<input " + textAttrs + ">";
     }
     if (entry.type === "checkbox") {
-      return '<input type="checkbox" data-ehd-setting="' + escapeAttr(keyAttr) + '">';
+      return '<input type="checkbox" class="ehD-input-check" data-ehd-setting="' + escapeAttr(keyAttr) + '">';
     }
     if (entry.type === "select") {
       var optionsHtml = (entry.options || []).map(function(opt) {
         var label = opt.labelKey ? t(opt.labelKey) : opt.label;
         return '<option value="' + escapeAttr(opt.value) + '">' + label + "</option>";
       }).join("");
-      return '<select data-ehd-setting="' + escapeAttr(keyAttr) + '">' + optionsHtml + "</select>";
+      return '<select class="ehD-select-control" data-ehd-setting="' + escapeAttr(keyAttr) + '">' + optionsHtml + "</select>";
     }
     if (entry.type === "checkbox-group") {
-      return (entry.options || []).map(function(opt) {
+      return '<span class="ehD-check-group">' + (entry.options || []).map(function(opt) {
         var label = opt.labelKey ? t(opt.labelKey) : opt.label;
-        return '<label><input type="checkbox" data-ehd-setting="' + escapeAttr(keyAttr) + '" value="' + escapeAttr(opt.value) + '">' + label + "</label>";
-      }).join(" ");
+        return '<label><input type="checkbox" class="ehD-input-check" data-ehd-setting="' + escapeAttr(keyAttr) + '" value="' + escapeAttr(opt.value) + '">' + label + "</label>";
+      }).join(" ") + "</span>";
     }
     return "";
   }
@@ -11475,22 +11505,22 @@ Are you sure to continue downloading?`,
       var control = renderControl(entry);
       var labelText = t(entry.labelKey, params);
       if (entry.supInLabel) {
-        rowContent = "<label>" + control + " " + labelText + (sup ? " " + sup : "") + "</label>";
+        rowContent = '<label class="ehD-setting-label">' + control + " " + labelText + (sup ? " " + sup : "") + "</label>";
       } else {
-        rowContent = "<label>" + control + " " + labelText + "</label>" + extraLabels.map(function(label) {
+        rowContent = '<label class="ehD-setting-label">' + control + " " + labelText + "</label>" + extraLabels.map(function(label) {
           return " " + label;
         }).join("") + sup;
       }
     } else if (entry.type === "checkbox-group") {
-      rowContent = t(entry.labelKey) + renderControl(entry);
+      rowContent = '<span class="ehD-setting-label">' + t(entry.labelKey) + "</span>" + renderControl(entry);
     } else if (entry.type === "select") {
       params.select = renderControl(entry);
-      rowContent = "<label>" + t(entry.labelKey, params) + (sup ? " " + sup : "") + "</label>";
+      rowContent = '<label class="ehD-setting-label">' + t(entry.labelKey, params) + (sup ? " " + sup : "") + "</label>";
     } else {
       params.input = renderControl(entry);
-      rowContent = "<label>" + t(entry.labelKey, params) + "</label>" + sup;
+      rowContent = '<label class="ehD-setting-label">' + t(entry.labelKey, params) + "</label>" + sup;
     }
-    return '<div class="g2"' + disabledAttrs + ">" + rowContent + "</div>";
+    return '<div class="g2 ehD-setting-row"' + disabledAttrs + ">" + rowContent + "</div>";
   }
   function renderTemplateNote() {
     return '<div class="ehD-setting-note"><div class="g2">' + t("settings.template.note") + '<span title="' + escapeAttr(t("settings.template.gid.title")) + '">' + t("settings.template.gid") + '</span> | <span title="' + escapeAttr(t("settings.template.gid.title")) + '">' + t("settings.template.token") + '</span> | <span title="' + escapeAttr(t("settings.template.title.title")) + '">' + t("settings.template.title") + '</span> | <span title="' + escapeAttr(t("settings.template.subtitle.title")) + '">' + t("settings.template.subtitle") + '</span> | <span title="' + escapeAttr(t("settings.template.category.title")) + '">' + t("settings.template.category") + '</span> | <span title="' + escapeAttr(t("settings.template.uploader.title")) + '">' + t("settings.template.uploader") + "</span></div></div>";
@@ -11505,6 +11535,7 @@ Are you sure to continue downloading?`,
     });
     return '<div class="ehD-setting-note">' + notes.join("") + "</div>";
   }
+  var SETTINGS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
   function renderSettingsPanelHtml(ctx) {
     ctx = ctx || {};
     var noteNumbers = getNoteNumbers();
@@ -11518,21 +11549,32 @@ Are you sure to continue downloading?`,
       return '<div data-setting-page="' + group + '" class="ehD-setting-content">' + rowsHtml + notesHtml + "</div>";
     }).join("");
     return `
-		<ul class="ehD-setting-tab">
-			<li data-target-setting="basic">${t("settings.tab.basic")}</li>
-			<li data-target-setting="advanced">${t("settings.tab.advanced")}</li>
-		</ul>
-		<div class="ehD-feedback">
-			${ctx.arrow || ""} <strong>${t("settings.feedback")}</strong>
-			<a href="https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues" target="_blank">GitHub</a>
+		<div class="ehD-setting-head">
+			<div class="ehD-setting-brand">
+				<span class="ehD-brand-mark" aria-hidden="true">${SETTINGS_ICON}</span>
+				<div class="ehD-setting-heading">
+					<strong class="ehD-setting-title">${t("box.title")}</strong>
+					<span class="ehD-setting-sub">${t("box.settings")}</span>
+				</div>
+			</div>
+			<ul class="ehD-setting-tab" role="tablist">
+				<li data-target-setting="basic" role="tab" aria-selected="true">${t("settings.tab.basic")}</li>
+				<li data-target-setting="advanced" role="tab" aria-selected="false">${t("settings.tab.advanced")}</li>
+			</ul>
+			<div class="ehD-feedback">
+				${ctx.arrow || ""} <strong>${t("settings.feedback")}</strong>
+				<a href="https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues" target="_blank">GitHub</a>
+			</div>
+			<button type="button" class="ehD-setting-close" data-action="close" aria-label="${escapeAttr(t("dialog.close"))}">×</button>
 		</div>
 		<div class="ehD-setting-main">
 			<div class="ehD-setting-wrapper">
 				${pagesHtml}
 			</div>
 		</div>
-		<div class="ehD-setting-footer" style="text-align: center">
-			<button data-action="save">${t("settings.save")}</button> <button data-action="cancel">${t("settings.cancel")}</button>
+		<div class="ehD-setting-footer">
+			<button type="button" data-action="cancel">${t("settings.cancel")}</button>
+			<button type="button" data-action="save">${t("settings.save")}</button>
 		</div>`;
   }
   function fillSettingsPanel(panel, setting2) {
@@ -11622,12 +11664,23 @@ Are you sure to continue downloading?`,
     });
     fillSettingsPanel(panel, deps.getSetting ? deps.getSetting() : {});
     document.body.appendChild(panel);
+    function setActiveTab(group) {
+      panel.setAttribute("data-active-setting", group);
+      var tabs = panel.querySelectorAll(".ehD-setting-tab li");
+      Array.prototype.forEach.call(tabs, function(tab) {
+        tab.setAttribute("aria-selected", tab.dataset.targetSetting === group ? "true" : "false");
+      });
+    }
+    function closePanel() {
+      if (panel.parentNode) panel.parentNode.removeChild(panel);
+      if (typeof deps.onClose === "function") deps.onClose();
+    }
     var tabNode = panel.getElementsByClassName("ehD-setting-tab")[0];
     if (tabNode) {
       tabNode.addEventListener("click", function(event) {
         var target = event.target;
         if (target && target.tagName && target.tagName.toLowerCase() === "li") {
-          panel.setAttribute("data-active-setting", target.dataset.targetSetting);
+          setActiveTab(target.dataset.targetSetting);
         }
       });
     }
@@ -11641,13 +11694,25 @@ Are you sure to continue downloading?`,
           setLanguage(nextSetting["language"]);
           if (typeof deps.onSave === "function") deps.onSave(nextSetting);
         }
-        if (panel.parentNode) panel.parentNode.removeChild(panel);
-        if (typeof deps.onClose === "function") deps.onClose();
+        closePanel();
       });
     }
+    var closeNode = panel.getElementsByClassName("ehD-setting-close")[0];
+    if (closeNode) {
+      closeNode.addEventListener("click", function(event) {
+        event.preventDefault();
+        closePanel();
+      });
+    }
+    panel.addEventListener("keydown", function(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closePanel();
+      }
+    });
     Array.prototype.forEach.call(panel.getElementsByClassName("ehD-setting-content"), function(elem) {
       elem.addEventListener("focusin", function() {
-        panel.setAttribute("data-active-setting", this.dataset.settingPage);
+        setActiveTab(this.dataset.settingPage);
         panel.scrollLeft = 0;
       }, true);
     });
@@ -11655,7 +11720,1596 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = ':root {\n	--ehd-box-width: 732px;\n	--ehd-setting-width: 720px;\n	--ehd-setting-height: 420px;\n	--ehd-setting-content-height: 335px;\n	--ehd-dialog-width: 550px;\n	--ehd-dialog-height: 300px;\n	--ehd-status-bottom: 311px;\n	--ehd-force-tips-bottom: 288px;\n	--ehd-progress-column-width: 160px;\n	--ehd-progress-width: 150px;\n	--ehd-panel-background: #34353b;\n	--ehd-body-background: #34353b;\n}\n\n@keyframes progress {\n	from { transform: translateX(-50%) scaleX(0); }\n	60% { transform: translateX(15%) scaleX(0.7); }\n	to { transform: translateX(50%) scaleX(0); }\n}\n\n.ehD-box { margin: 16px auto 20px; width: var(--ehd-box-width); box-sizing: border-box; font-size: 12px; border: 1px groove #000000; }\n.ehD-box a { cursor: pointer; }\n.ehD-box .g2 { display: inline-block; margin: 10px; padding: 0; line-height: 14px; }\n.ehD-box legend { font-weight: 700; padding: 4px 10px 0; }\n.ehD-box legend a { color: inherit; text-decoration: none; }\n.ehD-box input[type="text"] { width: 250px; }\n.ehD-box-extend input[type="text"] { width: 255px; }\n.ehD-box input::placeholder { color: #999999; -webkit-text-fill-color: #999999; }\n.ehD-box.ehD-box-sticky { position: sticky; top: 0px; z-index: 5; background: var(--ehd-body-background); box-shadow: 0 0 0 12px var(--ehd-body-background); }\n.ehD-setting { position: fixed; left: 0; right: 0; top: 0; bottom: 0; padding: 5px; border: 1px solid #000000; background: var(--ehd-panel-background); color: #dddddd; width: var(--ehd-setting-width); height: var(--ehd-setting-height); max-width: 100%; max-height: 100%; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; margin: auto; z-index: 999; text-align: left; font-size: 12px; outline: 5px rgba(0, 0, 0, 0.25) solid; }\n.ehD-setting-tab { list-style: none; margin: 5px 0; padding: 0 10px; border-bottom: 1px solid #cccccc; overflow: auto; }\n.ehD-setting-tab li { float: left; padding: 5px 10px; border-bottom: 0; cursor: pointer; }\n.ehD-setting[data-active-setting="basic"] li[data-target-setting="basic"], .ehD-setting[data-active-setting="advanced"] li[data-target-setting="advanced"] { font-weight: bold; background: #cccccc; color: #000000; }\n.ehD-setting-main { overflow: hidden; }\n.ehD-setting-wrapper { width: 200%; overflow: hidden; transform: translateX(0%); transition: all 0.5s cubic-bezier(0.86, 0, 0.07, 1); }\n.ehD-setting[data-active-setting="advanced"] .ehD-setting-wrapper { transform: translateX(-50%); }\n.ehD-setting-content { width: 50%; float: left; box-sizing: border-box; padding: 5px 10px; height: var(--ehd-setting-content-height); max-height: calc(100vh - 85px); overflow: auto; }\n.ehD-setting .g2 { padding-bottom: 10px; }\n.ehD-setting input, .ehD-box input, .ehD-setting select, .ehD-box select { vertical-align: middle; top: 0; margin: 0; }\n.ehD-setting input[type="text"], .ehD-box input[type="text"], .ehD-setting input[type="number"] { height: 18px; padding: 0 0 0 3px; line-height: 18px; border-radius: 3px; }\n.ehD-setting input[type="text"], .ehD-setting input[type="number"] { border: 1px solid #8d8d8d; }\n.ehD-setting input[type="checkbox"] { margin: 3px 3px 4px 0; }\n.ehD-setting select { padding: 0 3px 1px; }\n.ehD-setting-note { border: 1px dashed #999999; padding: 10px 10px 0 10px; }\n.ehD-setting-footer { text-align: center; margin-top: 5px; border-top: 1px solid #cccccc; padding-top: 5px; }\n.ehD-setting sup { vertical-align: top; }\n.ehD-setting a { color: #ffffff; }\n.ehD-box input[type="number"] { height: 17px; }\n.ehD-dialog progress { height: 12px; -webkit-appearance: none; appearance: none; border: 1px solid #4f535b; color: #4f535b; background: var(--ehd-panel-background); position: relative; accent-color: #4f535b; }\n.ehD-dialog progress::-webkit-progress-bar { background: var(--ehd-panel-background); }\n.ehD-dialog progress::-webkit-progress-value { background: #4f535b; transition: all 0.2s ease; }\n.ehD-dialog progress:not([value])::after { content: ""; will-change: transform; width: 100%; height: 100%; left: 0; top: 0; display: block; background: #4f535b; position: absolute; animation: progress 1s linear infinite; }\n.ehD-pt { table-layout: fixed; width: 100%; }\n.ehD-pt-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }\n.ehD-pt-progress-outer { width: var(--ehd-progress-column-width); position: relative; }\n.ehD-pt-progress { width: var(--ehd-progress-width); }\n.ehD-pt-progress-text { position: absolute; width: 100%; text-align: center; color: #b8b8b8; left: 0; right: 0; }\n.ehD-pt-status { width: var(--ehd-progress-column-width); }\n.ehD-pt-succeed .ehD-pt-status { color: #00ff00; }\n.ehD-pt-warning .ehD-pt-status { color: #ffff00; }\n.ehD-pt-failed .ehD-pt-status { color: #ff0000; }\n.ehD-pt-abort { color: #ffff00; display: none; cursor: pointer; }\n@media (hover: hover) and (pointer: fine) {\n	.ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort, .ehD-pt-failed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text, .ehD-pt-succeed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text { display: inline; }\n	.ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text, .ehD-pt-failed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort, .ehD-pt-succeed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort { display: none; }\n}\n@media (hover: none), (pointer: coarse) {\n	.ehD-pt-status[data-inited-abort] { display: flex; flex-direction: column; }\n	.ehD-pt-status[data-inited-abort] .ehD-pt-abort { display: inline; }\n	.ehD-pt-status[data-inited-abort] .ehD-pt-status-text { display: inline; }\n	.ehD-pt-failed .ehD-pt-status[data-inited-abort] .ehD-pt-abort, .ehD-pt-succeed .ehD-pt-status[data-inited-abort] .ehD-pt-abort { display: none; }\n}\n.ehD-pt-gen-progress { width: 50%; }\n.ehD-pt-gen-filename { margin-bottom: 1em; }\n.ehD-dialog { position: fixed; right: 0; bottom: 0; display: none; padding: 5px; border: 1px solid #000000; background: var(--ehd-panel-background); color: #dddddd; width: var(--ehd-dialog-width); height: var(--ehd-dialog-height); overflow: auto; z-index: 999; word-break: break-all; }\n.ehD-dialog-actions { position: sticky; bottom: 0; display: flex; gap: 6px; background: var(--ehd-panel-background); padding-top: 4px; }\n.ehD-dialog-actions button { flex: 1; }\n.ehD-pause { position: sticky; bottom: 0; display: block; }\n.ehD-status { position: fixed; right: 0; bottom: var(--ehd-status-bottom); width: var(--ehd-dialog-width); padding: 5px; border: 1px solid #000000; background: var(--ehd-panel-background); color: #dddddd; cursor: pointer; -webkit-user-select: none; user-select: none; font: inherit; text-align: left; box-sizing: content-box; margin: 0; -webkit-appearance: none; appearance: none; }\n.ehD-dialog, .ehD-status { transition: margin 0.5s ease; }\n.ehD-dialog.hidden, .ehD-dialog.hidden .ehD-status { margin-bottom: calc(var(--ehd-status-bottom) * -1); }\n.ehD-dialog .ehD-force-download-tips { position: fixed; right: 0; bottom: var(--ehd-force-tips-bottom); border: 1px solid #000000; width: var(--ehd-dialog-width); padding: 5px; background: rgba(0, 0, 0, 0.75); color: #ffffff; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.5s ease, bottom 0.5s ease; }\n.ehD-dialog:hover .ehD-force-download-tips { opacity: 1; }\n.ehD-dialog.hidden .ehD-force-download-tips { bottom: -24px; }\n@media (hover: none), (pointer: coarse) {\n	.ehD-dialog .ehD-force-download-tips { opacity: 1; pointer-events: auto; }\n}\n.ehD-close-tips { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px; border: 1px solid #000000; background: var(--ehd-panel-background); color: #dddddd; width: var(--ehd-box-width); max-width: 100%; max-height: 100%; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; margin: auto; z-index: 1000; text-align: left; font-size: 14px; outline: 5px rgba(0, 0, 0, 0.25) solid; }\n.ehD-feedback { position: absolute; right: 5px; top: 14px; }\n';
+  var styles_default = `:root {
+	--ehd-box-width: 732px;
+	--ehd-setting-width: 720px;
+	--ehd-setting-height: 420px;
+	--ehd-setting-content-height: 308px;
+	--ehd-dialog-width: 550px;
+	--ehd-dialog-height: 300px;
+	--ehd-status-bottom: 311px;
+	--ehd-force-tips-bottom: 350px;
+	--ehd-progress-column-width: 160px;
+	--ehd-progress-width: 150px;
+	--ehd-panel-background: #ffffff;
+	--ehd-body-background: #34353b;
+}
+
+@keyframes ehd-progress {
+	from { transform: translateX(-50%) scaleX(0); }
+	60% { transform: translateX(15%) scaleX(0.7); }
+	to { transform: translateX(50%) scaleX(0); }
+}
+
+/* Design tokens (Pawchive design language), scoped to EHD roots */
+
+.ehD-box,
+.ehD-dialog,
+.ehD-status,
+.ehD-setting,
+.ehD-close-tips,
+.ehD-force-download-tips {
+	color-scheme: light;
+	--font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans", "Helvetica Neue", sans-serif;
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--bg-window: #ffffff;
+	--bg-subtle: #f5f5f7;
+	--bg-inset: #f0f0f3;
+	--bg-hover: #e9e9ed;
+	--bg-active: #dfdfe5;
+	--border: #d2d2d7;
+	--border-subtle: #e7e7ec;
+	--border-strong: #aeaeb5;
+	--text: #1d1d1f;
+	--text-2: #515154;
+	--text-3: #6e6e73;
+	--accent: #0a66d8;
+	--accent-hover: #0756b8;
+	--accent-fill: #0a66d8;
+	--accent-fill-hover: #0756b8;
+	--on-accent: #ffffff;
+	--accent-soft: #e8f2ff;
+	--accent-soft-border: #b8d4fa;
+	--success: #176b36;
+	--success-bg: #e7f5eb;
+	--warning: #7a4a00;
+	--warning-bg: #fff2d6;
+	--danger: #b42318;
+	--danger-bg: #fdecea;
+	--danger-fill: #b42318;
+	--danger-fill-hover: #951a12;
+	--thumb-bg: #ebebef;
+	--seg-active: #ffffff;
+	--overlay: rgba(0, 0, 0, 0.36);
+	--focus: #0a66d8;
+	--shadow-window: 0 16px 40px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.08);
+	--shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.22), 0 2px 10px rgba(0, 0, 0, 0.1);
+	--scroll-thumb: #b9b9c2;
+	--ehd-panel-background: var(--bg-window);
+	font-family: var(--font-sans);
+	font-size: 13px;
+	font-weight: 400;
+	line-height: 1.45;
+	text-align: left;
+	-webkit-font-smoothing: antialiased;
+	-webkit-tap-highlight-color: transparent;
+}
+
+html[data-ehd-theme="dark"] .ehD-box,
+html[data-ehd-theme="dark"] .ehD-dialog,
+html[data-ehd-theme="dark"] .ehD-status,
+html[data-ehd-theme="dark"] .ehD-setting,
+html[data-ehd-theme="dark"] .ehD-close-tips,
+html[data-ehd-theme="dark"] .ehD-force-download-tips {
+	color-scheme: dark;
+	--bg-window: #1c1c1e;
+	--bg-subtle: #242426;
+	--bg-inset: #151517;
+	--bg-hover: #2c2c2f;
+	--bg-active: #343438;
+	--border: #3a3a3d;
+	--border-subtle: #2b2b2e;
+	--border-strong: #5c5c61;
+	--text: #f5f5f7;
+	--text-2: #c7c7cc;
+	--text-3: #98989f;
+	--accent: #6baeff;
+	--accent-hover: #89c0ff;
+	--accent-fill: #1769d2;
+	--accent-fill-hover: #2a78df;
+	--on-accent: #ffffff;
+	--accent-soft: #142b46;
+	--accent-soft-border: #27527e;
+	--success: #6fd894;
+	--success-bg: #153321;
+	--warning: #f0c36b;
+	--warning-bg: #3b2b12;
+	--danger: #ff8f86;
+	--danger-bg: #3a1b1a;
+	--danger-fill: #b84038;
+	--danger-fill-hover: #ca4a42;
+	--thumb-bg: #151517;
+	--seg-active: #353538;
+	--overlay: rgba(0, 0, 0, 0.64);
+	--focus: #6baeff;
+	--shadow-window: 0 18px 46px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.28);
+	--shadow-dialog: 0 28px 72px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.32);
+	--scroll-thumb: #505057;
+	--ehd-panel-background: var(--bg-window);
+}
+
+@media (prefers-color-scheme: dark) {
+	html:not([data-ehd-theme="light"]) .ehD-box,
+	html:not([data-ehd-theme="light"]) .ehD-dialog,
+	html:not([data-ehd-theme="light"]) .ehD-status,
+	html:not([data-ehd-theme="light"]) .ehD-setting,
+	html:not([data-ehd-theme="light"]) .ehD-close-tips,
+	html:not([data-ehd-theme="light"]) .ehD-force-download-tips {
+		color-scheme: dark;
+		--bg-window: #1c1c1e;
+		--bg-subtle: #242426;
+		--bg-inset: #151517;
+		--bg-hover: #2c2c2f;
+		--bg-active: #343438;
+		--border: #3a3a3d;
+		--border-subtle: #2b2b2e;
+		--border-strong: #5c5c61;
+		--text: #f5f5f7;
+		--text-2: #c7c7cc;
+		--text-3: #98989f;
+		--accent: #6baeff;
+		--accent-hover: #89c0ff;
+		--accent-fill: #1769d2;
+		--accent-fill-hover: #2a78df;
+		--on-accent: #ffffff;
+		--accent-soft: #142b46;
+		--accent-soft-border: #27527e;
+		--success: #6fd894;
+		--success-bg: #153321;
+		--warning: #f0c36b;
+		--warning-bg: #3b2b12;
+		--danger: #ff8f86;
+		--danger-bg: #3a1b1a;
+		--danger-fill: #b84038;
+		--danger-fill-hover: #ca4a42;
+		--thumb-bg: #151517;
+		--seg-active: #353538;
+		--overlay: rgba(0, 0, 0, 0.64);
+		--focus: #6baeff;
+		--shadow-window: 0 18px 46px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.28);
+		--shadow-dialog: 0 28px 72px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.32);
+		--scroll-thumb: #505057;
+		--ehd-panel-background: var(--bg-window);
+	}
+}
+
+/* Scoped resets */
+
+.ehD-box,
+.ehD-box *,
+.ehD-box *::before,
+.ehD-box *::after,
+.ehD-dialog,
+.ehD-dialog *,
+.ehD-dialog *::before,
+.ehD-dialog *::after,
+.ehD-setting,
+.ehD-setting *,
+.ehD-setting *::before,
+.ehD-setting *::after,
+.ehD-status,
+.ehD-status *,
+.ehD-close-tips,
+.ehD-close-tips *,
+.ehD-force-download-tips,
+.ehD-force-download-tips * {
+	box-sizing: border-box;
+}
+
+.ehD-box a,
+.ehD-dialog a,
+.ehD-setting a,
+.ehD-close-tips a,
+.ehD-force-download-tips a {
+	color: var(--accent);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.ehD-box a:hover,
+.ehD-dialog a:hover,
+.ehD-setting a:hover,
+.ehD-close-tips a:hover,
+.ehD-force-download-tips a:hover {
+	text-decoration: underline;
+}
+
+.ehD-box input,
+.ehD-box select,
+.ehD-box button,
+.ehD-setting input,
+.ehD-setting select,
+.ehD-setting button,
+.ehD-dialog input,
+.ehD-dialog select,
+.ehD-dialog button {
+	margin: 0;
+	font-family: inherit;
+	font-size: inherit;
+	color: inherit;
+}
+
+/* Shared controls */
+
+.ehD-brand-mark {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 26px;
+	height: 26px;
+	border-radius: 7px;
+	background: var(--text);
+	color: var(--bg-window);
+}
+
+.ehD-brand-mark svg {
+	display: block;
+	width: 15px;
+	height: 15px;
+}
+
+.ehD-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	height: 32px;
+	padding: 0 12px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+	text-decoration: none;
+	transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ehD-btn:hover {
+	text-decoration: none;
+}
+
+.ehD-btn--primary {
+	border-color: transparent;
+	background: var(--accent-fill);
+	color: var(--on-accent);
+}
+
+.ehD-btn--primary:hover {
+	background: var(--accent-fill-hover);
+	color: var(--on-accent);
+}
+
+.ehD-btn--primary:active {
+	background: var(--accent-fill-hover);
+	filter: brightness(0.94);
+}
+
+.ehD-btn--secondary {
+	border-color: var(--border);
+	background: var(--bg-window);
+	color: var(--text);
+}
+
+.ehD-btn--secondary:hover {
+	border-color: var(--border-strong);
+	background: var(--bg-hover);
+	color: var(--text);
+}
+
+.ehD-btn--secondary:active {
+	background: var(--bg-active);
+}
+
+.ehD-btn--subtle {
+	border-color: var(--border);
+	background: var(--bg-subtle);
+	color: var(--text);
+}
+
+.ehD-btn--subtle:hover {
+	border-color: var(--border-strong);
+	background: var(--bg-hover);
+}
+
+.ehD-btn--ghost {
+	color: var(--text-2);
+}
+
+.ehD-btn--ghost:hover {
+	background: var(--bg-hover);
+	color: var(--text);
+}
+
+.ehD-btn--danger-ghost {
+	color: var(--danger);
+}
+
+.ehD-btn--danger-ghost:hover {
+	background: var(--danger-bg);
+	color: var(--danger);
+}
+
+.ehD-btn:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.ehD-input-check {
+	appearance: none;
+	-webkit-appearance: none;
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	border: 1px solid var(--border-strong);
+	border-radius: 4px;
+	background-color: var(--bg-window);
+	background-position: center;
+	background-repeat: no-repeat;
+	background-size: 13px 13px;
+	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.ehD-input-check:checked {
+	border-color: var(--accent-fill);
+	background-color: var(--accent-fill);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4.5 4.5L19 7'/%3E%3C/svg%3E");
+}
+
+.ehD-input-check:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.ehD-input-check:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+/* Download box */
+
+.ehD-box {
+	position: relative;
+	width: var(--ehd-box-width);
+	max-width: calc(100% - 24px);
+	min-width: 0;
+	margin: 16px auto 20px;
+	padding: 16px 18px 14px;
+	border: 1px solid var(--border);
+	border-radius: 14px;
+	background: var(--bg-window);
+	color: var(--text);
+	box-shadow: var(--shadow-window);
+	font-family: var(--font-sans);
+	font-size: 13px;
+	line-height: 1.45;
+	text-align: left;
+}
+
+.ehD-box.ehD-box-sticky {
+	position: sticky;
+	top: 0;
+	z-index: 5;
+	background: var(--bg-window);
+	box-shadow: 0 0 0 12px var(--ehd-body-background), var(--shadow-window);
+}
+
+.ehD-box > legend.ehD-box-head {
+	float: left;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	width: 100%;
+	margin: 0 0 10px;
+	padding: 0;
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: 14px;
+	font-weight: 650;
+	line-height: 1.3;
+	letter-spacing: -0.01em;
+}
+
+.ehD-box > legend.ehD-box-head.ehD-box-title--ex {
+	color: var(--warning);
+}
+
+.ehD-box-title-text {
+	color: inherit;
+}
+
+.ehD-box-limit,
+.ehD-box-cost {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 21px;
+	padding: 0 8px;
+	border: 1px solid var(--border-subtle);
+	border-radius: 999px;
+	background: var(--bg-subtle);
+	color: var(--text-2);
+	font-size: 10.5px;
+	font-weight: 550;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.ehD-box-limit:empty,
+.ehD-box-cost:empty {
+	display: none;
+}
+
+.ehD-box-limit a,
+.ehD-box-cost a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.ehD-box-limit a:hover,
+.ehD-box-cost a:hover {
+	color: var(--accent);
+	text-decoration: none;
+}
+
+.ehD-box-limit .ehD-limit-danger {
+	color: var(--danger);
+	font-weight: 600;
+}
+
+.ehD-box .ehD-box-hint {
+	display: inline-flex;
+	align-items: center;
+	height: 21px;
+	padding: 0 7px;
+	border-radius: 999px;
+	background: var(--warning-bg);
+	color: var(--warning);
+	font-size: 10.5px;
+	font-weight: 600;
+	line-height: 1;
+	text-decoration: none;
+}
+
+.ehD-box .ehD-box-hint:hover {
+	color: var(--warning);
+	text-decoration: none;
+	filter: brightness(0.97);
+}
+
+.ehD-box > .g2 {
+	clear: both;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 8px 0;
+	line-height: 1.45;
+}
+
+.ehD-box > .g2 + .g2 {
+	border-top: 1px solid var(--border-subtle);
+}
+
+.ehD-box > .g2 > img {
+	display: none;
+}
+
+.ehD-box > .g2 > a {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 32px;
+	color: var(--text-2);
+	font-size: 12.5px;
+	font-weight: 500;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.ehD-box > .g2 > a:hover {
+	text-decoration: none;
+}
+
+.ehD-box > .g2 > a > label {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	color: inherit;
+	font-size: inherit;
+	font-weight: inherit;
+	cursor: pointer;
+}
+
+.ehD-box > .ehD-box-action {
+	padding: 2px 0 12px;
+}
+
+.ehD-box > .ehD-box-action > a.ehD-btn--primary {
+	height: 36px;
+	padding: 0 14px;
+	border-radius: 6px;
+	background: var(--accent-fill);
+	color: var(--on-accent);
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+.ehD-box > .ehD-box-action > a.ehD-btn--primary:hover {
+	background: var(--accent-fill-hover);
+	color: var(--on-accent);
+}
+
+.ehD-box > .ehD-box-action > a.ehD-btn--primary:active {
+	background: var(--accent-fill-hover);
+	filter: brightness(0.94);
+}
+
+.ehD-box > .ehD-box-number > a {
+	cursor: default;
+}
+
+.ehD-box > .ehD-box-number > a > label {
+	cursor: pointer;
+}
+
+.ehD-box input[type="checkbox"] {
+	appearance: none;
+	-webkit-appearance: none;
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	border: 1px solid var(--border-strong);
+	border-radius: 4px;
+	background-color: var(--bg-window);
+	background-position: center;
+	background-repeat: no-repeat;
+	background-size: 13px 13px;
+	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.ehD-box input[type="checkbox"]:checked {
+	border-color: var(--accent-fill);
+	background-color: var(--accent-fill);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4.5 4.5L19 7'/%3E%3C/svg%3E");
+}
+
+.ehD-box input[type="checkbox"]:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.ehD-box > .ehD-box-range > a {
+	cursor: default;
+}
+
+.ehD-box > .ehD-box-range > a > label {
+	cursor: default;
+	color: var(--text-2);
+}
+
+.ehD-box input[type="text"] {
+	width: 250px;
+	max-width: 100%;
+	height: 32px;
+	padding: 0 9px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--bg-inset);
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: 12px;
+	line-height: 1.2;
+	transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ehD-box input[type="text"]:hover {
+	border-color: var(--border-strong);
+}
+
+.ehD-box input[type="text"]:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.ehD-box input[type="text"]::placeholder {
+	color: var(--text-3);
+	opacity: 1;
+	-webkit-text-fill-color: var(--text-3);
+}
+
+.ehD-box > .ehD-box-settings {
+	padding: 10px 0 2px;
+}
+
+.ehD-box > .ehD-box-settings > a.ehD-btn--secondary {
+	height: 32px;
+	padding: 0 12px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--bg-window);
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.ehD-box > .ehD-box-settings > a.ehD-btn--secondary:hover {
+	border-color: var(--border-strong);
+	background: var(--bg-hover);
+	color: var(--text);
+}
+
+.ehD-box > .ehD-box-settings > a.ehD-btn--secondary:active {
+	background: var(--bg-active);
+}
+
+.ehD-box-extend {
+	clear: both;
+	margin-top: 4px;
+	padding-top: 4px;
+	border-top: 1px solid var(--border-subtle);
+}
+
+.ehD-box-extend .g2 {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 8px 0;
+}
+
+.ehD-box-extend .g2 + .g2 {
+	border-top: 1px solid var(--border-subtle);
+}
+
+.ehD-box-extend .g2 > img {
+	display: none;
+}
+
+.ehD-box-extend .g2 > a {
+	display: inline-flex;
+	align-items: center;
+	color: var(--text-2);
+	text-decoration: none;
+	cursor: default;
+}
+
+.ehD-box-extend .g2 > a:hover {
+	text-decoration: none;
+}
+
+.ehD-box-extend .g2 label {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	color: var(--text-2);
+	font-size: 12.5px;
+}
+
+.ehD-box-extend input[type="text"] {
+	width: 255px;
+	max-width: 100%;
+	height: 32px;
+	padding: 0 9px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--bg-inset);
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: 12px;
+	line-height: 1.2;
+}
+
+.ehD-box-extend input[type="text"]:hover {
+	border-color: var(--border-strong);
+}
+
+.ehD-box-extend input[type="text"]:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+/* Progress dialog */
+
+.ehD-dialog {
+	position: fixed;
+	right: 0;
+	bottom: 0;
+	display: none;
+	width: var(--ehd-dialog-width);
+	height: var(--ehd-dialog-height);
+	max-width: 100%;
+	padding: 0 12px;
+	overflow: auto;
+	border: 1px solid var(--border-strong);
+	border-right: 0;
+	border-bottom: 0;
+	border-radius: 14px 0 0 0;
+	background: var(--bg-window);
+	color: var(--text);
+	box-shadow: var(--shadow-dialog);
+	z-index: 999;
+	word-break: break-word;
+	font-family: var(--font-sans);
+	font-size: 13px;
+	line-height: 1.45;
+	text-align: left;
+	scrollbar-width: thin;
+	scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+.ehD-dialog-head {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 -12px 8px;
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--border-subtle);
+	background: var(--bg-window);
+}
+
+.ehD-dialog-title {
+	overflow: hidden;
+	color: var(--text);
+	font-size: 13px;
+	font-weight: 650;
+	letter-spacing: -0.01em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ehD-dialog > span {
+	display: block;
+	margin: 2px 0;
+	color: var(--text-2);
+	font-size: 12px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+.ehD-dialog progress {
+	position: relative;
+	width: 100%;
+	height: 8px;
+	overflow: hidden;
+	border: 0;
+	border-radius: 999px;
+	background: var(--bg-inset);
+	color: var(--accent);
+	accent-color: var(--accent);
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.ehD-dialog progress::-webkit-progress-bar {
+	border-radius: 999px;
+	background: var(--bg-inset);
+}
+
+.ehD-dialog progress::-webkit-progress-value {
+	border-radius: 999px;
+	background: var(--accent);
+	transition: width 180ms ease;
+}
+
+.ehD-dialog progress:not([value])::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	background: var(--accent);
+	will-change: transform;
+	animation: ehd-progress 1s linear infinite;
+}
+
+.ehD-pt {
+	width: 100%;
+	table-layout: fixed;
+	border-collapse: separate;
+	border-spacing: 0 6px;
+	margin: 2px 0;
+}
+
+.ehD-pt-item td {
+	padding: 8px 6px;
+	border-top: 1px solid var(--border-subtle);
+	border-bottom: 1px solid var(--border-subtle);
+	background: var(--bg-subtle);
+	vertical-align: middle;
+	font-size: 11.5px;
+	line-height: 1.35;
+	transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ehD-pt-item td:first-child {
+	padding-left: 10px;
+	border-left: 1px solid var(--border-subtle);
+	border-radius: 8px 0 0 8px;
+}
+
+.ehD-pt-item td:last-child {
+	padding-right: 10px;
+	border-right: 1px solid var(--border-subtle);
+	border-radius: 0 8px 8px 0;
+}
+
+.ehD-pt-item:hover td {
+	border-color: var(--border-strong);
+}
+
+.ehD-pt-name {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--text);
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 550;
+}
+
+.ehD-pt-progress-outer {
+	width: var(--ehd-progress-column-width);
+	position: relative;
+}
+
+.ehD-pt .ehD-pt-progress {
+	display: block;
+	width: var(--ehd-progress-width);
+	height: 8px;
+}
+
+.ehD-pt-progress-text {
+	display: block;
+	width: var(--ehd-progress-width);
+	margin-top: 3px;
+	text-align: center;
+	color: var(--text-3);
+	font-size: 10px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	pointer-events: none;
+}
+
+.ehD-pt-status {
+	width: var(--ehd-progress-column-width);
+}
+
+.ehD-pt-status-text {
+	font-weight: 600;
+}
+
+.ehD-pt-succeed .ehD-pt-status {
+	color: var(--success);
+}
+
+.ehD-pt-warning .ehD-pt-status {
+	color: var(--warning);
+}
+
+.ehD-pt-failed .ehD-pt-status {
+	color: var(--danger);
+}
+
+.ehD-pt-abort {
+	color: var(--danger);
+	display: none;
+	cursor: pointer;
+	font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort, .ehD-pt-failed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text, .ehD-pt-succeed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text { display: inline; }
+	.ehD-pt-status[data-inited-abort]:hover .ehD-pt-status-text, .ehD-pt-failed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort, .ehD-pt-succeed .ehD-pt-status[data-inited-abort]:hover .ehD-pt-abort { display: none; }
+}
+
+@media (hover: none), (pointer: coarse) {
+	.ehD-pt-status[data-inited-abort] { display: flex; flex-direction: column; }
+	.ehD-pt-status[data-inited-abort] .ehD-pt-abort { display: inline; }
+	.ehD-pt-status[data-inited-abort] .ehD-pt-status-text { display: inline; }
+	.ehD-pt-failed .ehD-pt-status[data-inited-abort] .ehD-pt-abort, .ehD-pt-succeed .ehD-pt-status[data-inited-abort] .ehD-pt-abort { display: none; }
+}
+
+.ehD-dialog .ehD-pt-gen-progress {
+	width: 50%;
+	margin: 6px 0;
+}
+
+.ehD-pt-gen-filename {
+	margin-bottom: 1em;
+	color: var(--text-3);
+	font-size: 11.5px;
+}
+
+.ehD-dialog button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 12px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--bg-window);
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+	appearance: none;
+	-webkit-appearance: none;
+	transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ehD-dialog button:hover {
+	border-color: var(--border-strong);
+	background: var(--bg-hover);
+}
+
+.ehD-dialog button:active {
+	background: var(--bg-active);
+}
+
+.ehD-dialog button:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.ehD-dialog .ehD-cancel {
+	border-color: transparent;
+	background: transparent;
+	color: var(--danger);
+}
+
+.ehD-dialog .ehD-cancel:hover {
+	border-color: transparent;
+	background: var(--danger-bg);
+	color: var(--danger);
+}
+
+.ehD-dialog .ehD-dialog-close {
+	display: flex;
+	margin: 10px auto 12px;
+}
+
+.ehD-dialog .ehD-redownload {
+	display: flex;
+	margin: 8px auto;
+}
+
+.ehD-dialog-actions {
+	position: sticky;
+	bottom: 0;
+	z-index: 2;
+	display: flex;
+	gap: 8px;
+	margin: 8px -12px 0;
+	padding: 10px 12px;
+	border-top: 1px solid var(--border-subtle);
+	background: var(--bg-window);
+}
+
+.ehD-dialog-actions button {
+	flex: 1;
+}
+
+.ehD-pause { position: sticky; bottom: 0; display: block; }
+
+/* Status bar */
+
+.ehD-status {
+	position: fixed;
+	right: 0;
+	bottom: var(--ehd-status-bottom);
+	width: var(--ehd-dialog-width);
+	max-width: 100%;
+	margin: 0;
+	padding: 8px 12px;
+	border: 1px solid var(--border);
+	border-right: 0;
+	border-radius: 10px 0 0 0;
+	background: var(--bg-window);
+	color: var(--text-2);
+	box-shadow: var(--shadow-window);
+	cursor: pointer;
+	-webkit-user-select: none;
+	user-select: none;
+	font-family: var(--font-sans);
+	font-size: 11.5px;
+	font-weight: 500;
+	line-height: 1.4;
+	font-variant-numeric: tabular-nums;
+	text-align: left;
+	box-sizing: border-box;
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.ehD-status:hover {
+	background: var(--bg-subtle);
+	color: var(--text);
+}
+
+.ehD-status:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
+}
+
+.ehD-dialog, .ehD-status { transition: margin 0.5s ease; }
+
+.ehD-dialog.hidden, .ehD-dialog.hidden .ehD-status { margin-bottom: calc(var(--ehd-status-bottom) * -1); }
+
+.ehD-dialog .ehD-force-download-tips {
+	position: fixed;
+	right: 0;
+	bottom: var(--ehd-force-tips-bottom);
+	width: var(--ehd-dialog-width);
+	max-width: 100%;
+	padding: 8px 12px;
+	border: 1px solid var(--border);
+	border-radius: 10px 0 0 0;
+	background: var(--bg-window);
+	color: var(--text-2);
+	box-shadow: var(--shadow-window);
+	font-size: 11.5px;
+	line-height: 1.45;
+	cursor: pointer;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.5s ease, bottom 0.5s ease;
+	z-index: 2;
+}
+
+.ehD-dialog:hover .ehD-force-download-tips {
+	opacity: 1;
+}
+
+.ehD-dialog.hidden .ehD-force-download-tips {
+	bottom: -24px;
+}
+
+.ehD-force-download-tips a {
+	color: var(--accent);
+	font-weight: 600;
+}
+
+@media (hover: none), (pointer: coarse) {
+	.ehD-dialog .ehD-force-download-tips { opacity: 1; pointer-events: auto; }
+}
+
+/* Close tips */
+
+.ehD-close-tips {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 16px;
+	width: var(--ehd-box-width);
+	max-width: calc(100% - 24px);
+	max-height: 100%;
+	margin: auto;
+	padding: 14px 16px;
+	overflow-x: hidden;
+	overflow-y: auto;
+	border: 1px solid var(--border-strong);
+	border-radius: 12px;
+	background: var(--bg-window);
+	color: var(--text);
+	box-shadow: var(--shadow-dialog);
+	z-index: 1000;
+	text-align: left;
+	font-family: var(--font-sans);
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+
+.ehD-close-tips-title {
+	color: var(--text);
+	font-weight: 650;
+}
+
+.ehD-close-tips-detail {
+	color: var(--text-3);
+	font-size: 11.5px;
+}
+
+/* Settings panel */
+
+.ehD-setting {
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	display: flex;
+	flex-direction: column;
+	width: var(--ehd-setting-width);
+	height: var(--ehd-setting-height);
+	max-width: calc(100% - 24px);
+	max-height: calc(100% - 24px);
+	margin: auto;
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid var(--border-strong);
+	border-radius: 14px;
+	background: var(--bg-window);
+	color: var(--text);
+	box-shadow: var(--shadow-dialog), 0 0 0 100vmax var(--overlay);
+	z-index: 999;
+	text-align: left;
+	font-family: var(--font-sans);
+	font-size: 13px;
+	line-height: 1.45;
+}
+
+.ehD-setting-head {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	flex: none;
+	min-height: 56px;
+	padding: 10px 14px;
+	border-bottom: 1px solid var(--border-subtle);
+	background: var(--bg-subtle);
+}
+
+.ehD-setting-brand {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	min-width: 0;
+}
+
+.ehD-setting-heading {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	line-height: 1.2;
+}
+
+.ehD-setting-title {
+	color: var(--text);
+	font-size: 13px;
+	font-weight: 700;
+	letter-spacing: -0.015em;
+	white-space: nowrap;
+}
+
+.ehD-setting-sub {
+	margin-top: 2px;
+	color: var(--text-3);
+	font-size: 9.5px;
+	font-weight: 500;
+	letter-spacing: 0.02em;
+	white-space: nowrap;
+}
+
+.ehD-setting-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	margin: 0;
+	padding: 2px;
+	list-style: none;
+	border: 1px solid var(--border);
+	border-radius: 7px;
+	background: var(--bg-inset);
+}
+
+.ehD-setting-tab li {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 26px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--text-2);
+	font-size: 11.5px;
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ehD-setting-tab li:hover {
+	background: var(--bg-hover);
+	color: var(--text);
+}
+
+.ehD-setting-tab li[aria-selected="true"],
+.ehD-setting[data-active-setting="basic"] li[data-target-setting="basic"],
+.ehD-setting[data-active-setting="advanced"] li[data-target-setting="advanced"] {
+	background: var(--seg-active);
+	color: var(--text);
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.ehD-feedback {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-left: auto;
+	color: var(--text-3);
+	font-size: 11px;
+	white-space: nowrap;
+}
+
+.ehD-feedback img {
+	display: none;
+}
+
+.ehD-feedback strong {
+	color: var(--text-2);
+	font-weight: 600;
+}
+
+.ehD-feedback a {
+	color: var(--accent);
+	font-weight: 550;
+}
+
+.ehD-setting .ehD-setting-close {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text-2);
+	font-family: var(--font-sans);
+	font-size: 16px;
+	line-height: 1;
+	cursor: pointer;
+	appearance: none;
+	-webkit-appearance: none;
+	transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ehD-setting .ehD-setting-close:hover {
+	background: var(--bg-hover);
+	color: var(--text);
+}
+
+.ehD-setting .ehD-setting-close:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.ehD-setting-main {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.ehD-setting-wrapper {
+	display: flex;
+	width: 200%;
+	height: 100%;
+	overflow: hidden;
+	transform: translateX(0%);
+	transition: transform 0.35s cubic-bezier(0.86, 0, 0.07, 1);
+}
+
+.ehD-setting[data-active-setting="advanced"] .ehD-setting-wrapper {
+	transform: translateX(-50%);
+}
+
+.ehD-setting-content {
+	flex: 0 0 50%;
+	width: 50%;
+	height: 100%;
+	max-height: 100%;
+	padding: 14px 16px 18px;
+	overflow-x: hidden;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+.ehD-setting-content > .g2 {
+	margin: 0;
+	padding: 10px 0;
+	color: var(--text-2);
+	font-size: 12px;
+	line-height: 1.5;
+}
+
+.ehD-setting-content > .g2:first-child {
+	padding-top: 2px;
+}
+
+.ehD-setting-content > .g2 + .g2 {
+	border-top: 1px solid var(--border-subtle);
+}
+
+.ehD-setting-content > .g2 label {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.5;
+	cursor: pointer;
+}
+
+.ehD-setting-content > .g2 > label {
+	display: flex;
+}
+
+.ehD-setting-content > .g2 .ehD-setting-label {
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.5;
+}
+
+.ehD-setting-content > .g2 > label + sup {
+	margin-left: 3px;
+}
+
+.ehD-setting input[type="number"],
+.ehD-setting input[type="text"] {
+	height: 32px;
+	padding: 0 6px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--bg-inset);
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: 12px;
+	line-height: 1.2;
+	transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ehD-setting input[type="number"] {
+	min-width: 56px;
+	appearance: textfield;
+	-webkit-appearance: none;
+}
+
+.ehD-setting input[type="number"]:hover,
+.ehD-setting input[type="text"]:hover {
+	border-color: var(--border-strong);
+}
+
+.ehD-setting input[type="number"]:focus-visible,
+.ehD-setting input[type="text"]:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.ehD-setting input::placeholder {
+	color: var(--text-3);
+	opacity: 1;
+	-webkit-text-fill-color: var(--text-3);
+}
+
+.ehD-setting input[type="checkbox"] {
+	appearance: none;
+	-webkit-appearance: none;
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	border: 1px solid var(--border-strong);
+	border-radius: 4px;
+	background-color: var(--bg-window);
+	background-position: center;
+	background-repeat: no-repeat;
+	background-size: 13px 13px;
+	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.ehD-setting input[type="checkbox"]:checked {
+	border-color: var(--accent-fill);
+	background-color: var(--accent-fill);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4.5 4.5L19 7'/%3E%3C/svg%3E");
+}
+
+.ehD-setting input[type="checkbox"]:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.ehD-setting select {
+	height: 32px;
+	min-width: 110px;
+	max-width: 100%;
+	padding: 0 28px 0 9px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background-color: var(--bg-inset);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236E6E73' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 7px center;
+	background-size: 14px;
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: 12px;
+	line-height: 1.2;
+	appearance: none;
+	-webkit-appearance: none;
+	cursor: pointer;
+	transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ehD-setting select:hover {
+	border-color: var(--border-strong);
+}
+
+.ehD-setting select:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.ehD-check-group {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 12px;
+	margin-left: 8px;
+}
+
+.ehD-setting sup {
+	color: var(--text-3);
+	font-size: 9.5px;
+	font-weight: 500;
+	line-height: 0;
+	vertical-align: super;
+}
+
+.ehD-setting-note {
+	margin-top: 14px;
+	padding: 10px 12px;
+	border: 1px solid var(--border-subtle);
+	border-radius: 10px;
+	background: var(--bg-subtle);
+	color: var(--text-3);
+	font-size: 11px;
+	line-height: 1.55;
+}
+
+.ehD-setting-note .g2 {
+	margin: 0;
+	padding: 3px 0;
+	color: var(--text-3);
+	font-size: 11px;
+	line-height: 1.55;
+}
+
+.ehD-setting-note .g2 + .g2 {
+	margin-top: 3px;
+	padding-top: 6px;
+	border-top: 1px solid var(--border-subtle);
+}
+
+.ehD-setting-note a {
+	color: var(--accent) !important;
+	text-decoration: none;
+}
+
+.ehD-setting-note a:hover {
+	text-decoration: underline;
+}
+
+.ehD-setting-note code {
+	padding: 1px 4px;
+	border: 1px solid var(--border-subtle);
+	border-radius: 4px;
+	background: var(--bg-window);
+	color: var(--text-2);
+	font-family: var(--font-mono);
+	font-size: 10px;
+}
+
+.ehD-setting-footer {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	flex: none;
+	padding: 10px 16px;
+	border-top: 1px solid var(--border-subtle);
+	background: var(--bg-subtle);
+}
+
+.ehD-setting-footer button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 14px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--bg-window);
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1;
+	cursor: pointer;
+	appearance: none;
+	-webkit-appearance: none;
+	transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ehD-setting-footer button:hover {
+	border-color: var(--border-strong);
+	background: var(--bg-hover);
+}
+
+.ehD-setting-footer button:active {
+	background: var(--bg-active);
+}
+
+.ehD-setting-footer button:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.ehD-setting-footer button[data-action="save"] {
+	border-color: transparent;
+	background: var(--accent-fill);
+	color: var(--on-accent);
+	font-weight: 600;
+}
+
+.ehD-setting-footer button[data-action="save"]:hover {
+	border-color: transparent;
+	background: var(--accent-fill-hover);
+}
+
+.ehD-setting-footer button[data-action="save"]:active {
+	background: var(--accent-fill-hover);
+	filter: brightness(0.94);
+}
+`;
 
   // src/main.js
   window.JSZip = import_jszip2.default;
@@ -11905,6 +13559,8 @@ Are you sure to continue downloading?`,
       };
       save();
       var redownloadBtn = document.createElement("button");
+      redownloadBtn.type = "button";
+      redownloadBtn.className = "ehD-redownload";
       redownloadBtn.textContent = t("dialog.redownload");
       redownloadBtn.addEventListener("click", save);
       dialogController.appendNode(redownloadBtn);
@@ -12403,8 +14059,8 @@ Are you sure to continue downloading?`,
   function insertCloseButton(handle) {
     var myId = state.downloadId;
     var exitButton = document.createElement("button");
-    exitButton.style.display = "block";
-    exitButton.style.margin = "0 auto";
+    exitButton.type = "button";
+    exitButton.className = "ehD-dialog-close";
     exitButton.textContent = t("dialog.close");
     exitButton.onclick = function() {
       if (myId !== state.downloadId) return;
@@ -12745,6 +14401,7 @@ Are you sure to continue downloading?`,
     }
     state.infoStr = infoLines.join("");
     state.isDownloading = true;
+    ensureDialogHeader();
     pushDialogHTML(state.infoStr.replace(/\n/gi, "<br>"));
     pushDialogText(t("dialog.startDownloadingAt", { time: /* @__PURE__ */ new Date() }));
     dialogController.appendNode(ehDownloadStatus);
@@ -13011,20 +14668,20 @@ Are you sure to continue downloading?`,
         var suspendedLink = document.createElement("a");
         suspendedLink.href = "https://forums.e-hentai.org/";
         suspendedLink.target = "_blank";
-        suspendedLink.style.color = "#f00";
+        suspendedLink.className = "ehD-limit-danger";
         suspendedLink.textContent = t("box.limit.suspended");
         return suspendedLink;
       }
       if (curData.ipBanned) {
         var bannedSpan = document.createElement("span");
-        bannedSpan.style.color = "#f00";
+        bannedSpan.className = "ehD-limit-danger";
         bannedSpan.textContent = t("box.limit.ipBanned");
         return bannedSpan;
       }
       if (curData.cur == null || curData.total == null) return null;
       if (+curData.cur >= +curData.total) {
         var limitSpan = document.createElement("span");
-        limitSpan.style.color = "#f00";
+        limitSpan.className = "ehD-limit-danger";
         limitSpan.textContent = curData.cur + "/" + curData.total;
         return limitSpan;
       }
@@ -13035,7 +14692,6 @@ Are you sure to continue downloading?`,
     var limitNode = ehDownloadBox.getElementsByClassName("ehD-box-limit")[0];
     if (!limitNode) return;
     limitNode.textContent = "";
-    limitNode.appendChild(document.createTextNode(" | "));
     var limitLink = document.createElement("a");
     limitLink.href = "https://e-hentai.org/home.php";
     limitLink.target = "_blank";
@@ -13069,7 +14725,7 @@ Are you sure to continue downloading?`,
     } else if (!hide) {
       extendNodes = document.createElement("div");
       extendNodes.className = "ehD-box-extend";
-      extendNodes.innerHTML = '<div class="g2">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-filename-label">' + escapeHTML(t("box.fileName")) + '</span> <input type="text" class="ehD-box-extend-filename"></label></a></div><div class="g2">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-dirname-label">' + escapeHTML(t("box.dirName")) + '</span> <input type="text" class="ehD-box-extend-dirname"></label></a></div>';
+      extendNodes.innerHTML = '<div class="g2 ehD-box-extend-row">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-filename-label">' + escapeHTML(t("box.fileName")) + '</span> <input type="text" class="ehD-text-input ehD-box-extend-filename"></label></a></div><div class="g2 ehD-box-extend-row">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-dirname-label">' + escapeHTML(t("box.dirName")) + '</span> <input type="text" class="ehD-text-input ehD-box-extend-dirname"></label></a></div>';
       ehDownloadBox.appendChild(extendNodes);
       state.dirName = sanitizeZipPath(getReplacedName2(!setting["dir-name"] ? "{gid}_{token}" : setting["dir-name"]));
       state.fileName = sanitizeZipFileName(getReplacedName2(!setting["file-name"] ? "{title}" : setting["file-name"]));
@@ -13178,16 +14834,18 @@ Are you sure to continue downloading?`,
       tooltip += t("box.cost.tooltip.extra", { leastCost, gp });
     }
     tooltip += t("box.cost.tooltip");
-    costNode.innerHTML = ' | <a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" title="' + tooltip + '">' + escapeHTML(t("box.cost")) + escapeHTML(cost || "???") + "</a>";
+    costNode.innerHTML = '<a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" title="' + tooltip + '">' + escapeHTML(t("box.cost")) + escapeHTML(cost || "???") + "</a>";
   }
+  var ehDownloadIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
   var ehDownloadBox = document.createElement("fieldset");
   ehDownloadBox.className = "ehD-box";
   ehDownloadBox.style.setProperty("--ehd-body-background", bodyBackground);
   var ehDownloadBoxTitle = document.createElement("legend");
-  ehDownloadBoxTitle.innerHTML = '<span class="ehD-box-title-text"></span> <span class="ehD-box-limit"></span> <span class="ehD-box-cost"></span> ';
+  ehDownloadBoxTitle.className = "ehD-box-head";
+  ehDownloadBoxTitle.innerHTML = '<span class="ehD-brand-mark" aria-hidden="true">' + ehDownloadIcon + '</span><span class="ehD-box-title-text"></span><span class="ehD-box-limit"></span><span class="ehD-box-cost"></span>';
   ehDownloadBoxTitleText = ehDownloadBoxTitle.querySelector(".ehD-box-title-text");
   ehDownloadBoxTitleText.textContent = t("box.title");
-  if (origin.indexOf("exhentai.org") >= 0) ehDownloadBoxTitle.style.color = "#ffff66";
+  if (origin.indexOf("exhentai.org") >= 0) ehDownloadBoxTitle.classList.add("ehD-box-title--ex");
   ehDownloadBox.appendChild(ehDownloadBoxTitle);
   var ehDownloadStylesheet = document.createElement("style");
   ehDownloadStylesheet.textContent = styles_default;
@@ -13195,6 +14853,7 @@ Are you sure to continue downloading?`,
   var extraHint;
   if (isInPeakHours() && !isRecentGallery2()) {
     extraHint = document.createElement("a");
+    extraHint.className = "ehD-box-hint";
     extraHint.setAttribute("title", t("box.peakHint"));
     extraHint.textContent = "[P]";
     ehDownloadBoxTitle.appendChild(extraHint);
@@ -13202,16 +14861,26 @@ Are you sure to continue downloading?`,
   }
   if (isAncientGallery2()) {
     extraHint = document.createElement("a");
+    extraHint.className = "ehD-box-hint";
     extraHint.setAttribute("title", t("box.ancientHint"));
     extraHint.textContent = "[A]";
     ehDownloadBoxTitle.appendChild(extraHint);
     ancientHint = extraHint;
   }
   var ehDownloadArrow = '<img src="data:image/gif;base64,R0lGODlhBQAHALMAAK6vr7OztK+urra2tkJCQsDAwEZGRrKyskdHR0FBQUhISP///wAAAAAAAAAAAAAAACH5BAEAAAsALAAAAAAFAAcAAAQUUI1FlREVpbOUSkTgbZ0CUEhBLREAOw==">';
+  function bindButtonKeys(link) {
+    link.addEventListener("keydown", function(event) {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        link.click();
+      }
+    });
+  }
   var ehDownloadAction = document.createElement("div");
-  ehDownloadAction.className = "g2";
-  ehDownloadAction.innerHTML = ehDownloadArrow + " <a></a>";
+  ehDownloadAction.className = "g2 ehD-box-action";
+  ehDownloadAction.innerHTML = ehDownloadArrow + ' <a class="ehD-btn ehD-btn--primary" role="button" tabindex="0"></a>';
   ehDownloadAction.querySelector("a").textContent = t("box.download");
+  bindButtonKeys(ehDownloadAction.querySelector("a"));
   ehDownloadAction.addEventListener("click", function(event) {
     event.preventDefault();
     var range = parsePagesRangeInput();
@@ -13279,18 +14948,19 @@ Are you sure to continue downloading?`,
   });
   ehDownloadBox.appendChild(ehDownloadAction);
   var ehDownloadNumberInput = document.createElement("div");
-  ehDownloadNumberInput.className = "g2";
-  ehDownloadNumberInput.innerHTML = ehDownloadArrow + ' <a><label><input type="checkbox" style="vertical-align: middle; margin: 0;"> <span class="ehD-number-label"></span></label></a>';
+  ehDownloadNumberInput.className = "g2 ehD-box-number";
+  ehDownloadNumberInput.innerHTML = ehDownloadArrow + ' <a><label><input type="checkbox" class="ehD-input-check"> <span class="ehD-number-label"></span></label></a>';
   ehDownloadNumberInput.querySelector(".ehD-number-label").textContent = t("box.numberImages");
   ehDownloadBox.appendChild(ehDownloadNumberInput);
   var ehDownloadRange = document.createElement("div");
-  ehDownloadRange.className = "g2";
-  ehDownloadRange.innerHTML = ehDownloadArrow + ' <a><label title="' + t("box.range.title") + '"><span class="ehD-range-label">' + escapeHTML(t("box.range")) + '</span> <input type="text" placeholder="' + escapeHTML(t("box.range.placeholder")) + '"></label></a>';
+  ehDownloadRange.className = "g2 ehD-box-range";
+  ehDownloadRange.innerHTML = ehDownloadArrow + ' <a><label title="' + t("box.range.title") + '"><span class="ehD-range-label">' + escapeHTML(t("box.range")) + '</span> <input type="text" class="ehD-text-input" placeholder="' + escapeHTML(t("box.range.placeholder")) + '"></label></a>';
   ehDownloadBox.appendChild(ehDownloadRange);
   var ehDownloadSetting = document.createElement("div");
-  ehDownloadSetting.className = "g2";
-  ehDownloadSetting.innerHTML = ehDownloadArrow + " <a></a>";
+  ehDownloadSetting.className = "g2 ehD-box-settings";
+  ehDownloadSetting.innerHTML = ehDownloadArrow + ' <a class="ehD-btn ehD-btn--secondary" role="button" tabindex="0"></a>';
   ehDownloadSetting.querySelector("a").textContent = t("box.settings");
+  bindButtonKeys(ehDownloadSetting.querySelector("a"));
   ehDownloadSetting.addEventListener("click", function(event) {
     event.preventDefault();
     showSettings();
@@ -13301,6 +14971,16 @@ Are you sure to continue downloading?`,
   var ehDownloadDialog = document.createElement("div");
   ehDownloadDialog.className = "ehD-dialog";
   document.body.appendChild(ehDownloadDialog);
+  var ehDownloadDialogHead = document.createElement("div");
+  ehDownloadDialogHead.className = "ehD-dialog-head";
+  ehDownloadDialogHead.innerHTML = '<span class="ehD-brand-mark" aria-hidden="true">' + ehDownloadIcon + '</span><span class="ehD-dialog-title"></span>';
+  function ensureDialogHeader() {
+    var titleNode = ehDownloadDialogHead.querySelector(".ehD-dialog-title");
+    if (titleNode) titleNode.textContent = t("box.title");
+    if (ehDownloadDialog.firstChild !== ehDownloadDialogHead) {
+      ehDownloadDialog.insertBefore(ehDownloadDialogHead, ehDownloadDialog.firstChild);
+    }
+  }
   var ehDownloadStatus = document.createElement("div");
   ehDownloadStatus.className = "ehD-status";
   ehDownloadStatus.setAttribute("role", "button");
@@ -13316,6 +14996,7 @@ Are you sure to continue downloading?`,
     }
   });
   var ehDownloadPauseBtn = document.createElement("button");
+  ehDownloadPauseBtn.type = "button";
   ehDownloadPauseBtn.className = "ehD-pause";
   ehDownloadPauseBtn.textContent = t("pause.pause");
   ehDownloadPauseBtn.addEventListener("click", function() {
@@ -13354,6 +15035,7 @@ Are you sure to continue downloading?`,
     }
   });
   var ehDownloadCancelBtn = document.createElement("button");
+  ehDownloadCancelBtn.type = "button";
   ehDownloadCancelBtn.className = "ehD-cancel";
   ehDownloadCancelBtn.textContent = t("dialog.cancelDownload");
   ehDownloadCancelBtn.addEventListener("click", function() {
@@ -13394,6 +15076,8 @@ Are you sure to continue downloading?`,
       state.needNumberImages = derived.needNumberImages;
     }
     if (ehDownloadBoxTitleText) ehDownloadBoxTitleText.textContent = t("box.title");
+    var dialogTitle = ehDownloadDialog.querySelector(".ehD-dialog-title");
+    if (dialogTitle) dialogTitle.textContent = t("box.title");
     if (peakHint) peakHint.setAttribute("title", t("box.peakHint"));
     if (ancientHint) ancientHint.setAttribute("title", t("box.ancientHint"));
     var actionLink = ehDownloadAction.querySelector("a");

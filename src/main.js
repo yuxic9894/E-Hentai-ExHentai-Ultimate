@@ -364,6 +364,8 @@ function generateZip(isRetry, forced){
 		save();
 
 		var redownloadBtn = document.createElement('button');
+		redownloadBtn.type = 'button';
+		redownloadBtn.className = 'ehD-redownload';
 		redownloadBtn.textContent = t('dialog.redownload');
 		redownloadBtn.addEventListener('click', save);
 		dialogController.appendNode(redownloadBtn);
@@ -889,8 +891,8 @@ function fetchOriginalImage(index, nodeList) {
 function insertCloseButton(handle) {
 	var myId = state.downloadId;
 	var exitButton = document.createElement('button');
-	exitButton.style.display = 'block';
-	exitButton.style.margin = '0 auto';
+	exitButton.type = 'button';
+	exitButton.className = 'ehD-dialog-close';
 	exitButton.textContent = t('dialog.close');
 	exitButton.onclick = function(){
 		if (myId !== state.downloadId) return;
@@ -1261,6 +1263,7 @@ function initEHDownload(pages, preResolvedNames) {
 	}
 	state.infoStr = infoLines.join('');
 	state.isDownloading = true;
+	ensureDialogHeader();
 	pushDialogHTML(state.infoStr.replace(/\n/gi, '<br>'));
 
 	pushDialogText(t('dialog.startDownloadingAt', { time: new Date() }));
@@ -1566,20 +1569,20 @@ function showImageLimits(){
 			var suspendedLink = document.createElement('a');
 			suspendedLink.href = 'https://forums.e-hentai.org/';
 			suspendedLink.target = '_blank';
-			suspendedLink.style.color = '#f00';
+			suspendedLink.className = 'ehD-limit-danger';
 			suspendedLink.textContent = t('box.limit.suspended');
 			return suspendedLink;
 		}
 		if (curData.ipBanned) {
 			var bannedSpan = document.createElement('span');
-			bannedSpan.style.color = '#f00';
+			bannedSpan.className = 'ehD-limit-danger';
 			bannedSpan.textContent = t('box.limit.ipBanned');
 			return bannedSpan;
 		}
 		if (curData.cur == null || curData.total == null) return null;
 		if (+curData.cur >= +curData.total) {
 			var limitSpan = document.createElement('span');
-			limitSpan.style.color = '#f00';
+			limitSpan.className = 'ehD-limit-danger';
 			limitSpan.textContent = curData.cur + '/' + curData.total;
 			return limitSpan;
 		}
@@ -1591,7 +1594,6 @@ function showImageLimits(){
 	var limitNode = ehDownloadBox.getElementsByClassName('ehD-box-limit')[0];
 	if (!limitNode) return;
 	limitNode.textContent = '';
-	limitNode.appendChild(document.createTextNode(' | '));
 	var limitLink = document.createElement('a');
 	limitLink.href = 'https://e-hentai.org/home.php';
 	limitLink.target = '_blank';
@@ -1632,8 +1634,8 @@ function toggleFilenameConfirmInput(hide){
 	else if (!hide) {
 		extendNodes = document.createElement('div');
 		extendNodes.className = 'ehD-box-extend';
-		extendNodes.innerHTML = '<div class="g2">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-filename-label">' + escapeHTML(t('box.fileName')) + '</span> <input type="text" class="ehD-box-extend-filename"></label></a></div>' +
-		                        '<div class="g2">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-dirname-label">' + escapeHTML(t('box.dirName')) + '</span> <input type="text" class="ehD-box-extend-dirname"></label></a></div>';
+		extendNodes.innerHTML = '<div class="g2 ehD-box-extend-row">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-filename-label">' + escapeHTML(t('box.fileName')) + '</span> <input type="text" class="ehD-text-input ehD-box-extend-filename"></label></a></div>' +
+		                        '<div class="g2 ehD-box-extend-row">' + ehDownloadArrow + ' <a><label><span class="ehD-extend-dirname-label">' + escapeHTML(t('box.dirName')) + '</span> <input type="text" class="ehD-text-input ehD-box-extend-dirname"></label></a></div>';
 		ehDownloadBox.appendChild(extendNodes);
 
 		state.dirName = sanitizeZipPath(getReplacedName(!setting['dir-name'] ? '{gid}_{token}' : setting['dir-name']));
@@ -1755,18 +1757,20 @@ function showPreCalcCost(){
 		tooltip += t('box.cost.tooltip.extra', { leastCost: leastCost, gp: gp });
 	}
 	tooltip += t('box.cost.tooltip');
-	costNode.innerHTML = ' | <a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" title="' + tooltip + '">' + escapeHTML(t('box.cost')) + escapeHTML(cost || '???') + '</a>';
+	costNode.innerHTML = '<a href="https://github.com/ccloli/E-Hentai-Downloader/wiki/E%E2%88%92Hentai-Image-Viewing-Limits" target="_blank" title="' + tooltip + '">' + escapeHTML(t('box.cost')) + escapeHTML(cost || '???') + '</a>';
 }
 
 // EHD Box, thanks to JingJang@GitHub, source: https://github.com/JingJang/E-Hentai-Downloader
+var ehDownloadIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
 var ehDownloadBox = document.createElement('fieldset');
 ehDownloadBox.className = 'ehD-box';
 ehDownloadBox.style.setProperty('--ehd-body-background', bodyBackground);
 var ehDownloadBoxTitle = document.createElement('legend');
-ehDownloadBoxTitle.innerHTML = '<span class="ehD-box-title-text"></span> <span class="ehD-box-limit"></span> <span class="ehD-box-cost"></span> ';
+ehDownloadBoxTitle.className = 'ehD-box-head';
+ehDownloadBoxTitle.innerHTML = '<span class="ehD-brand-mark" aria-hidden="true">' + ehDownloadIcon + '</span><span class="ehD-box-title-text"></span><span class="ehD-box-limit"></span><span class="ehD-box-cost"></span>';
 ehDownloadBoxTitleText = ehDownloadBoxTitle.querySelector('.ehD-box-title-text');
 ehDownloadBoxTitleText.textContent = t('box.title');
-if (origin.indexOf('exhentai.org') >= 0) ehDownloadBoxTitle.style.color = '#ffff66';
+if (origin.indexOf('exhentai.org') >= 0) ehDownloadBoxTitle.classList.add('ehD-box-title--ex');
 ehDownloadBox.appendChild(ehDownloadBoxTitle);
 var ehDownloadStylesheet = document.createElement('style');
 ehDownloadStylesheet.textContent = ehDownloadStyle;
@@ -1775,6 +1779,7 @@ ehDownloadBox.appendChild(ehDownloadStylesheet);
 var extraHint;
 if (isInPeakHours() && !isRecentGallery()) {
 	extraHint = document.createElement('a');
+	extraHint.className = 'ehD-box-hint';
 	extraHint.setAttribute('title', t('box.peakHint'));
 	extraHint.textContent = '[P]';
 	ehDownloadBoxTitle.appendChild(extraHint);
@@ -1782,6 +1787,7 @@ if (isInPeakHours() && !isRecentGallery()) {
 }
 if (isAncientGallery()) {
 	extraHint = document.createElement('a');
+	extraHint.className = 'ehD-box-hint';
 	extraHint.setAttribute('title', t('box.ancientHint'));
 	extraHint.textContent = '[A]';
 	ehDownloadBoxTitle.appendChild(extraHint);
@@ -1790,10 +1796,20 @@ if (isAncientGallery()) {
 
 var ehDownloadArrow = '<img src="data:image/gif;base64,R0lGODlhBQAHALMAAK6vr7OztK+urra2tkJCQsDAwEZGRrKyskdHR0FBQUhISP///wAAAAAAAAAAAAAAACH5BAEAAAsALAAAAAAFAAcAAAQUUI1FlREVpbOUSkTgbZ0CUEhBLREAOw==">';
 
+function bindButtonKeys(link) {
+	link.addEventListener('keydown', function (event) {
+		if (event.key === 'Enter' || event.key === ' ') {
+			event.preventDefault();
+			link.click();
+		}
+	});
+}
+
 var ehDownloadAction = document.createElement('div');
-ehDownloadAction.className = 'g2';
-ehDownloadAction.innerHTML = ehDownloadArrow + ' <a></a>';
+ehDownloadAction.className = 'g2 ehD-box-action';
+ehDownloadAction.innerHTML = ehDownloadArrow + ' <a class="ehD-btn ehD-btn--primary" role="button" tabindex="0"></a>';
 ehDownloadAction.querySelector('a').textContent = t('box.download');
+bindButtonKeys(ehDownloadAction.querySelector('a'));
 ehDownloadAction.addEventListener('click', function(event){
 	event.preventDefault();
 
@@ -1877,20 +1893,21 @@ ehDownloadAction.addEventListener('click', function(event){
 ehDownloadBox.appendChild(ehDownloadAction);
 
 var ehDownloadNumberInput = document.createElement('div');
-ehDownloadNumberInput.className = 'g2';
-ehDownloadNumberInput.innerHTML = ehDownloadArrow + ' <a><label><input type="checkbox" style="vertical-align: middle; margin: 0;"> <span class="ehD-number-label"></span></label></a>';
+ehDownloadNumberInput.className = 'g2 ehD-box-number';
+ehDownloadNumberInput.innerHTML = ehDownloadArrow + ' <a><label><input type="checkbox" class="ehD-input-check"> <span class="ehD-number-label"></span></label></a>';
 ehDownloadNumberInput.querySelector('.ehD-number-label').textContent = t('box.numberImages');
 ehDownloadBox.appendChild(ehDownloadNumberInput);
 
 var ehDownloadRange = document.createElement('div');
-ehDownloadRange.className = 'g2';
-ehDownloadRange.innerHTML = ehDownloadArrow + ' <a><label title="' + t('box.range.title') + '"><span class="ehD-range-label">' + escapeHTML(t('box.range')) + '</span> <input type="text" placeholder="' + escapeHTML(t('box.range.placeholder')) + '"></label></a>';
+ehDownloadRange.className = 'g2 ehD-box-range';
+ehDownloadRange.innerHTML = ehDownloadArrow + ' <a><label title="' + t('box.range.title') + '"><span class="ehD-range-label">' + escapeHTML(t('box.range')) + '</span> <input type="text" class="ehD-text-input" placeholder="' + escapeHTML(t('box.range.placeholder')) + '"></label></a>';
 ehDownloadBox.appendChild(ehDownloadRange);
 
 var ehDownloadSetting = document.createElement('div');
-ehDownloadSetting.className = 'g2';
-ehDownloadSetting.innerHTML = ehDownloadArrow + ' <a></a>';
+ehDownloadSetting.className = 'g2 ehD-box-settings';
+ehDownloadSetting.innerHTML = ehDownloadArrow + ' <a class="ehD-btn ehD-btn--secondary" role="button" tabindex="0"></a>';
 ehDownloadSetting.querySelector('a').textContent = t('box.settings');
+bindButtonKeys(ehDownloadSetting.querySelector('a'));
 ehDownloadSetting.addEventListener('click', function(event){
 	event.preventDefault();
 	showSettings();
@@ -1903,6 +1920,18 @@ document.body.insertBefore(ehDownloadBox, ehDownloadBoxAnchor);
 var ehDownloadDialog = document.createElement('div');
 ehDownloadDialog.className = 'ehD-dialog';
 document.body.appendChild(ehDownloadDialog);
+
+var ehDownloadDialogHead = document.createElement('div');
+ehDownloadDialogHead.className = 'ehD-dialog-head';
+ehDownloadDialogHead.innerHTML = '<span class="ehD-brand-mark" aria-hidden="true">' + ehDownloadIcon + '</span><span class="ehD-dialog-title"></span>';
+
+function ensureDialogHeader() {
+	var titleNode = ehDownloadDialogHead.querySelector('.ehD-dialog-title');
+	if (titleNode) titleNode.textContent = t('box.title');
+	if (ehDownloadDialog.firstChild !== ehDownloadDialogHead) {
+		ehDownloadDialog.insertBefore(ehDownloadDialogHead, ehDownloadDialog.firstChild);
+	}
+}
 
 var ehDownloadStatus = document.createElement('div');
 ehDownloadStatus.className = 'ehD-status';
@@ -1920,6 +1949,7 @@ ehDownloadStatus.addEventListener('keydown', function(event){
 });
 
 var ehDownloadPauseBtn = document.createElement('button');
+ehDownloadPauseBtn.type = 'button';
 ehDownloadPauseBtn.className = 'ehD-pause';
 ehDownloadPauseBtn.textContent = t('pause.pause');
 ehDownloadPauseBtn.addEventListener('click', function(){
@@ -1966,6 +1996,7 @@ ehDownloadPauseBtn.addEventListener('click', function(){
 });
 
 var ehDownloadCancelBtn = document.createElement('button');
+ehDownloadCancelBtn.type = 'button';
 ehDownloadCancelBtn.className = 'ehD-cancel';
 ehDownloadCancelBtn.textContent = t('dialog.cancelDownload');
 ehDownloadCancelBtn.addEventListener('click', function () {
@@ -2010,6 +2041,8 @@ function refreshUiText(derived) {
 		state.needNumberImages = derived.needNumberImages;
 	}
 	if (ehDownloadBoxTitleText) ehDownloadBoxTitleText.textContent = t('box.title');
+	var dialogTitle = ehDownloadDialog.querySelector('.ehD-dialog-title');
+	if (dialogTitle) dialogTitle.textContent = t('box.title');
 	if (peakHint) peakHint.setAttribute('title', t('box.peakHint'));
 	if (ancientHint) ancientHint.setAttribute('title', t('box.ancientHint'));
 	var actionLink = ehDownloadAction.querySelector('a');

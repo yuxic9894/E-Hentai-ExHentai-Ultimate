@@ -2,6 +2,14 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION, NUMERIC_SETTING_LIMITS } from './co
 import { t, setLanguage, LANGUAGES } from '../i18n/index.js';
 
 var SETTING_KEY = 'ehD-setting';
+var THEMES = ['auto', 'light', 'dark'];
+
+function applyTheme(theme, doc) {
+	var target = doc || (typeof document !== 'undefined' ? document : null);
+	if (!target || !target.documentElement) return;
+	var value = THEMES.indexOf(theme) >= 0 ? theme : 'auto';
+	target.documentElement.setAttribute('data-ehd-theme', value);
+}
 
 function hasAsyncGmApi() {
 	return typeof GM !== 'undefined' && GM && typeof GM.getValue === 'function' && typeof GM.setValue === 'function' && typeof GM.xmlHttpRequest === 'function';
@@ -74,6 +82,7 @@ function normalizeSetting(raw) {
 	if (['never', 'blur', 'always'].indexOf(s['status-in-title']) < 0) s['status-in-title'] = 'never';
 	if (['file', 'comment', 'none'].indexOf(s['save-info']) < 0) s['save-info'] = 'file';
 	if (LANGUAGES.indexOf(s['language']) < 0) s['language'] = 'zh-CN';
+	if (THEMES.indexOf(s['theme']) < 0) s['theme'] = 'auto';
 	if (!s['number-separator']) s['number-separator'] = '：';
 	if (!Array.isArray(s['save-info-list'])) {
 		s['save-info-list'] = s['save-info-list'] ? String(s['save-info-list']).split(',') : DEFAULT_SETTINGS['save-info-list'].slice();
@@ -126,6 +135,7 @@ function applySetting(setting, deps) {
 	deps = deps || {};
 	var s = setting || {};
 	setLanguage(s['language']);
+	applyTheme(s['theme'], deps.document);
 	var derived = {
 		needNumberImages: !!s['number-images'],
 		needTitleStatus: s['status-in-title'] === 'always'
@@ -160,6 +170,8 @@ function applySetting(setting, deps) {
 
 export {
 	SETTING_KEY,
+	THEMES,
+	applyTheme,
 	loadSetting,
 	saveSetting,
 	normalizeSetting,

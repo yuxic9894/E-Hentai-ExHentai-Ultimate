@@ -58,6 +58,7 @@ const customSetting = normalizeSetting({
   'hide-image-limits': true,
   'hide-estimated-cost': true,
   'language': 'en',
+  'theme': 'dark',
   'compression-level': 5,
   'file-descriptor': true,
   'force-resized': true,
@@ -169,7 +170,7 @@ describe('renderSettingsPanelHtml', () => {
         expect(control(panel, entry.key), entry.key).not.toBeNull();
       }
     }
-    expect(panel.querySelectorAll('.ehD-setting-content[data-setting-page="basic"] > .g2').length).toBe(17);
+    expect(panel.querySelectorAll('.ehD-setting-content[data-setting-page="basic"] > .g2').length).toBe(18);
     expect(panel.querySelectorAll('.ehD-setting-content[data-setting-page="advanced"] > .g2').length).toBe(20);
   });
 
@@ -190,6 +191,8 @@ describe('renderSettingsPanelHtml', () => {
     expect(statusOptions).toEqual(['never', 'blur', 'always']);
     const languageOptions = Array.from(control(panel, 'language').options).map((option) => option.value);
     expect(languageOptions).toEqual(['zh-CN', 'en']);
+    const themeOptions = Array.from(control(panel, 'theme').options).map((option) => option.value);
+    expect(themeOptions).toEqual(['auto', 'light', 'dark']);
     const saveInfoOptions = Array.from(control(panel, 'save-info').options).map((option) => option.value);
     expect(saveInfoOptions).toEqual(['file', 'comment', 'none']);
     const domainOptions = Array.from(control(panel, 'original-download-domain').options).map((option) => option.value);
@@ -264,6 +267,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(control(panel, 'hide-image-limits').checked).toBe(true);
     expect(control(panel, 'hide-estimated-cost').checked).toBe(true);
     expect(control(panel, 'language').value).toBe('en');
+    expect(control(panel, 'theme').value).toBe('dark');
     expect(control(panel, 'compression-level').value).toBe('5');
     expect(control(panel, 'file-descriptor').checked).toBe(true);
     expect(control(panel, 'force-resized').checked).toBe(true);
@@ -302,6 +306,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(control(panel, 'auto-download-cancel').checked).toBe(true);
     expect(control(panel, 'status-in-title').value).toBe('never');
     expect(control(panel, 'language').value).toBe('zh-CN');
+    expect(control(panel, 'theme').value).toBe('auto');
     expect(control(panel, 'save-info').value).toBe('file');
     expect(control(panel, 'checksum').checked).toBe(true);
     expect(groupBoxes(panel, 'save-info-list').filter((box) => box.checked).map((box) => box.value)).toEqual([
@@ -387,6 +392,7 @@ describe('openSettingsPanel', () => {
     control(panel, 'file-name').value = 'my-file';
     control(panel, 'status-in-title').value = 'blur';
     control(panel, 'language').value = 'en';
+    control(panel, 'theme').value = 'dark';
     control(panel, 'save-info').value = 'none';
     for (const box of groupBoxes(panel, 'save-info-list')) {
       box.checked = box.value === 'tags' || box.value === 'page-links';
@@ -413,6 +419,7 @@ describe('openSettingsPanel', () => {
     expect(saved['file-name']).toBe('my-file');
     expect(saved['status-in-title']).toBe('blur');
     expect(saved['language']).toBe('en');
+    expect(saved['theme']).toBe('dark');
     expect(saved['save-info']).toBe('none');
     expect(saved['save-info-list']).toEqual(['tags', 'page-links']);
     expect(saved['force-pause']).toBe(true);
@@ -451,10 +458,26 @@ describe('openSettingsPanel', () => {
     const advancedTab = panel.querySelector('li[data-target-setting="advanced"]');
     advancedTab.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(panel.getAttribute('data-active-setting')).toBe('advanced');
+    expect(advancedTab.getAttribute('aria-selected')).toBe('true');
 
     const basicContent = panel.querySelector('.ehD-setting-content[data-setting-page="basic"]');
     basicContent.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     expect(panel.getAttribute('data-active-setting')).toBe('basic');
+    expect(panel.querySelector('li[data-target-setting="basic"]').getAttribute('aria-selected')).toBe('true');
     expect(panel.scrollLeft).toBe(0);
+  });
+
+  it('closes without saving from the header close button and Escape', () => {
+    const first = open();
+    first.panel.querySelector('.ehD-setting-close').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(first.onSave).not.toHaveBeenCalled();
+    expect(first.onClose).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.ehD-setting')).toBeNull();
+
+    const second = open();
+    second.panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(second.onSave).not.toHaveBeenCalled();
+    expect(second.onClose).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.ehD-setting')).toBeNull();
   });
 });

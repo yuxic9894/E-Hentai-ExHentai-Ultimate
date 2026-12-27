@@ -22,11 +22,25 @@ describe('styles.css extraction', () => {
     const webkitTokens = Array.from(new Set(css.match(/-webkit-[a-z-]+/gi) || [])).sort();
     expect(webkitTokens).toEqual([
       '-webkit-appearance',
+      '-webkit-font-smoothing',
       '-webkit-progress-bar',
       '-webkit-progress-value',
+      '-webkit-tap-highlight-color',
       '-webkit-text-fill-color',
       '-webkit-user-select',
     ]);
+  });
+
+  it('defines Pawchive light/dark design tokens and theme selectors', () => {
+    expect(css).toContain('--bg-window: #ffffff;');
+    expect(css).toContain('--bg-window: #1c1c1e;');
+    expect(css).toContain('--accent: #0a66d8;');
+    expect(css).toContain('--accent: #6baeff;');
+    expect(css).toContain('--font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC"');
+    expect(css).toContain('--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;');
+    expect(css).toContain('html[data-ehd-theme="dark"] .ehD-box');
+    expect(css).toContain('@media (prefers-color-scheme: dark)');
+    expect(css).toContain('html:not([data-ehd-theme="light"]) .ehD-box');
   });
 
   it('uses CSS variables for layout sizes and panel colors', () => {
