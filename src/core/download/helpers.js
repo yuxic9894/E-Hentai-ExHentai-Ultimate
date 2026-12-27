@@ -1,14 +1,7 @@
 import { ehDownloadRegex } from '../regex.js';
 import { escapeHTML } from '../html-entities.js';
 import { t } from '../../i18n/index.js';
-
-function updateProgress(nodeList, data) {
-	if (data.name !== undefined) nodeList.fileName.textContent = data.name;
-	if (data.progress !== undefined && !Number.isNaN(data.progress)) nodeList.progress.value = data.progress;
-	if (data.progressText !== undefined) nodeList.progressText.textContent = data.progressText;
-	if (data.status !== undefined) nodeList.statusText.textContent = data.status;
-	if (data.class !== undefined) nodeList.current.className = ['ehD-pt-item', data.class].join(' ').trim();
-}
+import { updateProgress } from '../../ui/progress-table.js';
 
 function createDownloadHelpers(deps) {
 	deps = deps || {};

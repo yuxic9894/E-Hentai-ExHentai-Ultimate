@@ -36,6 +36,7 @@ export var state = {
 	emptyAudio: null,
 	serializedRequestPatched: false,
 	visibleState: true,
+	windowFocused: true,
 	needNumberImages: false,
 	needTitleStatus: false,
 	pretitle: '',

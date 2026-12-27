@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.36.2.10] - 2026-12-27
+
+- 进度表重构（P1-3）：新增 `src/ui/progress-table.js`，以 `rowCache`（`Map`）按索引缓存行引用 `{ current, fileName, status, statusText, progress, progressText, abort }`，`getRow(index, name)` 一次创建并复用行，合并 `fetchOriginalImage` 与 `getPageData` 两份重复的行创建代码；进度表改为单个 `click` 事件委托处理 `.ehD-pt-abort`（强制中止）与 `.ehD-pt-name`（Ctrl/Alt 打开图片），移除每行 2–3 个监听器；`updateProgress` 改为比较写（`textContent`/`value`/`className` 仅在变化时更新）；`updateTotalStatus` 用 `requestAnimationFrame` 合并多次状态更新；强制暂停循环改用 `rowCache` + `updateProgress`，`initProgressTable` 重建表时清空缓存并重新绑定委托。
+- 对话框重构（P1-4）：`pushDialog` 拆分为 `pushDialogText`（`document.createTextNode` + `<br>` 节点，不再解析 HTML）与 `pushDialogHTML`（仅用于受信 HTML，如已转义的画廊信息）；新增 `src/ui/dialog.js` 管理对话框追加与滚动；暂停按钮改为 `position: sticky; bottom: 0` 的粘性底部按钮，新消息插入到暂停按钮之前，不再每次 `pushDialog` 重新移动按钮；自动滚动检查改为滚动事件跟踪 + `requestAnimationFrame` 合并，减少强制布局。
+- 可见性与标题状态统一（P1-18）：`initVisibilityListener` 仅使用 `document.hidden` + `visibilitychange`，移除 `mozHidden`/`webkitHidden` 旧前缀分支与回退监听；`emptyAudio.play()` 的 Promise 拒绝被安全捕获；新增 `src/ui/visibility.js`，抽出纯函数 `shouldShowTitleStatus()` 与 `formatTitleStatus()`，统一 `focus`/`blur` 与 `visibilitychange` 的标题状态更新（`blur` 模式在下载完成但仍未聚焦时保留完成状态，聚焦后恢复原标题）；`state.needTitleStatus` 明确表示当前是否在标题栏显示状态，不再与设置派生值混用。
+- 测试：新增 `tests/progress-table.test.js`（12 项：行缓存复用/重建、事件委托、`updateProgress` 比较写、`updateTotalStatus` rAF 合并）、`tests/dialog.test.js`（10 项：文本转义与换行、受信 HTML、暂停按钮位置/不重复移动、滚动合并与粘性样式）与 `tests/visibility.test.js`（17 项：`shouldShowTitleStatus`/`formatTitleStatus` 状态组合、标题更新器、可见性处理器与音频播放/暂停）；`tests/scheduler-behavior.test.js` 增加 rAF 刷新与标题/可见性/中止/打开图片/暂停按钮集成用例；`tests/image-fetch-smoke.test.js` 增加转义画廊信息与标题状态冒烟用例；`tests/userscript-smoke.test.js` 校验粘性暂停按钮样式。
+- 版本 1.36.2.9 → 1.36.2.10。
+
 ## [1.36.2.9] - 2026-12-27
 
 - 状态对象（P1-6）：新增 `src/core/state.js`，将 `src/main.js` 中散落的下载状态（`downloadId`、`status`、`results: Map`、`inFlight: Set`、`retryCount: []`、`failed: Set`、`imageList`、`pageURLs`、`pagesRange`、`totalCount`、`downloadedCount`、`failedCount`、`dirName`、`fileName`、`infoStr`、`zip`、`progressTable`、`fetchThread`、`fetchPagesHandle`、`getAllPagesURLFin`、`pendingQueue`、`nextSlotTime` 及额度/分辨率/保存等应用状态）收拢到单一 `state` 对象；`resetDownloadState()` 单点重置下载状态并递增 generation token（`downloadId`），补全此前 `initEHDownload` 漏重置的 `getAllPagesURLFin`、`pageURLs`、`pagesRange`、`totalCount`、`nextSlotTime`、`isSaving`、`progressTable` 等字段；`isActive()` 统一判断下载是否活跃；`retryCount` 固定为按索引数组，`imageData` 三态哨兵替换为 `results`（Map）+ `inFlight`（Set）+ `failed`（Set）。

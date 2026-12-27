@@ -143,7 +143,7 @@ function createEnv(options = {}) {
     }, 0);
     return { abort() {} };
   });
-  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.9' } };
+  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '1.36.2.10' } };
   w.GM_getValue = vi.fn(() => settingsJson);
   w.GM_setValue = vi.fn();
   w.GM_xmlhttpRequest = xmlHttpRequest;
@@ -686,6 +686,53 @@ describe('fetchOriginalImage response branch smoke test', () => {
       expect(rowClass(env.w)).toBe('ehD-pt-item ehD-pt-failed');
       expect(env.logs.log.some((line) => line.includes('Checksum mismatch'))).toBe(true);
       expectOnlyFailureLogs(env);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('renders escaped gallery info as text in the dialog', async () => {
+    const specialGalleryHtml = galleryHtml.replace(
+      '<h1 id="gn">Sample Gallery Title</h1>',
+      '<h1 id="gn">A &amp; B &lt;tag&gt;</h1>'
+    );
+    const env = createEnv({
+      galleryHtml: specialGalleryHtml,
+      settings: { 'save-info': 'none', 'save-info-list': ['title'] },
+    });
+    try {
+      await wait(20);
+      clickDownload(env.w);
+      await waitFor(() => env.imageRequests.length === 1);
+
+      const dialog = env.w.document.querySelector('.ehD-dialog');
+      expect(dialog.textContent).toContain('A & B <tag>');
+      expect(dialog.textContent).not.toContain('&amp;');
+      expect(dialog.textContent).not.toContain('&lt;');
+      expect(dialog.querySelector('tag')).toBeNull();
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('updates the title on blur/focus and keeps the pause button last while downloading', async () => {
+    const env = createEnv({ settings: { 'status-in-title': 'blur' } });
+    try {
+      await wait(20);
+      clickDownload(env.w);
+      await waitFor(() => env.imageRequests.length === 1);
+
+      const dialog = env.w.document.querySelector('.ehD-dialog');
+      const pauseButton = dialog.querySelector('.ehD-pause');
+      expect(pauseButton).not.toBeNull();
+      expect(dialog.lastElementChild).toBe(pauseButton);
+      expect(env.w.document.title).toBe('Gallery');
+
+      env.w.dispatchEvent(new env.w.Event('blur'));
+      expect(env.w.document.title).toBe('[↓ 0/1] Gallery');
+
+      env.w.dispatchEvent(new env.w.Event('focus'));
+      expect(env.w.document.title).toBe('Gallery');
     } finally {
       env.dom.window.close();
     }

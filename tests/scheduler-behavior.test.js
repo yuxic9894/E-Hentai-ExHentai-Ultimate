@@ -283,6 +283,15 @@ function settingsFor(overrides = {}) {
 }
 
 const realSetTimeout = globalThis.setTimeout;
+const frames = [];
+
+function flushFrames() {
+  let guard = 0;
+  while (frames.length && guard++ < 100) {
+    const callback = frames.shift();
+    callback(Date.now());
+  }
+}
 
 async function flush() {
   await vi.advanceTimersByTimeAsync(0);
@@ -290,11 +299,15 @@ async function flush() {
   await Promise.resolve();
   await new Promise((resolve) => realSetTimeout(resolve, 0));
   await Promise.resolve();
+  flushFrames();
+  await Promise.resolve();
 }
 
 async function flushAll() {
   await vi.runAllTimersAsync();
   await new Promise((resolve) => realSetTimeout(resolve, 0));
+  await Promise.resolve();
+  flushFrames();
   await Promise.resolve();
 }
 
@@ -368,6 +381,14 @@ function dialogText() {
 describe('download scheduler behavior (baseline)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    frames.length = 0;
+    globalThis.requestAnimationFrame = (callback) => {
+      frames.push(callback);
+      return frames.length;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+    window.requestAnimationFrame = globalThis.requestAnimationFrame;
+    window.cancelAnimationFrame = globalThis.cancelAnimationFrame;
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -831,6 +852,122 @@ describe('download scheduler behavior (baseline)', () => {
 
     await flushAll();
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+  });
+
+  it('shows progress in the title when blurred or hidden and restores it on focus', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1, 'status-in-title': 'blur' } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(1);
+    expect(document.title).toBe('Gallery');
+
+    window.dispatchEvent(new window.Event('blur'));
+    expect(document.title).toBe('[↓ 0/1] Gallery');
+
+    window.dispatchEvent(new window.Event('focus'));
+    expect(document.title).toBe('Gallery');
+
+    let hidden = true;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+    try {
+      document.dispatchEvent(new window.Event('visibilitychange'));
+      expect(document.title).toBe('[↓ 0/1] Gallery');
+
+      hidden = false;
+      document.dispatchEvent(new window.Event('visibilitychange'));
+      expect(document.title).toBe('Gallery');
+    } finally {
+      delete document.hidden;
+    }
+
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    await flushAll();
+    expect(env.clickedDownloads.length).toBe(1);
+  });
+
+  it('keeps the title status visible in always mode', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1, 'status-in-title': 'always' } });
+    expect(document.title).toBe('[↓] Gallery');
+
+    clickDownload();
+    await flush();
+    expect(document.title).toBe('[↓ 0/1] Gallery');
+
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    await flushAll();
+    expect(document.title).toBe('[√] Gallery');
+  });
+
+  it('aborts an in-flight image request through the delegated abort button', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(1);
+    const firstRequest = env.imageRequests[0];
+
+    const abortButton = document.querySelector('.ehD-pt tr[data-index="0"] .ehD-pt-abort');
+    expect(abortButton).not.toBeNull();
+    abortButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    await flush();
+
+    expect(firstRequest.aborted).toBe(true);
+    expect(rowStatus(0)).toBe('失败！(用户中止)');
+    expect(env.imageRequests.length).toBe(2);
+
+    env.respondSuccess(env.imageRequests[1]);
+    await flush();
+    await flushAll();
+    expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+  });
+
+  it('opens the image URL on ctrl/alt click of the row name', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(1);
+
+    const nameCell = document.querySelector('.ehD-pt tr[data-index="0"] .ehD-pt-name');
+    expect(nameCell).not.toBeNull();
+
+    nameCell.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(window.open).not.toHaveBeenCalled();
+
+    nameCell.dispatchEvent(new window.MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    expect(window.open).toHaveBeenCalledTimes(1);
+    expect(window.open).toHaveBeenCalledWith('https://img.example/fullimg.php?page=1');
+
+    nameCell.dispatchEvent(new window.MouseEvent('click', { bubbles: true, altKey: true }));
+    expect(window.open).toHaveBeenCalledTimes(2);
+
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    await flushAll();
+  });
+
+  it('keeps the pause button as the last dialog child during a download', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(1);
+
+    const dialog = document.querySelector('.ehD-dialog');
+    const pauseButton = document.querySelector('.ehD-pause');
+    expect(pauseButton).not.toBeNull();
+    expect(dialog.lastElementChild).toBe(pauseButton);
+
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    await flushAll();
   });
 });
 

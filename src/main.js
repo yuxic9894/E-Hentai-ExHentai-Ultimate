@@ -24,11 +24,14 @@ import { t, setLanguage } from './i18n/index.js';
 import { shouldPassCookies } from './core/security.js';
 import { gmRequest, gmXmlHttpRequest } from './core/net/gm-request.js';
 import { fetchPage, fetchPageWithRetry, fetchPagesPool, PAGE_FETCH_CONCURRENCY, isAbortError } from './core/net/fetch-page.js';
-import { createDownloadHelpers, updateProgress } from './core/download/helpers.js';
+import { createDownloadHelpers } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
 import { state, resetDownloadState } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
 import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES } from './core/constants.js';
+import { createProgressTable, createStatusUpdater, updateProgress } from './ui/progress-table.js';
+import { createDialogController } from './ui/dialog.js';
+import { createTitleStatusUpdater, createVisibilityHandler } from './ui/visibility.js';
 
 window.JSZip = JSZip;
 
@@ -96,6 +99,7 @@ var ehDownloadBoxTitleText = null;
 var peakHint = null;
 var ancientHint = null;
 state.pretitle = document.title;
+state.windowFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
 state.isTor = location.hostname === 'exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion';
 state.sharedTextDecoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
 var emptyAudioFile = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU3LjcxLjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAAEAAABVgANTU1NTU1Q0NDQ0NDUFBQUFBQXl5eXl5ea2tra2tra3l5eXl5eYaGhoaGhpSUlJSUlKGhoaGhoaGvr6+vr6+8vLy8vLzKysrKysrX19fX19fX5eXl5eXl8vLy8vLy////////AAAAAExhdmM1Ny44OQAAAAAAAAAAAAAAACQCgAAAAAAAAAVY82AhbwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAALACwAAP/AADwQKVE9YWDGPkQWpT66yk4+zIiYPoTUaT3tnU487uNhOvEmQDaCm1Yz1c6DPjbs6zdZVBk0pdGpMzxF/+MYxA8L0DU0AP+0ANkwmYaAMkOKDDjmYoMtwNMyDxMzDHE/MEsLow9AtDnBlQgDhTx+Eye0GgMHoCyDC8gUswJcMVMABBGj/+MYxBoK4DVpQP8iAtVmDk7LPgi8wvDzI4/MWAwK1T7rxOQwtsItMMQBazAowc4wZMC5MF4AeQAGDpruNuMEzyfjLBJhACU+/+MYxCkJ4DVcAP8MAO9J9THVg6oxRMGNMIqCCTAEwzwwBkINOPAs/iwjgBnMepYyId0PhWo+80PXMVsBFzD/AiwwfcKGMEJB/+MYxDwKKDVkAP8eAF8wMwIxMlpU/OaDPLpNKkEw4dRoBh6qP2FC8jCJQFcweQIPMHOBtTBoAVcwOoCNMYDI0u0Dd8ANTIsy/+MYxE4KUDVsAP8eAFBVpgVVPjdGeTEWQr0wdcDtMCeBgDBkgRgwFYB7Pv/zqx0yQQMCCgKNgonHKj6RRVkxM0GwML0AhDAN/+MYxF8KCDVwAP8MAIHZMDDA3DArAQo3K+TF5WOBDQw0lgcKQUJxhT5sxRcwQQI+EIPWMA7AVBoTABgTgzfBN+ajn3c0lZMe/+MYxHEJyDV0AP7MAA4eEwsqP/PDmzC/gNcwXUGaMBVBIwMEsmB6gaxhVuGkpoqMZMQjooTBwM0+S8FTMC0BcjBTgPwwOQDm/+MYxIQKKDV4AP8WADAzAKQwI4CGPhWOEwCFAiBAYQnQMT+uwXUeGzjBWQVkwTcENMBzA2zAGgFEJfSPkPSZzPXgqFy2h0xB/+MYxJYJCDV8AP7WAE0+7kK7MQrATDAvQRIwOADKMBuA9TAYQNM3AiOSPjGxowgHMKFGcBNMQU1FMy45OS41VVU/31eYM4sK/+MYxKwJaDV8AP7SAI4y1Yq0MmOIADGwBZwwlgIJMztCM0qU5TQPG/MSkn8yEROzCdAxECVMQU1FMy45OS41VTe7Ohk+Pqcx/+MYxMEJMDWAAP6MADVLDFUx+4J6Mq7NsjN2zXo8V5fjVJCXNOhwM0vTCDAxFpMYYQU+RlVMQU1FMy45OS41VVVVVVVVVVVV/+MYxNcJADWAAP7EAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxOsJwDWEAP7SAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPMLoDV8AP+eAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPQL0DVcAP+0AFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
@@ -180,6 +184,7 @@ var ehDownloadStyle = '\
 	.ehD-pt-gen-progress { width: 50%; }\
 	.ehD-pt-gen-filename { margin-bottom: 1em; }\
 	.ehD-dialog { position: fixed; right: 0; bottom: 0; display: none; padding: 5px; border: 1px solid #000000; background: #34353b; color: #dddddd; width: 550px; height: 300px; overflow: auto; z-index: 999; word-break: break-all; }\
+	.ehD-pause { position: sticky; bottom: 0; display: block; }\
 	.ehD-status { position: fixed; right: 0; bottom: 311px; width: 550px; padding: 5px; border: 1px solid #000000; background: #34353b; color: #dddddd; cursor: pointer; -webkit-user-select: none; -moz-user-select: none; -o-user-select: none; -ms-user-select: none; user-select: none; }\
 	.ehD-dialog, .ehD-status { -webkit-transition: margin 0.5s ease; -moz-transition: margin 0.5s ease; -o-transition: margin 0.5s ease; -ms-transition: margin 0.5s ease; transition: margin 0.5s ease; }\
 	.ehD-dialog.hidden, .ehD-dialog.hidden .ehD-status { margin-bottom: -311px; }\
@@ -254,7 +259,6 @@ function applySetting(forceResolution) {
 		refreshUiText: refreshUiText
 	});
 	state.needNumberImages = derived.needNumberImages;
-	state.needTitleStatus = derived.needTitleStatus;
 }
 
 function startLimitsPolling() {
@@ -300,7 +304,7 @@ function createBlob(abdata, config) {
 		return new Blob(abdata, config);
 	}
 	catch (error) {
-		pushDialog(t('dialog.blobError'));
+		pushDialogText(t('dialog.blobError'));
 		console.error('[EHD] An error occurred when generating Blob object. Error Name >', error.name, '| Error Message >', error.message);
 		if (confirm(t('dialog.blobErrorConfirm', { name: error.name, message: error.message }))) return createBlob(abdata, config);
 
@@ -311,23 +315,12 @@ function createBlob(abdata, config) {
 
 
 // show info in dialog box
-function pushDialog(str) {
-	var needScrollIntoView = ehDownloadDialog.clientHeight + ehDownloadDialog.scrollTop >= ehDownloadDialog.scrollHeight - 5;
+function pushDialogText(str) {
+	dialogController.pushText(str);
+}
 
-	if (typeof str === 'string') {
-		var tn = document.createElement('span');
-		tn.innerHTML += str.replace(/\n/gi, '<br>');
-		ehDownloadDialog.appendChild(tn);
-	}
-	else ehDownloadDialog.appendChild(str);
-
-	if (state.getAllPagesURLFin && state.isDownloading && ehDownloadDialog.contains(ehDownloadPauseBtn)) {
-		ehDownloadDialog.appendChild(ehDownloadPauseBtn);
-	}
-
-	if (needScrollIntoView) {
-		ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
-	}
+function pushDialogHTML(html) {
+	dialogController.pushHTML(html);
 }
 
 
@@ -410,7 +403,7 @@ function generateZip(isRetry, forced){
 				state.infoStr += t('info.page', { index: elem['realIndex'], url: elem['pageURL'], name: elem['imageName'] }) /*+ '\nImage URL: ' + elem['imageURL']*/;
 			});
 		}
-		pushDialog(t('dialog.downloadFinishedAt', { time: new Date() }));
+		pushDialogText(t('dialog.downloadFinishedAt', { time: new Date() }));
 		state.infoStr += t('info.downloadedAt', { time: new Date() });
 
 		if (setting['save-info'] === 'file' || !setting['save-info']) {
@@ -420,16 +413,16 @@ function generateZip(isRetry, forced){
 		}
 	}
 
-	pushDialog(t('dialog.generatingZip'));
+	pushDialogText(t('dialog.generatingZip'));
 
 	var progress = document.createElement('progress');
 	var curFile = document.createElement('div');
 	progress.className = 'ehD-pt-gen-progress';
 	curFile.className = 'ehD-pt-gen-filename';
 	curFile.textContent = ' ';
-	ehDownloadDialog.appendChild(progress);
-	ehDownloadDialog.appendChild(curFile);
-	ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
+	dialogController.appendNode(progress);
+	dialogController.appendNode(curFile);
+	dialogController.scrollToBottom();
 
 	var saveToBlob = function(abData){
 		curFile.textContent = t('dialog.generatingBlob');
@@ -449,7 +442,7 @@ function generateZip(isRetry, forced){
 		var redownloadBtn = document.createElement('button');
 		redownloadBtn.textContent = t('dialog.redownload');
 		redownloadBtn.addEventListener('click', save);
-		ehDownloadDialog.appendChild(redownloadBtn);
+		dialogController.appendNode(redownloadBtn);
 
 		if (!forced) {
 			insertCloseButton(function() {
@@ -464,7 +457,7 @@ function generateZip(isRetry, forced){
 
 	var errorHandler = function (error) {
 		if (myId !== state.downloadId) return;
-		pushDialog(t('dialog.zipArrayBufferError'));
+		pushDialogText(t('dialog.zipArrayBufferError'));
 		console.error('[EHD] An error occurred when generating Zip file as ArrayBuffer.');
 		console.error(error);
 		if (confirm(t('dialog.zipArrayBufferErrorConfirm'))) return generateZip(1, forced);
@@ -495,7 +488,7 @@ function generateZip(isRetry, forced){
 			if (myId !== state.downloadId) return;
 			progress.value = 1;
 			curFile.textContent = ' ';
-			pushDialog(t('dialog.zipSavedToFile'));
+			pushDialogText(t('dialog.zipSavedToFile'));
 			if (!forced) {
 				if (state.emptyAudio) {
 					state.emptyAudio.pause();
@@ -509,7 +502,7 @@ function generateZip(isRetry, forced){
 		}).catch(function (error) {
 			if (myId !== state.downloadId) return;
 			console.error('[EHD] An error occurred when writing Zip file with File System Access API.', error);
-			pushDialog(t('dialog.writeFileError', {
+			pushDialogText(t('dialog.writeFileError', {
 				name: (error && error.name) || t('dialog.unknownError'),
 				message: (error && error.message) || error
 			}));
@@ -559,10 +552,64 @@ function generateZip(isRetry, forced){
 	}
 }
 
+var titleStatus = createTitleStatusUpdater({
+	getState: function () { return state; },
+	getSetting: function () { return setting; },
+	getTitle: function () { return document.title; },
+	setTitle: function (title) { document.title = title; }
+});
+
+function updateTitleStatus() {
+	titleStatus.update();
+}
+
+var statusUpdater = createStatusUpdater({
+	getStatusElement: function () { return ehDownloadStatus; },
+	getState: function () { return state; },
+	updateTitle: updateTitleStatus
+});
+
 // update ehDownloadStatus
 function updateTotalStatus(){
-	ehDownloadStatus.textContent = t('status.total', { total: state.totalCount, fetching: state.inFlight.size, success: state.downloadedCount, failed: state.failedCount });
-	if (state.needTitleStatus) document.title = '[' + (state.isPausing ? '❙❙' : state.downloadedCount < state.totalCount ? '↓ ' + state.downloadedCount + '/' + state.totalCount : state.totalCount === 0 ? '↓' : '√' ) + '] ' + state.pretitle;
+	statusUpdater.schedule();
+}
+
+var fetchCleanups = new Map();
+
+var progressTableController = createProgressTable({
+	getTable: function () { return state.progressTable; },
+	getRealIndex: function (index) {
+		return state.pagesRange.length ? state.pagesRange[index] : index + 1;
+	},
+	onAbort: handleRowAbort,
+	onNameClick: handleRowNameClick
+});
+
+function handleRowAbort(index, row) {
+	var cleanup = fetchCleanups.get(index);
+	if (cleanup) {
+		fetchCleanups.delete(index);
+		cleanup();
+	}
+	if (!row || row.abort.dataset.initedAbort !== '1') return;
+	if (!state.isDownloading || state.results.has(index)) return;
+	var handle = state.fetchThread[index];
+	if (handle && typeof handle.abort === 'function') handle.abort();
+	console.log('[EHD] #' + (index + 1) + ': Force Aborted By User');
+	markFailed(row, t('progress.failed.aborted'), 'ehD-pt-warning');
+	failedFetching(index, row);
+}
+
+function handleRowNameClick(index, row) {
+	if (!row || row.fileName.dataset.initedClick !== '2') return;
+	if (row.downloadId !== undefined && row.downloadId !== state.downloadId) return;
+	var item = state.imageList[index];
+	if (!item) return;
+	var targetWindow = window.open(item['imageFinalURL'] || item['imageURL']);
+	try {
+		targetWindow.focus();
+	}
+	catch (e) {}
 }
 
 function saveDownloaded(forced){
@@ -594,7 +641,7 @@ var scheduler = createScheduler({
 	insertCloseButton: insertCloseButton,
 	loadImageLimits: loadImageLimits,
 	updateTotalStatus: updateTotalStatus,
-	pushDialog: pushDialog,
+	pushDialog: pushDialogText,
 	confirm: function (message) { return confirm(message); },
 	initProgressTable: initProgressTable
 });
@@ -644,7 +691,7 @@ var imageResponseHandlers = createImageResponseHandlers({
 	abortAllRequests: abortAllRequests,
 	loadImageLimits: loadImageLimits,
 	updateTotalStatus: updateTotalStatus,
-	pushDialog: pushDialog,
+	pushDialog: pushDialogText,
 	initProgressTable: initProgressTable,
 	checkFailed: checkFailed,
 	showPauseActions: showPauseActions,
@@ -667,51 +714,22 @@ function fetchOriginalImage(index, nodeList) {
 	if (state.retryCount[index] === undefined) state.retryCount[index] = 0;
 
 	var requestURL = state.imageList[index]['imageFinalURL'] || state.imageList[index]['imageURL'];
-	var needScrollIntoView = ehDownloadDialog.clientHeight + ehDownloadDialog.scrollTop >= ehDownloadDialog.scrollHeight - 5;
 
 	if (setting['original-download-domain']) {
 		requestURL = requestURL.replace(location.hostname, setting['original-download-domain']);
 	}
 
 	if (nodeList === undefined) {
-		var node = state.progressTable.querySelector('tr[data-index="' + index + '"]');
-		if (!node) {
-			node = document.createElement('tr');
-			node.className = 'ehD-pt-item';
-			node.setAttribute('data-index', index);
-			node.innerHTML = '\
-				<td class="ehD-pt-name">#' + state.imageList[index]['realIndex'] + ': ' + state.imageList[index]['imageName'] + '</td>\
-				<td class="ehD-pt-progress-outer">\
-					<progress class="ehD-pt-progress"></progress>\
-					<span class="ehD-pt-progress-text"></span>\
-				</td>\
-				<td class="ehD-pt-status">\
-					<span class="ehD-pt-status-text">' + escapeHTML(t('progress.waiting')) + '</span>\
-					<span class="ehD-pt-abort">' + escapeHTML(t('progress.abort')) + '</span>\
-				</td>';
-			state.progressTable.appendChild(node);
-		}
-
-		nodeList = {
-			current: node,
-			fileName: node.getElementsByTagName('td')[0],
-			status: node.getElementsByTagName('td')[2],
-			statusText: node.getElementsByClassName('ehD-pt-status-text')[0],
-			progress: node.getElementsByTagName('progress')[0],
-			progressText: node.getElementsByTagName('span')[0],
-			abort: node.getElementsByClassName('ehD-pt-abort')[0]
-		};
+		nodeList = progressTableController.getRow(index, '#' + state.imageList[index]['realIndex'] + ': ' + state.imageList[index]['imageName']);
 	}
+	dialogController.scheduleScrollToBottom();
+
 	var speedInfo = {
 		lastProgress: 0,
 		lastTimestamp: new Date().getTime(),
 		zeroDetect: null,
 		expiredDetect: null
 	};
-
-	if (needScrollIntoView) {
-		ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
-	}
 
 	var zeroSpeedHandler = function(res){
 		if (myId !== state.downloadId) return;
@@ -760,6 +778,7 @@ function fetchOriginalImage(index, nodeList) {
 			speedInfo.zeroDetect = null;
 		}
 	};
+	fetchCleanups.set(index, removeTimerHandler);
 
 	var requestHeaders = {
 		Referer: state.imageList[index]['pageURL'],
@@ -905,30 +924,13 @@ function fetchOriginalImage(index, nodeList) {
 	});
 
 	if (nodeList.status.dataset.initedAbort !== '2') {
-		nodeList.abort.addEventListener('click', function () {
-			if (myId !== state.downloadId) {
-				removeTimerHandler();
-				return;
-			}
-			removeTimerHandler();
-		});
-
 		nodeList.status.setAttribute('data-inited-abort', '2');
 	}
 
-	if (nodeList.fileName.dataset.initedClick !== '1') {
-		nodeList.fileName.addEventListener('click', function(event) {
-			if (myId !== state.downloadId) return;
-			if (event.ctrlKey || event.altKey) {
-				var targetWindow = window.open(state.imageList[index]['imageFinalURL'] || state.imageList[index]['imageURL']);
-				try {
-					targetWindow.focus();
-				}
-				catch (e) {}
-			}
-		});
+	if (nodeList.fileName.dataset.initedClick !== '2') {
 		nodeList.fileName.setAttribute('data-inited-click', '2');
 	}
+	nodeList.downloadId = myId;
 
 	updateTotalStatus();
 }
@@ -949,8 +951,8 @@ function insertCloseButton(handle) {
 			handle();
 		}
 	};
-	ehDownloadDialog.appendChild(exitButton);
-	ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
+	dialogController.appendNode(exitButton);
+	dialogController.scrollToBottom();
 
 	if (ehDownloadDialog.contains(forceDownloadTips)) ehDownloadDialog.removeChild(forceDownloadTips);
 }
@@ -959,9 +961,9 @@ function finalizePages() {
 	var wrongPages = state.pagesRange.filter(function (elem) { return elem > state.pageURLs.length; });
 	if (wrongPages.length !== 0) {
 		state.pagesRange = state.pagesRange.filter(function (elem) { return elem <= state.pageURLs.length; });
-		pushDialog(t('dialog.wrongPages', { pages: wrongPages.join(', ') }));
+		pushDialogText(t('dialog.wrongPages', { pages: wrongPages.join(', ') }));
 		if (state.pagesRange.length === 0) {
-			pushDialog(t('dialog.noMatchingPages'));
+			pushDialogText(t('dialog.noMatchingPages'));
 			alert(t('dialog.noMatchingPages'));
 			state.isDownloading = false;
 			if (state.emptyAudio) {
@@ -972,7 +974,7 @@ function finalizePages() {
 		}
 	}
 	state.totalCount = state.pagesRange.length || state.pageURLs.length;
-	pushDialog('\n\n');
+	pushDialogText('\n\n');
 	initProgressTable();
 	state.pendingQueue = createPendingQueue(state.totalCount);
 	requestDownload();
@@ -983,7 +985,7 @@ function handlePagesFetchFailure(error) {
 	if (isAbortError(error)) return;
 	var isParse = !!(error && error.kind === 'parse');
 	var failMessage = isParse ? t('dialog.parsePagesFailed') : t('dialog.fetchPagesFailed');
-	pushDialog(t('dialog.failedPrefix', { failMessage: failMessage }));
+	pushDialogText(t('dialog.failedPrefix', { failMessage: failMessage }));
 	state.isDownloading = false;
 	if (!isParse) alert(failMessage);
 }
@@ -992,7 +994,7 @@ function getPagesURLFromMPV() {
 	var myId = state.downloadId;
 	var meta = readGalleryMeta();
 	var mpvURL = location.origin + '/mpv/' + meta.gid + '/' + meta.token + '/';
-	pushDialog(t('dialog.fetchingFromMpv'));
+	pushDialogText(t('dialog.fetchingFromMpv'));
 
 	var handle = fetchPageWithRetry(mpvURL, {
 		timeout: 30000,
@@ -1000,7 +1002,7 @@ function getPagesURLFromMPV() {
 		isActive: function () { return myId === state.downloadId && state.isDownloading; },
 		onRetry: function () {
 			if (myId !== state.downloadId) return;
-			pushDialog(t('dialog.retrying'));
+			pushDialogText(t('dialog.retrying'));
 		},
 		validate: function (res) {
 			var parsedMpv = parseMpvResponse(res.responseText);
@@ -1025,7 +1027,7 @@ function getPagesURLFromMPV() {
 			var curURL = location.origin + '/s/' + elem.k + '/' + meta.gid + '-' + (index + 1);
 			state.pageURLs.push(curURL);
 		});
-		pushDialog(t('dialog.succeed'));
+		pushDialogText(t('dialog.succeed'));
 		state.getAllPagesURLFin = true;
 		finalizePages();
 	}, function (error) {
@@ -1055,7 +1057,7 @@ function fetchGalleryPage(pageIndex) {
 		isActive: function () { return myId === state.downloadId && state.isDownloading; },
 		onRetry: function () {
 			if (myId !== state.downloadId) return;
-			pushDialog(t('dialog.retrying'));
+			pushDialogText(t('dialog.retrying'));
 		},
 		validate: function (res) {
 			var responseText = res.responseText;
@@ -1092,7 +1094,7 @@ function fetchGalleryPage(pageIndex) {
 	});
 	return {
 		promise: handle.promise.then(function (result) {
-			if (myId === state.downloadId && !result.mpv) pushDialog(t('dialog.succeed'));
+			if (myId === state.downloadId && !result.mpv) pushDialogText(t('dialog.succeed'));
 			return result;
 		}),
 		abort: handle.abort
@@ -1112,7 +1114,7 @@ function getAllPagesURL() {
 
 	if (isMPVAvailable()) {
 		console.log('[EHD] MPV is available, use MPV to fetch all pages');
-		pushDialog(t('dialog.mpvAvailable'));
+		pushDialogText(t('dialog.mpvAvailable'));
 		return getPagesURLFromMPV();
 	}
 
@@ -1126,7 +1128,7 @@ function getAllPagesURL() {
 	}
 	catch (error) {}
 
-	pushDialog(t('dialog.fetchingPages', { current: 1, total: pagesLength || '?' }));
+	pushDialogText(t('dialog.fetchingPages', { current: 1, total: pagesLength || '?' }));
 
 	var page0Handle = fetchGalleryPage(0);
 	state.fetchPagesHandle = page0Handle;
@@ -1136,7 +1138,7 @@ function getAllPagesURL() {
 		if (!state.isDownloading) return;
 		if (firstPage.mpv) {
 			console.log('[EHD] Page 1 URL > ' + firstPage.mpvURL + ' , use MPV fetch');
-			pushDialog(t('dialog.mpvLink'));
+			pushDialogText(t('dialog.mpvLink'));
 			getPagesURLFromMPV();
 			return;
 		}
@@ -1154,7 +1156,7 @@ function getAllPagesURL() {
 		var remaining = pagesLength - 1;
 		var poolHandle = fetchPagesPool(remaining, function (offset) {
 			var pageIndex = offset + 1;
-			if (myId === state.downloadId) pushDialog(t('dialog.fetchingPages', { current: pageIndex + 1, total: pagesLength }));
+			if (myId === state.downloadId) pushDialogText(t('dialog.fetchingPages', { current: pageIndex + 1, total: pagesLength }));
 			return fetchGalleryPage(pageIndex);
 		}, { concurrency: PAGE_FETCH_CONCURRENCY });
 		state.fetchPagesHandle = poolHandle;
@@ -1165,7 +1167,7 @@ function getAllPagesURL() {
 			for (var i = 0; i < pages.length; i++) {
 				if (pages[i].mpv) {
 					console.log('[EHD] Page ' + (i + 2) + ' URL > ' + pages[i].mpvURL + ' , use MPV fetch');
-					pushDialog(t('dialog.mpvLink'));
+					pushDialogText(t('dialog.mpvLink'));
 					getPagesURLFromMPV();
 					return;
 				}
@@ -1241,6 +1243,7 @@ function initEHDownload(pages) {
 	state.isPausing = false;
 	abortAllRequests();
 	resetDownloadState();
+	fetchCleanups.clear();
 	state.pagesRange = pages;
 
 	var resolvedNames = resolveFileNames();
@@ -1306,10 +1309,10 @@ function initEHDownload(pages) {
 	}
 	state.infoStr = infoLines.join('');
 	state.isDownloading = true;
-	pushDialog(state.infoStr);
+	pushDialogHTML(state.infoStr.replace(/\n/gi, '<br>'));
 
-	pushDialog(t('dialog.startDownloadingAt', { time: new Date() }));
-	ehDownloadDialog.appendChild(ehDownloadStatus);
+	pushDialogText(t('dialog.startDownloadingAt', { time: new Date() }));
+	dialogController.appendNode(ehDownloadStatus);
 
 	// get all pages url to fix 403 forbidden (download request was timed out)
 	getAllPagesURL();
@@ -1322,51 +1325,13 @@ function initEHDownload(pages) {
 }
 
 function initVisibilityListener() {
-	var hidden, visibilityChange;
-	if (typeof document.hidden !== 'undefined') { // Opera 12.10 and Firefox 18 and later support 
-		hidden = 'hidden';
-		visibilityChange = 'visibilitychange';
-	}
-	else if (typeof document.mozHidden !== 'undefined') {
-		hidden = 'mozHidden';
-		visibilityChange = 'mozvisibilitychange';
-	}
-	else if (typeof document.webkitHidden !== 'undefined') {
-		hidden = 'webkitHidden';
-		visibilityChange = 'webkitvisibilitychange';
-	}
-
-	var visibilityChangeHandler = function (isHidden) {
-		if (typeof isHidden !== 'boolean') {
-			isHidden = document[hidden];
-		}
-		state.visibleState = !isHidden;
-		if (!state.emptyAudio) {
-			return;
-		}
-		if (isHidden && ((state.isDownloading && !state.isPausing) || state.isSaving)) {
-			var playPromise = state.emptyAudio.play();
-			if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(function(){});
-		}
-		else {
-			state.emptyAudio.pause();
-			loadImageLimits();
-		}
-	};
-
-	if (visibilityChange) {
-		window.addEventListener(visibilityChange, visibilityChangeHandler);
-	}
-	else {
-		window.addEventListener('focus', function () {
-			visibilityChangeHandler(false);
-		});
-		window.addEventListener('blur', function () {
-			visibilityChangeHandler(true);
-		});
-	}
-
-	visibilityChangeHandler();
+	var handler = createVisibilityHandler({
+		getState: function () { return state; },
+		onVisible: function () { loadImageLimits(); },
+		onTitleChange: updateTitleStatus
+	});
+	document.addEventListener('visibilitychange', handler.handleVisibilityChange);
+	handler.handleVisibilityChange();
 }
 
 function initProgressTable(){
@@ -1375,11 +1340,13 @@ function initProgressTable(){
 	}
 	state.progressTable = document.createElement('table');
 	state.progressTable.className = 'ehD-pt';
+	progressTableController.init(state.progressTable);
+	fetchCleanups.clear();
 	ehDownloadDialog.style.display = 'block';
 	ehDownloadDialog.appendChild(state.progressTable);
 	ehDownloadDialog.appendChild(forceDownloadTips);
 	ehDownloadDialog.appendChild(ehDownloadPauseBtn);
-	ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
+	dialogController.scrollToBottom();
 }
 
 function getPageData(index) {
@@ -1390,38 +1357,8 @@ function getPageData(index) {
 	if (state.pagesRange.length) realIndex = state.pagesRange[index];
 	else realIndex = index + 1;
 
-	var needScrollIntoView = ehDownloadDialog.clientHeight + ehDownloadDialog.scrollTop >= ehDownloadDialog.scrollHeight - 5;
-
-	var node = state.progressTable.querySelector('tr[data-index="' + index + '"]');
-	if (!node) {
-		node = document.createElement('tr');
-		node.className = 'ehD-pt-item';
-		node.setAttribute('data-index', index);
-		node.innerHTML = '\
-			<td class="ehD-pt-name">#' + realIndex + '</td>\
-			<td class="ehD-pt-progress-outer">\
-				<progress class="ehD-pt-progress"></progress>\
-				<span class="ehD-pt-progress-text"></span>\
-			</td>\
-			<td class="ehD-pt-status">\
-				<span class="ehD-pt-status-text">' + escapeHTML(t('progress.waiting')) + '</span>\
-				<span class="ehD-pt-abort">' + escapeHTML(t('progress.abort')) + '</span>\
-			</td>';
-		state.progressTable.appendChild(node);
-	}
-	if (needScrollIntoView) {
-		ehDownloadDialog.scrollTop = ehDownloadDialog.scrollHeight;
-	}
-
-	var nodeList = {
-		current: node,
-		fileName: node.getElementsByTagName('td')[0],
-		status: node.getElementsByTagName('td')[2],
-		statusText: node.getElementsByClassName('ehD-pt-status-text')[0],
-		progress: node.getElementsByTagName('progress')[0],
-		progressText: node.getElementsByTagName('span')[0],
-		abort: node.getElementsByClassName('ehD-pt-abort')[0]
-	};
+	var nodeList = progressTableController.getRow(index, '#' + realIndex);
+	dialogController.scheduleScrollToBottom();
 
 	if (state.retryCount[index] === undefined) state.retryCount[index] = 0;
 	var fetchURL = replaceHTMLEntites(state.imageList[index] ? (
@@ -1518,21 +1455,7 @@ function getPageData(index) {
 		checkFailed();
 	});
 
-	if (nodeList.abort.dataset.initedAbort !== '1') {
-		nodeList.abort.addEventListener('click', function () {
-			if (myId !== state.downloadId) return;
-			if (!state.isDownloading || state.results.has(index)) return; // Temporarily fixes #31
-
-			if (typeof state.fetchThread[index] !== 'undefined' && 'abort' in state.fetchThread[index]) state.fetchThread[index].abort();
-
-			console.log('[EHD] #' + (index + 1) + ': Force Aborted By User');
-			markFailed(nodeList, t('progress.failed.aborted'), 'ehD-pt-warning');
-
-			failedFetching(index, nodeList);
-		});
-		nodeList.abort.setAttribute('data-inited-abort', '1');
-	}
-
+	nodeList.abort.setAttribute('data-inited-abort', '1');
 	nodeList.status.setAttribute('data-inited-abort', '1');
 }
 
@@ -2175,6 +2098,9 @@ ehDownloadAction.addEventListener('click', function(event){
 	}
 
 	ehDownloadDialog.innerHTML = '';
+	dialogController.resetScrollState();
+	progressTableController.clear();
+	fetchCleanups.clear();
 
 	initEHDownload(range.pages);
 });
@@ -2234,13 +2160,12 @@ ehDownloadPauseBtn.addEventListener('click', function(){
 					var handle = state.fetchThread[index];
 					if (handle && typeof handle.abort === 'function') handle.abort();
 
-					var row = state.progressTable && state.progressTable.querySelector('tr[data-index="' + index + '"]');
+					var row = progressTableController.getCachedRow(index);
 					if (row) {
-						var elem = row.querySelector('.ehD-pt-status-text');
-						if (elem) elem.textContent = t('progress.forcePaused');
-
-						elem = row.querySelector('.ehD-pt-progress-text');
-						if (elem) elem.textContent = '';
+						updateProgress(row, {
+							status: t('progress.forcePaused'),
+							progressText: ''
+						});
 					}
 
 					state.inFlight.delete(index);
@@ -2262,19 +2187,19 @@ ehDownloadPauseBtn.addEventListener('click', function(){
 	}
 });
 
+var dialogController = createDialogController({
+	getDialog: function () { return ehDownloadDialog; },
+	getPauseButton: function () { return ehDownloadPauseBtn; }
+});
+
 window.addEventListener('focus', function(){
-	if (setting['status-in-title'] === 'blur') {
-		if (!state.needTitleStatus) return;
-		document.title = state.pretitle;
-		state.needTitleStatus = false;
-	}
+	state.windowFocused = true;
+	updateTitleStatus();
 });
 
 window.addEventListener('blur', function(){
-	if (state.isDownloading && setting['status-in-title'] === 'blur') {
-		state.needTitleStatus = true;
-		document.title = '[' + (state.isPausing ? '❙❙' : state.downloadedCount < state.totalCount ? '↓ ' + state.downloadedCount + '/' + state.totalCount : state.totalCount === 0 ? '↓' : '√' ) + '] ' + state.pretitle;
-	}
+	state.windowFocused = false;
+	updateTitleStatus();
 });
 
 var forceDownloadTips = document.createElement('div');
@@ -2293,7 +2218,6 @@ closeTips.innerHTML = '<span class="ehD-close-tips-title"></span><br><br><span c
 function refreshUiText(derived) {
 	if (derived) {
 		state.needNumberImages = derived.needNumberImages;
-		state.needTitleStatus = derived.needTitleStatus;
 	}
 	if (ehDownloadBoxTitleText) ehDownloadBoxTitleText.textContent = t('box.title');
 	if (peakHint) peakHint.setAttribute('title', t('box.peakHint'));
