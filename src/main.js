@@ -2080,9 +2080,9 @@ function getViewModel(ui) {
 					if (!entry) return null;
 					if (viewerSource === 'listing') {
 						var q = downloadList.findByGid(entry.gid);
-						return { source: 'listing', id: String(entry.gid), detailKey: q ? q.id : ('listing:' + entry.gid), title: entry.title || '' };
+						return { source: 'listing', id: String(entry.gid), detailKey: q ? q.id : ('listing:' + entry.gid), title: entry.title || '', thumb: entry.thumb || '', thumbSprite: entry.thumbSprite || null };
 					}
-					return { source: 'queue', id: entry.id, detailKey: entry.id, title: entry.title || '' };
+					return { source: 'queue', id: entry.id, detailKey: entry.id, title: entry.title || '', thumb: entry.thumb || '', thumbSprite: entry.thumbSprite || null };
 				};
 				viewer = {
 					source: viewerSource,

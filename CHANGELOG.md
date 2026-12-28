@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.13] - 2026-12-28
+
+- **查看器方向键切换漫画（用户反馈）**：`src/ui/widget.js` 的查看器键盘处理改为 `←/→` 翻页（首页 / 末页仍切换上一个 / 下一个画廊），`↑/↓` 直接切换到上一个 / 下一个漫画（画廊），无论当前在第几页；新增 `stepViewerGallery(delta)` 处理 `↑/↓` 直接切换，边界没有上一个 / 下一个画廊时不动作。
+- **切换漫画始终从第 1 页开始（用户反馈）**：`selectViewerGallery` 统一把 `ui.viewer.page` 设为 `1`；`←/→` 在首页 / 末页跨画廊、底部「上一个画廊 / 下一个画廊」按钮、`↑/↓` 直接切换均从第 1 页开始（此前上一个画廊会落在最后一页）；保留跨画廊切换 toast「上一个画廊：<title>」/「下一个画廊：<title>」。
+- **查看器底部缩略图胶片条（用户反馈）**：`src/ui/widget.js` 在查看器底部新增 `.ehD-viewer-strip` 横向缩略图条（位于底部翻页栏上方）：中间为当前漫画的页面缩略图窗口（`VIEWER_STRIP_WINDOW = 20`，仅渲染当前页 ±20 页，2000+ 页画廊最多 41 个按钮），当前页高亮（accent 边框 + 蓝色页码）并在渲染后通过 `centerViewerStrip()` 滚动居中；每个缩略图下方显示 1-based 页码（当前页页码同步高亮）；点击缩略图跳转到对应页；胶片条最左 / 最右固定显示上一个 / 下一个漫画的封面（`renderCoverThumb`，支持 sprite 封面），点击直接切换到对应漫画第 1 页；`src/main.js` 的 `makeViewerTarget` 为 `viewer.prev` / `viewer.next` 补充 `thumb` / `thumbSprite`；新增 i18n `viewer.strip`（zh-CN「页面缩略图」/ en「Page thumbnails」），页面按钮复用 `viewer.open`，封面按钮复用 `viewer.prevGalleryLabel` / `viewer.nextGalleryLabel`。
+- **查看器快捷键提示**：`viewer.hint` 更新为 zh-CN「←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭」/ en「←/→ flip pages · ↑/↓ previous/next manga · Esc to close」。
+- **工程与测试**：版本 2.0.13（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{widget,i18n,styles,userscript-smoke,image-fetch-smoke}.test.js`；全量 47 个测试文件 / 689 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 150/150 项通过（截图见 `renders/EHEN-22/`，新增 `viewer-filmstrip.png`）。
+- 版本 2.0.12 → 2.0.13。
+
 ## [2.0.12] - 2026-12-28
 
 - **降低 Zip 生成峰值内存（用户反馈：Safari 提示内存过大页面已重启）**：`src/core/zip/zip-builder.js` 的 `createGenerateConfig(setting, type)` 默认输出 `type: 'blob'`，仅显式传入 `'arraybuffer'` 时输出 ArrayBuffer；`buildZipStream` 强制使用 `type: 'arraybuffer'` 配置生成流式分块（File System Access 路径）。`src/main.js` 的 `generateZip` 默认路径改为 `state.zip.generateAsync(blobConfig, onProgress)` 直接得到 Blob 并传给 `downloadBlob(blob, ...)`，不再经过 ArrayBuffer + `new Blob([abData])` 二次拷贝；`saveToBlob` 在 Blob 创建后、开始下载前立即 `clearZip()` 释放 JSZip 中所有文件与文件夹条目（`clearZip` 改为遍历 `zip.files` 全部移除）；File System Access 流式路径继续使用 `streamConfig`（`type: 'arraybuffer'`）与 `buildZipStream`，成功后同样 `clearZip()`。

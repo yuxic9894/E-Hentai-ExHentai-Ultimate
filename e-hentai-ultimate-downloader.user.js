@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.12
+// @version      2.0.13
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8294,6 +8294,7 @@
   var PAGE_LIST_WINDOW = 60;
   var PAGE_LIST_WINDOW_ROWS = 40;
   var SPLIT_PAGE_WINDOW = 150;
+  var VIEWER_STRIP_WINDOW = 20;
   var FS_STREAM_THRESHOLD_MB = 200;
   var LARGE_GALLERY_WARN_MB = 300;
   var LARGE_GALLERY_WARN_PAGES = 500;
@@ -8660,7 +8661,8 @@
     "viewer.prev": "上一页",
     "viewer.next": "下一页",
     "viewer.close": "关闭",
-    "viewer.hint": "←/→ 或 ↑/↓ 翻页 · Esc 关闭",
+    "viewer.hint": "←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭",
+    "viewer.strip": "页面缩略图",
     "viewer.empty": "该页没有可显示的缩略图",
     "viewer.open": "查看第 {n} 页",
     "viewer.nextGallery": "下一个画廊：{title}",
@@ -9013,7 +9015,8 @@ Are you sure to continue downloading?`,
     "viewer.prev": "Previous",
     "viewer.next": "Next",
     "viewer.close": "Close",
-    "viewer.hint": "←/→ or ↑/↓ to flip pages · Esc to close",
+    "viewer.hint": "←/→ flip pages · ↑/↓ previous/next manga · Esc to close",
+    "viewer.strip": "Page thumbnails",
     "viewer.empty": "No thumbnail available for this page",
     "viewer.open": "View page {n}",
     "viewer.nextGallery": "Next gallery: {title}",
@@ -13263,7 +13266,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.12 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.13 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13867,6 +13870,18 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-foot { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 8px; padding: 8px 14px 10px; border-top: 1px solid var(--border-subtle); }
 .ehD-viewer-step { min-width: 84px; }
 .ehD-viewer-hint { color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
+.ehD-viewer-strip { display: flex; align-items: center; flex: none; gap: 8px; padding: 6px 10px 4px; border-top: 1px solid var(--border-subtle); background: var(--bg-window); }
+.ehD-viewer-strip-track { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 4px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+.ehD-viewer-strip-page, .ehD-viewer-strip-cover { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; padding: 0; border: 0; background: transparent; color: var(--text-3); }
+.ehD-viewer-strip-thumb { position: relative; display: block; width: 40px; height: 52px; border-radius: 4px; overflow: hidden; background: var(--thumb-bg); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); }
+.ehD-viewer-strip-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ehD-viewer-strip-thumb--empty { display: grid; place-items: center; color: var(--text-3); font-size: 9px; font-variant-numeric: tabular-nums; }
+.ehD-viewer-strip-page:hover .ehD-viewer-strip-thumb, .ehD-viewer-strip-cover:hover .ehD-cover { box-shadow: 0 0 0 2px var(--accent-soft-border), inset 0 0 0 1px rgba(0, 0, 0, .06); }
+.ehD-viewer-strip-page.is-current .ehD-viewer-strip-thumb { box-shadow: 0 0 0 2px var(--accent), inset 0 0 0 1px rgba(0, 0, 0, .06); }
+.ehD-viewer-strip-num { color: var(--text-3); font-size: 9px; line-height: 11px; font-variant-numeric: tabular-nums; }
+.ehD-viewer-strip-page.is-current .ehD-viewer-strip-num { color: var(--accent); font-weight: 650; }
+.ehD-viewer-strip-cover .ehD-cover { width: 40px; height: 52px; border-radius: 4px; }
+.ehD-viewer-strip-empty { padding: 18px 8px; color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
 
 /* Settings tab */
 .ehD-subtabs { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-inset); }
@@ -13947,12 +13962,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-viewer { padding: 8px; }
   .ehD-viewer-panel { width: 100%; height: 100%; max-height: 100%; }
   .ehD-viewer-hint { display: none; }
+  .ehD-viewer-strip { padding: 5px 8px 3px; gap: 6px; }
 }
 
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.12";
+  var VERSION = "2.0.13";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -14144,7 +14160,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var vw = win && win.innerWidth || 1024;
       var vh = win && win.innerHeight || 768;
       var stageW = Math.min(720, Math.max(240, vw - 160));
-      var stageH = Math.min(720, Math.max(240, vh - 220));
+      var stageH = Math.min(720, Math.max(240, vh - 300));
       var imageHtml;
       if (pagesState.loading && !pages.length) {
         imageHtml = '<div class="ehD-viewer-empty">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
@@ -14171,7 +14187,48 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var viewerAddLabel = viewerAdded ? t("listing.added") : t("listing.addOne");
       var viewerAddButton = viewerGid ? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" aria-pressed="' + (viewerAdded ? "true" : "false") + '" aria-label="' + esc(viewerAddLabel) + '" title="' + esc(viewerAddLabel) + '">' + icon(viewerAdded ? "check" : "plus") + "</button>" : "";
       var galleryCount = viewer.count > 1 ? '<span class="ehD-viewer-gallery-count">' + ((Number(viewer.index) || 0) + 1) + "/" + viewer.count + "</span>" : "";
-      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><div class="ehD-viewer-info"><div class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</div><div class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></div></div><div class="ehD-viewer-actions">' + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + '</button></div></div><div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + '</button></div><div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
+      var stripStart = Math.max(1, pageIndex - VIEWER_STRIP_WINDOW);
+      var stripEnd = Math.min(total || pageIndex, pageIndex + VIEWER_STRIP_WINDOW);
+      var stripPagesHtml = "";
+      if (total > 0) {
+        for (var stripIndex = stripStart; stripIndex <= stripEnd; stripIndex++) {
+          var stripPage = pageByIndex[stripIndex];
+          var stripThumb;
+          if (stripPage && stripPage.thumb && stripPage.sprite && Number(stripPage.sprite.w) > 0 && Number(stripPage.sprite.h) > 0) {
+            stripThumb = '<span class="ehD-viewer-strip-thumb">' + spriteInnerHtml(stripPage.thumb, stripPage.sprite, 40, 52, "contain") + "</span>";
+          } else if (stripPage && stripPage.thumb) {
+            stripThumb = '<span class="ehD-viewer-strip-thumb"><img src="' + esc(stripPage.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
+          } else {
+            stripThumb = '<span class="ehD-viewer-strip-thumb ehD-viewer-strip-thumb--empty">' + stripIndex + "</span>";
+          }
+          var stripCurrent = stripIndex === pageIndex;
+          stripPagesHtml += '<button class="ehD-viewer-strip-page' + (stripCurrent ? " is-current" : "") + '" type="button" data-action="viewer-page" data-page="' + stripIndex + '" aria-label="' + esc(t("viewer.open", { n: stripIndex })) + '" title="' + esc(t("viewer.open", { n: stripIndex })) + '"' + (stripCurrent ? ' aria-current="page"' : "") + ">" + stripThumb + '<span class="ehD-viewer-strip-num">' + stripIndex + "</span></button>";
+        }
+      } else {
+        stripPagesHtml = '<span class="ehD-viewer-strip-empty">' + esc(pagesState.loading ? t("list.split.loading") : t("viewer.empty")) + "</span>";
+      }
+      var prevCoverHtml = "";
+      if (viewer.prev) {
+        var prevCoverLabel = t("viewer.prevGalleryLabel");
+        prevCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-prev" aria-label="' + esc(prevCoverLabel) + '" title="' + esc(prevCoverLabel) + '">' + renderCoverThumb(viewer.prev.thumb, viewer.prev.thumbSprite, 40, 52, "ehD-viewer-strip-cover-thumb") + "</button>";
+      }
+      var nextCoverHtml = "";
+      if (viewer.next) {
+        var nextCoverLabel = t("viewer.nextGalleryLabel");
+        nextCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-next" aria-label="' + esc(nextCoverLabel) + '" title="' + esc(nextCoverLabel) + '">' + renderCoverThumb(viewer.next.thumb, viewer.next.thumbSprite, 40, 52, "ehD-viewer-strip-cover-thumb") + "</button>";
+      }
+      var stripHtml = '<div class="ehD-viewer-strip" role="region" aria-label="' + esc(t("viewer.strip")) + '">' + prevCoverHtml + '<div class="ehD-viewer-strip-track">' + stripPagesHtml + "</div>" + nextCoverHtml + "</div>";
+      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><div class="ehD-viewer-info"><div class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</div><div class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></div></div><div class="ehD-viewer-actions">' + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + '</button></div></div><div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + "</button></div>" + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
+    }
+    function centerViewerStrip() {
+      var track = shadow.querySelector(".ehD-viewer-strip-track");
+      var current2 = track ? track.querySelector(".ehD-viewer-strip-page.is-current") : null;
+      if (!track || !current2) return;
+      var trackRect = track.getBoundingClientRect();
+      var currentRect = current2.getBoundingClientRect();
+      if (!trackRect.width || !currentRect.width) return;
+      var delta = currentRect.left + currentRect.width / 2 - (trackRect.left + trackRect.width / 2);
+      track.scrollLeft = Math.max(0, track.scrollLeft + delta);
     }
     function render() {
       if (destroyed) return;
@@ -14239,6 +14296,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       toastsEl.classList.toggle("ehD-toasts--raised", !ui.open);
       toastsEl.classList.toggle("ehD-toasts--viewer", !!ui.viewer);
       restoreFocus(focus);
+      if (ui.viewer) centerViewerStrip();
       if (ui.viewer && !hadViewer) {
         var viewerClose = shadow.querySelector(".ehD-viewer-close");
         if (viewerClose && typeof viewerClose.focus === "function") {
@@ -14340,9 +14398,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (lastCtx && lastCtx.scenario === "listing") return "listing";
       return "queue";
     }
-    function selectViewerGallery(target, page, direction) {
+    function selectViewerGallery(target, direction) {
       if (!target) return;
-      ui.viewer = { source: target.source, id: String(target.id), page };
+      ui.viewer = { source: target.source, id: String(target.id), page: 1 };
       if (target.source === "listing") {
         if (ui.listingSplitMode) ui.listingSplitSelectedGid = String(target.id);
         else ui.expandedListingGid = String(target.id);
@@ -14388,7 +14446,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           render();
           return;
         }
-        if (viewer.next) selectViewerGallery(viewer.next, 1, "next");
+        if (viewer.next) selectViewerGallery(viewer.next, "next");
         return;
       }
       if (total > 0 && current2 > 1) {
@@ -14396,7 +14454,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         render();
         return;
       }
-      if (viewer.prev) selectViewerGallery(viewer.prev, null, "prev");
+      if (viewer.prev) selectViewerGallery(viewer.prev, "prev");
+    }
+    function stepViewerGallery(delta) {
+      if (!ui.viewer || !lastCtx || !lastCtx.viewer) return;
+      var viewer = lastCtx.viewer;
+      if (delta > 0) {
+        if (viewer.next) selectViewerGallery(viewer.next, "next");
+        return;
+      }
+      if (viewer.prev) selectViewerGallery(viewer.prev, "prev");
     }
     function closeViewer() {
       ui.viewer = null;
@@ -14462,6 +14529,24 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (action === "viewer-next") {
         stepViewer(1);
+        return true;
+      }
+      if (action === "viewer-page") {
+        var stripPage = Number(el.dataset.page) || 0;
+        if (!stripPage || !ui.viewer) return true;
+        var viewerCtx = lastCtx && lastCtx.viewer;
+        var viewerTotal = viewerCtx ? Math.max(Number(viewerCtx.total) || 0, viewerCtx.pages && viewerCtx.pages.pages ? viewerCtx.pages.pages.length : 0) : 0;
+        if (viewerTotal > 0) stripPage = Math.max(1, Math.min(viewerTotal, stripPage));
+        ui.viewer = { source: ui.viewer.source, id: ui.viewer.id, page: stripPage };
+        render();
+        return true;
+      }
+      if (action === "viewer-gallery-prev") {
+        stepViewerGallery(-1);
+        return true;
+      }
+      if (action === "viewer-gallery-next") {
+        stepViewerGallery(1);
         return true;
       }
       if (action === "tab") {
@@ -14747,14 +14832,24 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           closeViewer();
           return;
         }
-        if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+        if (event.key === "ArrowLeft") {
           event.preventDefault();
           stepViewer(-1);
           return;
         }
-        if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+        if (event.key === "ArrowRight") {
           event.preventDefault();
           stepViewer(1);
+          return;
+        }
+        if (event.key === "ArrowUp") {
+          event.preventDefault();
+          stepViewerGallery(-1);
+          return;
+        }
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          stepViewerGallery(1);
           return;
         }
       }
@@ -17040,9 +17135,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
             if (!entry) return null;
             if (viewerSource === "listing") {
               var q = downloadList.findByGid(entry.gid);
-              return { source: "listing", id: String(entry.gid), detailKey: q ? q.id : "listing:" + entry.gid, title: entry.title || "" };
+              return { source: "listing", id: String(entry.gid), detailKey: q ? q.id : "listing:" + entry.gid, title: entry.title || "", thumb: entry.thumb || "", thumbSprite: entry.thumbSprite || null };
             }
-            return { source: "queue", id: entry.id, detailKey: entry.id, title: entry.title || "" };
+            return { source: "queue", id: entry.id, detailKey: entry.id, title: entry.title || "", thumb: entry.thumb || "", thumbSprite: entry.thumbSprite || null };
           };
           viewer = {
             source: viewerSource,

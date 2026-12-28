@@ -110,7 +110,7 @@ async function waitFor(predicate, timeout = 3000) {
 describe('built userscript smoke test', () => {
   it('loads in jsdom, mounts the shadow widget, exposes JSZip/getzip, and applies the TM patch', async () => {
     const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.12' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.13' } };
     w.GM_getValue = () => JSON.stringify({ 'thread-count': 3 });
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = function () {
@@ -137,7 +137,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.12');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.13');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -162,7 +162,7 @@ describe('built userscript smoke test', () => {
     const setValue = vi.fn(async () => {});
     const xmlHttpRequest = vi.fn(() => ({ abort() {} }));
     w.GM = {
-      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '2.0.12' } },
+      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '2.0.13' } },
       getValue,
       setValue,
       xmlHttpRequest,
@@ -191,7 +191,7 @@ describe('built userscript smoke test', () => {
 
   it('does not mount on skipped pages such as /mpv/', async () => {
     const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/mpv/12345/abcdef0123/');
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.12' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.13' } };
     w.GM_getValue = () => undefined;
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = () => ({ abort() {} });
@@ -214,7 +214,7 @@ describe('built userscript smoke test', () => {
   it('injects + buttons and the add-all bar on thumbnail-view listing pages', async () => {
     const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.12' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.13' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => {
       stored[key] = value;
@@ -295,7 +295,7 @@ describe('built userscript smoke test', () => {
 </body></html>`;
     const { w, errors } = createWindow(thumbnailListingHtml, 'https://exhentai.org/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.12' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.13' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => {
       stored[key] = value;
@@ -413,7 +413,7 @@ describe('built userscript smoke test', () => {
   it('opens the viewer from the listing eye button and toggles the gallery from the viewer header', async () => {
     const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.12' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.13' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = (details) => {
@@ -460,6 +460,14 @@ describe('built userscript smoke test', () => {
       expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('First Gallery Title');
       expect(shadow.querySelector('.ehD-viewer-nav--prev').disabled).toBe(true);
       expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(false);
+      const firstStrip = shadow.querySelector('.ehD-viewer-strip');
+      expect(firstStrip).not.toBeNull();
+      expect(Array.from(firstStrip.querySelectorAll('.ehD-viewer-strip-page')).map((b) => b.dataset.page)).toEqual(['1', '2']);
+      expect(Array.from(firstStrip.querySelectorAll('.ehD-viewer-strip-num')).map((n) => n.textContent)).toEqual(['1', '2']);
+      expect(firstStrip.querySelector('.ehD-viewer-strip-page.is-current').dataset.page).toBe('1');
+      expect(firstStrip.querySelectorAll('.ehD-viewer-strip-cover').length).toBe(1);
+      expect(firstStrip.querySelector('.ehD-viewer-strip-cover').dataset.action).toBe('viewer-gallery-next');
+      expect(firstStrip.querySelector('.ehD-viewer-strip-cover img').getAttribute('src')).toBe('https://ehgt.org/t/thumb2.jpg');
 
       const viewerAdd = shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
       expect(viewerAdd).not.toBeNull();
@@ -497,8 +505,28 @@ describe('built userscript smoke test', () => {
       });
       expect(shadow.querySelector('.ehD-viewer-nav--prev').getAttribute('aria-label')).toBe('上一个画廊');
       expect(shadow.querySelector('.ehD-viewer-step[data-action="viewer-prev"]').textContent).toContain('上一个画廊');
+      const secondStrip = shadow.querySelector('.ehD-viewer-strip');
+      expect(Array.from(secondStrip.querySelectorAll('.ehD-viewer-strip-page')).map((b) => b.dataset.page)).toEqual(['1', '2', '3']);
+      expect(secondStrip.querySelector('.ehD-viewer-strip-page.is-current').dataset.page).toBe('1');
+      expect(secondStrip.querySelectorAll('.ehD-viewer-strip-cover').length).toBe(1);
+      expect(secondStrip.querySelector('.ehD-viewer-strip-cover').dataset.action).toBe('viewer-gallery-prev');
+      expect(secondStrip.querySelector('.ehD-viewer-strip-cover .ehD-cover--sprite')).not.toBeNull();
+      expect(secondStrip.querySelector('.ehD-viewer-strip-cover .ehD-sprite-inner').getAttribute('style')).toContain('sprite.webp');
       const switchToasts = shadow.querySelectorAll('.ehD-toast');
       expect(switchToasts[switchToasts.length - 1].textContent).toBe('下一个画廊：Second Gallery Title');
+      expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭');
+      shadow.querySelector('.ehD-viewer').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        return !!(sr.querySelector('.ehD-viewer-gallery') && sr.querySelector('.ehD-viewer-gallery').textContent === 'First Gallery Title' && sr.querySelector('.ehD-viewer-page').textContent === '第 1 / 2 页');
+      });
+      const prevToasts = shadow.querySelectorAll('.ehD-toast');
+      expect(prevToasts[prevToasts.length - 1].textContent).toBe('上一个画廊：First Gallery Title');
+      shadow.querySelector('.ehD-viewer').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        return !!(sr.querySelector('.ehD-viewer-gallery') && sr.querySelector('.ehD-viewer-gallery').textContent === 'Second Gallery Title' && sr.querySelector('.ehD-viewer-page').textContent === '第 1 / 3 页');
+      });
       expect(shadow.querySelector('.ehD-panel')).toBeNull();
       shadow.querySelector('.ehD-viewer').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await waitFor(() => !getShadow(w).querySelector('.ehD-viewer'));
@@ -569,7 +597,7 @@ describe('built userscript smoke test', () => {
     }
     w.XMLHttpRequest = PaginationXHR;
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.12' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.13' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = () => ({ abort() {} });
@@ -647,7 +675,7 @@ describe('built userscript smoke test', () => {
 </body></html>`;
     const { w, errors } = createWindow(spriteGalleryHtml, 'https://e-hentai.org/g/4436003/222b534d34/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.12' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.13' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => {
       stored[key] = value;

@@ -38,7 +38,7 @@ describe('i18n tables', () => {
   it('includes the v2 product keys and drops removed settings keys', () => {
     for (const key of [
       'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
-      'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.hint', 'viewer.empty', 'viewer.open',
+      'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
       'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel',
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.cost', 'gallery.quotaShort', 'gallery.large.note', 'gallery.large.batchNote',
@@ -118,6 +118,15 @@ describe('i18n tables', () => {
     expect(enText).toContain('1-500');
     expect(enText).toContain('501-1000');
     expect(enText).toContain('batches');
+  });
+
+  it('documents viewer keyboard hints in both languages', () => {
+    setLanguage('zh-CN');
+    expect(t('viewer.hint')).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭');
+    expect(t('viewer.strip')).toBe('页面缩略图');
+    setLanguage('en');
+    expect(t('viewer.hint')).toBe('←/→ flip pages · ↑/↓ previous/next manga · Esc to close');
+    expect(t('viewer.strip')).toBe('Page thumbnails');
   });
 
   it('uses the official Image Limits term for GP cost in both languages', () => {

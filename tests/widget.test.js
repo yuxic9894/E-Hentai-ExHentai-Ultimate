@@ -147,7 +147,7 @@ function createHarness(overrides = {}) {
             const detailKey = source === 'listing' ? `listing:${entry.gid}` : entry.id;
             const pages = pagesFor(detailKey);
             const total = source === 'listing' ? (Number(entry.pages) || (pages.pages ? pages.pages.length : 0)) : (Number(entry.totalPages || entry.pages) || (pages.pages ? pages.pages.length : 0));
-            const target = (e) => e ? { source, id: source === 'listing' ? String(e.gid) : e.id, detailKey: source === 'listing' ? `listing:${e.gid}` : e.id, title: e.title || '' } : null;
+            const target = (e) => e ? { source, id: source === 'listing' ? String(e.gid) : e.id, detailKey: source === 'listing' ? `listing:${e.gid}` : e.id, title: e.title || '', thumb: e.thumb || '', thumbSprite: e.thumbSprite || null } : null;
             viewer = {
               source,
               id: source === 'listing' ? String(entry.gid) : entry.id,
@@ -300,7 +300,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.12');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.13');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -714,6 +714,7 @@ describe('page image viewer', () => {
     expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(false);
     expect(shadow.querySelector('.ehD-viewer-step[data-action="viewer-prev"]').textContent).toContain('上一页');
     expect(shadow.querySelector('.ehD-viewer-step[data-action="viewer-next"]').textContent).toContain('下一页');
+    expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭');
     click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
     expect(ui.viewer.page).toBe(2);
     expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 15 页');
@@ -722,11 +723,15 @@ describe('page image viewer', () => {
     shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(ui.viewer.page).toBe(3);
     shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(ui.viewer.page).toBe(3);
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(ui.viewer.page).toBe(3);
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(ui.viewer.page).toBe(4);
     expect(shadow.querySelector('.ehD-viewer-empty').textContent).toContain('该页没有可显示的缩略图');
     shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(ui.viewer.page).toBe(3);
-    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(ui.viewer.page).toBe(2);
     shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(ui.viewer).toBeNull();
@@ -782,10 +787,10 @@ describe('page image viewer', () => {
     expect(shadow.querySelector('.ehD-viewer-step[data-action="viewer-prev"]').textContent).toContain('上一个画廊');
     expect(shadow.querySelector('.ehD-toast').textContent).toBe('下一个画廊：Gallery 2');
     click(shadow, '.ehD-viewer-step[data-action="viewer-prev"]');
-    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: null });
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
     expect(ui.splitSelectedId).toBe(queue[0].id);
     expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 1');
-    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 2 页');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
     expect(shadow.querySelectorAll('.ehD-toast')[shadow.querySelectorAll('.ehD-toast').length - 1].textContent).toBe('上一个画廊：Gallery 1');
     vi.advanceTimersByTime(2000);
     expect(shadow.querySelectorAll('.ehD-toast.is-leaving').length).toBe(2);
@@ -800,6 +805,160 @@ describe('page image viewer', () => {
     click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
     expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 3 });
     expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(true);
+  });
+
+  it('switches galleries directly with ArrowUp/ArrowDown and always lands on page 1', () => {
+    const queue = [
+      makeItem(1, { totalPages: 2, pages: 2 }),
+      makeItem(2, { totalPages: 3, pages: 3 }),
+      makeItem(3, { totalPages: 2, pages: 2 }),
+    ];
+    const pagesByKey = {
+      [queue[0].id]: { loading: false, error: '', pages: [{ index: 1, name: 'a1.jpg', thumb: 'https://ehgt.org/a1.jpg' }, { index: 2, name: 'a2.jpg', thumb: 'https://ehgt.org/a2.jpg' }] },
+      [queue[1].id]: { loading: false, error: '', pages: [{ index: 1, name: 'b1.jpg', thumb: 'https://ehgt.org/b1.jpg' }, { index: 2, name: 'b2.jpg', thumb: 'https://ehgt.org/b2.jpg' }, { index: 3, name: 'b3.jpg', thumb: 'https://ehgt.org/b3.jpg' }] },
+      [queue[2].id]: { loading: false, error: '', pages: [{ index: 1, name: 'c1.jpg', thumb: 'https://ehgt.org/c1.jpg' }, { index: 2, name: 'c2.jpg', thumb: 'https://ehgt.org/c2.jpg' }] },
+    };
+    const { shadow, ui } = createHarness({ queue, pagesByKey, splitTotal: 2 });
+    const press = (key) => shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    const lastToast = () => {
+      const toasts = shadow.querySelectorAll('.ehD-toast');
+      return toasts.length ? toasts[toasts.length - 1].textContent : '';
+    };
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    click(shadow, '[data-action="open-page-viewer"][data-page="1"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+
+    press('ArrowDown');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 2');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 3 页');
+    expect(lastToast()).toBe('下一个画廊：Gallery 2');
+
+    press('ArrowRight');
+    expect(ui.viewer.page).toBe(2);
+    press('ArrowUp');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 1');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
+    expect(lastToast()).toBe('上一个画廊：Gallery 1');
+
+    press('ArrowDown');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    press('ArrowRight');
+    expect(ui.viewer.page).toBe(2);
+    press('ArrowDown');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[2].id, page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 3');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
+    expect(lastToast()).toBe('下一个画廊：Gallery 3');
+
+    press('ArrowDown');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[2].id, page: 1 });
+    press('ArrowUp');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    press('ArrowUp');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    press('ArrowUp');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+
+    press('ArrowLeft');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    press('ArrowRight');
+    expect(ui.viewer.page).toBe(2);
+    press('ArrowRight');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 3 页');
+    press('ArrowLeft');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
+  });
+
+  it('renders a page filmstrip with page numbers and gallery covers', () => {
+    const queue = [
+      makeItem(1, { totalPages: 5, pages: 5, thumb: 'https://ehgt.org/cover1.webp', thumbSprite: { x: 0, y: 0, w: 200, h: 280 } }),
+      makeItem(2, { totalPages: 5, pages: 5, thumb: 'https://ehgt.org/cover2.jpg' }),
+      makeItem(3, { totalPages: 5, pages: 5, thumb: 'https://ehgt.org/cover3.webp', thumbSprite: { x: 200, y: 0, w: 200, h: 280 } }),
+    ];
+    const makePages = (prefix) => ({
+      loading: false,
+      error: '',
+      pages: Array.from({ length: 5 }, (_, i) => ({ index: i + 1, name: `${prefix}${i + 1}.jpg`, thumb: `https://ehgt.org/${prefix}${i + 1}.jpg` })),
+    });
+    const pagesByKey = {
+      [queue[0].id]: makePages('a'),
+      [queue[1].id]: makePages('b'),
+      [queue[2].id]: makePages('c'),
+    };
+    const { shadow, ui } = createHarness({ queue, pagesByKey, splitTotal: 5 });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    click(shadow, '[data-action="open-page-viewer"][data-page="1"]');
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    click(shadow, '.ehD-viewer-strip-page[data-page="3"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 3 });
+
+    const strip = shadow.querySelector('.ehD-viewer-strip');
+    expect(strip).not.toBeNull();
+    expect(strip.getAttribute('aria-label')).toBe('页面缩略图');
+    const pageButtons = Array.from(strip.querySelectorAll('.ehD-viewer-strip-page'));
+    expect(pageButtons.map((b) => b.dataset.page)).toEqual(['1', '2', '3', '4', '5']);
+    expect(pageButtons.map((b) => b.querySelector('.ehD-viewer-strip-num').textContent)).toEqual(['1', '2', '3', '4', '5']);
+    const current = strip.querySelector('.ehD-viewer-strip-page.is-current');
+    expect(current.dataset.page).toBe('3');
+    expect(current.getAttribute('aria-current')).toBe('page');
+    expect(current.querySelector('.ehD-viewer-strip-num').textContent).toBe('3');
+    expect(current.querySelector('.ehD-viewer-strip-thumb img').getAttribute('src')).toBe('https://ehgt.org/b3.jpg');
+
+    const covers = Array.from(strip.querySelectorAll('.ehD-viewer-strip-cover'));
+    expect(covers.length).toBe(2);
+    expect(covers[0].dataset.action).toBe('viewer-gallery-prev');
+    expect(covers[0].getAttribute('aria-label')).toBe('上一个画廊');
+    expect(covers[0].querySelector('.ehD-cover--sprite')).not.toBeNull();
+    expect(covers[0].querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('cover1.webp');
+    expect(covers[1].dataset.action).toBe('viewer-gallery-next');
+    expect(covers[1].getAttribute('aria-label')).toBe('下一个画廊');
+    expect(covers[1].querySelector('.ehD-cover--sprite')).not.toBeNull();
+    expect(covers[1].querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('cover3.webp');
+
+    click(shadow, '.ehD-viewer-strip-page[data-page="5"]');
+    expect(ui.viewer.page).toBe(5);
+    expect(shadow.querySelector('.ehD-viewer-strip-page.is-current').dataset.page).toBe('5');
+    click(shadow, '.ehD-viewer-strip-cover[data-action="viewer-gallery-prev"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-strip-page.is-current').dataset.page).toBe('1');
+    expect(shadow.querySelectorAll('.ehD-viewer-strip-cover').length).toBe(1);
+    expect(shadow.querySelector('.ehD-viewer-strip-cover').dataset.action).toBe('viewer-gallery-next');
+    click(shadow, '.ehD-viewer-strip-cover[data-action="viewer-gallery-next"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(shadow.querySelectorAll('.ehD-viewer-strip-cover').length).toBe(2);
+  });
+
+  it('renders only a window of page thumbnails around the current page for huge galleries', () => {
+    const pages = Array.from({ length: 2005 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: `https://ehgt.org/${i + 1}.jpg` }));
+    const queue = [makeItem(1, { totalPages: 2005, pages: 2005 })];
+    const { shadow, ui, widget } = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+      splitTotal: 2005,
+    });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1000, detailKey: queue[0].id });
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1000 });
+    const buttons = Array.from(shadow.querySelectorAll('.ehD-viewer-strip-page'));
+    expect(buttons.length).toBe(41);
+    expect(buttons[0].dataset.page).toBe('980');
+    expect(buttons[40].dataset.page).toBe('1020');
+    expect(shadow.querySelector('.ehD-viewer-strip-page.is-current').dataset.page).toBe('1000');
+    expect(shadow.querySelector('.ehD-viewer-strip-page.is-current .ehD-viewer-strip-num').textContent).toBe('1000');
+
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(ui.viewer.page).toBe(1001);
+    const nextButtons = Array.from(shadow.querySelectorAll('.ehD-viewer-strip-page'));
+    expect(nextButtons.length).toBe(41);
+    expect(nextButtons[0].dataset.page).toBe('981');
+    expect(nextButtons[40].dataset.page).toBe('1021');
+    expect(shadow.querySelector('.ehD-viewer-strip-page.is-current').dataset.page).toBe('1001');
   });
 
   it('opens the viewer without expanding the panel and requests pages via openViewer', () => {
@@ -1053,10 +1212,10 @@ describe('listing detail and split view', () => {
     expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Second');
     expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 3 页');
     click(shadow, '.ehD-viewer-step[data-action="viewer-prev"]');
-    expect(ui.viewer).toEqual({ source: 'listing', id: '4435713', page: null });
+    expect(ui.viewer).toEqual({ source: 'listing', id: '4435713', page: 1 });
     expect(ui.expandedListingGid).toBe('4435713');
     expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('First');
-    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 2 页');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
   });
 });
 
