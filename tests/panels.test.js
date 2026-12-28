@@ -652,3 +652,52 @@ describe('panel-list', () => {
     expect(empty.textContent).toContain('没有可显示的图片');
   });
 });
+
+describe('safe sprite sheet fallback in panels', () => {
+  const sheetUrl = 'https://zurswtyclg.hath.network/c2/key0/4433088-0.webp';
+
+  it('shows numbered placeholders instead of sheet images in the current page list', () => {
+    const pages = [
+      { index: 1, name: '001.jpg', thumb: sheetUrl },
+      { index: 2, name: '002.jpg', thumb: sheetUrl },
+    ];
+    const dom = toDom(renderCurrentPages(baseCtx({
+      gallery: { ...baseCtx().gallery, pages: 2 },
+      currentPages: { loading: false, error: '', pages },
+    })));
+    expect(dom.querySelectorAll('.ehD-split-thumb img').length).toBe(0);
+    expect(dom.querySelector('[data-current-page="1"] .ehD-split-thumb--empty').textContent).toBe('1');
+    expect(dom.querySelector('[data-current-page="2"] .ehD-split-thumb--empty').textContent).toBe('2');
+    expect(dom.querySelector('[data-current-page="1"] .ehD-split-thumb-btn')).not.toBeNull();
+  });
+
+  it('shows numbered placeholders instead of sheet images in split detail', () => {
+    const queue = [{
+      id: '4001_aaaaaaaaa1', gid: '4001', token: 'aaaaaaaaa1', title: 'Gallery 1', pages: 2, totalPages: 2,
+      options: { range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [] },
+    }];
+    const pages = [
+      { index: 1, name: '001.jpg', thumb: sheetUrl },
+      { index: 2, name: '002.jpg', thumb: sheetUrl },
+    ];
+    const dom = toDom(renderSplitDetail(baseCtx({
+      splitItem: queue[0],
+      splitPages: { loading: false, error: '', pages },
+      splitTotal: 2,
+      splitSelected: [1, 2],
+    })));
+    expect(dom.querySelectorAll('.ehD-split-thumb img').length).toBe(0);
+    expect(dom.querySelector('[data-split-page="1"] .ehD-split-thumb--empty').textContent).toBe('1');
+    expect(dom.querySelector('[data-split-page="2"] .ehD-split-thumb--empty').textContent).toBe('2');
+  });
+
+  it('renders an empty cover instead of a sheet image when cover sprite metadata is missing', () => {
+    const dom = toDom(renderCurrentTab(baseCtx({
+      gallery: { ...baseCtx().gallery, thumb: sheetUrl, thumbSprite: null },
+    })));
+    const cover = dom.querySelector('.ehD-gallery .ehD-cover');
+    expect(cover).not.toBeNull();
+    expect(cover.querySelector('img')).toBeNull();
+    expect(cover.children.length).toBe(0);
+  });
+});

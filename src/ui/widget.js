@@ -5,13 +5,13 @@ import { renderCurrentTab } from './panel-current.js';
 import { renderListingTab } from './panel-listing.js';
 import { renderListTab, renderListFooter } from './panel-list.js';
 import { renderSettingsTab, renderSettingsFooter, settingsDirty } from './panel-settings.js';
-import { spriteInnerHtml, renderCoverThumb } from './thumb.js';
+import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from './thumb.js';
 import { normalizeSetting } from '../core/settings.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.14';
+var VERSION = '2.0.15';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -64,6 +64,7 @@ function mountWidget(deps) {
 	var lastCtx = null;
 	var loadedSpriteUrls = new Set();
 	var pendingSpriteUrls = new Set();
+	var stripObserver = null;
 	var confirmTimer = null;
 	var closingTimer = null;
 	var destroyed = false;
@@ -207,20 +208,22 @@ function mountWidget(deps) {
 		'</section>';
 	}
 
-	function stripPageThumbHtml(page, index) {
+	function stripPageThumbHtml(page, index, sharedThumbs) {
 		if (page && page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
-			return '<span class="ehD-viewer-strip-thumb" data-sprite-url="' + esc(page.thumb) + '">' + spriteInnerHtml(page.thumb, page.sprite, 40, 52, 'contain') + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
+			var loaded = loadedSpriteUrls.has(page.thumb);
+			var inner = loaded ? spriteInnerHtml(page.thumb, page.sprite, 40, 52, 'contain') : '';
+			return '<span class="ehD-viewer-strip-thumb' + (loaded ? ' is-loaded' : '') + '" data-sprite-url="' + esc(page.thumb) + '" data-sprite-x="' + (Number(page.sprite.x) || 0) + '" data-sprite-y="' + (Number(page.sprite.y) || 0) + '" data-sprite-w="' + (Number(page.sprite.w) || 0) + '" data-sprite-h="' + (Number(page.sprite.h) || 0) + '" data-sprite-state="' + (loaded ? 'loaded' : 'pending') + '">' + inner + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
 		}
-		if (page && page.thumb) {
+		if (page && page.thumb && !isSheetThumb(page, sharedThumbs)) {
 			return '<span class="ehD-viewer-strip-thumb"><img src="' + esc(page.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
 		}
 		return '<span class="ehD-viewer-strip-thumb ehD-viewer-strip-thumb--empty">' + index + '</span>';
 	}
 
-	function stripPageButtonHtml(index, page, current) {
+	function stripPageButtonHtml(index, page, current, sharedThumbs) {
 		var label = esc(t('viewer.open', { n: index }));
 		return '<button class="ehD-viewer-strip-page' + (current ? ' is-current' : '') + '" type="button" data-action="viewer-page" data-page="' + index + '" aria-label="' + label + '" title="' + label + '"' + (current ? ' aria-current="page"' : '') + '>' +
-			stripPageThumbHtml(page, index) +
+			stripPageThumbHtml(page, index, sharedThumbs) +
 			'<span class="ehD-viewer-strip-num">' + index + '</span>' +
 		'</button>';
 	}
@@ -228,7 +231,8 @@ function mountWidget(deps) {
 	function stripCoverThumbHtml(target) {
 		var thumb = renderCoverThumb(target.thumb, target.thumbSprite, 40, 52, 'ehD-viewer-strip-cover-thumb');
 		if (target.thumb && target.thumbSprite && Number(target.thumbSprite.w) > 0 && Number(target.thumbSprite.h) > 0) {
-			thumb = '<span class="ehD-viewer-strip-cover-sprite" data-sprite-url="' + esc(target.thumb) + '">' + thumb + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
+			var loaded = loadedSpriteUrls.has(target.thumb);
+			thumb = '<span class="ehD-viewer-strip-cover-sprite' + (loaded ? ' is-loaded' : '') + '" data-sprite-url="' + esc(target.thumb) + '">' + thumb + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
 		}
 		return thumb;
 	}
@@ -236,7 +240,10 @@ function mountWidget(deps) {
 	function markStripSpritesLoaded(url) {
 		var nodes = shadow.querySelectorAll('[data-sprite-url]');
 		for (var i = 0; i < nodes.length; i++) {
-			if (nodes[i].getAttribute('data-sprite-url') === url) nodes[i].classList.add('is-loaded');
+			if (nodes[i].getAttribute('data-sprite-url') !== url) continue;
+			if (!nodes[i].querySelector('.ehD-sprite-inner')) continue;
+			nodes[i].classList.add('is-loaded');
+			nodes[i].setAttribute('data-sprite-state', 'loaded');
 		}
 	}
 
@@ -262,13 +269,88 @@ function mountWidget(deps) {
 		img.src = url;
 	}
 
+	function activateStripSpriteThumb(node) {
+		if (!node) return;
+		var state = node.getAttribute('data-sprite-state');
+		if (state === 'loading' || state === 'loaded') return;
+		var url = node.getAttribute('data-sprite-url');
+		var w = Number(node.getAttribute('data-sprite-w')) || 0;
+		var h = Number(node.getAttribute('data-sprite-h')) || 0;
+		if (!url || w <= 0 || h <= 0) {
+			node.setAttribute('data-sprite-state', 'loaded');
+			return;
+		}
+		node.setAttribute('data-sprite-state', 'loading');
+		if (!node.querySelector('.ehD-sprite-inner')) {
+			var inner = spriteInnerHtml(url, {
+				x: Number(node.getAttribute('data-sprite-x')) || 0,
+				y: Number(node.getAttribute('data-sprite-y')) || 0,
+				w: w,
+				h: h
+			}, 40, 52, 'contain');
+			var overlay = node.querySelector('.ehD-viewer-strip-thumb-loading');
+			if (overlay) overlay.insertAdjacentHTML('beforebegin', inner);
+			else node.insertAdjacentHTML('afterbegin', inner);
+		}
+		if (loadedSpriteUrls.has(url)) {
+			node.classList.add('is-loaded');
+			node.setAttribute('data-sprite-state', 'loaded');
+		}
+		else {
+			preloadStripSprite(url);
+		}
+	}
+
 	function hydrateViewerStripSprites() {
-		var nodes = shadow.querySelectorAll('[data-sprite-url]');
-		for (var i = 0; i < nodes.length; i++) {
-			var url = nodes[i].getAttribute('data-sprite-url');
-			if (!url) continue;
-			if (loadedSpriteUrls.has(url)) nodes[i].classList.add('is-loaded');
-			else preloadStripSprite(url);
+		if (stripObserver) {
+			try { stripObserver.disconnect(); } catch (e) {}
+			stripObserver = null;
+		}
+		var coverNodes = shadow.querySelectorAll('.ehD-viewer-strip-cover-sprite[data-sprite-url]');
+		for (var c = 0; c < coverNodes.length; c++) {
+			var coverUrl = coverNodes[c].getAttribute('data-sprite-url');
+			if (!coverUrl) continue;
+			if (loadedSpriteUrls.has(coverUrl)) {
+				coverNodes[c].classList.add('is-loaded');
+				coverNodes[c].setAttribute('data-sprite-state', 'loaded');
+			}
+			else preloadStripSprite(coverUrl);
+		}
+		var track = shadow.querySelector('.ehD-viewer-strip-track');
+		if (!track) return;
+		var thumbs = Array.prototype.slice.call(track.querySelectorAll('.ehD-viewer-strip-thumb[data-sprite-url]'));
+		if (!thumbs.length) return;
+		var currentPage = Number(ui.viewer && ui.viewer.page) || 0;
+		var currentBtn = track.querySelector('.ehD-viewer-strip-page.is-current');
+		if (currentBtn) currentPage = Number(currentBtn.getAttribute('data-page')) || currentPage;
+		function pageOfThumb(thumb) {
+			var button = thumb.parentElement;
+			return button ? Number(button.getAttribute('data-page')) || 0 : 0;
+		}
+		for (var i = 0; i < thumbs.length; i++) {
+			var page = pageOfThumb(thumbs[i]);
+			if (currentPage && Math.abs(page - currentPage) <= VIEWER_STRIP_LAZY_NEIGHBORS) activateStripSpriteThumb(thumbs[i]);
+		}
+		if (win && typeof win.IntersectionObserver === 'function') {
+			try {
+				stripObserver = new win.IntersectionObserver(function (entries) {
+					for (var e = 0; e < entries.length; e++) {
+						if (entries[e].isIntersecting) activateStripSpriteThumb(entries[e].target);
+					}
+				}, { root: track, rootMargin: '0px 160px', threshold: 0.01 });
+				for (var j = 0; j < thumbs.length; j++) {
+					if (thumbs[j].getAttribute('data-sprite-state') !== 'loaded') stripObserver.observe(thumbs[j]);
+				}
+			}
+			catch (e) {
+				stripObserver = null;
+			}
+		}
+		if (!stripObserver) {
+			for (var k = 0; k < thumbs.length; k++) {
+				var fallbackPage = pageOfThumb(thumbs[k]);
+				if (currentPage && Math.abs(fallbackPage - currentPage) <= VIEWER_STRIP_LAZY_NEIGHBORS + 1) activateStripSpriteThumb(thumbs[k]);
+			}
 		}
 	}
 
@@ -277,8 +359,9 @@ function mountWidget(deps) {
 		var pages = lastCtx.viewer.pages && lastCtx.viewer.pages.pages ? lastCtx.viewer.pages.pages : [];
 		var pageByIndex = {};
 		for (var i = 0; i < pages.length; i++) pageByIndex[pages[i].index] = pages[i];
+		var sharedThumbs = sharedThumbUrls(pages);
 		var html = '';
-		for (var index = from; index <= to; index++) html += stripPageButtonHtml(index, pageByIndex[index], false);
+		for (var index = from; index <= to; index++) html += stripPageButtonHtml(index, pageByIndex[index], false, sharedThumbs);
 		if (!html) return;
 		var oldScrollWidth = track.scrollWidth;
 		var oldScrollLeft = track.scrollLeft;
@@ -322,6 +405,7 @@ function mountWidget(deps) {
 		var pageIndex = ui.viewer.page === null ? (total || 1) : Math.max(1, Math.min(total || 1, Number(ui.viewer.page) || 1));
 		var pageByIndex = {};
 		pages.forEach(function (page) { pageByIndex[page.index] = page; });
+		var sharedThumbs = sharedThumbUrls(pages);
 		var page = pageByIndex[pageIndex] || { index: pageIndex, name: '', thumb: '' };
 		var name = page.name || ('#' + (pageIndex < 10 ? '0' : '') + pageIndex);
 		var gallery = viewer.gallery || {};
@@ -335,13 +419,16 @@ function mountWidget(deps) {
 			imageHtml = '<div class="ehD-viewer-empty">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</div>';
 		}
 		else if (pagesState.error) {
-			imageHtml = '<div class="ehD-viewer-empty"><div class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</div></div>';
+			imageHtml = '<div class="ehD-viewer-empty"><div class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-pages-retry">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div>';
 		}
 		else if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
 			imageHtml = '<div class="ehD-viewer-sprite" style="width:' + stageW + 'px;height:' + stageH + 'px">' + spriteInnerHtml(page.thumb, page.sprite, stageW, stageH, 'contain') + '</div>';
 		}
-		else if (page.thumb) {
+		else if (page.thumb && !isSheetThumb(page, sharedThumbs)) {
 			imageHtml = '<img class="ehD-viewer-img" src="' + esc(page.thumb) + '" alt="' + esc(name) + '" referrerpolicy="no-referrer">';
+		}
+		else if (page.thumb) {
+			imageHtml = '<div class="ehD-viewer-empty">#' + pageIndex + '</div>';
 		}
 		else {
 			imageHtml = '<div class="ehD-viewer-empty">' + esc(t('viewer.empty')) + '</div>';
@@ -372,13 +459,13 @@ function mountWidget(deps) {
 			stripPagesHtml = '<span class="ehD-viewer-strip-empty ehD-viewer-strip-empty--loading">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</span>';
 		}
 		else if (pagesState.error && !pages.length) {
-			stripPagesHtml = '<span class="ehD-viewer-strip-empty">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</span>';
+			stripPagesHtml = '<span class="ehD-viewer-strip-empty ehD-viewer-strip-empty--error"><span>' + esc(t('list.split.failed', { reason: pagesState.error })) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-pages-retry">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></span>';
 		}
 		else if (total > 0) {
 			stripRenderedStart = stripStart;
 			stripRenderedEnd = stripEnd;
 			for (var stripIndex = stripStart; stripIndex <= stripEnd; stripIndex++) {
-				stripPagesHtml += stripPageButtonHtml(stripIndex, pageByIndex[stripIndex], stripIndex === pageIndex);
+				stripPagesHtml += stripPageButtonHtml(stripIndex, pageByIndex[stripIndex], stripIndex === pageIndex, sharedThumbs);
 			}
 		}
 		else {
@@ -473,6 +560,10 @@ function mountWidget(deps) {
 			ui.resetScroll = false;
 		}
 		var anim = ui.panelClosing ? 'closing' : ui.panelAnim;
+		if (stripObserver) {
+			try { stripObserver.disconnect(); } catch (e) {}
+			stripObserver = null;
+		}
 		var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx);
 		widgetEl.innerHTML = html;
 		var stripTrack = shadow.querySelector('.ehD-viewer-strip-track');
@@ -615,8 +706,19 @@ function mountWidget(deps) {
 		return 'queue';
 	}
 
+	function viewerPagesLoading() {
+		return !!(lastCtx && lastCtx.viewer && lastCtx.viewer.pages && lastCtx.viewer.pages.loading);
+	}
+
+	function blockViewerGallerySwitch() {
+		if (!viewerPagesLoading()) return false;
+		toast(t('viewer.loadingSwitch'), 1200);
+		return true;
+	}
+
 	function selectViewerGallery(target, direction) {
 		if (!target) return;
+		if (blockViewerGallerySwitch()) return;
 		ui.viewer = { source: target.source, id: String(target.id), page: 1 };
 		if (target.source === 'listing') {
 			if (ui.listingSplitMode) ui.listingSplitSelectedGid = String(target.id);
@@ -667,7 +769,10 @@ function mountWidget(deps) {
 				render();
 				return;
 			}
-			if (viewer.next) selectViewerGallery(viewer.next, 'next');
+			if (viewer.next) {
+				if (blockViewerGallerySwitch()) return;
+				selectViewerGallery(viewer.next, 'next');
+			}
 			return;
 		}
 		if (total > 0 && current > 1) {
@@ -675,11 +780,15 @@ function mountWidget(deps) {
 			render();
 			return;
 		}
-		if (viewer.prev) selectViewerGallery(viewer.prev, 'prev');
+		if (viewer.prev) {
+			if (blockViewerGallerySwitch()) return;
+			selectViewerGallery(viewer.prev, 'prev');
+		}
 	}
 
 	function stepViewerGallery(delta) {
 		if (!ui.viewer || !lastCtx || !lastCtx.viewer) return;
+		if (blockViewerGallerySwitch()) return;
 		var viewer = lastCtx.viewer;
 		if (delta > 0) {
 			if (viewer.next) selectViewerGallery(viewer.next, 'next');
@@ -764,6 +873,18 @@ function mountWidget(deps) {
 			var viewerTotal = viewerCtx ? Math.max(Number(viewerCtx.total) || 0, viewerCtx.pages && viewerCtx.pages.pages ? viewerCtx.pages.pages.length : 0) : 0;
 			if (viewerTotal > 0) stripPage = Math.max(1, Math.min(viewerTotal, stripPage));
 			ui.viewer = { source: ui.viewer.source, id: ui.viewer.id, page: stripPage };
+			render();
+			return true;
+		}
+		if (action === 'viewer-pages-retry') {
+			if (!ui.viewer || !lastCtx || !lastCtx.viewer) return true;
+			var retryViewerCtx = lastCtx.viewer;
+			if (retryViewerCtx.source === 'current') {
+				if (typeof deps.onCurrentPagesRequest === 'function') deps.onCurrentPagesRequest(true);
+			}
+			else if (typeof deps.onSplitRequest === 'function') {
+				deps.onSplitRequest(retryViewerCtx.detailKey || retryViewerCtx.id, { force: true });
+			}
 			render();
 			return true;
 		}
@@ -1111,6 +1232,10 @@ function mountWidget(deps) {
 
 	function destroy() {
 		destroyed = true;
+		if (stripObserver) {
+			try { stripObserver.disconnect(); } catch (e) {}
+			stripObserver = null;
+		}
 		if (confirmTimer !== null) clearTimeout(confirmTimer);
 		if (closingTimer !== null) clearTimeout(closingTimer);
 		shadow.removeEventListener('click', onClick);

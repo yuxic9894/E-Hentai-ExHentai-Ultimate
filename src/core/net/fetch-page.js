@@ -307,6 +307,7 @@ function fetchPagesPool(count, fetchOne, options) {
 	options = options || {};
 	count = Math.max(0, Number(count) || 0);
 	var concurrency = Math.max(1, Math.min(Number(options.concurrency) || PAGE_FETCH_CONCURRENCY, count || 1));
+	var continueOnError = !!options.continueOnError;
 	var results = new Array(count);
 	var next = 0;
 	var stopped = false;
@@ -353,6 +354,10 @@ function fetchPagesPool(count, fetchOne, options) {
 			result = fetchOne(index);
 		}
 		catch (error) {
+			if (continueOnError) {
+				results[index] = { error: error };
+				return worker();
+			}
 			fail(error);
 			return Promise.resolve();
 		}
@@ -377,6 +382,10 @@ function fetchPagesPool(count, fetchOne, options) {
 		}, function (error) {
 			if (handle) active.delete(handle);
 			if (stopped || settled) return;
+			if (continueOnError) {
+				results[index] = { error: error };
+				return worker();
+			}
 			fail(error);
 		});
 	}

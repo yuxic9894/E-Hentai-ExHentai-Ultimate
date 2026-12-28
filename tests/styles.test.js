@@ -59,7 +59,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-split-item-cover\s*\{[^}]*width:\s*32px;\s*height:\s*40px/);
     expect(css).toMatch(/\.ehD-split-item\s*\{[^}]*flex-direction:\s*row/);
     expect(css).toMatch(/\.ehD-split-thumb-btn\s*\{[^}]*cursor:\s*zoom-in/);
-    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-add', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading']) {
+    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-add', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading', '.ehD-viewer-strip-empty--error']) {
       expect(css, selector).toContain(selector);
     }
     expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40/);
@@ -76,9 +76,18 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-viewer-strip-page\.is-current \.ehD-viewer-strip-num\s*\{[^}]*color:\s*var\(--accent\)/);
     expect(widgetSource).toContain('VIEWER_STRIP_WINDOW');
     expect(widgetSource).toContain('VIEWER_STRIP_ALL_LIMIT');
+    expect(widgetSource).toContain('VIEWER_STRIP_LAZY_NEIGHBORS');
     expect(widgetSource).toContain('data-sprite-url');
     expect(widgetSource).toContain('hydrateViewerStripSprites');
     expect(widgetSource).toContain('onViewerStripScroll');
+    expect(widgetSource).toContain('IntersectionObserver');
+    expect(widgetSource).toContain('activateStripSpriteThumb');
+    expect(widgetSource).toContain('viewerPagesLoading');
+    expect(widgetSource).toContain('blockViewerGallerySwitch');
+    expect(widgetSource).toContain('data-action="viewer-pages-retry"');
+    expect(widgetSource).toContain("t('viewer.loadingSwitch')");
+    expect(css).toMatch(/\.ehD-split-thumb--empty\s*\{[^}]*display:\s*grid/);
+    expect(css).toMatch(/\.ehD-viewer-strip-empty--error\s*\{[^}]*display:\s*inline-flex/);
     expect(css).toMatch(/\[data-sprite-url\]\.is-loaded \.ehD-viewer-strip-thumb-loading\s*\{[^}]*display:\s*none/);
     expect(widgetSource).toContain('data-action="viewer-page"');
     expect(widgetSource).toContain('data-action="viewer-gallery-prev"');

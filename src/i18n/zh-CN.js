@@ -259,6 +259,7 @@ export default {
 	'viewer.next': '下一页',
 	'viewer.close': '关闭',
 	'viewer.hint': '←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭',
+	'viewer.loadingSwitch': '加载中…',
 	'viewer.strip': '页面缩略图',
 	'viewer.empty': '该页没有可显示的缩略图',
 	'viewer.open': '查看第 {n} 页',

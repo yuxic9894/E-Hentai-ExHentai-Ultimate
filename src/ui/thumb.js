@@ -23,12 +23,37 @@ function spriteInnerHtml(url, sprite, boxW, boxH, fit) {
 	return '<span class="ehD-sprite-inner" style="' + esc(style) + '"></span>';
 }
 
+function sharedThumbUrls(pages) {
+	var counts = {};
+	for (var i = 0; i < (pages || []).length; i++) {
+		var page = pages[i];
+		if (!page || !page.thumb) continue;
+		counts[page.thumb] = (counts[page.thumb] || 0) + 1;
+	}
+	var shared = new Set();
+	Object.keys(counts).forEach(function (url) {
+		if (counts[url] > 1) shared.add(url);
+	});
+	return shared;
+}
+
+function looksLikeSpriteSheetUrl(url) {
+	return /\/c2\/[^/?#]+\/[^/?#]+-\d+\.webp(?:[?#]|$)/i.test(String(url || ''));
+}
+
+function isSheetThumb(page, shared) {
+	if (!page || !page.thumb) return false;
+	if (page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) return false;
+	if (shared && shared.has(page.thumb)) return true;
+	return looksLikeSpriteSheetUrl(page.thumb);
+}
+
 function renderCoverThumb(thumb, sprite, boxW, boxH, cls) {
 	var extra = cls ? ' ' + cls : '';
 	if (thumb && sprite && Number(sprite.w) > 0 && Number(sprite.h) > 0) {
 		return '<span class="ehD-cover ehD-cover--sprite' + extra + '">' + spriteInnerHtml(thumb, sprite, boxW, boxH, 'cover') + '</span>';
 	}
-	if (thumb) {
+	if (thumb && !looksLikeSpriteSheetUrl(thumb)) {
 		return '<span class="ehD-cover' + extra + '"><img src="' + esc(thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
 	}
 	return '<span class="ehD-cover' + extra + '"></span>';
@@ -38,5 +63,8 @@ export {
 	SPLIT_THUMB_WIDTH,
 	SPLIT_THUMB_HEIGHT,
 	spriteInnerHtml,
+	sharedThumbUrls,
+	looksLikeSpriteSheetUrl,
+	isSheetThumb,
 	renderCoverThumb
 };

@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.15] - 2026-12-28
+
+- **真实 gt200 多格 sprite 缩略图裁剪（用户反馈：漫画页未裁剪就被放进缩略图，一张缩略图里有多张漫画页，后面的都不加载）**：`src/core/gallery-context.js` 将背景样式解析拆为 `parseBackgroundStyle` / `parseStyledThumb`，合并容器与所有带 `style` 子元素的 URL、宽高与 `background-position`，优先采用完整 sprite 元数据而不是 `<img>` 回退，并优先读取带 `title="Page N: ..."` 的样式元素名称；真实 108 页 / 6 张 4000×300 sprite 表（每页 20 格、偏移 `-0px`..`-3800px`、尺寸 200×283/284）解析与分页合并全部保留 sprite 元数据。
+- **sprite 元数据缺失时的安全回退**：`src/ui/thumb.js` 新增 `sharedThumbUrls` / `looksLikeSpriteSheetUrl` / `isSheetThumb`；`src/ui/widget.js` 的胶片条、查看器大图，`src/ui/panel-current.js` 与 `src/ui/panel-detail.js` 的逐页缩略图，以及 `renderCoverThumb` 封面在缺少有效 sprite 元数据时不再把共享 sprite 表渲染为 `<img>`，改为编号占位（`.ehD-viewer-strip-thumb--empty` / `.ehD-split-thumb--empty`）或空封面。
+- **分页加载补全与重试**：`src/core/net/fetch-page.js` 的 `fetchPagesPool` 支持 `continueOnError`，单页失败不中断其他页；`src/core/gallery-context.js` 的 `loadRemainingPages` 对失败分页自动重试一次（中止错误立即抛出），全部成功后再按页序合并；`src/main.js` 在查看器缓存缺失或 `complete === false && !loading && !error` 时自动重新请求当前画廊 / 队列 / 本页画廊页面；查看器错误状态新增 `viewer-pages-retry` 重试按钮（当前画廊调用 `onCurrentPagesRequest(true)`，队列 / 本页画廊调用 `onSplitRequest(detailKey, { force: true })`）。
+- **加载完成前禁止切换漫画（用户反馈：避免切换漫画过快）**：`src/ui/widget.js` 新增 `viewerPagesLoading` / `blockViewerGallerySwitch`，在页面列表 `loading` 时拦截 `↑/↓`、边界 `←/→`、底部「上一个画廊 / 下一个画廊」按钮与胶片条左右封面点击，并显示「加载中…」提示（`viewer.loadingSwitch`，zh-CN「加载中…」/ en「Loading…」，约 1.2 秒）；页内 `←/→` 翻页与 `Esc` 关闭始终可用，加载完成后恢复切换。
+- **胶片条 sprite 缩略图延迟加载（用户反馈：加载缩略图不要过快）**：`src/core/constants.js` 新增 `VIEWER_STRIP_LAZY_NEIGHBORS = 2`；`src/ui/widget.js` 的 `stripPageThumbHtml` 默认只输出带 `data-sprite-url/x/y/w/h/state` 的占位节点，`hydrateViewerStripSprites` 仅激活当前页 ±2 邻居，并通过 `IntersectionObserver`（`root` 为胶片条轨道、`rootMargin: '0px 160px'`）在缩略图接近 / 进入可见区域时调用 `activateStripSpriteThumb` 插入裁剪层并预加载对应 sprite 表；无 `IntersectionObserver` 时回退到当前页 ±3 小窗口；`markStripSpritesLoaded` 仅标记已插入裁剪层的节点，未激活节点保持占位直到可见；封面 sprite 仍立即预加载。
+- **工程与测试**：版本 2.0.15（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；新增真实 gt200 108 页 / 6 表解析与分页合并测试、分页重试测试、`fetchPagesPool` `continueOnError` 测试、胶片条延迟加载 / IntersectionObserver / 安全回退 / 切换门禁 / 重试按钮测试、面板安全回退测试；更新 `tests/{widget,panels,styles,i18n,userscript-smoke,image-fetch-smoke}.test.js`；全量 47 个测试文件 / 708 项测试通过；Playwright 真实浏览器验证 183/183 项通过（含真实 108 页 / 6 表 fixture 的裁剪、延迟加载与切换门禁验证；截图见 `renders/EHEN-22/`，新增 `viewer-real-sprite.png`、`viewer-real-sprite-end.png`、`gallery-real-pages.png`、`viewer-loading-gate.png`）。
+- 版本 2.0.14 → 2.0.15。
+
 ## [2.0.14] - 2026-12-28
 
 - **胶片条覆盖完整页列表（用户反馈：80+ 页只显示 20 多页）**：`src/core/constants.js` 新增 `VIEWER_STRIP_ALL_LIMIT = 300`；`src/ui/widget.js` 的 `renderViewerHtml` 在总页数 ≤ 300 时渲染全部页面缩略图（80+ / 191 页画廊可完整滚动），超过 300 页（如 2000+ 页）仍只渲染当前页 ±20 页窗口，并在胶片条滚动到左右边缘时按 20 页增量扩展（`onViewerStripScroll` / `expandViewerStrip`，保持滚动位置并补充 sprite 预加载），兼顾完整覆盖与大画廊性能；`centerViewerStrip` 继续在当前页变化时居中高亮。

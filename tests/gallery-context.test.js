@@ -320,3 +320,111 @@ describe('loadGalleryContext', () => {
     await expect(loadGalleryContext({ gid: '1', token: 'aaaaaaaaaa' })).rejects.toMatchObject({ kind: 'missing-url' });
   });
 });
+
+function realSpritePageHtml(pageIndex, pageCount = 6) {
+  const sheet = `https://zurswtyclg.hath.network/c2/key${pageIndex}/4433088-${pageIndex}.webp`;
+  let gdt = '';
+  const count = pageIndex === 5 ? 8 : 20;
+  for (let i = 1; i <= count; i++) {
+    const pageNo = pageIndex * 20 + i;
+    const offset = (i - 1) * 200;
+    const height = (pageIndex === 5 && i >= 6) || i % 10 === 0 ? 284 : 283;
+    gdt += `<a href="https://e-hentai.org/s/x${pageNo}/4433088-${pageNo}"><div title="Page ${pageNo}: img_${pageNo}.jpg" style="width:200px;height:${height}px;background:transparent url(${sheet}) -${offset}px 0 no-repeat"></div></a>`;
+  }
+  let ptt = '';
+  for (let p = 0; p < pageCount; p++) ptt += `<td><a href="?p=${p}">${p + 1}</a></td>`;
+  return `<!DOCTYPE html><html><head><title>Real Sprite Gallery</title></head><body>
+<h1 id="gn">Real Sprite Gallery</h1>
+<div id="gdd"><table><tr><td class="gdt1">Length:</td><td class="gdt2">${pageCount * 20} pages</td></tr></table></div>
+<div id="gdt" class="gt200">${gdt}</div>
+<table class="ptt"><tr>${ptt}</tr></table>
+</body></html>`;
+}
+
+describe('real gt200 sprite markup', () => {
+  it('parses 20 cropped page thumbnails with exact offsets and dimensions', () => {
+    const doc = makeDoc(realSpritePageHtml(0));
+    const pages = parseGalleryPages(doc, ref.url);
+    expect(pages.length).toBe(20);
+    expect(pages[0]).toEqual({
+      index: 1,
+      name: 'img_1.jpg',
+      thumb: 'https://zurswtyclg.hath.network/c2/key0/4433088-0.webp',
+      url: 'https://e-hentai.org/s/x1/4433088-1',
+      sprite: { x: 0, y: 0, w: 200, h: 283 },
+    });
+    expect(pages[19]).toEqual({
+      index: 20,
+      name: 'img_20.jpg',
+      thumb: 'https://zurswtyclg.hath.network/c2/key0/4433088-0.webp',
+      url: 'https://e-hentai.org/s/x20/4433088-20',
+      sprite: { x: 3800, y: 0, w: 200, h: 284 },
+    });
+    expect(pages.map((page) => page.sprite.x)).toEqual(Array.from({ length: 20 }, (_, i) => i * 200));
+    expect(pages.every((page) => page.sprite.w === 200 && page.sprite.h > 0)).toBe(true);
+  });
+
+  it('loads all 108 pages across six paginated sheets without losing sprite metadata', async () => {
+    const fetchPage = vi.fn((url) => {
+      const match = url.match(/\?p=(\d+)/);
+      const pageIndex = match ? Number(match[1]) : 0;
+      return {
+        promise: Promise.resolve({ status: 200, responseText: realSpritePageHtml(pageIndex), url }),
+        abort: vi.fn(),
+      };
+    });
+    const ctx = await loadGalleryContext(ref, {
+      doc: makeDoc('<!DOCTYPE html><html><body></body></html>'),
+      location: { href: 'https://e-hentai.org/', origin: 'https://e-hentai.org' },
+      fetchPage,
+      allPages: true,
+    });
+    expect(ctx.pageList.length).toBe(108);
+    expect(ctx.pageList.every((page) => page.sprite && page.sprite.w === 200 && page.sprite.h > 0)).toBe(true);
+    expect(ctx.pageList[0].thumb).toContain('4433088-0.webp');
+    expect(ctx.pageList[20].thumb).toContain('4433088-1.webp');
+    expect(ctx.pageList[20].sprite).toEqual({ x: 0, y: 0, w: 200, h: 283 });
+    expect(ctx.pageList[107].thumb).toContain('4433088-5.webp');
+    expect(ctx.pageList[107].sprite).toEqual({ x: 1400, y: 0, w: 200, h: 284 });
+    expect(ctx.pageList.map((page) => page.index)).toEqual(Array.from({ length: 108 }, (_, i) => i + 1));
+  });
+
+  it('combines split style declarations and prefers styled sprite metadata over an img fallback', () => {
+    const doc = makeDoc(`<!DOCTYPE html><html><body><div id="gdt">
+<a href="https://e-hentai.org/s/a/4433088-1"><img src="https://ehgt.org/fallback.jpg" alt="fallback.jpg"><div title="Page 1: real.png" style="width:200px;height:284px"><span style="background-image:url('https://zurswtyclg.hath.network/c2/key0/4433088-0.webp');background-position:-400px 0"></span></div></a>
+<a href="https://e-hentai.org/s/b/4433088-2"><div style="width:200px;height:283px;background:transparent url(https://zurswtyclg.hath.network/c2/key0/4433088-0.webp) -600px 0 no-repeat"></div></a>
+</div></body></html>`);
+    const pages = parseGalleryPages(doc, ref.url);
+    expect(pages[0]).toEqual({
+      index: 1,
+      name: 'real.png',
+      thumb: 'https://zurswtyclg.hath.network/c2/key0/4433088-0.webp',
+      url: 'https://e-hentai.org/s/a/4433088-1',
+      sprite: { x: 400, y: 0, w: 200, h: 284 },
+    });
+    expect(pages[1].sprite).toEqual({ x: 600, y: 0, w: 200, h: 283 });
+  });
+
+  it('retries a failed pagination page once and merges all pages', async () => {
+    let p1Attempts = 0;
+    const fetchPage = vi.fn((url) => {
+      if (url.includes('?p=1')) {
+        p1Attempts++;
+        if (p1Attempts === 1) {
+          return { promise: Promise.reject(Object.assign(new Error('network'), { kind: 'network' })), abort: vi.fn() };
+        }
+        return { promise: Promise.resolve({ status: 200, responseText: paginatedPage2Html, url }), abort: vi.fn() };
+      }
+      return { promise: Promise.resolve({ status: 200, responseText: paginatedGalleryHtml, url }), abort: vi.fn() };
+    });
+    const ctx = await loadGalleryContext(ref, {
+      doc: makeDoc('<!DOCTYPE html><html><body></body></html>'),
+      location: { href: 'https://e-hentai.org/', origin: 'https://e-hentai.org' },
+      fetchPage,
+      allPages: true,
+    });
+    expect(p1Attempts).toBe(2);
+    expect(ctx.pageList.map((page) => page.index)).toEqual([1, 2, 3]);
+    expect(ctx.pageList.map((page) => page.name)).toEqual(['001.jpg', '002.jpg', '003.jpg']);
+  });
+});

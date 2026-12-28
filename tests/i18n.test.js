@@ -39,7 +39,7 @@ describe('i18n tables', () => {
     for (const key of [
       'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
-      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel',
+      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch',
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.cost', 'gallery.quotaShort', 'gallery.large.note', 'gallery.large.batchNote',
       'cost.gp', 'cost.gp.title',
@@ -95,11 +95,13 @@ describe('i18n tables', () => {
     expect(t('viewer.prevGallery', { title: 'First' })).toBe('上一个画廊：First');
     expect(t('viewer.nextGalleryLabel')).toBe('下一个画廊');
     expect(t('viewer.prevGalleryLabel')).toBe('上一个画廊');
+    expect(t('viewer.loadingSwitch')).toBe('加载中…');
     setLanguage('en');
     expect(t('viewer.nextGallery', { title: 'Second' })).toBe('Next gallery: Second');
     expect(t('viewer.prevGallery', { title: 'First' })).toBe('Previous gallery: First');
     expect(t('viewer.nextGalleryLabel')).toBe('Next gallery');
     expect(t('viewer.prevGalleryLabel')).toBe('Previous gallery');
+    expect(t('viewer.loadingSwitch')).toBe('Loading…');
   });
 
   it('formats large-gallery batch warnings in both languages', () => {

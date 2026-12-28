@@ -35,22 +35,23 @@ function parsePx(value) {
 	return null;
 }
 
-function parseBackgroundThumb(styleText, baseUrl) {
+function parseBackgroundStyle(styleText, baseUrl) {
 	var style = String(styleText || '');
 	if (!style) return null;
 	var urlMatch = style.match(/url\(\s*(['"]?)(.*?)\1\s*\)/i);
-	if (!urlMatch) return null;
-	var rawUrl = String(urlMatch[2] || '').trim();
-	if (!rawUrl || rawUrl.indexOf('data:') === 0) return null;
+	var rawUrl = urlMatch ? String(urlMatch[2] || '').trim() : '';
+	if (rawUrl.indexOf('data:') === 0) rawUrl = '';
 	var widthMatch = style.match(/(?:^|;)\s*width\s*:\s*([^;]+)/i);
 	var heightMatch = style.match(/(?:^|;)\s*height\s*:\s*([^;]+)/i);
 	var w = parsePx(widthMatch && widthMatch[1]);
 	var h = parsePx(heightMatch && heightMatch[1]);
 	var x = 0;
 	var y = 0;
+	var hasPos = false;
 	var posMatch = style.match(/(?:^|;)\s*background-position\s*:\s*([^;]+)/i);
 	var posText = posMatch ? posMatch[1] : '';
-	if (!posText) {
+	if (posText) hasPos = true;
+	if (!posText && urlMatch) {
 		var afterUrl = style.slice(urlMatch.index + urlMatch[0].length);
 		var tokens = afterUrl.split(/\s+/);
 		var pxTokens = [];
@@ -60,7 +61,10 @@ function parseBackgroundThumb(styleText, baseUrl) {
 			if (/^-?\d+(?:\.\d+)?px$/i.test(token) || /^-?0$/.test(token)) pxTokens.push(token);
 			else if (pxTokens.length > 0) break;
 		}
-		posText = pxTokens.join(' ');
+		if (pxTokens.length) {
+			posText = pxTokens.join(' ');
+			hasPos = true;
+		}
 	}
 	var posTokens = posText.trim().split(/\s+/).filter(Boolean);
 	if (posTokens.length >= 1) {
@@ -72,12 +76,52 @@ function parseBackgroundThumb(styleText, baseUrl) {
 		if (py !== null) y = Math.abs(py);
 	}
 	return {
-		url: resolveUrl(rawUrl, baseUrl),
+		url: rawUrl ? resolveUrl(rawUrl, baseUrl) : '',
 		x: x,
 		y: y,
 		w: w && w > 0 ? w : 0,
-		h: h && h > 0 ? h : 0
+		h: h && h > 0 ? h : 0,
+		hasPos: hasPos
 	};
+}
+
+function parseBackgroundThumb(styleText, baseUrl) {
+	var parsed = parseBackgroundStyle(styleText, baseUrl);
+	if (!parsed || !parsed.url) return null;
+	return { url: parsed.url, x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h };
+}
+
+function parseStyledThumb(container, baseUrl) {
+	if (!container || typeof container.getAttribute !== 'function') return { thumb: '', sprite: null };
+	var styles = [];
+	var ownStyle = container.getAttribute('style');
+	if (ownStyle) styles.push(ownStyle);
+	if (typeof container.querySelectorAll === 'function') {
+		var styled = container.querySelectorAll('[style]');
+		for (var i = 0; i < styled.length; i++) styles.push(styled[i].getAttribute('style'));
+	}
+	var urlCandidate = null;
+	var geometry = null;
+	var pos = null;
+	for (var s = 0; s < styles.length; s++) {
+		var parsed = parseBackgroundStyle(styles[s], baseUrl);
+		if (!parsed) continue;
+		if (parsed.url && !urlCandidate) urlCandidate = parsed;
+		if (parsed.w > 0 && parsed.h > 0 && !geometry) geometry = parsed;
+		if (parsed.hasPos && !pos) pos = parsed;
+		if (parsed.url && parsed.w > 0 && parsed.h > 0) {
+			return { thumb: parsed.url, sprite: { x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h } };
+		}
+	}
+	if (urlCandidate) {
+		if (geometry) {
+			var x = pos ? pos.x : (urlCandidate.hasPos ? urlCandidate.x : geometry.x);
+			var y = pos ? pos.y : (urlCandidate.hasPos ? urlCandidate.y : geometry.y);
+			return { thumb: urlCandidate.url, sprite: { x: x, y: y, w: geometry.w, h: geometry.h } };
+		}
+		return { thumb: urlCandidate.url, sprite: null };
+	}
+	return { thumb: '', sprite: null };
 }
 
 function parsePageTitleName(title) {
@@ -107,26 +151,30 @@ function parseGalleryPages(doc, baseUrl) {
 		var href = a.getAttribute('href') || '';
 		if (!href || href === '#' || /^javascript:/i.test(href)) continue;
 		var img = a.querySelector('img');
+		var imgThumb = img ? pickImgSrc(img) : '';
+		var name = '';
+		var styledThumb = parseStyledThumb(a, baseUrl);
 		var thumb = '';
 		var sprite = null;
-		var name = '';
-		if (img) {
-			thumb = pickImgSrc(img);
-			name = String(img.getAttribute('alt') || img.getAttribute('title') || '').trim();
+		if (styledThumb.sprite) {
+			thumb = styledThumb.thumb;
+			sprite = styledThumb.sprite;
 		}
-		if (!thumb) {
-			var styled = a.querySelectorAll('[style]');
-			for (var s = 0; s < styled.length; s++) {
-				var parsed = parseBackgroundThumb(styled[s].getAttribute('style'), baseUrl);
-				if (!parsed || !parsed.url) continue;
-				thumb = parsed.url;
-				if (parsed.w > 0 && parsed.h > 0) {
-					sprite = { x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h };
-				}
-				if (!name) name = parsePageTitleName(styled[s].getAttribute('title'));
+		else if (imgThumb) {
+			thumb = imgThumb;
+		}
+		else if (styledThumb.thumb) {
+			thumb = styledThumb.thumb;
+		}
+		var styled = a.querySelectorAll('[style]');
+		for (var s = 0; s < styled.length; s++) {
+			var styledTitle = parsePageTitleName(styled[s].getAttribute('title'));
+			if (styledTitle) {
+				name = styledTitle;
 				break;
 			}
 		}
+		if (!name && img) name = String(img.getAttribute('alt') || img.getAttribute('title') || '').trim();
 		if (!name) name = parsePageTitleName(a.getAttribute('title'));
 		var page = {
 			index: pages.length + 1,
@@ -144,15 +192,8 @@ function parseCoverThumb(doc, baseUrl) {
 	if (!doc || typeof doc.querySelector !== 'function') return { thumb: '', sprite: null };
 	var gd1 = doc.querySelector('#gd1');
 	if (gd1) {
-		var styled = gd1.querySelectorAll('[style]');
-		for (var i = 0; i < styled.length; i++) {
-			var parsed = parseBackgroundThumb(styled[i].getAttribute('style'), baseUrl);
-			if (!parsed || !parsed.url) continue;
-			if (parsed.w > 0 && parsed.h > 0) {
-				return { thumb: parsed.url, sprite: { x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h } };
-			}
-			return { thumb: parsed.url, sprite: null };
-		}
+		var styledThumb = parseStyledThumb(gd1, baseUrl);
+		if (styledThumb.thumb) return { thumb: styledThumb.thumb, sprite: styledThumb.sprite };
 		var coverImg = gd1.querySelector('img');
 		if (coverImg) {
 			var picked = pickImgSrc(coverImg);
@@ -280,8 +321,7 @@ function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, tran
 	if (!indices.length) return Promise.resolve(basePages);
 	var pagesByIndex = {};
 	pagesByIndex[basePageIndex] = basePages || [];
-	var pool = fetchPagesPool(indices.length, function (offset) {
-		var pageIndex = indices[offset];
+	function fetchPageAt(pageIndex) {
 		var pageUrl = ref.url + '?p=' + pageIndex;
 		return fetchPage(pageUrl, {
 			transport: transport,
@@ -289,8 +329,13 @@ function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, tran
 			maxRetries: deps.maxRetries === undefined ? 1 : deps.maxRetries,
 			isActive: deps.isActive
 		});
-	}, { concurrency: deps.concurrency || PAGE_FETCH_CONCURRENCY });
-	return pool.promise.then(function (results) {
+	}
+	function fetchBatch(pageIndices) {
+		return fetchPagesPool(pageIndices.length, function (offset) {
+			return fetchPageAt(pageIndices[offset]);
+		}, { concurrency: deps.concurrency || PAGE_FETCH_CONCURRENCY, continueOnError: true }).promise;
+	}
+	function mergeResults(results) {
 		for (var k = 0; k < results.length; k++) {
 			var pageIndex = indices[k];
 			var pageUrl = ref.url + '?p=' + pageIndex;
@@ -308,6 +353,31 @@ function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, tran
 			}
 		}
 		return merged;
+	}
+	return fetchBatch(indices).then(function (results) {
+		var failed = [];
+		for (var k = 0; k < results.length; k++) {
+			var error = results[k] && results[k].error;
+			if (!error) continue;
+			if (error.kind === 'abort' || error.name === 'AbortError') throw error;
+			failed.push({ offset: k, pageIndex: indices[k] });
+		}
+		if (!failed.length) return mergeResults(results);
+		var retryIndices = failed.map(function (item) { return item.pageIndex; });
+		return fetchBatch(retryIndices).then(function (retryResults) {
+			var firstError = null;
+			for (var r = 0; r < failed.length; r++) {
+				var retryResult = retryResults[r];
+				if (retryResult && retryResult.error) {
+					if (!firstError) firstError = retryResult.error;
+				}
+				else {
+					results[failed[r].offset] = retryResult;
+				}
+			}
+			if (firstError) throw firstError;
+			return mergeResults(results);
+		});
 	});
 }
 

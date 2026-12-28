@@ -1,7 +1,7 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, fmtNum, formatCost, formatCostTitle } from './format.js';
-import { spriteInnerHtml, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
+import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
 
 function pad2(n) {
 	var s = String(n);
@@ -64,6 +64,7 @@ function renderSplitDetail(ctx) {
 	else {
 		var windowSize = Number(ctx.splitPageWindow) || 150;
 		var pageByIndex = {};
+		var sharedThumbs = sharedThumbUrls(pages);
 		pages.forEach(function (page) { pageByIndex[page.index] = page; });
 		var totalRows = Math.max(total, pages.length);
 		var visibleCount = Math.min(totalRows, windowSize);
@@ -77,8 +78,11 @@ function renderSplitDetail(ctx) {
 			if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
 				thumb = '<span class="ehD-split-thumb ehD-cover--sprite">' + spriteInnerHtml(page.thumb, page.sprite, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT, 'contain') + '</span>';
 			}
-			else if (page.thumb) {
+			else if (page.thumb && !isSheetThumb(page, sharedThumbs)) {
 				thumb = '<span class="ehD-split-thumb"><img src="' + esc(page.thumb) + '" alt="' + esc(t('list.split.thumbAlt', { n: index })) + '" loading="lazy" referrerpolicy="no-referrer"></span>';
+			}
+			else if (page.thumb) {
+				thumb = '<span class="ehD-split-thumb ehD-split-thumb--empty">' + index + '</span>';
 			}
 			else {
 				thumb = '<span class="ehD-split-thumb"></span>';

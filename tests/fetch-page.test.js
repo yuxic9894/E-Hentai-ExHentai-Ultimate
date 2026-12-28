@@ -378,6 +378,22 @@ describe('fetchPagesPool', () => {
     const pool = fetchPagesPool(3, (index) => Promise.resolve(index * 2), { concurrency: 2 });
     await expect(pool.promise).resolves.toEqual([0, 2, 4]);
   });
+
+  it('collects per-page errors and keeps loading other pages when continueOnError is set', async () => {
+    const failure = Object.assign(new Error('page failed'), { kind: 'network' });
+    const fetchOne = vi.fn((index) => {
+      if (index === 1) return Promise.reject(failure);
+      if (index === 2) throw failure;
+      return Promise.resolve(`page-${index}`);
+    });
+    const pool = fetchPagesPool(4, fetchOne, { concurrency: 2, continueOnError: true });
+    const results = await pool.promise;
+    expect(results[0]).toBe('page-0');
+    expect(results[1]).toEqual({ error: failure });
+    expect(results[2]).toEqual({ error: failure });
+    expect(results[3]).toBe('page-3');
+    expect(fetchOne).toHaveBeenCalledTimes(4);
+  });
 });
 
 

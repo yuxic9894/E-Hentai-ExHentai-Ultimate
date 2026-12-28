@@ -1671,7 +1671,10 @@ function requestSplitPages(itemId, opts) {
 	var cached = pageListCache.get(key);
 	var totalPages = item ? Number(item.totalPages || item.pages) || 0 : (ref ? Number(ref.pages) || 0 : 0);
 	var cachedComplete = cached && (cached.complete === true || (totalPages > 0 && cached.pages && cached.pages.length >= totalPages));
-	if (cached && cached.pages && cached.pages.length && cachedComplete && !(opts && opts.force)) return;
+	if (cached && cached.pages && cached.pages.length && cachedComplete && !(opts && opts.force)) {
+		if (cached.complete !== true) pageListCache.set(key, Object.assign({}, cached, { complete: true, loading: false, error: '' }));
+		return;
+	}
 	if (cached && cached.loading && !(opts && opts.force)) return;
 	var requestId = ++pageListRequestSeq;
 	pageListCache.set(key, { loading: true, error: '', pages: cached ? cached.pages : [], complete: false, requestId: requestId });
@@ -1949,6 +1952,7 @@ function getViewModel(ui) {
 		}
 		else {
 			currentPagesState = currentCached;
+			if (currentCached.complete === false && !currentCached.loading && !currentCached.error) setTimeout(requestCurrentPages, 0);
 		}
 	}
 	var warnings = [];
@@ -2093,6 +2097,9 @@ function getViewModel(ui) {
 				var viewerOptions = viewerSource === 'listing' ? (viewerQueueItem ? viewerQueueItem.options : (listingDraftOptions[viewerEntry.gid] || { range: '', excludedPages: [] })) : viewerEntry.options;
 				var viewerCached = pageListCache.get(viewerDetailKey);
 				var viewerPages = viewerCached || { loading: true, error: '', pages: [] };
+				if (!viewerCached || (viewerCached.complete === false && !viewerCached.loading && !viewerCached.error)) {
+					setTimeout(function () { requestSplitPages(viewerDetailKey); }, 0);
+				}
 				var viewerTotal = viewerSource === 'listing'
 					? (Number(viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0))
 					: (Number(viewerEntry.totalPages || viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0));

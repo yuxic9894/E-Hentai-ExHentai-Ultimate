@@ -259,6 +259,7 @@ export default {
 	'viewer.next': 'Next',
 	'viewer.close': 'Close',
 	'viewer.hint': '←/→ flip pages · ↑/↓ previous/next manga · Esc to close',
+	'viewer.loadingSwitch': 'Loading…',
 	'viewer.strip': 'Page thumbnails',
 	'viewer.empty': 'No thumbnail available for this page',
 	'viewer.open': 'View page {n}',

@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.14
+// @version      2.0.15
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8296,6 +8296,7 @@
   var SPLIT_PAGE_WINDOW = 150;
   var VIEWER_STRIP_WINDOW = 20;
   var VIEWER_STRIP_ALL_LIMIT = 300;
+  var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
   var FS_STREAM_THRESHOLD_MB = 200;
   var LARGE_GALLERY_WARN_MB = 300;
   var LARGE_GALLERY_WARN_PAGES = 500;
@@ -8663,6 +8664,7 @@
     "viewer.next": "下一页",
     "viewer.close": "关闭",
     "viewer.hint": "←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭",
+    "viewer.loadingSwitch": "加载中…",
     "viewer.strip": "页面缩略图",
     "viewer.empty": "该页没有可显示的缩略图",
     "viewer.open": "查看第 {n} 页",
@@ -9017,6 +9019,7 @@ Are you sure to continue downloading?`,
     "viewer.next": "Next",
     "viewer.close": "Close",
     "viewer.hint": "←/→ flip pages · ↑/↓ previous/next manga · Esc to close",
+    "viewer.loadingSwitch": "Loading…",
     "viewer.strip": "Page thumbnails",
     "viewer.empty": "No thumbnail available for this page",
     "viewer.open": "View page {n}",
@@ -10128,6 +10131,7 @@ Are you sure to continue downloading?`,
     options = options || {};
     count = Math.max(0, Number(count) || 0);
     var concurrency = Math.max(1, Math.min(Number(options.concurrency) || PAGE_FETCH_CONCURRENCY, count || 1));
+    var continueOnError = !!options.continueOnError;
     var results = new Array(count);
     var next = 0;
     var stopped = false;
@@ -10172,6 +10176,10 @@ Are you sure to continue downloading?`,
       try {
         result = fetchOne(index);
       } catch (error) {
+        if (continueOnError) {
+          results[index] = { error };
+          return worker();
+        }
         fail(error);
         return Promise.resolve();
       }
@@ -10194,6 +10202,10 @@ Are you sure to continue downloading?`,
       }, function(error) {
         if (handle) active.delete(handle);
         if (stopped || settled) return;
+        if (continueOnError) {
+          results[index] = { error };
+          return worker();
+        }
         fail(error);
       });
     }
@@ -12080,22 +12092,23 @@ Are you sure to continue downloading?`,
     if (/^-?0$/.test(text)) return 0;
     return null;
   }
-  function parseBackgroundThumb(styleText, baseUrl) {
+  function parseBackgroundStyle(styleText, baseUrl) {
     var style = String(styleText || "");
     if (!style) return null;
     var urlMatch = style.match(/url\(\s*(['"]?)(.*?)\1\s*\)/i);
-    if (!urlMatch) return null;
-    var rawUrl = String(urlMatch[2] || "").trim();
-    if (!rawUrl || rawUrl.indexOf("data:") === 0) return null;
+    var rawUrl = urlMatch ? String(urlMatch[2] || "").trim() : "";
+    if (rawUrl.indexOf("data:") === 0) rawUrl = "";
     var widthMatch = style.match(/(?:^|;)\s*width\s*:\s*([^;]+)/i);
     var heightMatch = style.match(/(?:^|;)\s*height\s*:\s*([^;]+)/i);
     var w = parsePx(widthMatch && widthMatch[1]);
     var h = parsePx(heightMatch && heightMatch[1]);
     var x = 0;
     var y = 0;
+    var hasPos = false;
     var posMatch = style.match(/(?:^|;)\s*background-position\s*:\s*([^;]+)/i);
     var posText = posMatch ? posMatch[1] : "";
-    if (!posText) {
+    if (posText) hasPos = true;
+    if (!posText && urlMatch) {
       var afterUrl = style.slice(urlMatch.index + urlMatch[0].length);
       var tokens = afterUrl.split(/\s+/);
       var pxTokens = [];
@@ -12105,7 +12118,10 @@ Are you sure to continue downloading?`,
         if (/^-?\d+(?:\.\d+)?px$/i.test(token) || /^-?0$/.test(token)) pxTokens.push(token);
         else if (pxTokens.length > 0) break;
       }
-      posText = pxTokens.join(" ");
+      if (pxTokens.length) {
+        posText = pxTokens.join(" ");
+        hasPos = true;
+      }
     }
     var posTokens = posText.trim().split(/\s+/).filter(Boolean);
     if (posTokens.length >= 1) {
@@ -12117,12 +12133,45 @@ Are you sure to continue downloading?`,
       if (py !== null) y = Math.abs(py);
     }
     return {
-      url: resolveUrl2(rawUrl, baseUrl),
+      url: rawUrl ? resolveUrl2(rawUrl, baseUrl) : "",
       x,
       y,
       w: w && w > 0 ? w : 0,
-      h: h && h > 0 ? h : 0
+      h: h && h > 0 ? h : 0,
+      hasPos
     };
+  }
+  function parseStyledThumb(container, baseUrl) {
+    if (!container || typeof container.getAttribute !== "function") return { thumb: "", sprite: null };
+    var styles = [];
+    var ownStyle = container.getAttribute("style");
+    if (ownStyle) styles.push(ownStyle);
+    if (typeof container.querySelectorAll === "function") {
+      var styled = container.querySelectorAll("[style]");
+      for (var i = 0; i < styled.length; i++) styles.push(styled[i].getAttribute("style"));
+    }
+    var urlCandidate = null;
+    var geometry = null;
+    var pos = null;
+    for (var s = 0; s < styles.length; s++) {
+      var parsed = parseBackgroundStyle(styles[s], baseUrl);
+      if (!parsed) continue;
+      if (parsed.url && !urlCandidate) urlCandidate = parsed;
+      if (parsed.w > 0 && parsed.h > 0 && !geometry) geometry = parsed;
+      if (parsed.hasPos && !pos) pos = parsed;
+      if (parsed.url && parsed.w > 0 && parsed.h > 0) {
+        return { thumb: parsed.url, sprite: { x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h } };
+      }
+    }
+    if (urlCandidate) {
+      if (geometry) {
+        var x = pos ? pos.x : urlCandidate.hasPos ? urlCandidate.x : geometry.x;
+        var y = pos ? pos.y : urlCandidate.hasPos ? urlCandidate.y : geometry.y;
+        return { thumb: urlCandidate.url, sprite: { x, y, w: geometry.w, h: geometry.h } };
+      }
+      return { thumb: urlCandidate.url, sprite: null };
+    }
+    return { thumb: "", sprite: null };
   }
   function parsePageTitleName(title) {
     var text = String(title || "").trim();
@@ -12149,26 +12198,28 @@ Are you sure to continue downloading?`,
       var href = a.getAttribute("href") || "";
       if (!href || href === "#" || /^javascript:/i.test(href)) continue;
       var img = a.querySelector("img");
+      var imgThumb = img ? pickImgSrc2(img) : "";
+      var name = "";
+      var styledThumb = parseStyledThumb(a, baseUrl);
       var thumb = "";
       var sprite = null;
-      var name = "";
-      if (img) {
-        thumb = pickImgSrc2(img);
-        name = String(img.getAttribute("alt") || img.getAttribute("title") || "").trim();
+      if (styledThumb.sprite) {
+        thumb = styledThumb.thumb;
+        sprite = styledThumb.sprite;
+      } else if (imgThumb) {
+        thumb = imgThumb;
+      } else if (styledThumb.thumb) {
+        thumb = styledThumb.thumb;
       }
-      if (!thumb) {
-        var styled = a.querySelectorAll("[style]");
-        for (var s = 0; s < styled.length; s++) {
-          var parsed = parseBackgroundThumb(styled[s].getAttribute("style"), baseUrl);
-          if (!parsed || !parsed.url) continue;
-          thumb = parsed.url;
-          if (parsed.w > 0 && parsed.h > 0) {
-            sprite = { x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h };
-          }
-          if (!name) name = parsePageTitleName(styled[s].getAttribute("title"));
+      var styled = a.querySelectorAll("[style]");
+      for (var s = 0; s < styled.length; s++) {
+        var styledTitle = parsePageTitleName(styled[s].getAttribute("title"));
+        if (styledTitle) {
+          name = styledTitle;
           break;
         }
       }
+      if (!name && img) name = String(img.getAttribute("alt") || img.getAttribute("title") || "").trim();
       if (!name) name = parsePageTitleName(a.getAttribute("title"));
       var page = {
         index: pages.length + 1,
@@ -12185,15 +12236,8 @@ Are you sure to continue downloading?`,
     if (!doc || typeof doc.querySelector !== "function") return { thumb: "", sprite: null };
     var gd1 = doc.querySelector("#gd1");
     if (gd1) {
-      var styled = gd1.querySelectorAll("[style]");
-      for (var i = 0; i < styled.length; i++) {
-        var parsed = parseBackgroundThumb(styled[i].getAttribute("style"), baseUrl);
-        if (!parsed || !parsed.url) continue;
-        if (parsed.w > 0 && parsed.h > 0) {
-          return { thumb: parsed.url, sprite: { x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h } };
-        }
-        return { thumb: parsed.url, sprite: null };
-      }
+      var styledThumb = parseStyledThumb(gd1, baseUrl);
+      if (styledThumb.thumb) return { thumb: styledThumb.thumb, sprite: styledThumb.sprite };
       var coverImg = gd1.querySelector("img");
       if (coverImg) {
         var picked = pickImgSrc2(coverImg);
@@ -12314,8 +12358,7 @@ Are you sure to continue downloading?`,
     if (!indices.length) return Promise.resolve(basePages);
     var pagesByIndex = {};
     pagesByIndex[basePageIndex] = basePages || [];
-    var pool = fetchPagesPool(indices.length, function(offset) {
-      var pageIndex = indices[offset];
+    function fetchPageAt(pageIndex) {
       var pageUrl = ref.url + "?p=" + pageIndex;
       return fetchPage2(pageUrl, {
         transport,
@@ -12323,8 +12366,13 @@ Are you sure to continue downloading?`,
         maxRetries: deps.maxRetries === void 0 ? 1 : deps.maxRetries,
         isActive: deps.isActive
       });
-    }, { concurrency: deps.concurrency || PAGE_FETCH_CONCURRENCY });
-    return pool.promise.then(function(results) {
+    }
+    function fetchBatch(pageIndices) {
+      return fetchPagesPool(pageIndices.length, function(offset) {
+        return fetchPageAt(pageIndices[offset]);
+      }, { concurrency: deps.concurrency || PAGE_FETCH_CONCURRENCY, continueOnError: true }).promise;
+    }
+    function mergeResults(results) {
       for (var k = 0; k < results.length; k++) {
         var pageIndex = indices[k];
         var pageUrl = ref.url + "?p=" + pageIndex;
@@ -12342,6 +12390,32 @@ Are you sure to continue downloading?`,
         }
       }
       return merged;
+    }
+    return fetchBatch(indices).then(function(results) {
+      var failed = [];
+      for (var k = 0; k < results.length; k++) {
+        var error = results[k] && results[k].error;
+        if (!error) continue;
+        if (error.kind === "abort" || error.name === "AbortError") throw error;
+        failed.push({ offset: k, pageIndex: indices[k] });
+      }
+      if (!failed.length) return mergeResults(results);
+      var retryIndices = failed.map(function(item) {
+        return item.pageIndex;
+      });
+      return fetchBatch(retryIndices).then(function(retryResults) {
+        var firstError = null;
+        for (var r = 0; r < failed.length; r++) {
+          var retryResult = retryResults[r];
+          if (retryResult && retryResult.error) {
+            if (!firstError) firstError = retryResult.error;
+          } else {
+            results[failed[r].offset] = retryResult;
+          }
+        }
+        if (firstError) throw firstError;
+        return mergeResults(results);
+      });
     });
   }
   function loadGalleryContext(ref, deps) {
@@ -12611,12 +12685,34 @@ Are you sure to continue downloading?`,
     var style = "left:" + round(left) + "px;top:" + round(top) + "px;width:" + round(w) + "px;height:" + round(h) + 'px;background-image:url("' + url + '");background-position:-' + round(x) + "px -" + round(y) + "px;transform:scale(" + round(scale, 4) + ")";
     return '<span class="ehD-sprite-inner" style="' + esc(style) + '"></span>';
   }
+  function sharedThumbUrls(pages) {
+    var counts = {};
+    for (var i = 0; i < (pages || []).length; i++) {
+      var page = pages[i];
+      if (!page || !page.thumb) continue;
+      counts[page.thumb] = (counts[page.thumb] || 0) + 1;
+    }
+    var shared = /* @__PURE__ */ new Set();
+    Object.keys(counts).forEach(function(url) {
+      if (counts[url] > 1) shared.add(url);
+    });
+    return shared;
+  }
+  function looksLikeSpriteSheetUrl(url) {
+    return /\/c2\/[^/?#]+\/[^/?#]+-\d+\.webp(?:[?#]|$)/i.test(String(url || ""));
+  }
+  function isSheetThumb(page, shared) {
+    if (!page || !page.thumb) return false;
+    if (page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) return false;
+    if (shared && shared.has(page.thumb)) return true;
+    return looksLikeSpriteSheetUrl(page.thumb);
+  }
   function renderCoverThumb(thumb, sprite, boxW, boxH, cls) {
     var extra = cls ? " " + cls : "";
     if (thumb && sprite && Number(sprite.w) > 0 && Number(sprite.h) > 0) {
       return '<span class="ehD-cover ehD-cover--sprite' + extra + '">' + spriteInnerHtml(thumb, sprite, boxW, boxH, "cover") + "</span>";
     }
-    if (thumb) {
+    if (thumb && !looksLikeSpriteSheetUrl(thumb)) {
       return '<span class="ehD-cover' + extra + '"><img src="' + esc(thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
     }
     return '<span class="ehD-cover' + extra + '"></span>';
@@ -12666,6 +12762,7 @@ Are you sure to continue downloading?`,
     var total = Number(ctx.gallery && ctx.gallery.pages) || pages.length;
     var windowSize = Number(ctx.currentPageWindow) || SPLIT_PAGE_WINDOW;
     var pageByIndex = {};
+    var sharedThumbs = sharedThumbUrls(pages);
     pages.forEach(function(page2) {
       pageByIndex[page2.index] = page2;
     });
@@ -12678,8 +12775,10 @@ Are you sure to continue downloading?`,
       var thumb;
       if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
         thumb = '<span class="ehD-split-thumb ehD-cover--sprite">' + spriteInnerHtml(page.thumb, page.sprite, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT, "contain") + "</span>";
-      } else if (page.thumb) {
+      } else if (page.thumb && !isSheetThumb(page, sharedThumbs)) {
         thumb = '<span class="ehD-split-thumb"><img src="' + esc(page.thumb) + '" alt="' + esc(t("list.split.thumbAlt", { n: idx })) + '" loading="lazy" referrerpolicy="no-referrer"></span>';
+      } else if (page.thumb) {
+        thumb = '<span class="ehD-split-thumb ehD-split-thumb--empty">' + idx + "</span>";
       } else {
         thumb = '<span class="ehD-split-thumb"></span>';
       }
@@ -12891,6 +12990,7 @@ Are you sure to continue downloading?`,
     } else {
       var windowSize = Number(ctx.splitPageWindow) || 150;
       var pageByIndex = {};
+      var sharedThumbs = sharedThumbUrls(pages);
       pages.forEach(function(page2) {
         pageByIndex[page2.index] = page2;
       });
@@ -12905,8 +13005,10 @@ Are you sure to continue downloading?`,
         var thumb;
         if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
           thumb = '<span class="ehD-split-thumb ehD-cover--sprite">' + spriteInnerHtml(page.thumb, page.sprite, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT, "contain") + "</span>";
-        } else if (page.thumb) {
+        } else if (page.thumb && !isSheetThumb(page, sharedThumbs)) {
           thumb = '<span class="ehD-split-thumb"><img src="' + esc(page.thumb) + '" alt="' + esc(t("list.split.thumbAlt", { n: index })) + '" loading="lazy" referrerpolicy="no-referrer"></span>';
+        } else if (page.thumb) {
+          thumb = '<span class="ehD-split-thumb ehD-split-thumb--empty">' + index + "</span>";
         } else {
           thumb = '<span class="ehD-split-thumb"></span>';
         }
@@ -13268,7 +13370,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.14 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.15 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13831,6 +13933,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-thumb-btn:hover .ehD-split-thumb { box-shadow: 0 0 0 2px var(--accent-soft-border), inset 0 0 0 1px rgba(0, 0, 0, .06); }
 .ehD-split-thumb { position: relative; display: block; flex: none; width: 64px; height: 80px; border-radius: 5px; overflow: hidden; background: var(--thumb-bg); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); }
 .ehD-split-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ehD-split-thumb--empty { display: grid; place-items: center; color: var(--text-3); font-size: 10px; font-variant-numeric: tabular-nums; }
 .ehD-split-page-idx { flex: none; width: 26px; color: var(--text-3); font-size: 10px; font-variant-numeric: tabular-nums; }
 .ehD-split-page-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-family: var(--font-mono); font-size: 10px; }
 .ehD-split-note { padding: 5px 2px; color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
@@ -13889,6 +13992,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-strip-cover-sprite .ehD-cover { width: 100%; height: 100%; }
 .ehD-viewer-strip-empty { padding: 18px 8px; color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
 .ehD-viewer-strip-empty--loading { display: inline-flex; align-items: center; gap: 5px; }
+.ehD-viewer-strip-empty--error { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Settings tab */
 .ehD-subtabs { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-inset); }
@@ -13975,7 +14079,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.14";
+  var VERSION = "2.0.15";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -14027,6 +14131,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var lastCtx = null;
     var loadedSpriteUrls = /* @__PURE__ */ new Set();
     var pendingSpriteUrls = /* @__PURE__ */ new Set();
+    var stripObserver = null;
     var confirmTimer = null;
     var closingTimer = null;
     var destroyed = false;
@@ -14151,30 +14256,36 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var expandLabel = ctx.panelExpanded ? t("panel.restore") : t("panel.expand");
       return '<section class="ehD-panel' + (ctx.panelExpanded ? " ehD-panel--expanded" : "") + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '"><header class="ehD-panel-header"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-brand"><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div></div><button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? "restore" : "maximize") + '</button><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + '</div><div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
     }
-    function stripPageThumbHtml(page, index) {
+    function stripPageThumbHtml(page, index, sharedThumbs) {
       if (page && page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
-        return '<span class="ehD-viewer-strip-thumb" data-sprite-url="' + esc(page.thumb) + '">' + spriteInnerHtml(page.thumb, page.sprite, 40, 52, "contain") + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
+        var loaded = loadedSpriteUrls.has(page.thumb);
+        var inner = loaded ? spriteInnerHtml(page.thumb, page.sprite, 40, 52, "contain") : "";
+        return '<span class="ehD-viewer-strip-thumb' + (loaded ? " is-loaded" : "") + '" data-sprite-url="' + esc(page.thumb) + '" data-sprite-x="' + (Number(page.sprite.x) || 0) + '" data-sprite-y="' + (Number(page.sprite.y) || 0) + '" data-sprite-w="' + (Number(page.sprite.w) || 0) + '" data-sprite-h="' + (Number(page.sprite.h) || 0) + '" data-sprite-state="' + (loaded ? "loaded" : "pending") + '">' + inner + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
       }
-      if (page && page.thumb) {
+      if (page && page.thumb && !isSheetThumb(page, sharedThumbs)) {
         return '<span class="ehD-viewer-strip-thumb"><img src="' + esc(page.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
       }
       return '<span class="ehD-viewer-strip-thumb ehD-viewer-strip-thumb--empty">' + index + "</span>";
     }
-    function stripPageButtonHtml(index, page, current2) {
+    function stripPageButtonHtml(index, page, current2, sharedThumbs) {
       var label = esc(t("viewer.open", { n: index }));
-      return '<button class="ehD-viewer-strip-page' + (current2 ? " is-current" : "") + '" type="button" data-action="viewer-page" data-page="' + index + '" aria-label="' + label + '" title="' + label + '"' + (current2 ? ' aria-current="page"' : "") + ">" + stripPageThumbHtml(page, index) + '<span class="ehD-viewer-strip-num">' + index + "</span></button>";
+      return '<button class="ehD-viewer-strip-page' + (current2 ? " is-current" : "") + '" type="button" data-action="viewer-page" data-page="' + index + '" aria-label="' + label + '" title="' + label + '"' + (current2 ? ' aria-current="page"' : "") + ">" + stripPageThumbHtml(page, index, sharedThumbs) + '<span class="ehD-viewer-strip-num">' + index + "</span></button>";
     }
     function stripCoverThumbHtml(target) {
       var thumb = renderCoverThumb(target.thumb, target.thumbSprite, 40, 52, "ehD-viewer-strip-cover-thumb");
       if (target.thumb && target.thumbSprite && Number(target.thumbSprite.w) > 0 && Number(target.thumbSprite.h) > 0) {
-        thumb = '<span class="ehD-viewer-strip-cover-sprite" data-sprite-url="' + esc(target.thumb) + '">' + thumb + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
+        var loaded = loadedSpriteUrls.has(target.thumb);
+        thumb = '<span class="ehD-viewer-strip-cover-sprite' + (loaded ? " is-loaded" : "") + '" data-sprite-url="' + esc(target.thumb) + '">' + thumb + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
       }
       return thumb;
     }
     function markStripSpritesLoaded(url) {
       var nodes = shadow.querySelectorAll("[data-sprite-url]");
       for (var i = 0; i < nodes.length; i++) {
-        if (nodes[i].getAttribute("data-sprite-url") === url) nodes[i].classList.add("is-loaded");
+        if (nodes[i].getAttribute("data-sprite-url") !== url) continue;
+        if (!nodes[i].querySelector(".ehD-sprite-inner")) continue;
+        nodes[i].classList.add("is-loaded");
+        nodes[i].setAttribute("data-sprite-state", "loaded");
       }
     }
     function preloadStripSprite(url) {
@@ -14198,13 +14309,87 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       };
       img.src = url;
     }
+    function activateStripSpriteThumb(node) {
+      if (!node) return;
+      var state2 = node.getAttribute("data-sprite-state");
+      if (state2 === "loading" || state2 === "loaded") return;
+      var url = node.getAttribute("data-sprite-url");
+      var w = Number(node.getAttribute("data-sprite-w")) || 0;
+      var h = Number(node.getAttribute("data-sprite-h")) || 0;
+      if (!url || w <= 0 || h <= 0) {
+        node.setAttribute("data-sprite-state", "loaded");
+        return;
+      }
+      node.setAttribute("data-sprite-state", "loading");
+      if (!node.querySelector(".ehD-sprite-inner")) {
+        var inner = spriteInnerHtml(url, {
+          x: Number(node.getAttribute("data-sprite-x")) || 0,
+          y: Number(node.getAttribute("data-sprite-y")) || 0,
+          w,
+          h
+        }, 40, 52, "contain");
+        var overlay = node.querySelector(".ehD-viewer-strip-thumb-loading");
+        if (overlay) overlay.insertAdjacentHTML("beforebegin", inner);
+        else node.insertAdjacentHTML("afterbegin", inner);
+      }
+      if (loadedSpriteUrls.has(url)) {
+        node.classList.add("is-loaded");
+        node.setAttribute("data-sprite-state", "loaded");
+      } else {
+        preloadStripSprite(url);
+      }
+    }
     function hydrateViewerStripSprites() {
-      var nodes = shadow.querySelectorAll("[data-sprite-url]");
-      for (var i = 0; i < nodes.length; i++) {
-        var url = nodes[i].getAttribute("data-sprite-url");
-        if (!url) continue;
-        if (loadedSpriteUrls.has(url)) nodes[i].classList.add("is-loaded");
-        else preloadStripSprite(url);
+      if (stripObserver) {
+        try {
+          stripObserver.disconnect();
+        } catch (e) {
+        }
+        stripObserver = null;
+      }
+      var coverNodes = shadow.querySelectorAll(".ehD-viewer-strip-cover-sprite[data-sprite-url]");
+      for (var c = 0; c < coverNodes.length; c++) {
+        var coverUrl = coverNodes[c].getAttribute("data-sprite-url");
+        if (!coverUrl) continue;
+        if (loadedSpriteUrls.has(coverUrl)) {
+          coverNodes[c].classList.add("is-loaded");
+          coverNodes[c].setAttribute("data-sprite-state", "loaded");
+        } else preloadStripSprite(coverUrl);
+      }
+      var track = shadow.querySelector(".ehD-viewer-strip-track");
+      if (!track) return;
+      var thumbs = Array.prototype.slice.call(track.querySelectorAll(".ehD-viewer-strip-thumb[data-sprite-url]"));
+      if (!thumbs.length) return;
+      var currentPage = Number(ui.viewer && ui.viewer.page) || 0;
+      var currentBtn = track.querySelector(".ehD-viewer-strip-page.is-current");
+      if (currentBtn) currentPage = Number(currentBtn.getAttribute("data-page")) || currentPage;
+      function pageOfThumb(thumb) {
+        var button = thumb.parentElement;
+        return button ? Number(button.getAttribute("data-page")) || 0 : 0;
+      }
+      for (var i = 0; i < thumbs.length; i++) {
+        var page = pageOfThumb(thumbs[i]);
+        if (currentPage && Math.abs(page - currentPage) <= VIEWER_STRIP_LAZY_NEIGHBORS) activateStripSpriteThumb(thumbs[i]);
+      }
+      if (win && typeof win.IntersectionObserver === "function") {
+        try {
+          stripObserver = new win.IntersectionObserver(function(entries) {
+            for (var e = 0; e < entries.length; e++) {
+              if (entries[e].isIntersecting) activateStripSpriteThumb(entries[e].target);
+            }
+          }, { root: track, rootMargin: "0px 160px", threshold: 0.01 });
+          for (var j = 0; j < thumbs.length; j++) {
+            if (thumbs[j].getAttribute("data-sprite-state") !== "loaded") stripObserver.observe(thumbs[j]);
+          }
+        } catch (e) {
+          stripObserver = null;
+        }
+      }
+      if (!stripObserver) {
+        for (var k = 0; k < thumbs.length; k++) {
+          var fallbackPage = pageOfThumb(thumbs[k]);
+          if (currentPage && Math.abs(fallbackPage - currentPage) <= VIEWER_STRIP_LAZY_NEIGHBORS + 1) activateStripSpriteThumb(thumbs[k]);
+        }
       }
     }
     function expandViewerStrip(track, from, to, prepend) {
@@ -14212,8 +14397,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var pages = lastCtx.viewer.pages && lastCtx.viewer.pages.pages ? lastCtx.viewer.pages.pages : [];
       var pageByIndex = {};
       for (var i = 0; i < pages.length; i++) pageByIndex[pages[i].index] = pages[i];
+      var sharedThumbs = sharedThumbUrls(pages);
       var html = "";
-      for (var index = from; index <= to; index++) html += stripPageButtonHtml(index, pageByIndex[index], false);
+      for (var index = from; index <= to; index++) html += stripPageButtonHtml(index, pageByIndex[index], false, sharedThumbs);
       if (!html) return;
       var oldScrollWidth = track.scrollWidth;
       var oldScrollLeft = track.scrollLeft;
@@ -14256,6 +14442,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       pages.forEach(function(page2) {
         pageByIndex[page2.index] = page2;
       });
+      var sharedThumbs = sharedThumbUrls(pages);
       var page = pageByIndex[pageIndex] || { index: pageIndex, name: "", thumb: "" };
       var name = page.name || "#" + (pageIndex < 10 ? "0" : "") + pageIndex;
       var gallery = viewer.gallery || {};
@@ -14268,11 +14455,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (pagesState.loading && !pages.length) {
         imageHtml = '<div class="ehD-viewer-empty">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
       } else if (pagesState.error) {
-        imageHtml = '<div class="ehD-viewer-empty"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + "</div></div>";
+        imageHtml = '<div class="ehD-viewer-empty"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-pages-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
       } else if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
         imageHtml = '<div class="ehD-viewer-sprite" style="width:' + stageW + "px;height:" + stageH + 'px">' + spriteInnerHtml(page.thumb, page.sprite, stageW, stageH, "contain") + "</div>";
-      } else if (page.thumb) {
+      } else if (page.thumb && !isSheetThumb(page, sharedThumbs)) {
         imageHtml = '<img class="ehD-viewer-img" src="' + esc(page.thumb) + '" alt="' + esc(name) + '" referrerpolicy="no-referrer">';
+      } else if (page.thumb) {
+        imageHtml = '<div class="ehD-viewer-empty">#' + pageIndex + "</div>";
       } else {
         imageHtml = '<div class="ehD-viewer-empty">' + esc(t("viewer.empty")) + "</div>";
       }
@@ -14299,12 +14488,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (pagesState.loading && !pages.length) {
         stripPagesHtml = '<span class="ehD-viewer-strip-empty ehD-viewer-strip-empty--loading">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</span>";
       } else if (pagesState.error && !pages.length) {
-        stripPagesHtml = '<span class="ehD-viewer-strip-empty">' + esc(t("list.split.failed", { reason: pagesState.error })) + "</span>";
+        stripPagesHtml = '<span class="ehD-viewer-strip-empty ehD-viewer-strip-empty--error"><span>' + esc(t("list.split.failed", { reason: pagesState.error })) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-pages-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></span>";
       } else if (total > 0) {
         stripRenderedStart = stripStart;
         stripRenderedEnd = stripEnd;
         for (var stripIndex = stripStart; stripIndex <= stripEnd; stripIndex++) {
-          stripPagesHtml += stripPageButtonHtml(stripIndex, pageByIndex[stripIndex], stripIndex === pageIndex);
+          stripPagesHtml += stripPageButtonHtml(stripIndex, pageByIndex[stripIndex], stripIndex === pageIndex, sharedThumbs);
         }
       } else {
         stripPagesHtml = '<span class="ehD-viewer-strip-empty">' + esc(t("viewer.empty")) + "</span>";
@@ -14365,6 +14554,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         ui.resetScroll = false;
       }
       var anim = ui.panelClosing ? "closing" : ui.panelAnim;
+      if (stripObserver) {
+        try {
+          stripObserver.disconnect();
+        } catch (e) {
+        }
+        stripObserver = null;
+      }
       var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx);
       widgetEl.innerHTML = html;
       var stripTrack = shadow.querySelector(".ehD-viewer-strip-track");
@@ -14505,8 +14701,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (lastCtx && lastCtx.scenario === "listing") return "listing";
       return "queue";
     }
+    function viewerPagesLoading() {
+      return !!(lastCtx && lastCtx.viewer && lastCtx.viewer.pages && lastCtx.viewer.pages.loading);
+    }
+    function blockViewerGallerySwitch() {
+      if (!viewerPagesLoading()) return false;
+      toast2(t("viewer.loadingSwitch"), 1200);
+      return true;
+    }
     function selectViewerGallery(target, direction) {
       if (!target) return;
+      if (blockViewerGallerySwitch()) return;
       ui.viewer = { source: target.source, id: String(target.id), page: 1 };
       if (target.source === "listing") {
         if (ui.listingSplitMode) ui.listingSplitSelectedGid = String(target.id);
@@ -14553,7 +14758,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           render();
           return;
         }
-        if (viewer.next) selectViewerGallery(viewer.next, "next");
+        if (viewer.next) {
+          if (blockViewerGallerySwitch()) return;
+          selectViewerGallery(viewer.next, "next");
+        }
         return;
       }
       if (total > 0 && current2 > 1) {
@@ -14561,10 +14769,14 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         render();
         return;
       }
-      if (viewer.prev) selectViewerGallery(viewer.prev, "prev");
+      if (viewer.prev) {
+        if (blockViewerGallerySwitch()) return;
+        selectViewerGallery(viewer.prev, "prev");
+      }
     }
     function stepViewerGallery(delta) {
       if (!ui.viewer || !lastCtx || !lastCtx.viewer) return;
+      if (blockViewerGallerySwitch()) return;
       var viewer = lastCtx.viewer;
       if (delta > 0) {
         if (viewer.next) selectViewerGallery(viewer.next, "next");
@@ -14645,6 +14857,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         var viewerTotal = viewerCtx ? Math.max(Number(viewerCtx.total) || 0, viewerCtx.pages && viewerCtx.pages.pages ? viewerCtx.pages.pages.length : 0) : 0;
         if (viewerTotal > 0) stripPage = Math.max(1, Math.min(viewerTotal, stripPage));
         ui.viewer = { source: ui.viewer.source, id: ui.viewer.id, page: stripPage };
+        render();
+        return true;
+      }
+      if (action === "viewer-pages-retry") {
+        if (!ui.viewer || !lastCtx || !lastCtx.viewer) return true;
+        var retryViewerCtx = lastCtx.viewer;
+        if (retryViewerCtx.source === "current") {
+          if (typeof deps.onCurrentPagesRequest === "function") deps.onCurrentPagesRequest(true);
+        } else if (typeof deps.onSplitRequest === "function") {
+          deps.onSplitRequest(retryViewerCtx.detailKey || retryViewerCtx.id, { force: true });
+        }
         render();
         return true;
       }
@@ -14985,6 +15208,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     doc.addEventListener("keydown", onKeydown);
     function destroy() {
       destroyed = true;
+      if (stripObserver) {
+        try {
+          stripObserver.disconnect();
+        } catch (e) {
+        }
+        stripObserver = null;
+      }
       if (confirmTimer !== null) clearTimeout(confirmTimer);
       if (closingTimer !== null) clearTimeout(closingTimer);
       shadow.removeEventListener("click", onClick);
@@ -16851,7 +17081,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var cached = pageListCache.get(key);
     var totalPages = item ? Number(item.totalPages || item.pages) || 0 : ref ? Number(ref.pages) || 0 : 0;
     var cachedComplete = cached && (cached.complete === true || totalPages > 0 && cached.pages && cached.pages.length >= totalPages);
-    if (cached && cached.pages && cached.pages.length && cachedComplete && !(opts && opts.force)) return;
+    if (cached && cached.pages && cached.pages.length && cachedComplete && !(opts && opts.force)) {
+      if (cached.complete !== true) pageListCache.set(key, Object.assign({}, cached, { complete: true, loading: false, error: "" }));
+      return;
+    }
     if (cached && cached.loading && !(opts && opts.force)) return;
     var requestId = ++pageListRequestSeq;
     pageListCache.set(key, { loading: true, error: "", pages: cached ? cached.pages : [], complete: false, requestId });
@@ -17118,6 +17351,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         setTimeout(requestCurrentPages, 0);
       } else {
         currentPagesState = currentCached;
+        if (currentCached.complete === false && !currentCached.loading && !currentCached.error) setTimeout(requestCurrentPages, 0);
       }
     }
     var warnings = [];
@@ -17259,6 +17493,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           var viewerOptions = viewerSource === "listing" ? viewerQueueItem ? viewerQueueItem.options : listingDraftOptions[viewerEntry.gid] || { range: "", excludedPages: [] } : viewerEntry.options;
           var viewerCached = pageListCache.get(viewerDetailKey);
           var viewerPages = viewerCached || { loading: true, error: "", pages: [] };
+          if (!viewerCached || viewerCached.complete === false && !viewerCached.loading && !viewerCached.error) {
+            setTimeout(function() {
+              requestSplitPages(viewerDetailKey);
+            }, 0);
+          }
           var viewerTotal = viewerSource === "listing" ? Number(viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0) : Number(viewerEntry.totalPages || viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0);
           var viewerGallery = viewerSource === "listing" ? Object.assign({}, viewerEntry, { id: viewerDetailKey, totalPages: viewerEntry.pages, options: viewerOptions }) : viewerEntry;
           var makeViewerTarget = function(entry) {

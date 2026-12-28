@@ -300,7 +300,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.14');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.15');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1542,5 +1542,234 @@ describe('tabs and actions', () => {
     const cover = shadow.querySelector('.ehD-gallery .ehD-cover--sprite');
     expect(cover).not.toBeNull();
     expect(cover.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/02/909/83100-vecs82f6.webp")');
+  });
+});
+
+function installFakeImage() {
+  const original = window.Image;
+  const loadedUrls = [];
+  class FakeImage {
+    set src(value) {
+      this._src = value;
+      loadedUrls.push(value);
+      if (typeof this.onload === 'function') this.onload();
+    }
+    get src() { return this._src; }
+  }
+  window.Image = FakeImage;
+  return {
+    loadedUrls,
+    restore() { window.Image = original; },
+  };
+}
+
+function makeSheetPages(count) {
+  return Array.from({ length: count }, (_, i) => {
+    const n = i + 1;
+    const sheet = Math.floor(i / 20);
+    const cell = i % 20;
+    return {
+      index: n,
+      name: `${n}.jpg`,
+      thumb: `https://zurswtyclg.hath.network/c2/key${sheet}/4433088-${sheet}.webp`,
+      sprite: { x: cell * 200, y: 0, w: 200, h: 283 },
+    };
+  });
+}
+
+describe('viewer lazy sprite loading and gallery switch gate', () => {
+  it('lazy-loads strip sprite sheets only for the current page neighbors and clicked pages', () => {
+    const fake = installFakeImage();
+    try {
+      const pages = makeSheetPages(108);
+      const queue = [makeItem(1, { totalPages: 108, pages: 108 })];
+      const { shadow, ui, widget } = createHarness({
+        queue,
+        pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+        splitTotal: 108,
+      });
+      widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+      expect(shadow.querySelectorAll('.ehD-viewer-strip-page').length).toBe(108);
+      expect(fake.loadedUrls).toEqual(['https://zurswtyclg.hath.network/c2/key0/4433088-0.webp']);
+      const thumbOf = (n) => shadow.querySelector(`.ehD-viewer-strip-page[data-page="${n}"] .ehD-viewer-strip-thumb`);
+      expect(thumbOf(1).classList.contains('is-loaded')).toBe(true);
+      expect(thumbOf(4).classList.contains('is-loaded')).toBe(true);
+      expect(thumbOf(5).getAttribute('data-sprite-state')).toBe('pending');
+      expect(thumbOf(5).querySelector('.ehD-sprite-inner')).toBeNull();
+      expect(thumbOf(50).getAttribute('data-sprite-state')).toBe('pending');
+
+      click(shadow, '.ehD-viewer-strip-page[data-page="21"]');
+      expect(ui.viewer.page).toBe(21);
+      expect(fake.loadedUrls).toContain('https://zurswtyclg.hath.network/c2/key1/4433088-1.webp');
+      expect(thumbOf(21).classList.contains('is-loaded')).toBe(true);
+      expect(thumbOf(50).getAttribute('data-sprite-state')).toBe('pending');
+
+      click(shadow, '.ehD-viewer-strip-page[data-page="108"]');
+      expect(ui.viewer.page).toBe(108);
+      expect(fake.loadedUrls).toContain('https://zurswtyclg.hath.network/c2/key5/4433088-5.webp');
+      expect(thumbOf(108).classList.contains('is-loaded')).toBe(true);
+      expect(thumbOf(108).querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('background-position:-1400px -0px');
+    }
+    finally {
+      fake.restore();
+    }
+  });
+
+  it('activates a pending strip thumbnail when IntersectionObserver reports it visible', () => {
+    const fake = installFakeImage();
+    const originalIO = window.IntersectionObserver;
+    let observer = null;
+    class FakeIntersectionObserver {
+      constructor(callback, options) {
+        this.callback = callback;
+        this.options = options;
+        this.observed = [];
+        this.disconnected = false;
+        observer = this;
+      }
+      observe(el) { this.observed.push(el); }
+      disconnect() { this.disconnected = true; }
+    }
+    window.IntersectionObserver = FakeIntersectionObserver;
+    try {
+      const pages = makeSheetPages(108);
+      const queue = [makeItem(1, { totalPages: 108, pages: 108 })];
+      const { shadow, widget } = createHarness({
+        queue,
+        pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+        splitTotal: 108,
+      });
+      widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+      expect(observer).not.toBeNull();
+      expect(observer.options.root).toBe(shadow.querySelector('.ehD-viewer-strip-track'));
+      expect(observer.options.rootMargin).toBe('0px 160px');
+      const target = shadow.querySelector('.ehD-viewer-strip-page[data-page="50"] .ehD-viewer-strip-thumb');
+      expect(observer.observed).toContain(target);
+      observer.callback([{ isIntersecting: true, target }]);
+      expect(fake.loadedUrls).toContain('https://zurswtyclg.hath.network/c2/key2/4433088-2.webp');
+      expect(target.classList.contains('is-loaded')).toBe(true);
+      expect(target.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('background-position:-1800px -0px');
+      expect(fake.loadedUrls).not.toContain('https://zurswtyclg.hath.network/c2/key5/4433088-5.webp');
+    }
+    finally {
+      window.IntersectionObserver = originalIO;
+      fake.restore();
+    }
+  });
+
+  it('never renders a shared sprite sheet as an img fallback when sprite metadata is missing', () => {
+    const sheetUrl = 'https://zurswtyclg.hath.network/c2/key0/4433088-0.webp';
+    const pages = Array.from({ length: 3 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: sheetUrl }));
+    const queue = [makeItem(1, { totalPages: 3, pages: 3, thumb: sheetUrl })];
+    const { shadow, widget } = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+      splitTotal: 3,
+    });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(shadow.querySelectorAll('.ehD-viewer-strip-thumb img').length).toBe(0);
+    expect(shadow.querySelector('.ehD-viewer-strip-thumb--empty').textContent).toBe('1');
+    expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
+    expect(shadow.querySelector('.ehD-viewer-strip-cover-sprite')).toBeNull();
+  });
+
+  it('treats a single sheet-like thumbnail URL without sprite metadata as a numbered placeholder', () => {
+    const sheetUrl = 'https://zurswtyclg.hath.network/c2/key0/4433088-0.webp';
+    const pages = [{ index: 1, name: '1.jpg', thumb: sheetUrl }];
+    const queue = [makeItem(1, { totalPages: 1, pages: 1 })];
+    const { shadow, widget } = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+      splitTotal: 1,
+    });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(shadow.querySelectorAll('.ehD-viewer-strip-thumb img').length).toBe(0);
+    expect(shadow.querySelector('.ehD-viewer-strip-thumb--empty').textContent).toBe('1');
+    expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
+  });
+
+  it('blocks gallery switching while pages load but allows within-page flips and Esc', () => {
+    const queue = [
+      makeItem(1, { totalPages: 5, pages: 5 }),
+      makeItem(2, { totalPages: 5, pages: 5 }),
+      makeItem(3, { totalPages: 5, pages: 5 }),
+    ];
+    const loadedPages = {
+      loading: false,
+      error: '',
+      pages: Array.from({ length: 5 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: `https://ehgt.org/${i + 1}.jpg` })),
+    };
+    const pagesByKey = {
+      [queue[0].id]: loadedPages,
+      [queue[1].id]: { loading: true, error: '', pages: [] },
+      [queue[2].id]: loadedPages,
+    };
+    const { shadow, ui, widget, state } = createHarness({ queue, pagesByKey, splitTotal: 5 });
+    widget.openViewer({ source: 'queue', id: queue[1].id, page: 1, detailKey: queue[1].id });
+    const press = (key) => shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    const lastToast = () => {
+      const toasts = shadow.querySelectorAll('.ehD-toast');
+      return toasts.length ? toasts[toasts.length - 1].textContent : '';
+    };
+    press('ArrowUp');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(lastToast()).toBe('加载中…');
+    press('ArrowDown');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(lastToast()).toBe('加载中…');
+    press('ArrowLeft');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(lastToast()).toBe('加载中…');
+    click(shadow, '.ehD-viewer-strip-cover[data-action="viewer-gallery-prev"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(lastToast()).toBe('加载中…');
+    click(shadow, '.ehD-viewer-step[data-action="viewer-prev"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(lastToast()).toBe('加载中…');
+
+    press('ArrowRight');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 2 });
+    for (let i = 0; i < 3; i++) press('ArrowRight');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 5 });
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 5 });
+    expect(lastToast()).toBe('加载中…');
+    click(shadow, '.ehD-viewer-strip-cover[data-action="viewer-gallery-next"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 5 });
+    expect(lastToast()).toBe('加载中…');
+    press('ArrowDown');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 5 });
+    expect(lastToast()).toBe('加载中…');
+
+    press('Escape');
+    expect(ui.viewer).toBeNull();
+
+    widget.openViewer({ source: 'queue', id: queue[1].id, page: 1, detailKey: queue[1].id });
+    state.pagesByKey[queue[1].id] = loadedPages;
+    widget.refresh();
+    press('ArrowDown');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[2].id, page: 1 });
+  });
+
+  it('retries viewer page loading from the error state for queue and current sources', () => {
+    const queue = [makeItem(1, { totalPages: 5, pages: 5 })];
+    const queueHarness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: 'network', pages: [] } },
+      splitTotal: 5,
+    });
+    queueHarness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(queueHarness.shadow.querySelector('.ehD-viewer-strip-empty--error')).not.toBeNull();
+    expect(queueHarness.shadow.querySelector('.ehD-viewer-empty [data-action="viewer-pages-retry"]')).not.toBeNull();
+    click(queueHarness.shadow, '.ehD-viewer-strip-empty--error [data-action="viewer-pages-retry"]');
+    expect(queueHarness.splitRequests[queueHarness.splitRequests.length - 1]).toEqual({ id: queue[0].id, opts: { force: true } });
+
+    const currentHarness = createHarness({ currentPages: { loading: false, error: 'network', pages: [] } });
+    currentHarness.widget.openViewer({ source: 'current', id: '12345', page: 1 });
+    expect(currentHarness.shadow.querySelector('.ehD-viewer-strip-empty--error')).not.toBeNull();
+    click(currentHarness.shadow, '.ehD-viewer-empty [data-action="viewer-pages-retry"]');
+    expect(currentHarness.currentPageRequests[currentHarness.currentPageRequests.length - 1]).toEqual({ force: true });
   });
 });
