@@ -6,7 +6,7 @@ var DEFAULT_SETTINGS = {
 	'speed-min': 5,
 	'retry-count': 3,
 	'number-images': false,
-	'number-separator': '：',
+	'number-separator': '',
 	'dir-name': '',
 	'file-name': '',
 	'compression-level': 0,

@@ -43,7 +43,7 @@ var SETTINGS_SCHEMA = [
 		group: 'basic',
 		default: false,
 		inline: [
-			{ key: 'number-separator', type: 'text', paramName: 'input', placeholder: '：', default: '：', inputWidth: '46px' }
+			{ key: 'number-separator', type: 'text', paramName: 'input', placeholder: '：', default: '', inputWidth: '46px' }
 		]
 	},
 	{
@@ -296,8 +296,8 @@ function readSettingsPanel(panel) {
 			if (sub.type === 'checkbox') {
 				result[sub.key] = !!subControl.checked;
 			}
-			else if (subControl.value !== '') {
-				if (sub.type === 'number') {
+			else if (sub.type === 'number') {
+				if (subControl.value !== '') {
 					var subNum = Number(subControl.value);
 					if (isNaN(subNum)) subNum = Number(sub.default);
 					if (isNaN(subNum)) subNum = 0;
@@ -305,9 +305,9 @@ function readSettingsPanel(panel) {
 					if (sub.max !== undefined && subNum > sub.max) subNum = sub.max;
 					result[sub.key] = subNum;
 				}
-				else {
-					result[sub.key] = subControl.value;
-				}
+			}
+			else {
+				result[sub.key] = subControl.value;
 			}
 		});
 	});

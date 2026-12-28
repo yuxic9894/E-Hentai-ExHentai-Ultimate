@@ -41,6 +41,7 @@ describe('i18n tables', () => {
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.hint', 'viewer.empty', 'viewer.open',
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.available', 'gallery.total', 'gallery.cost', 'gallery.quotaShort', 'quota.summary',
+      'cost.gp', 'cost.gp.title',
       'listing.detected', 'listing.detected.one', 'listing.addAllInline',
       'list.summary.one', 'list.summary.g1', 'list.summary.p1', 'list.split',
       'list.output', 'list.cost', 'list.quota',
@@ -59,7 +60,7 @@ describe('i18n tables', () => {
       's.fs-size', 's.play-silent-music', 's.save-info', 's.save-info-list',
       's.replace-with-full-width', 's.force-pause', 's.save-as-cbz', 's.pass-cookies',
       's.force-as-login', 's.original-download-domain', 's.checksum', 's.patch-tm',
-      'gallery.files', 'gallery.fileName', 'gallery.dirName', 'gallery.templates',
+      'gallery.files', 'gallery.fileName', 'gallery.dirName', 'gallery.templates', 'gallery.number',
       'list.footNote', 'list.split.selectAll', 'list.split.invert', 'list.split.clear',
     ]) {
       expect(zhCN[key], `removed ${key}`).toBeUndefined();
@@ -90,6 +91,15 @@ describe('i18n tables', () => {
     expect(t('gallery.limit', { cur: '1,200', total: '5,000' })).toBe('Limit 1,200/5,000');
     expect(t('gallery.available', { available: '3,800' })).toBe('Available 3,800');
     expect(t('gallery.total', { total: '5,000' })).toBe('Total 5,000');
+  });
+
+  it('clarifies GP cost as image viewing quota + GP in both languages', () => {
+    setLanguage('zh-CN');
+    expect(t('cost.gp', { leastCost: '35', gp: '243' })).toBe('35 图片额度 + 243 GP');
+    expect(t('cost.gp.title', { leastCost: '35', gp: '243' })).toBe('预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）');
+    setLanguage('en');
+    expect(t('cost.gp', { leastCost: '35', gp: '243' })).toBe('35 quota + 243 GP');
+    expect(t('cost.gp.title', { leastCost: '35', gp: '243' })).toBe('Estimated cost: 35 image viewing quota + 243 GP (for original images)');
   });
 });
 

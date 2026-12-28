@@ -1456,7 +1456,7 @@ function startGalleryDownload(item, opts) {
 		if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
 		if (ctx.posted) patch.posted = ctx.posted;
 		if (Object.keys(patch).length) downloadList.update(item.id, patch);
-		pageListCache.set(item.id, { loading: false, error: '', pages: ctx.pageList || [] });
+		pageListCache.set(item.id, { loading: false, error: '', pages: ctx.pageList || [], complete: false });
 		var freshItem = downloadList.getItem(item.id) || item;
 		var effective = resolveEffectiveOptions(freshItem);
 		var totalPages = ctx.pages || (ctx.pageList && ctx.pageList.length) || freshItem.pages || 0;
@@ -1610,6 +1610,31 @@ function addAllOnPage() {
 	else toast(t('listing.addAllInlineDone'));
 }
 
+function requestCurrentPages(force) {
+	var ref = getCurrentGalleryRef();
+	if (!ref) return;
+	var key = 'current:' + ref.gid;
+	var cached = pageListCache.get(key);
+	if (cached && cached.loading && !force) return;
+	if (cached && cached.complete && !force) return;
+	if (cached && cached.pages && cached.pages.length && cached.complete !== false && !force) return;
+	var liveCtx = getCurrentGalleryContext();
+	var basePages = liveCtx && liveCtx.pageList ? liveCtx.pageList : [];
+	if (!basePages.length && !(cached && cached.pages && cached.pages.length)) {
+		pageListCache.set(key, { loading: false, error: '', pages: [], complete: true });
+		return;
+	}
+	pageListCache.set(key, { loading: true, error: '', pages: cached && cached.pages && cached.pages.length ? cached.pages : basePages, complete: false });
+	refreshWidget();
+	loadGalleryContext(ref, { allPages: true, doc: document, location: location }).then(function (ctx) {
+		pageListCache.set(key, { loading: false, error: '', pages: ctx.pageList || [], complete: true });
+		refreshAll();
+	}, function (error) {
+		pageListCache.set(key, { loading: false, error: (error && error.message) || 'network', pages: cached ? cached.pages : [], complete: false });
+		refreshWidget();
+	});
+}
+
 function requestSplitPages(itemId, opts) {
 	var key = String(itemId || '');
 	if (!key) return;
@@ -1634,13 +1659,15 @@ function requestSplitPages(itemId, opts) {
 	}
 	else if (!item) return;
 	var cached = pageListCache.get(key);
-	if (cached && cached.pages && cached.pages.length && !(opts && opts.force)) return;
+	var totalPages = item ? Number(item.totalPages || item.pages) || 0 : (ref ? Number(ref.pages) || 0 : 0);
+	var cachedComplete = cached && (cached.complete === true || (totalPages > 0 && cached.pages && cached.pages.length >= totalPages));
+	if (cached && cached.pages && cached.pages.length && cachedComplete && !(opts && opts.force)) return;
 	if (cached && cached.loading && !(opts && opts.force)) return;
-	pageListCache.set(key, { loading: true, error: '', pages: cached ? cached.pages : [] });
+	pageListCache.set(key, { loading: true, error: '', pages: cached ? cached.pages : [], complete: false });
 	refreshWidget();
 	var target = item ? { gid: item.gid, token: item.token, url: item.url, host: item.host } : { gid: ref.gid, token: ref.token, url: ref.url, host: ref.host };
-	loadGalleryContext(target).then(function (ctx) {
-		pageListCache.set(key, { loading: false, error: '', pages: ctx.pageList || [] });
+	loadGalleryContext(target, { allPages: true }).then(function (ctx) {
+		pageListCache.set(key, { loading: false, error: '', pages: ctx.pageList || [], complete: true });
 		var patch = {};
 		if (ctx.title) patch.title = ctx.title;
 		if (ctx.subtitle) patch.subtitle = ctx.subtitle;
@@ -1675,7 +1702,7 @@ function requestSplitPages(itemId, opts) {
 		}
 		refreshAll();
 	}, function (error) {
-		pageListCache.set(key, { loading: false, error: (error && error.message) || 'network', pages: [] });
+		pageListCache.set(key, { loading: false, error: (error && error.message) || 'network', pages: [], complete: false });
 		if (isListing) {
 			var queuedError = downloadList.findByGid(gid);
 			if (queuedError) pageListCache.set(queuedError.id, pageListCache.get(key));
@@ -1893,6 +1920,18 @@ function getViewModel(ui) {
 	}
 	var limits = getLimitsView();
 	var cost = gallery ? getCurrentCost(gallery) : null;
+	var currentPagesKey = gallery ? ('current:' + gallery.gid) : null;
+	var currentPagesState = null;
+	if (gallery) {
+		var currentCached = pageListCache.get(currentPagesKey);
+		if (!currentCached) {
+			currentPagesState = { loading: true, error: '', pages: [] };
+			setTimeout(requestCurrentPages, 0);
+		}
+		else {
+			currentPagesState = currentCached;
+		}
+	}
 	var warnings = [];
 	if (gallery) {
 		if (limits.suspended) warnings.push({ tone: 'danger', text: t('gallery.suspended.note') });
@@ -1989,56 +2028,78 @@ function getViewModel(ui) {
 	}
 	var viewer = null;
 	if (ui.viewer && ui.viewer.source) {
-		var viewerSource = ui.viewer.source === 'listing' ? 'listing' : 'queue';
-		var viewerList = viewerSource === 'listing' ? listingRefs : queue;
-		var viewerIndex = -1;
-		for (var vi = 0; vi < viewerList.length; vi++) {
-			var viewerEntryId = viewerSource === 'listing' ? String(viewerList[vi].gid) : viewerList[vi].id;
-			if (viewerEntryId === String(ui.viewer.id)) {
-				viewerIndex = vi;
-				break;
+		var viewerSource = ui.viewer.source === 'listing' ? 'listing' : (ui.viewer.source === 'current' ? 'current' : 'queue');
+		if (viewerSource === 'current') {
+			if (gallery && String(gallery.gid) === String(ui.viewer.id)) {
+				var currentViewerPages = currentPagesState || { loading: false, error: '', pages: [] };
+				viewer = {
+					source: 'current',
+					id: String(gallery.gid),
+					detailKey: currentPagesKey,
+					gallery: gallery,
+					pages: currentViewerPages,
+					total: Number(gallery.pages) || (currentViewerPages.pages ? currentViewerPages.pages.length : 0),
+					selected: [],
+					index: 0,
+					count: 1,
+					prev: null,
+					next: null
+				};
 			}
 		}
-		if (viewerIndex >= 0) {
-			var viewerEntry = viewerList[viewerIndex];
-			var viewerQueueItem = viewerSource === 'listing' ? downloadList.findByGid(viewerEntry.gid) : viewerEntry;
-			var viewerDetailKey = viewerSource === 'listing' ? (viewerQueueItem ? viewerQueueItem.id : ('listing:' + viewerEntry.gid)) : viewerEntry.id;
-			var viewerOptions = viewerSource === 'listing' ? (viewerQueueItem ? viewerQueueItem.options : (listingDraftOptions[viewerEntry.gid] || { range: '', excludedPages: [] })) : viewerEntry.options;
-			var viewerCached = pageListCache.get(viewerDetailKey);
-			var viewerPages = viewerCached || { loading: false, error: '', pages: [] };
-			var viewerTotal = viewerSource === 'listing'
-				? (Number(viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0))
-				: (Number(viewerEntry.totalPages || viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0));
-			var viewerGallery = viewerSource === 'listing'
-				? Object.assign({}, viewerEntry, { id: viewerDetailKey, totalPages: viewerEntry.pages, options: viewerOptions })
-				: viewerEntry;
-			var makeViewerTarget = function (entry) {
-				if (!entry) return null;
-				if (viewerSource === 'listing') {
-					var q = downloadList.findByGid(entry.gid);
-					return { source: 'listing', id: String(entry.gid), detailKey: q ? q.id : ('listing:' + entry.gid), title: entry.title || '' };
+		else {
+			var viewerList = viewerSource === 'listing' ? listingRefs : queue;
+			var viewerIndex = -1;
+			for (var vi = 0; vi < viewerList.length; vi++) {
+				var viewerEntryId = viewerSource === 'listing' ? String(viewerList[vi].gid) : viewerList[vi].id;
+				if (viewerEntryId === String(ui.viewer.id)) {
+					viewerIndex = vi;
+					break;
 				}
-				return { source: 'queue', id: entry.id, detailKey: entry.id, title: entry.title || '' };
-			};
-			viewer = {
-				source: viewerSource,
-				id: viewerSource === 'listing' ? String(viewerEntry.gid) : viewerEntry.id,
-				detailKey: viewerDetailKey,
-				gallery: viewerGallery,
-				pages: viewerPages,
-				total: viewerTotal,
-				selected: resolveSelectedPages(viewerOptions, viewerTotal),
-				index: viewerIndex,
-				count: viewerList.length,
-				prev: makeViewerTarget(viewerIndex > 0 ? viewerList[viewerIndex - 1] : null),
-				next: makeViewerTarget(viewerIndex < viewerList.length - 1 ? viewerList[viewerIndex + 1] : null)
-			};
+			}
+			if (viewerIndex >= 0) {
+				var viewerEntry = viewerList[viewerIndex];
+				var viewerQueueItem = viewerSource === 'listing' ? downloadList.findByGid(viewerEntry.gid) : viewerEntry;
+				var viewerDetailKey = viewerSource === 'listing' ? (viewerQueueItem ? viewerQueueItem.id : ('listing:' + viewerEntry.gid)) : viewerEntry.id;
+				var viewerOptions = viewerSource === 'listing' ? (viewerQueueItem ? viewerQueueItem.options : (listingDraftOptions[viewerEntry.gid] || { range: '', excludedPages: [] })) : viewerEntry.options;
+				var viewerCached = pageListCache.get(viewerDetailKey);
+				var viewerPages = viewerCached || { loading: false, error: '', pages: [] };
+				var viewerTotal = viewerSource === 'listing'
+					? (Number(viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0))
+					: (Number(viewerEntry.totalPages || viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0));
+				var viewerGallery = viewerSource === 'listing'
+					? Object.assign({}, viewerEntry, { id: viewerDetailKey, totalPages: viewerEntry.pages, options: viewerOptions })
+					: viewerEntry;
+				var makeViewerTarget = function (entry) {
+					if (!entry) return null;
+					if (viewerSource === 'listing') {
+						var q = downloadList.findByGid(entry.gid);
+						return { source: 'listing', id: String(entry.gid), detailKey: q ? q.id : ('listing:' + entry.gid), title: entry.title || '' };
+					}
+					return { source: 'queue', id: entry.id, detailKey: entry.id, title: entry.title || '' };
+				};
+				viewer = {
+					source: viewerSource,
+					id: viewerSource === 'listing' ? String(viewerEntry.gid) : viewerEntry.id,
+					detailKey: viewerDetailKey,
+					gallery: viewerGallery,
+					pages: viewerPages,
+					total: viewerTotal,
+					selected: resolveSelectedPages(viewerOptions, viewerTotal),
+					index: viewerIndex,
+					count: viewerList.length,
+					prev: makeViewerTarget(viewerIndex > 0 ? viewerList[viewerIndex - 1] : null),
+					next: makeViewerTarget(viewerIndex < viewerList.length - 1 ? viewerList[viewerIndex + 1] : null)
+				};
+			}
 		}
 	}
 	var currentStatusLabel = currentItem ? (currentItem.status === 'downloading' ? t('list.status.downloading', { percent: currentItem.progress || 0 }) : (currentItem.status === 'paused' ? t('list.status.paused', { percent: currentItem.progress || 0 }) : (currentItem.status === 'done' ? t('list.status.done') : (currentItem.status === 'failed' ? t('list.status.failed') : t('list.status.queued'))))) : '';
 	return {
 		scenario: scenario,
 		gallery: gallery,
+		currentPages: currentPagesState,
+		currentPageWindow: ui.currentPageWindow,
 		currentItem: currentItem,
 		currentProgress: currentProgress,
 		currentResult: currentItem ? {
@@ -2132,6 +2193,7 @@ function setupWidget() {
 		onPreviewTheme: onPreviewTheme,
 		onPreviewLanguage: onPreviewLanguage,
 		onSplitRequest: requestSplitPages,
+		onCurrentPagesRequest: requestCurrentPages,
 		onSplitSelectionChange: onSplitSelectionChange,
 		onOpenChange: function (open) {
 			if (open) {

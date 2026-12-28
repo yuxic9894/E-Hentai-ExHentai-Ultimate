@@ -1,6 +1,6 @@
 import { parseFileSizeAndLength } from './parse/file-size.js';
 import { getPostedTime } from './gallery-meta.js';
-import { fetchPageWithRetry } from './net/fetch-page.js';
+import { fetchPageWithRetry, fetchPagesPool, PAGE_FETCH_CONCURRENCY } from './net/fetch-page.js';
 import { parseGalleryRefFromUrl } from './parse/listing.js';
 
 function resolveUrl(href, baseUrl) {
@@ -228,6 +228,89 @@ function createGalleryContext(doc, ref) {
 	};
 }
 
+function parseGalleryPageCount(doc) {
+	if (!doc || typeof doc.querySelectorAll !== 'function') return 1;
+	var max = 0;
+	var cells = doc.querySelectorAll('.ptt td');
+	for (var i = 0; i < cells.length; i++) {
+		var text = String(cells[i].textContent || '').trim();
+		if (/^\d+$/.test(text)) {
+			var n = Number(text);
+			if (n > max) max = n;
+		}
+	}
+	var links = doc.querySelectorAll('.ptt a[href]');
+	for (var j = 0; j < links.length; j++) {
+		var href = links[j].getAttribute('href') || '';
+		var match = href.match(/[?&]p=(\d+)/);
+		if (match) {
+			var p = Number(match[1]) + 1;
+			if (p > max) max = p;
+		}
+	}
+	return max > 0 ? max : 1;
+}
+
+function getPageIndexFromLocation(loc) {
+	var href = loc && loc.href ? loc.href : (typeof location !== 'undefined' ? location.href : '');
+	var match = String(href || '').match(/[?&]p=(\d+)/);
+	return match ? Number(match[1]) : 0;
+}
+
+function parseGalleryPageDoc(html) {
+	if (!html) throw createContextError('empty', 'Empty gallery page');
+	var parsedDoc;
+	try {
+		parsedDoc = new DOMParser().parseFromString(html, 'text/html');
+	}
+	catch (e) {
+		throw createContextError('parse', 'Failed to parse gallery page');
+	}
+	if (!parsedDoc || !parsedDoc.querySelector('#gn')) {
+		throw createContextError('login', 'Unable to read gallery page; make sure you are logged in to exhentai.org');
+	}
+	return parsedDoc;
+}
+
+function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, transport, fetchPage) {
+	var indices = [];
+	for (var i = 0; i < pageCount; i++) {
+		if (i !== basePageIndex) indices.push(i);
+	}
+	if (!indices.length) return Promise.resolve(basePages);
+	var pagesByIndex = {};
+	pagesByIndex[basePageIndex] = basePages || [];
+	var pool = fetchPagesPool(indices.length, function (offset) {
+		var pageIndex = indices[offset];
+		var pageUrl = ref.url + '?p=' + pageIndex;
+		return fetchPage(pageUrl, {
+			transport: transport,
+			timeout: 30000,
+			maxRetries: deps.maxRetries === undefined ? 1 : deps.maxRetries,
+			isActive: deps.isActive
+		});
+	}, { concurrency: deps.concurrency || PAGE_FETCH_CONCURRENCY });
+	return pool.promise.then(function (results) {
+		for (var k = 0; k < results.length; k++) {
+			var pageIndex = indices[k];
+			var pageUrl = ref.url + '?p=' + pageIndex;
+			var parsedDoc = parseGalleryPageDoc(results[k] && results[k].responseText);
+			pagesByIndex[pageIndex] = parseGalleryPages(parsedDoc, pageUrl);
+		}
+		var merged = [];
+		for (var p = 0; p < pageCount; p++) {
+			var list = pagesByIndex[p] || [];
+			for (var j = 0; j < list.length; j++) {
+				var page = list[j];
+				var copy = { index: merged.length + 1, name: page.name, thumb: page.thumb, url: page.url };
+				if (page.sprite) copy.sprite = page.sprite;
+				merged.push(copy);
+			}
+		}
+		return merged;
+	});
+}
+
 function loadGalleryContext(ref, deps) {
 	deps = deps || {};
 	var doc = deps.doc || (typeof document !== 'undefined' ? document : null);
@@ -241,7 +324,14 @@ function loadGalleryContext(ref, deps) {
 		if (currentRef && currentRef.gid === String(ref.gid) && currentRef.token === String(ref.token).toLowerCase()) {
 			var liveCtx = createGalleryContext(doc, currentRef);
 			liveCtx.isLive = true;
-			return Promise.resolve(liveCtx);
+			if (!deps.allPages) return Promise.resolve(liveCtx);
+			var livePageCount = parseGalleryPageCount(doc);
+			if (livePageCount <= 1) return Promise.resolve(liveCtx);
+			var liveTransport = deps.transport || 'xhr';
+			return loadRemainingPages(liveCtx.pageList || [], currentRef, deps, getPageIndexFromLocation(loc), livePageCount, liveTransport, fetchPage).then(function (pages) {
+				liveCtx.pageList = pages;
+				return liveCtx;
+			});
 		}
 	}
 	var sameOrigin = false;
@@ -256,19 +346,15 @@ function loadGalleryContext(ref, deps) {
 		maxRetries: deps.maxRetries === undefined ? 1 : deps.maxRetries
 	});
 	return handle.promise.then(function (res) {
-		var html = res && res.responseText;
-		if (!html) throw createContextError('empty', 'Empty gallery page');
-		var parsedDoc;
-		try {
-			parsedDoc = new DOMParser().parseFromString(html, 'text/html');
-		}
-		catch (e) {
-			throw createContextError('parse', 'Failed to parse gallery page');
-		}
-		if (!parsedDoc || !parsedDoc.querySelector('#gn')) {
-			throw createContextError('login', 'Unable to read gallery page; make sure you are logged in to exhentai.org');
-		}
-		return createGalleryContext(parsedDoc, ref);
+		var parsedDoc = parseGalleryPageDoc(res && res.responseText);
+		var ctx = createGalleryContext(parsedDoc, ref);
+		if (!deps.allPages) return ctx;
+		var pageCount = parseGalleryPageCount(parsedDoc);
+		if (pageCount <= 1) return ctx;
+		return loadRemainingPages(ctx.pageList || [], ref, deps, 0, pageCount, transport, fetchPage).then(function (pages) {
+			ctx.pageList = pages;
+			return ctx;
+		});
 	});
 }
 
@@ -278,6 +364,7 @@ export {
 	parseBackgroundThumb,
 	parsePageTitleName,
 	parseGalleryPages,
+	parseGalleryPageCount,
 	parseCoverThumb,
 	createGalleryContext,
 	loadGalleryContext

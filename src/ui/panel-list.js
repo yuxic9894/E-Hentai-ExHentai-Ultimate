@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { esc, fmtNum, summaryText, itemMeta, overallPercent, statusLabel, statusPillClass, itemDetail } from './format.js';
 import { quotaSummaryText } from './panel-listing.js';
 import { renderCoverThumb } from './thumb.js';
-import { renderSplitDetail, itemCostText } from './panel-detail.js';
+import { renderSplitDetail, itemCostText, itemCostTitle } from './panel-detail.js';
 
 function renderQueueItem(ctx, item) {
 	var progress = ctx.activeId === item.id ? ctx.activeProgress : null;
@@ -35,8 +35,9 @@ function renderQueueItem(ctx, item) {
 		? '<div class="ehD-queue-output" title="' + esc(t('list.output', { name: output.outputName })) + '">' + icon('file') + '<span>' + esc(output.outputName) + '</span></div>'
 		: '';
 	var costText = itemCostText(ctx, item);
+	var costTitle = itemCostTitle(ctx, item);
 	var costLine = costText
-		? '<div class="ehD-queue-cost">' + esc(t('list.cost', { cost: costText })) + '</div>'
+		? '<div class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : '') + '>' + esc(t('list.cost', { cost: costText })) + '</div>'
 		: '';
 	var detail = expanded
 		? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + '</div>'

@@ -17,6 +17,7 @@ import {
   itemDetail,
   launcherInfo,
   formatCost,
+  formatCostTitle,
 } from '../src/ui/format.js';
 import { setLanguage } from '../src/i18n/index.js';
 
@@ -138,9 +139,17 @@ describe('format helpers', () => {
     expect(launcherInfo({ items: [done, { id: 'b', status: 'failed' }], activeId: null })).toEqual({ text: '失败 1', tone: 'danger' });
   });
 
-  it('formats costs', () => {
+  it('formats costs and clarifies GP cost wording', () => {
     expect(formatCost(12)).toBe('12');
-    expect(formatCost('12 + 5 GP')).toBe('12 + 5 GP');
+    expect(formatCost('12')).toBe('12');
+    expect(formatCost('12 + 5 GP')).toBe('12 图片额度 + 5 GP');
+    expect(formatCost('43 + 2299 GP')).toBe('43 图片额度 + 2,299 GP');
     expect(formatCost(null)).toBe('—');
+    expect(formatCostTitle(12)).toBe('');
+    expect(formatCostTitle('12 + 5 GP')).toBe('预计成本：12 图片额度（浏览图片所需额度）+ 5 GP（下载原图所需 GP）');
+    setLanguage('en');
+    expect(formatCost('12 + 5 GP')).toBe('12 quota + 5 GP');
+    expect(formatCost(12)).toBe('12');
+    expect(formatCostTitle('12 + 5 GP')).toBe('Estimated cost: 12 image viewing quota + 5 GP (for original images)');
   });
 });

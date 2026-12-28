@@ -87,7 +87,8 @@ describe('GM API compatibility shim', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.getElementById('ehd-number').checked).toBe(true);
+      shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(shadow.querySelector('[data-setting="number-images"]').checked).toBe(true);
 
       expect(xmlHttpRequest).toHaveBeenCalled();
       const limitsCall = xmlHttpRequest.mock.calls.find(([details]) => /\/home\.php$/.test(details.url));
@@ -155,7 +156,8 @@ describe('GM API compatibility shim', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.getElementById('ehd-number').checked).toBe(true);
+      shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(shadow.querySelector('[data-setting="number-images"]').checked).toBe(true);
 
       expect(xmlHttpRequest).toHaveBeenCalled();
       expect(xmlHttpRequest.mock.calls.some(([details]) => /\/home\.php$/.test(details.url))).toBe(true);
@@ -185,7 +187,8 @@ describe('GM API compatibility shim', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.getElementById('ehd-number').checked).toBe(true);
+      shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(shadow.querySelector('[data-setting="number-images"]').checked).toBe(true);
 
       const saved = JSON.parse(w.localStorage.getItem('ehD-setting'));
       expect(saved['image-limits-both']).toBeUndefined();

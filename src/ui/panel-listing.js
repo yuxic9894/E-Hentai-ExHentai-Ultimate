@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, itemMeta, detectedText, formatCost } from './format.js';
+import { esc, fmtNum, itemMeta, detectedText, formatCost, formatCostTitle } from './format.js';
 import { renderCoverThumb } from './thumb.js';
 import { renderSplitDetail } from './panel-detail.js';
 
@@ -58,8 +58,10 @@ function renderListingTab(ctx) {
 		var label = isAdded ? t('listing.added') : t('listing.addOne');
 		var cost = costs[g.gid];
 		var meta = itemMeta(g);
+		var metaTitle = '';
 		if (cost && cost.cost !== undefined && cost.cost !== null) {
 			meta += (meta ? ' · ' : '') + t('gallery.quotaShort', { cost: formatCost(cost.cost) });
+			metaTitle = formatCostTitle(cost.cost);
 		}
 		var cover = renderCoverThumb(g.thumb, g.thumbSprite, 36, 36);
 		var expanded = !!(ctx.expandedListingGid && String(ctx.expandedListingGid) === String(g.gid));
@@ -70,7 +72,7 @@ function renderListingTab(ctx) {
 		return '<div class="ehD-pick-item' + (expanded ? ' is-expanded' : '') + '" data-gid="' + esc(g.gid) + '">' +
 			'<div class="ehD-pick-row">' +
 				cover +
-				'<div class="ehD-pick-copy"><div class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</div><div class="ehD-pick-meta">' + esc(meta) + '</div></div>' +
+				'<div class="ehD-pick-copy"><div class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</div><div class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : '') + '>' + esc(meta) + '</div></div>' +
 				'<button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon('chevronDown') + '</button>' +
 				'<button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" aria-pressed="' + (isAdded ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(isAdded ? 'check' : 'plus') + '</button>' +
 			'</div>' +

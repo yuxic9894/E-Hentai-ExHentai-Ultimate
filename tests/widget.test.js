@@ -42,6 +42,7 @@ function createHarness(overrides = {}) {
     queuePaused: false,
     settings: normalizeSetting(overrides.settings || {}),
     splitPages: overrides.splitPages || { loading: false, error: '', pages: Array.from({ length: 15 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: '' })) },
+    currentPages: overrides.currentPages || { loading: false, error: '', pages: [] },
     pagesByKey: overrides.pagesByKey || {},
     splitTotal: overrides.splitTotal || 15,
     splitItemId: null,
@@ -57,6 +58,8 @@ function createHarness(overrides = {}) {
       thumb: '',
     },
     listing: overrides.listing || [],
+    listingCosts: overrides.listingCosts || {},
+    itemCosts: overrides.itemCosts || {},
     currentItem: overrides.currentItem || null,
     currentProgress: overrides.currentProgress || null,
     currentResult: overrides.currentResult || null,
@@ -67,6 +70,7 @@ function createHarness(overrides = {}) {
   const actions = [];
   const optionChanges = [];
   const splitRequests = [];
+  const currentPageRequests = [];
   const splitSelections = [];
   const savedSettings = [];
   const previewThemes = [];
@@ -80,7 +84,7 @@ function createHarness(overrides = {}) {
       const itemCosts = {};
       const itemOutputs = {};
       queue.forEach((item) => {
-        itemCosts[item.id] = { cost: 12, estimated: true };
+        itemCosts[item.id] = state.itemCosts[item.id] || { cost: 12, estimated: true };
         itemOutputs[item.id] = { outputName: `dir/${item.title}.zip`, dirName: 'dir', fileName: item.title };
       });
       let splitItem = null;
@@ -98,7 +102,7 @@ function createHarness(overrides = {}) {
           splitPages = pagesFor(detailKey);
           splitTotal = Number(ref.pages) || (splitPages.pages ? splitPages.pages.length : 0);
           splitSelected = resolveSelectedPages(splitItem.options, splitTotal);
-          itemCosts[detailKey] = { cost: 123, estimated: true };
+          itemCosts[detailKey] = state.itemCosts[detailKey] || { cost: 123, estimated: true };
           itemOutputs[detailKey] = { outputName: `dir/${ref.title}.zip`, dirName: 'dir', fileName: ref.title };
         }
       }
@@ -114,33 +118,55 @@ function createHarness(overrides = {}) {
       }
       let viewer = null;
       if (ui.viewer && ui.viewer.source) {
-        const source = ui.viewer.source === 'listing' ? 'listing' : 'queue';
-        const list = source === 'listing' ? state.listing : queue;
-        const index = list.findIndex((entry) => (source === 'listing' ? String(entry.gid) : entry.id) === String(ui.viewer.id));
-        if (index >= 0) {
-          const entry = list[index];
-          const detailKey = source === 'listing' ? `listing:${entry.gid}` : entry.id;
-          const pages = pagesFor(detailKey);
-          const total = source === 'listing' ? (Number(entry.pages) || (pages.pages ? pages.pages.length : 0)) : (Number(entry.totalPages || entry.pages) || (pages.pages ? pages.pages.length : 0));
-          const target = (e) => e ? { source, id: source === 'listing' ? String(e.gid) : e.id, detailKey: source === 'listing' ? `listing:${e.gid}` : e.id, title: e.title || '' } : null;
-          viewer = {
-            source,
-            id: source === 'listing' ? String(entry.gid) : entry.id,
-            detailKey,
-            gallery: source === 'listing' ? { ...entry, id: detailKey } : entry,
-            pages,
-            total,
-            selected: [],
-            index,
-            count: list.length,
-            prev: target(index > 0 ? list[index - 1] : null),
-            next: target(index < list.length - 1 ? list[index + 1] : null),
-          };
+        if (ui.viewer.source === 'current') {
+          if (state.scenario === 'gallery' && String(state.gallery.gid) === String(ui.viewer.id)) {
+            const pages = state.currentPages;
+            viewer = {
+              source: 'current',
+              id: String(state.gallery.gid),
+              detailKey: `current:${state.gallery.gid}`,
+              gallery: state.gallery,
+              pages,
+              total: Number(state.gallery.pages) || (pages.pages ? pages.pages.length : 0),
+              selected: [],
+              index: 0,
+              count: 1,
+              prev: null,
+              next: null,
+            };
+          }
+        }
+        else {
+          const source = ui.viewer.source === 'listing' ? 'listing' : 'queue';
+          const list = source === 'listing' ? state.listing : queue;
+          const index = list.findIndex((entry) => (source === 'listing' ? String(entry.gid) : entry.id) === String(ui.viewer.id));
+          if (index >= 0) {
+            const entry = list[index];
+            const detailKey = source === 'listing' ? `listing:${entry.gid}` : entry.id;
+            const pages = pagesFor(detailKey);
+            const total = source === 'listing' ? (Number(entry.pages) || (pages.pages ? pages.pages.length : 0)) : (Number(entry.totalPages || entry.pages) || (pages.pages ? pages.pages.length : 0));
+            const target = (e) => e ? { source, id: source === 'listing' ? String(e.gid) : e.id, detailKey: source === 'listing' ? `listing:${e.gid}` : e.id, title: e.title || '' } : null;
+            viewer = {
+              source,
+              id: source === 'listing' ? String(entry.gid) : entry.id,
+              detailKey,
+              gallery: source === 'listing' ? { ...entry, id: detailKey } : entry,
+              pages,
+              total,
+              selected: [],
+              index,
+              count: list.length,
+              prev: target(index > 0 ? list[index - 1] : null),
+              next: target(index < list.length - 1 ? list[index + 1] : null),
+            };
+          }
         }
       }
       return {
         scenario: state.scenario,
         gallery: state.scenario === 'gallery' ? state.gallery : null,
+        currentPages: state.currentPages,
+        currentPageWindow: ui.currentPageWindow,
         currentItem: state.currentItem,
         currentProgress: state.currentProgress,
         currentResult: state.currentResult,
@@ -155,7 +181,7 @@ function createHarness(overrides = {}) {
         retryCount: 3,
         listing: state.listing,
         listingAdded: 0,
-        listingCosts: {},
+        listingCosts: state.listingCosts,
         queue,
         queueByGid: {},
         activeId: state.activeId,
@@ -181,6 +207,7 @@ function createHarness(overrides = {}) {
     onPreviewTheme: (theme) => previewThemes.push(theme),
     onPreviewLanguage: (lang) => previewLanguages.push(lang),
     onSplitRequest: (id, opts) => splitRequests.push({ id, opts }),
+    onCurrentPagesRequest: (force) => currentPageRequests.push({ force }),
     onSplitSelectionChange: (id, patch) => {
       splitSelections.push({ id, patch });
       if (String(id).startsWith('listing:')) {
@@ -200,6 +227,7 @@ function createHarness(overrides = {}) {
     actions,
     optionChanges,
     splitRequests,
+    currentPageRequests,
     splitSelections,
     savedSettings,
     previewThemes,
@@ -242,7 +270,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.5');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.6');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -437,6 +465,22 @@ describe('settings tab', () => {
     expect(shadow.querySelector('[data-setting="timeout"]').value).toBe('300');
     expect(previewThemes[previewThemes.length - 1]).toBe('dark');
     widget.refresh();
+  });
+
+  it('saves an empty numbering separator as no separator', () => {
+    const { shadow, savedSettings } = createHarness({ settings: { 'number-images': true, 'number-separator': '：' } });
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    const checkbox = shadow.querySelector('[data-setting="number-images"]');
+    expect(checkbox.checked).toBe(true);
+    const separator = shadow.querySelector('[data-setting="number-separator"]');
+    expect(separator.value).toBe('：');
+    separator.value = '';
+    separator.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
+    click(shadow, '[data-action="settings-save"]');
+    expect(savedSettings[savedSettings.length - 1]['number-images']).toBe(true);
+    expect(savedSettings[savedSettings.length - 1]['number-separator']).toBe('');
+    expect(shadow.querySelector('[data-setting="number-separator"]').value).toBe('');
   });
 
   it('switches between basic and advanced subtabs and toggles notes', () => {
@@ -717,6 +761,60 @@ describe('page image viewer', () => {
   });
 });
 
+describe('current gallery page viewer', () => {
+  it('opens the viewer from the current gallery page list and flips pages', () => {
+    const pages = {
+      loading: false,
+      error: '',
+      pages: [
+        { index: 1, name: 'pageTitle_sketch.png', thumb: 'https://ehgt.org/w/sprite.webp', sprite: { x: 0, y: 0, w: 200, h: 280 } },
+        { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/t/2.jpg' },
+        { index: 3, name: '003.jpg', thumb: 'https://ehgt.org/t/3.jpg' },
+      ],
+    };
+    const { shadow, ui } = createHarness({ currentPages: pages });
+    expect(shadow.querySelectorAll('.ehD-current-page').length).toBe(15);
+    const thumbBtn = shadow.querySelector('.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    expect(thumbBtn).not.toBeNull();
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Sample Gallery Title');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 15 页');
+    expect(shadow.querySelector('.ehD-viewer-name').textContent).toBe('pageTitle_sketch.png');
+    expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/sprite.webp")');
+    expect(shadow.querySelector('.ehD-viewer-nav--prev').disabled).toBe(true);
+    expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(false);
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer.page).toBe(2);
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 15 页');
+    expect(shadow.querySelector('.ehD-viewer-img').getAttribute('src')).toBe('https://ehgt.org/t/2.jpg');
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(ui.viewer.page).toBe(3);
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(ui.viewer.page).toBe(2);
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).toBeNull();
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+  });
+
+  it('shows more current pages and retries current page loading', () => {
+    const pages = Array.from({ length: 200 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: `https://ehgt.org/t/${i + 1}.jpg` }));
+    const { shadow, ui } = createHarness({
+      gallery: { gid: '12345', token: 'abcdef0123', url: 'https://e-hentai.org/g/12345/abcdef0123/', title: 'Sample Gallery Title', subtitle: '', category: 'Doujinshi', uploader: 'uploader', pages: 200, thumb: '' },
+      currentPages: { loading: false, error: '', pages },
+    });
+    expect(shadow.querySelectorAll('.ehD-current-page').length).toBe(150);
+    click(shadow, '[data-action="current-more"]');
+    expect(ui.currentPageWindow).toBe(300);
+    expect(shadow.querySelectorAll('.ehD-current-page').length).toBe(200);
+    const errorHarness = createHarness({ currentPages: { loading: false, error: 'network', pages: [] } });
+    click(errorHarness.shadow, '[data-action="current-pages-retry"]');
+    expect(errorHarness.currentPageRequests).toEqual([{ force: true }]);
+  });
+});
+
 describe('listing detail and split view', () => {
   const listing = [
     { gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 2, category: 'Doujinshi', uploader: 'u', thumb: 'https://ehgt.org/t/1.jpg' },
@@ -800,6 +898,36 @@ describe('listing detail and split view', () => {
 });
 
 describe('tabs and actions', () => {
+  it('clarifies GP cost wording and tooltips in current, listing and queue views', () => {
+    const gpCost = { cost: '35 + 243 GP', normalCost: 35, leastCost: 35, gp: 243, isUsingGP: true, isUsingOriginal: true };
+    const gpTitle = '预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）';
+    const queue = [makeItem(1)];
+    const listing = [{ gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 15, category: 'Doujinshi', uploader: 'u', thumb: '' }];
+    const { shadow } = createHarness({
+      queue,
+      listing,
+      cost: gpCost,
+      itemCosts: { [queue[0].id]: gpCost },
+      listingCosts: { 4435713: gpCost },
+    });
+    const chip = Array.from(shadow.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
+    expect(chip.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
+    expect(chip.getAttribute('title')).toBe(gpTitle);
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    const queueCost = shadow.querySelector('.ehD-queue-cost');
+    expect(queueCost.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
+    expect(queueCost.getAttribute('title')).toBe(gpTitle);
+    click(shadow, '[data-action="toggle-item-detail"]');
+    const detailCost = shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost');
+    expect(detailCost.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
+    expect(detailCost.getAttribute('title')).toBe(gpTitle);
+
+    const listingHarness = createHarness({ scenario: 'listing', listing, listingCosts: { 4435713: gpCost } });
+    const meta = listingHarness.shadow.querySelector('.ehD-pick-meta');
+    expect(meta.textContent).toBe('Doujinshi · 15 页 · 预计成本: 35 图片额度 + 243 GP');
+    expect(meta.getAttribute('title')).toBe(gpTitle);
+  });
+
   it('renders the listing tab for listing pages and forwards add/toggle actions', () => {
     const listing = [
       { gid: '4435713', token: '394ebf9d8b', url: 'https://ehentai.org/g/4435713/394ebf9d8b/', title: 'First', pages: 15, category: 'Doujinshi', uploader: 'u', thumb: '' },
@@ -937,17 +1065,14 @@ describe('tabs and actions', () => {
     expect(notes[1]).toContain('后面还有 12,299 页');
   });
 
-  it('forwards option edits from the current tab and keeps file/folder fields out of it', () => {
+  it('forwards range edits from the current tab and keeps numbering and file/folder fields out of it', () => {
     const { shadow, optionChanges } = createHarness();
     expect(shadow.getElementById('ehd-filename')).toBeNull();
     expect(shadow.getElementById('ehd-dirname')).toBeNull();
+    expect(shadow.getElementById('ehd-number')).toBeNull();
     input(shadow, '#ehd-range', '2-3');
-    const checkbox = shadow.getElementById('ehd-number');
-    checkbox.checked = true;
-    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
     expect(optionChanges).toEqual([
       { key: 'range', value: '2-3' },
-      { key: 'numberImages', value: true },
     ]);
   });
 

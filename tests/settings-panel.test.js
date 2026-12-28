@@ -204,10 +204,10 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(raw['thread-count']).toBe(1);
     expect(raw['timeout']).toBeUndefined();
     expect(raw['retry-count']).toBe(1);
-    expect(raw['number-separator']).toBeUndefined();
+    expect(raw['number-separator']).toBe('');
     const normalized = normalizeSetting(raw);
     expect(normalized['timeout']).toBe(300);
-    expect(normalized['number-separator']).toBe('：');
+    expect(normalized['number-separator']).toBe('');
     const advancedPanel = renderTab({ settingsTab: 'advanced' });
     fillSettingsPanel(advancedPanel, normalizeSetting({}));
     control(advancedPanel, 'compression-level').value = '99';

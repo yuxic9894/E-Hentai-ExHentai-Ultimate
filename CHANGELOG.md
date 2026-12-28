@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.6] - 2026-12-28
+
+- **GP 成本文案澄清（用户反馈）**：`src/ui/format.js` 新增 `parseGPCost` / `formatCostTitle`，`formatCost` 将 `leastCost + gp GP` 格式化为 zh-CN `35 图片额度 + 243 GP` / en `35 quota + 243 GP`（数字带千分位，如 `2,299 GP`）；普通数字成本保持 `预计成本: 496` 不变；新增 i18n `cost.gp` / `cost.gp.title`（`预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）` / `Estimated cost: 35 image viewing quota + 243 GP (for original images)`）；当前画廊成本 chip、本页画廊条目 meta、下载清单条目 / 分栏详情 / 内联详情成本行均显示澄清文案与 tooltip；`box.cost.tooltip.extra` 同步使用「图片额度 / quota」措辞。
+- **详情 / 分栏 / 查看器加载全部画廊分页缩略图（用户反馈）**：`src/core/gallery-context.js` 新增 `parseGalleryPageCount`（解析 `.ptt` 页码与 `?p=` 链接）与 `loadGalleryContext(ref, { allPages: true })`：除当前页外并行（并发 3）抓取 `?p=N` 分页，按页序合并 `#gdt` 缩略图 / 图片名 / sprite 偏移并重新编号；支持当前画廊位于 `?p=N` 时补齐其它页；`src/main.js` 的 `requestSplitPages` 使用 `allPages: true` 并记录缓存 `complete` 状态，下载清单 / 本页画廊的内联详情、分栏详情与查看器不再只显示前 20 页；当前画廊页新增 `current:` 页面缓存与 `requestCurrentPages`，自动加载全部分页。
+- **当前画廊标签新增图片列表与查看器（用户反馈）**：`src/ui/panel-current.js` 新增 `renderCurrentPages`，在当前画廊标签下方显示「图片列表」区块（页码、图片名、64×80 缩略图 / sprite 裁剪、占位行、加载 / 失败重试 / 空状态、超过 150 页显示更多）；点击缩略图打开与详情相同的全屏图片查看器（`source: 'current'`，上一页 / 下一页、`←/→`、`↑/↓`、`Esc`、关闭按钮 / 遮罩、焦点恢复）；`src/ui/widget.js` 新增 `currentPageWindow` / `current-more` / `current-pages-retry` 与当前画廊查看器状态；`src/ui/styles.css` 新增 `.ehD-current-pages*` 样式。
+- **图片编号与分隔符合并为设置项（用户反馈）**：移除当前画廊标签的「为图片编号」复选框（`#ehd-number`）与 `gallery.number` i18n 键；设置页「为图片编号添加分隔符」一行同时控制编号开关（复选框）与分隔符输入框；`DEFAULT_SETTINGS['number-separator']` 改为空字符串，`normalizeSetting` 保留空值，`renameImages` 在分隔符为空 / 缺失时直接拼接编号（如 `00101.jpg`），不再回退 `：`；`readSettingsPanel` 读取空分隔符为 `''`；`src/ui/panel-settings.js` 输入框 placeholder 仍为 `：` 作为示例。
+- **工程与测试**：版本 2.0.6（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{gallery-context,panels,widget,settings,settings-panel,filename,i18n,gm-shim,userscript-smoke}.test.js`；全量 45 个测试文件 / 664 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 111/111 项通过（截图见 `renders/EHEN-22/`）。
+- 版本 2.0.5 → 2.0.6。
+
 ## [2.0.5] - 2026-12-28
 
 - **悬浮面板放大切换（用户反馈）**：面板头部新增放大 / 还原按钮（`toggle-expand`，`maximize` / `restore` 图标，`aria-pressed`）；放大状态 `.ehD-panel--expanded` 为 `width: min(800px, calc(100% - 32px))` × `height: min(85vh, calc(100% - 32px))`，仍锚定右下角；再次点击还原为 `480px × min(680px, calc(100% - 32px))`；移动端（≤ 520px）放大状态仍保持全屏 `calc(100% - 16px)`；放大时分栏左栏宽度 132px → 180px；新增 i18n `panel.expand` / `panel.restore`。

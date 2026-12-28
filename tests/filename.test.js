@@ -172,10 +172,12 @@ describe('renameImages', () => {
     expect(list[0].imageName).toBe('001_01.jpg');
   });
 
-  it('falls back to default separator when missing', () => {
+  it('uses no separator when the separator is empty or missing', () => {
     const list = [{ imageName: '01.jpg', _imageName: '01.jpg', imageNumber: '001' }];
     renameImages(list, { needNumberImages: true });
-    expect(list[0].imageName).toBe('001：01.jpg');
+    expect(list[0].imageName).toBe('00101.jpg');
+    renameImages(list, { needNumberImages: true, numberSeparator: '' });
+    expect(list[0].imageName).toBe('00101.jpg');
   });
 
   it('skips null entries', () => {

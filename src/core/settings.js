@@ -102,7 +102,7 @@ function normalizeSetting(raw) {
 	}
 	if (LANGUAGES.indexOf(s['language']) < 0) s['language'] = 'zh-CN';
 	if (THEMES.indexOf(s['theme']) < 0) s['theme'] = 'auto';
-	if (!s['number-separator']) s['number-separator'] = '：';
+	if (typeof s['number-separator'] !== 'string') s['number-separator'] = String(s['number-separator'] == null ? '' : s['number-separator']);
 	if (typeof s['dir-name'] !== 'string') s['dir-name'] = String(s['dir-name'] == null ? '' : s['dir-name']);
 	if (typeof s['file-name'] !== 'string') s['file-name'] = String(s['file-name'] == null ? '' : s['file-name']);
 	Object.keys(NUMERIC_SETTING_LIMITS).forEach(function (key) {

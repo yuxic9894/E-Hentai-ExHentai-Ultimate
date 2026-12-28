@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.5
+// @version      2.0.6
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8076,7 +8076,7 @@
       if (!elem) return;
       var base = elem._imageName != null ? elem._imageName : elem.imageName;
       if (opts.needNumberImages) {
-        elem.imageName = elem.imageNumber + (opts.numberSeparator || "：") + base;
+        elem.imageName = elem.imageNumber + (opts.numberSeparator || "") + base;
         return;
       }
       var key = base.toLowerCase();
@@ -8270,7 +8270,7 @@
     "speed-min": 5,
     "retry-count": 3,
     "number-images": false,
-    "number-separator": "：",
+    "number-separator": "",
     "dir-name": "",
     "file-name": "",
     "compression-level": 0,
@@ -8430,7 +8430,7 @@
     "box.limit.suspended": "！账号已停用！",
     "box.limit.ipBanned": "！IP 已被封禁！",
     "box.cost": "预估消耗：",
-    "box.cost.tooltip.extra": "……若浏览额度不足，则消耗 {leastCost} + {gp} GP。&#10;",
+    "box.cost.tooltip.extra": "……若浏览额度不足，则消耗 {leastCost} 图片额度 + {gp} GP。&#10;",
     "box.cost.tooltip": "自 2019 年 8 月起，每 0.1 MB 消耗 1 点额度，不足 0.1 MB 也按 0.1 MB 计算。&#10;高峰时段下载原图会消耗 GP。&#10;自 2023 年 7 月起，下载上传超过 1 年的画廊原图会消耗 GP。&#10;消耗的 GP 与重置浏览额度相同。&#10;预估 GP 消耗比使用官方归档下载略高，因为逐张图片大小之和可能大于打包后的体积。",
     "pause.pause": "暂停",
     "pause.resume": "继续",
@@ -8546,6 +8546,8 @@
     "gallery.total": "总额度 {total}",
     "gallery.cost": "预计成本: {cost}",
     "gallery.quotaShort": "预计成本: {cost}",
+    "cost.gp": "{leastCost} 图片额度 + {gp} GP",
+    "cost.gp.title": "预计成本：{leastCost} 图片额度（浏览图片所需额度）+ {gp} GP（下载原图所需 GP）",
     "quota.summary": "总额度 {total} · 可用额度 {available}",
     "gallery.peak": "高峰时段",
     "gallery.limit.title": "图片额度：点击打开 E-Hentai 首页查看详情",
@@ -8562,7 +8564,6 @@
     "gallery.range": "页码范围",
     "gallery.range.placeholder": "例如 -10,!8,12,14-20,70-",
     "gallery.range.title": "按页码范围下载，多个范围用逗号分隔；! 开头表示排除；30-40/2 表示步长；70- 表示到最后一页",
-    "gallery.number": "为图片编号",
     "gallery.statusInList": "已在清单中 · {status}",
     "gallery.notGallery": "当前页面没有可添加的画廊",
     "gallery.notGalleryDesc": "打开画廊页或列表页，或切换到下载清单查看队列。",
@@ -8775,7 +8776,7 @@
     "box.limit.suspended": "! Account Suspended !",
     "box.limit.ipBanned": "! IP Banned !",
     "box.cost": "Estimated Costs: ",
-    "box.cost.tooltip.extra": "...or {leastCost} + {gp} GP if you don't have enough viewing limits.&#10;",
+    "box.cost.tooltip.extra": "...or {leastCost} quota + {gp} GP if you don't have enough viewing limits.&#10;",
     "box.cost.tooltip": "1 point per 0.1 MB since August 2019, less than 0.1 MB will also be counted.&#10;During peak hours, downloading original images will cost GPs.&#10;For gallery uploaded 1 year ago, downloading original images will cost GPs since July 2023.&#10;The GP cost is the same as resetting viewing limits.&#10;Estimated GP cost is a bit more than using offical archive download, in case the sum of each images will be larger than the packed.",
     "pause.pause": "Pause",
     "pause.resume": "Resume",
@@ -8903,6 +8904,8 @@ Are you sure to continue downloading?`,
     "gallery.total": "Total {total}",
     "gallery.cost": "Estimated cost: {cost}",
     "gallery.quotaShort": "Estimated cost: {cost}",
+    "cost.gp": "{leastCost} quota + {gp} GP",
+    "cost.gp.title": "Estimated cost: {leastCost} image viewing quota + {gp} GP (for original images)",
     "quota.summary": "Total {total} · Available {available}",
     "gallery.peak": "Peak hours",
     "gallery.limit.title": "Image limits: open E-Hentai home for details",
@@ -8919,7 +8922,6 @@ Are you sure to continue downloading?`,
     "gallery.range": "Pages Range",
     "gallery.range.placeholder": "e.g. -10,!8,12,14-20,70-",
     "gallery.range.title": "Download page ranges separated by commas; prefix ! to exclude; 30-40/2 sets a step; 70- goes to the last page",
-    "gallery.number": "Number Images",
     "gallery.statusInList": "In list · {status}",
     "gallery.notGallery": "No gallery detected on this page",
     "gallery.notGalleryDesc": "Open a gallery or listing page, or switch to the download list.",
@@ -9221,7 +9223,7 @@ Are you sure to continue downloading?`,
     }
     if (LANGUAGES.indexOf(s["language"]) < 0) s["language"] = "zh-CN";
     if (THEMES.indexOf(s["theme"]) < 0) s["theme"] = "auto";
-    if (!s["number-separator"]) s["number-separator"] = "：";
+    if (typeof s["number-separator"] !== "string") s["number-separator"] = String(s["number-separator"] == null ? "" : s["number-separator"]);
     if (typeof s["dir-name"] !== "string") s["dir-name"] = String(s["dir-name"] == null ? "" : s["dir-name"]);
     if (typeof s["file-name"] !== "string") s["file-name"] = String(s["file-name"] == null ? "" : s["file-name"]);
     Object.keys(NUMERIC_SETTING_LIMITS).forEach(function(key) {
@@ -12225,6 +12227,84 @@ Are you sure to continue downloading?`,
       mpvUrl
     };
   }
+  function parseGalleryPageCount(doc) {
+    if (!doc || typeof doc.querySelectorAll !== "function") return 1;
+    var max = 0;
+    var cells = doc.querySelectorAll(".ptt td");
+    for (var i = 0; i < cells.length; i++) {
+      var text = String(cells[i].textContent || "").trim();
+      if (/^\d+$/.test(text)) {
+        var n = Number(text);
+        if (n > max) max = n;
+      }
+    }
+    var links = doc.querySelectorAll(".ptt a[href]");
+    for (var j = 0; j < links.length; j++) {
+      var href = links[j].getAttribute("href") || "";
+      var match = href.match(/[?&]p=(\d+)/);
+      if (match) {
+        var p = Number(match[1]) + 1;
+        if (p > max) max = p;
+      }
+    }
+    return max > 0 ? max : 1;
+  }
+  function getPageIndexFromLocation(loc) {
+    var href = loc && loc.href ? loc.href : typeof location !== "undefined" ? location.href : "";
+    var match = String(href || "").match(/[?&]p=(\d+)/);
+    return match ? Number(match[1]) : 0;
+  }
+  function parseGalleryPageDoc(html) {
+    if (!html) throw createContextError("empty", "Empty gallery page");
+    var parsedDoc;
+    try {
+      parsedDoc = new DOMParser().parseFromString(html, "text/html");
+    } catch (e) {
+      throw createContextError("parse", "Failed to parse gallery page");
+    }
+    if (!parsedDoc || !parsedDoc.querySelector("#gn")) {
+      throw createContextError("login", "Unable to read gallery page; make sure you are logged in to exhentai.org");
+    }
+    return parsedDoc;
+  }
+  function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, transport, fetchPage2) {
+    var indices = [];
+    for (var i = 0; i < pageCount; i++) {
+      if (i !== basePageIndex) indices.push(i);
+    }
+    if (!indices.length) return Promise.resolve(basePages);
+    var pagesByIndex = {};
+    pagesByIndex[basePageIndex] = basePages || [];
+    var pool = fetchPagesPool(indices.length, function(offset) {
+      var pageIndex = indices[offset];
+      var pageUrl = ref.url + "?p=" + pageIndex;
+      return fetchPage2(pageUrl, {
+        transport,
+        timeout: 3e4,
+        maxRetries: deps.maxRetries === void 0 ? 1 : deps.maxRetries,
+        isActive: deps.isActive
+      });
+    }, { concurrency: deps.concurrency || PAGE_FETCH_CONCURRENCY });
+    return pool.promise.then(function(results) {
+      for (var k = 0; k < results.length; k++) {
+        var pageIndex = indices[k];
+        var pageUrl = ref.url + "?p=" + pageIndex;
+        var parsedDoc = parseGalleryPageDoc(results[k] && results[k].responseText);
+        pagesByIndex[pageIndex] = parseGalleryPages(parsedDoc, pageUrl);
+      }
+      var merged = [];
+      for (var p = 0; p < pageCount; p++) {
+        var list = pagesByIndex[p] || [];
+        for (var j = 0; j < list.length; j++) {
+          var page = list[j];
+          var copy = { index: merged.length + 1, name: page.name, thumb: page.thumb, url: page.url };
+          if (page.sprite) copy.sprite = page.sprite;
+          merged.push(copy);
+        }
+      }
+      return merged;
+    });
+  }
   function loadGalleryContext(ref, deps) {
     deps = deps || {};
     var doc = deps.doc || (typeof document !== "undefined" ? document : null);
@@ -12238,7 +12318,14 @@ Are you sure to continue downloading?`,
       if (currentRef && currentRef.gid === String(ref.gid) && currentRef.token === String(ref.token).toLowerCase()) {
         var liveCtx = createGalleryContext(doc, currentRef);
         liveCtx.isLive = true;
-        return Promise.resolve(liveCtx);
+        if (!deps.allPages) return Promise.resolve(liveCtx);
+        var livePageCount = parseGalleryPageCount(doc);
+        if (livePageCount <= 1) return Promise.resolve(liveCtx);
+        var liveTransport = deps.transport || "xhr";
+        return loadRemainingPages(liveCtx.pageList || [], currentRef, deps, getPageIndexFromLocation(loc), livePageCount, liveTransport, fetchPage2).then(function(pages) {
+          liveCtx.pageList = pages;
+          return liveCtx;
+        });
       }
     }
     var sameOrigin = false;
@@ -12253,18 +12340,15 @@ Are you sure to continue downloading?`,
       maxRetries: deps.maxRetries === void 0 ? 1 : deps.maxRetries
     });
     return handle.promise.then(function(res) {
-      var html = res && res.responseText;
-      if (!html) throw createContextError("empty", "Empty gallery page");
-      var parsedDoc;
-      try {
-        parsedDoc = new DOMParser().parseFromString(html, "text/html");
-      } catch (e) {
-        throw createContextError("parse", "Failed to parse gallery page");
-      }
-      if (!parsedDoc || !parsedDoc.querySelector("#gn")) {
-        throw createContextError("login", "Unable to read gallery page; make sure you are logged in to exhentai.org");
-      }
-      return createGalleryContext(parsedDoc, ref);
+      var parsedDoc = parseGalleryPageDoc(res && res.responseText);
+      var ctx = createGalleryContext(parsedDoc, ref);
+      if (!deps.allPages) return ctx;
+      var pageCount = parseGalleryPageCount(parsedDoc);
+      if (pageCount <= 1) return ctx;
+      return loadRemainingPages(ctx.pageList || [], ref, deps, 0, pageCount, transport, fetchPage2).then(function(pages) {
+        ctx.pageList = pages;
+        return ctx;
+      });
     });
   }
 
@@ -12446,9 +12530,25 @@ Are you sure to continue downloading?`,
     }
     return { text: parts.join(" · "), tone };
   }
+  function parseGPCost(cost) {
+    if (typeof cost !== "string") return null;
+    var match = cost.match(/^\s*(\d[\d,]*)\s*\+\s*(\d[\d,]*)\s*GP\s*$/i);
+    if (!match) return null;
+    return {
+      leastCost: match[1].replace(/,/g, ""),
+      gp: match[2].replace(/,/g, "")
+    };
+  }
   function formatCost(cost) {
     if (cost === null || cost === void 0 || cost === "") return "—";
+    var gp = parseGPCost(cost);
+    if (gp) return t("cost.gp", { leastCost: fmtNum(gp.leastCost), gp: fmtNum(gp.gp) });
     return String(cost);
+  }
+  function formatCostTitle(cost) {
+    var gp = parseGPCost(cost);
+    if (!gp) return "";
+    return t("cost.gp.title", { leastCost: fmtNum(gp.leastCost), gp: fmtNum(gp.gp) });
   }
 
   // src/ui/thumb.js
@@ -12505,9 +12605,10 @@ Are you sure to continue downloading?`,
     }
     if (ctx.cost) {
       var costText = formatCost(ctx.cost.cost);
-      var costTitle = t("gallery.cost.title");
-      if (ctx.cost.isUsingOriginal && !ctx.cost.isUsingGP) {
-        costTitle = t("box.cost.tooltip.extra", { leastCost: ctx.cost.leastCost, gp: ctx.cost.gp }) + costTitle;
+      var gpTitle = formatCostTitle(ctx.cost.cost);
+      var costTitle = gpTitle || t("gallery.cost.title");
+      if (!gpTitle && ctx.cost.isUsingOriginal && !ctx.cost.isUsingGP) {
+        costTitle = t("box.cost.tooltip.extra", { leastCost: fmtNum(ctx.cost.leastCost), gp: fmtNum(ctx.cost.gp) }) + costTitle;
       }
       chips.push('<span class="ehD-chip" title="' + esc(costTitle) + '">' + esc(t("gallery.cost", { cost: costText })) + "</span>");
     }
@@ -12531,7 +12632,54 @@ Are you sure to continue downloading?`,
   function renderOptions(ctx) {
     var options = ctx.options || {};
     var rangeTitle = t("gallery.range.title");
-    return '<section class="ehD-options" aria-label="' + esc(t("gallery.range")) + '"><div class="ehD-field"><div class="ehD-field-top"><label for="ehd-range">' + esc(t("gallery.range")) + '</label><button class="ehD-info-btn" type="button" data-action="noop" title="' + esc(rangeTitle) + '" aria-label="' + esc(rangeTitle) + '">' + icon("info") + '</button></div><input class="ehD-text-input ehD-text-input--mono" id="ehd-range" type="text" data-option="range" value="' + esc(options.range || "") + '" placeholder="' + esc(t("gallery.range.placeholder")) + '" autocomplete="off" spellcheck="false"></div><label class="ehD-check-row"><input class="ehD-input-check" id="ehd-number" type="checkbox" data-option="numberImages"' + (options.numberImages ? " checked" : "") + "><span>" + esc(t("gallery.number")) + "</span></label></section>";
+    return '<section class="ehD-options" aria-label="' + esc(t("gallery.range")) + '"><div class="ehD-field"><div class="ehD-field-top"><label for="ehd-range">' + esc(t("gallery.range")) + '</label><button class="ehD-info-btn" type="button" data-action="noop" title="' + esc(rangeTitle) + '" aria-label="' + esc(rangeTitle) + '">' + icon("info") + '</button></div><input class="ehD-text-input ehD-text-input--mono" id="ehd-range" type="text" data-option="range" value="' + esc(options.range || "") + '" placeholder="' + esc(t("gallery.range.placeholder")) + '" autocomplete="off" spellcheck="false"></div></section>';
+  }
+  function renderCurrentPages(ctx) {
+    var pagesState = ctx.currentPages || { loading: false, error: "", pages: [] };
+    var pages = pagesState.pages || [];
+    var total = Number(ctx.gallery && ctx.gallery.pages) || pages.length;
+    var windowSize = Number(ctx.currentPageWindow) || SPLIT_PAGE_WINDOW;
+    var pageByIndex = {};
+    pages.forEach(function(page2) {
+      pageByIndex[page2.index] = page2;
+    });
+    var totalRows = Math.max(total, pages.length);
+    var visibleCount = Math.min(totalRows, windowSize);
+    var rows = "";
+    for (var idx = 1; idx <= visibleCount; idx++) {
+      var page = pageByIndex[idx] || { index: idx, name: "", thumb: "" };
+      var name = page.name || "#" + pad2(idx);
+      var thumb;
+      if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
+        thumb = '<span class="ehD-split-thumb ehD-cover--sprite">' + spriteInnerHtml(page.thumb, page.sprite, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT, "contain") + "</span>";
+      } else if (page.thumb) {
+        thumb = '<span class="ehD-split-thumb"><img src="' + esc(page.thumb) + '" alt="' + esc(t("list.split.thumbAlt", { n: idx })) + '" loading="lazy" referrerpolicy="no-referrer"></span>';
+      } else {
+        thumb = '<span class="ehD-split-thumb"></span>';
+      }
+      var thumbHtml = page.thumb ? '<button class="ehD-split-thumb-btn" type="button" data-action="open-page-viewer" data-page="' + idx + '" aria-label="' + esc(t("viewer.open", { n: idx })) + '" title="' + esc(t("viewer.open", { n: idx })) + '">' + thumb + "</button>" : thumb;
+      rows += '<div class="ehD-split-page ehD-current-page" data-current-page="' + idx + '">' + thumbHtml + '<div class="ehD-split-page-label"><span class="ehD-split-page-idx">#' + pad2(idx) + '</span><span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + "</span></div></div>";
+    }
+    var body = "";
+    if (pagesState.loading && !pages.length) {
+      body = '<div class="ehD-split-empty">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
+    } else if (pagesState.error && !pages.length) {
+      body = '<div class="ehD-split-empty"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="current-pages-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
+    } else if (!visibleCount) {
+      body = '<div class="ehD-split-empty">' + esc(t("list.split.empty")) + "</div>";
+    } else {
+      var notes = "";
+      if (pagesState.loading) notes += '<div class="ehD-split-note">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
+      if (pagesState.error) {
+        notes += '<div class="ehD-split-note"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="current-pages-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
+      }
+      body = '<div class="ehD-split-pages ehD-current-pages-list">' + rows + notes + "</div>";
+      if (totalRows > visibleCount) {
+        body += '<div class="ehD-split-more"><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="current-more">' + esc(t("list.split.more", { n: fmtNum(totalRows - visibleCount) })) + "</button></div>";
+      }
+    }
+    var countText = total > 0 ? tp("listing.pages", total, { n: fmtNum(total) }) : "";
+    return '<section class="ehD-current-pages" aria-label="' + esc(t("list.split.pages")) + '"><div class="ehD-current-pages-head"><span class="ehD-section-label">' + esc(t("list.split.pages")) + "</span>" + (countText ? '<span class="ehD-helper">' + esc(countText) + "</span>" : "") + "</div>" + body + "</section>";
   }
   function pageStatusText(p, retryMax) {
     if (p.state === "done") return t("progress.page.done");
@@ -12649,11 +12797,13 @@ Are you sure to continue downloading?`,
     if (item && (item.status === "downloading" || item.status === "paused")) {
       html += renderTaskWell(ctx);
       html += renderOptions(ctx);
+      html += renderCurrentPages(ctx);
       return html;
     }
     if (item && (item.status === "done" || item.status === "failed")) {
       html += renderResultWell(ctx);
       html += renderOptions(ctx);
+      html += renderCurrentPages(ctx);
       return html;
     }
     var inList = !!item;
@@ -12662,6 +12812,7 @@ Are you sure to continue downloading?`,
       html += '<div class="ehD-inline-note">' + icon("clock") + "<span>" + esc(t("gallery.statusInList", { status: ctx.currentStatusLabel || "" })) + '</span><span class="ehD-inline-spacer"></span><button type="button" data-action="tab" data-tab="list">' + esc(t("progress.result.viewList")) + "</button></div>";
     }
     html += renderOptions(ctx);
+    html += renderCurrentPages(ctx);
     return html;
   }
 
@@ -12675,6 +12826,11 @@ Are you sure to continue downloading?`,
     if (!cost || cost.cost === void 0 || cost.cost === null) return "";
     return formatCost(cost.cost);
   }
+  function itemCostTitle(ctx, item) {
+    var cost = ctx.itemCosts && ctx.itemCosts[item.id];
+    if (!cost || cost.cost === void 0 || cost.cost === null) return "";
+    return formatCostTitle(cost.cost);
+  }
   function renderSplitDetail(ctx) {
     var item = ctx.splitItem;
     if (!item) {
@@ -12687,6 +12843,7 @@ Are you sure to continue downloading?`,
     var pagesState = ctx.splitPages || {};
     var pages = pagesState.pages || [];
     var costText = itemCostText(ctx, item);
+    var costTitle = itemCostTitle(ctx, item);
     var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
     var head = '<div class="ehD-split-head"><span class="ehD-split-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span><span class="ehD-split-count">' + esc(total > 0 ? t("list.split.selected", { selected: fmtNum(selectedCount), total: fmtNum(total) }) : t("list.split.noPages")) + "</span></div>";
     var metaLine = "";
@@ -12694,7 +12851,7 @@ Are you sure to continue downloading?`,
       metaLine += '<div class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></div>";
     }
     if (costText) {
-      metaLine += '<div class="ehD-queue-cost">' + esc(t("list.cost", { cost: costText })) + "</div>";
+      metaLine += '<div class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : "") + ">" + esc(t("list.cost", { cost: costText })) + "</div>";
     }
     var rangeRow = '<div class="ehD-split-range"><input class="ehD-text-input ehD-text-input--mono" type="text" data-split-range value="' + esc(ctx.splitRangeDraft || "") + '" placeholder="' + esc(t("gallery.range.placeholder")) + '" aria-label="' + esc(t("gallery.range")) + '" title="' + esc(t("list.split.rangeTitle")) + '" autocomplete="off" spellcheck="false"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-apply-range">' + esc(t("list.split.rangeApply")) + "</button></div>";
     var rangeError = ctx.splitRangeError ? '<div class="ehD-split-error">' + esc(ctx.splitRangeError) + "</div>" : "";
@@ -12777,14 +12934,16 @@ Are you sure to continue downloading?`,
       var label = isAdded ? t("listing.added") : t("listing.addOne");
       var cost = costs[g.gid];
       var meta = itemMeta(g);
+      var metaTitle = "";
       if (cost && cost.cost !== void 0 && cost.cost !== null) {
         meta += (meta ? " · " : "") + t("gallery.quotaShort", { cost: formatCost(cost.cost) });
+        metaTitle = formatCostTitle(cost.cost);
       }
       var cover = renderCoverThumb(g.thumb, g.thumbSprite, 36, 36);
       var expanded = !!(ctx.expandedListingGid && String(ctx.expandedListingGid) === String(g.gid));
       var expandLabel = expanded ? t("list.detail.collapse") : t("list.detail.expand");
       var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: ctx.splitItem && String(ctx.splitItem.gid) === String(g.gid) ? ctx.splitItem : null })) + "</div>" : "";
-      return '<div class="ehD-pick-item' + (expanded ? " is-expanded" : "") + '" data-gid="' + esc(g.gid) + '"><div class="ehD-pick-row">' + cover + '<div class="ehD-pick-copy"><div class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</div><div class="ehD-pick-meta">' + esc(meta) + '</div></div><button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + '</button><button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" aria-pressed="' + (isAdded ? "true" : "false") + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(isAdded ? "check" : "plus") + "</button></div>" + detail + "</div>";
+      return '<div class="ehD-pick-item' + (expanded ? " is-expanded" : "") + '" data-gid="' + esc(g.gid) + '"><div class="ehD-pick-row">' + cover + '<div class="ehD-pick-copy"><div class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</div><div class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : "") + ">" + esc(meta) + '</div></div><button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + '</button><button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" aria-pressed="' + (isAdded ? "true" : "false") + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(isAdded ? "check" : "plus") + "</button></div>" + detail + "</div>";
     }).join("");
     return head + '<div class="ehD-pick-list">' + rows + "</div>";
   }
@@ -12815,7 +12974,8 @@ Are you sure to continue downloading?`,
     var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
     var outputLine = output && output.outputName ? '<div class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></div>" : "";
     var costText = itemCostText(ctx, item);
-    var costLine = costText ? '<div class="ehD-queue-cost">' + esc(t("list.cost", { cost: costText })) + "</div>" : "";
+    var costTitle = itemCostTitle(ctx, item);
+    var costLine = costText ? '<div class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : "") + ">" + esc(t("list.cost", { cost: costText })) + "</div>" : "";
     var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + "</div>" : "";
     return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-meta">' + esc(itemMeta(item)) + "</div>" + costLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === "failed" ? " ehD-queue-detail--danger" : "") + '">' + esc(itemDetail(item, progress)) + "</span></div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + detail + "</div></article>";
   }
@@ -12930,7 +13090,7 @@ Are you sure to continue downloading?`,
       group: "basic",
       default: false,
       inline: [
-        { key: "number-separator", type: "text", paramName: "input", placeholder: "：", default: "：", inputWidth: "46px" }
+        { key: "number-separator", type: "text", paramName: "input", placeholder: "：", default: "", inputWidth: "46px" }
       ]
     },
     {
@@ -13092,7 +13252,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.5 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.6 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13660,6 +13820,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-note { padding: 5px 2px; color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
 .ehD-split-more { display: flex; justify-content: center; margin-top: 4px; }
 .ehD-split-empty { padding: 10px 4px; color: var(--text-3); font-size: 10.5px; line-height: 15px; text-align: center; }
+.ehD-current-pages { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.ehD-current-pages-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ehD-current-pages .ehD-split-pages { max-height: 240px; margin-top: 0; border-top: 0; }
+.ehD-current-page .ehD-split-page-label { cursor: default; }
 
 /* Page image viewer (lightbox) */
 .ehD-viewer { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -13770,7 +13934,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.5";
+  var VERSION = "2.0.6";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -13798,6 +13962,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       splitRangeDraft: "",
       splitRangeError: "",
       splitPageWindow: SPLIT_PAGE_WINDOW,
+      currentPageWindow: SPLIT_PAGE_WINDOW,
       scrollByTab: {},
       resetScroll: false,
       lastTab: null,
@@ -13833,6 +13998,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ctx.splitRangeDraft = ui.splitRangeDraft !== "" ? ui.splitRangeDraft : ctx.splitItem && ctx.splitItem.options && ctx.splitItem.options.range || "";
       ctx.splitRangeError = ui.splitRangeError;
       ctx.splitPageWindow = ui.splitPageWindow;
+      ctx.currentPageWindow = ui.currentPageWindow;
       ctx.settings = ui.settingsSaved;
       ctx.settingsDraft = ui.settingsDraft;
       ctx.settingsDirty = settingsDirty(ui.settingsDraft, ui.settingsSaved);
@@ -14185,10 +14351,26 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (action === "open-page-viewer") {
         var viewerPage = Number(el.dataset.page) || 0;
-        if (!viewerPage || !lastCtx || !lastCtx.splitItem) return true;
+        if (!viewerPage) return true;
+        if (ui.tab === "current" && lastCtx && lastCtx.scenario === "gallery" && lastCtx.gallery) {
+          ui.viewer = { source: "current", id: String(lastCtx.gallery.gid), page: viewerPage };
+          render();
+          return true;
+        }
+        if (!lastCtx || !lastCtx.splitItem) return true;
         var viewerSource = currentDetailSource();
         var viewerId = viewerSource === "listing" ? String(lastCtx.splitItem.gid) : lastCtx.splitItem.id;
         ui.viewer = { source: viewerSource, id: viewerId, page: viewerPage };
+        render();
+        return true;
+      }
+      if (action === "current-more") {
+        ui.currentPageWindow += SPLIT_PAGE_WINDOW;
+        render();
+        return true;
+      }
+      if (action === "current-pages-retry") {
+        if (typeof deps.onCurrentPagesRequest === "function") deps.onCurrentPagesRequest(true);
         render();
         return true;
       }
@@ -14462,10 +14644,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     function onChange(event) {
       var el = event.target;
       if (!el || !el.dataset) return;
-      if (el.dataset.option === "numberImages") {
-        if (typeof deps.onOptionChange === "function") deps.onOptionChange("numberImages", !!el.checked);
-        return;
-      }
       if (el.dataset.action === "split-toggle-page") {
         var page = Number(el.dataset.page);
         var total = currentSplitTotal();
@@ -16147,7 +16325,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
       if (ctx.posted) patch.posted = ctx.posted;
       if (Object.keys(patch).length) downloadList.update(item.id, patch);
-      pageListCache.set(item.id, { loading: false, error: "", pages: ctx.pageList || [] });
+      pageListCache.set(item.id, { loading: false, error: "", pages: ctx.pageList || [], complete: false });
       var freshItem = downloadList.getItem(item.id) || item;
       var effective = resolveEffectiveOptions(freshItem);
       var totalPages = ctx.pages || ctx.pageList && ctx.pageList.length || freshItem.pages || 0;
@@ -16292,6 +16470,30 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (added > 0) toast(tp("listing.addAllToast", added, { n: fmtNum(added) }));
     else toast(t("listing.addAllInlineDone"));
   }
+  function requestCurrentPages(force) {
+    var ref = getCurrentGalleryRef();
+    if (!ref) return;
+    var key = "current:" + ref.gid;
+    var cached = pageListCache.get(key);
+    if (cached && cached.loading && !force) return;
+    if (cached && cached.complete && !force) return;
+    if (cached && cached.pages && cached.pages.length && cached.complete !== false && !force) return;
+    var liveCtx = getCurrentGalleryContext();
+    var basePages = liveCtx && liveCtx.pageList ? liveCtx.pageList : [];
+    if (!basePages.length && !(cached && cached.pages && cached.pages.length)) {
+      pageListCache.set(key, { loading: false, error: "", pages: [], complete: true });
+      return;
+    }
+    pageListCache.set(key, { loading: true, error: "", pages: cached && cached.pages && cached.pages.length ? cached.pages : basePages, complete: false });
+    refreshWidget();
+    loadGalleryContext(ref, { allPages: true, doc: document, location }).then(function(ctx) {
+      pageListCache.set(key, { loading: false, error: "", pages: ctx.pageList || [], complete: true });
+      refreshAll();
+    }, function(error) {
+      pageListCache.set(key, { loading: false, error: error && error.message || "network", pages: cached ? cached.pages : [], complete: false });
+      refreshWidget();
+    });
+  }
   function requestSplitPages(itemId, opts) {
     var key = String(itemId || "");
     if (!key) return;
@@ -16315,13 +16517,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
     } else if (!item) return;
     var cached = pageListCache.get(key);
-    if (cached && cached.pages && cached.pages.length && !(opts && opts.force)) return;
+    var totalPages = item ? Number(item.totalPages || item.pages) || 0 : ref ? Number(ref.pages) || 0 : 0;
+    var cachedComplete = cached && (cached.complete === true || totalPages > 0 && cached.pages && cached.pages.length >= totalPages);
+    if (cached && cached.pages && cached.pages.length && cachedComplete && !(opts && opts.force)) return;
     if (cached && cached.loading && !(opts && opts.force)) return;
-    pageListCache.set(key, { loading: true, error: "", pages: cached ? cached.pages : [] });
+    pageListCache.set(key, { loading: true, error: "", pages: cached ? cached.pages : [], complete: false });
     refreshWidget();
     var target = item ? { gid: item.gid, token: item.token, url: item.url, host: item.host } : { gid: ref.gid, token: ref.token, url: ref.url, host: ref.host };
-    loadGalleryContext(target).then(function(ctx) {
-      pageListCache.set(key, { loading: false, error: "", pages: ctx.pageList || [] });
+    loadGalleryContext(target, { allPages: true }).then(function(ctx) {
+      pageListCache.set(key, { loading: false, error: "", pages: ctx.pageList || [], complete: true });
       var patch = {};
       if (ctx.title) patch.title = ctx.title;
       if (ctx.subtitle) patch.subtitle = ctx.subtitle;
@@ -16355,7 +16559,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       refreshAll();
     }, function(error) {
-      pageListCache.set(key, { loading: false, error: error && error.message || "network", pages: [] });
+      pageListCache.set(key, { loading: false, error: error && error.message || "network", pages: [], complete: false });
       if (isListing) {
         var queuedError = downloadList.findByGid(gid);
         if (queuedError) pageListCache.set(queuedError.id, pageListCache.get(key));
@@ -16564,6 +16768,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     var limits = getLimitsView();
     var cost = gallery ? getCurrentCost(gallery) : null;
+    var currentPagesKey = gallery ? "current:" + gallery.gid : null;
+    var currentPagesState = null;
+    if (gallery) {
+      var currentCached = pageListCache.get(currentPagesKey);
+      if (!currentCached) {
+        currentPagesState = { loading: true, error: "", pages: [] };
+        setTimeout(requestCurrentPages, 0);
+      } else {
+        currentPagesState = currentCached;
+      }
+    }
     var warnings = [];
     if (gallery) {
       if (limits.suspended) warnings.push({ tone: "danger", text: t("gallery.suspended.note") });
@@ -16659,52 +16874,73 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     var viewer = null;
     if (ui.viewer && ui.viewer.source) {
-      var viewerSource = ui.viewer.source === "listing" ? "listing" : "queue";
-      var viewerList = viewerSource === "listing" ? listingRefs : queue;
-      var viewerIndex = -1;
-      for (var vi = 0; vi < viewerList.length; vi++) {
-        var viewerEntryId = viewerSource === "listing" ? String(viewerList[vi].gid) : viewerList[vi].id;
-        if (viewerEntryId === String(ui.viewer.id)) {
-          viewerIndex = vi;
-          break;
+      var viewerSource = ui.viewer.source === "listing" ? "listing" : ui.viewer.source === "current" ? "current" : "queue";
+      if (viewerSource === "current") {
+        if (gallery && String(gallery.gid) === String(ui.viewer.id)) {
+          var currentViewerPages = currentPagesState || { loading: false, error: "", pages: [] };
+          viewer = {
+            source: "current",
+            id: String(gallery.gid),
+            detailKey: currentPagesKey,
+            gallery,
+            pages: currentViewerPages,
+            total: Number(gallery.pages) || (currentViewerPages.pages ? currentViewerPages.pages.length : 0),
+            selected: [],
+            index: 0,
+            count: 1,
+            prev: null,
+            next: null
+          };
         }
-      }
-      if (viewerIndex >= 0) {
-        var viewerEntry = viewerList[viewerIndex];
-        var viewerQueueItem = viewerSource === "listing" ? downloadList.findByGid(viewerEntry.gid) : viewerEntry;
-        var viewerDetailKey = viewerSource === "listing" ? viewerQueueItem ? viewerQueueItem.id : "listing:" + viewerEntry.gid : viewerEntry.id;
-        var viewerOptions = viewerSource === "listing" ? viewerQueueItem ? viewerQueueItem.options : listingDraftOptions[viewerEntry.gid] || { range: "", excludedPages: [] } : viewerEntry.options;
-        var viewerCached = pageListCache.get(viewerDetailKey);
-        var viewerPages = viewerCached || { loading: false, error: "", pages: [] };
-        var viewerTotal = viewerSource === "listing" ? Number(viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0) : Number(viewerEntry.totalPages || viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0);
-        var viewerGallery = viewerSource === "listing" ? Object.assign({}, viewerEntry, { id: viewerDetailKey, totalPages: viewerEntry.pages, options: viewerOptions }) : viewerEntry;
-        var makeViewerTarget = function(entry) {
-          if (!entry) return null;
-          if (viewerSource === "listing") {
-            var q = downloadList.findByGid(entry.gid);
-            return { source: "listing", id: String(entry.gid), detailKey: q ? q.id : "listing:" + entry.gid, title: entry.title || "" };
+      } else {
+        var viewerList = viewerSource === "listing" ? listingRefs : queue;
+        var viewerIndex = -1;
+        for (var vi = 0; vi < viewerList.length; vi++) {
+          var viewerEntryId = viewerSource === "listing" ? String(viewerList[vi].gid) : viewerList[vi].id;
+          if (viewerEntryId === String(ui.viewer.id)) {
+            viewerIndex = vi;
+            break;
           }
-          return { source: "queue", id: entry.id, detailKey: entry.id, title: entry.title || "" };
-        };
-        viewer = {
-          source: viewerSource,
-          id: viewerSource === "listing" ? String(viewerEntry.gid) : viewerEntry.id,
-          detailKey: viewerDetailKey,
-          gallery: viewerGallery,
-          pages: viewerPages,
-          total: viewerTotal,
-          selected: resolveSelectedPages(viewerOptions, viewerTotal),
-          index: viewerIndex,
-          count: viewerList.length,
-          prev: makeViewerTarget(viewerIndex > 0 ? viewerList[viewerIndex - 1] : null),
-          next: makeViewerTarget(viewerIndex < viewerList.length - 1 ? viewerList[viewerIndex + 1] : null)
-        };
+        }
+        if (viewerIndex >= 0) {
+          var viewerEntry = viewerList[viewerIndex];
+          var viewerQueueItem = viewerSource === "listing" ? downloadList.findByGid(viewerEntry.gid) : viewerEntry;
+          var viewerDetailKey = viewerSource === "listing" ? viewerQueueItem ? viewerQueueItem.id : "listing:" + viewerEntry.gid : viewerEntry.id;
+          var viewerOptions = viewerSource === "listing" ? viewerQueueItem ? viewerQueueItem.options : listingDraftOptions[viewerEntry.gid] || { range: "", excludedPages: [] } : viewerEntry.options;
+          var viewerCached = pageListCache.get(viewerDetailKey);
+          var viewerPages = viewerCached || { loading: false, error: "", pages: [] };
+          var viewerTotal = viewerSource === "listing" ? Number(viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0) : Number(viewerEntry.totalPages || viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0);
+          var viewerGallery = viewerSource === "listing" ? Object.assign({}, viewerEntry, { id: viewerDetailKey, totalPages: viewerEntry.pages, options: viewerOptions }) : viewerEntry;
+          var makeViewerTarget = function(entry) {
+            if (!entry) return null;
+            if (viewerSource === "listing") {
+              var q = downloadList.findByGid(entry.gid);
+              return { source: "listing", id: String(entry.gid), detailKey: q ? q.id : "listing:" + entry.gid, title: entry.title || "" };
+            }
+            return { source: "queue", id: entry.id, detailKey: entry.id, title: entry.title || "" };
+          };
+          viewer = {
+            source: viewerSource,
+            id: viewerSource === "listing" ? String(viewerEntry.gid) : viewerEntry.id,
+            detailKey: viewerDetailKey,
+            gallery: viewerGallery,
+            pages: viewerPages,
+            total: viewerTotal,
+            selected: resolveSelectedPages(viewerOptions, viewerTotal),
+            index: viewerIndex,
+            count: viewerList.length,
+            prev: makeViewerTarget(viewerIndex > 0 ? viewerList[viewerIndex - 1] : null),
+            next: makeViewerTarget(viewerIndex < viewerList.length - 1 ? viewerList[viewerIndex + 1] : null)
+          };
+        }
       }
     }
     var currentStatusLabel = currentItem ? currentItem.status === "downloading" ? t("list.status.downloading", { percent: currentItem.progress || 0 }) : currentItem.status === "paused" ? t("list.status.paused", { percent: currentItem.progress || 0 }) : currentItem.status === "done" ? t("list.status.done") : currentItem.status === "failed" ? t("list.status.failed") : t("list.status.queued") : "";
     return {
       scenario,
       gallery,
+      currentPages: currentPagesState,
+      currentPageWindow: ui.currentPageWindow,
       currentItem,
       currentProgress,
       currentResult: currentItem ? {
@@ -16799,6 +17035,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       onPreviewTheme,
       onPreviewLanguage,
       onSplitRequest: requestSplitPages,
+      onCurrentPagesRequest: requestCurrentPages,
       onSplitSelectionChange,
       onOpenChange: function(open) {
         if (open) {

@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, formatCost } from './format.js';
+import { esc, fmtNum, formatCost, formatCostTitle } from './format.js';
 import { spriteInnerHtml, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
 
 function pad2(n) {
@@ -12,6 +12,12 @@ function itemCostText(ctx, item) {
 	var cost = ctx.itemCosts && ctx.itemCosts[item.id];
 	if (!cost || cost.cost === undefined || cost.cost === null) return '';
 	return formatCost(cost.cost);
+}
+
+function itemCostTitle(ctx, item) {
+	var cost = ctx.itemCosts && ctx.itemCosts[item.id];
+	if (!cost || cost.cost === undefined || cost.cost === null) return '';
+	return formatCostTitle(cost.cost);
 }
 
 function renderSplitDetail(ctx) {
@@ -26,6 +32,7 @@ function renderSplitDetail(ctx) {
 	var pagesState = ctx.splitPages || {};
 	var pages = pagesState.pages || [];
 	var costText = itemCostText(ctx, item);
+	var costTitle = itemCostTitle(ctx, item);
 	var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
 	var head = '<div class="ehD-split-head">' +
 		'<span class="ehD-split-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span>' +
@@ -36,7 +43,7 @@ function renderSplitDetail(ctx) {
 		metaLine += '<div class="ehD-queue-output" title="' + esc(t('list.output', { name: output.outputName })) + '">' + icon('file') + '<span>' + esc(output.outputName) + '</span></div>';
 	}
 	if (costText) {
-		metaLine += '<div class="ehD-queue-cost">' + esc(t('list.cost', { cost: costText })) + '</div>';
+		metaLine += '<div class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : '') + '>' + esc(t('list.cost', { cost: costText })) + '</div>';
 	}
 	var rangeRow = '<div class="ehD-split-range">' +
 		'<input class="ehD-text-input ehD-text-input--mono" type="text" data-split-range value="' + esc(ctx.splitRangeDraft || '') + '" placeholder="' + esc(t('gallery.range.placeholder')) + '" aria-label="' + esc(t('gallery.range')) + '" title="' + esc(t('list.split.rangeTitle')) + '" autocomplete="off" spellcheck="false">' +
@@ -98,4 +105,4 @@ function renderSplitDetail(ctx) {
 	return '<div class="ehD-split-detail">' + head + metaLine + rangeRow + rangeError + hint + body + '</div>';
 }
 
-export { pad2, itemCostText, renderSplitDetail };
+export { pad2, itemCostText, itemCostTitle, renderSplitDetail };

@@ -1,8 +1,8 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, formatSize, tp, galleryMetaText, formatDuration, formatCost } from './format.js';
-import { renderCoverThumb } from './thumb.js';
-import { PAGE_LIST_WINDOW, PAGE_LIST_WINDOW_ROWS } from '../core/constants.js';
+import { esc, fmtNum, formatSize, tp, galleryMetaText, formatDuration, formatCost, formatCostTitle } from './format.js';
+import { renderCoverThumb, spriteInnerHtml, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
+import { PAGE_LIST_WINDOW, PAGE_LIST_WINDOW_ROWS, SPLIT_PAGE_WINDOW } from '../core/constants.js';
 
 function pad2(n) {
 	var s = String(n);
@@ -31,9 +31,10 @@ function renderChips(ctx) {
 	}
 	if (ctx.cost) {
 		var costText = formatCost(ctx.cost.cost);
-		var costTitle = t('gallery.cost.title');
-		if (ctx.cost.isUsingOriginal && !ctx.cost.isUsingGP) {
-			costTitle = t('box.cost.tooltip.extra', { leastCost: ctx.cost.leastCost, gp: ctx.cost.gp }) + costTitle;
+		var gpTitle = formatCostTitle(ctx.cost.cost);
+		var costTitle = gpTitle || t('gallery.cost.title');
+		if (!gpTitle && ctx.cost.isUsingOriginal && !ctx.cost.isUsingGP) {
+			costTitle = t('box.cost.tooltip.extra', { leastCost: fmtNum(ctx.cost.leastCost), gp: fmtNum(ctx.cost.gp) }) + costTitle;
 		}
 		chips.push('<span class="ehD-chip" title="' + esc(costTitle) + '">' + esc(t('gallery.cost', { cost: costText })) + '</span>');
 	}
@@ -71,7 +72,70 @@ function renderOptions(ctx) {
 			'<div class="ehD-field-top"><label for="ehd-range">' + esc(t('gallery.range')) + '</label><button class="ehD-info-btn" type="button" data-action="noop" title="' + esc(rangeTitle) + '" aria-label="' + esc(rangeTitle) + '">' + icon('info') + '</button></div>' +
 			'<input class="ehD-text-input ehD-text-input--mono" id="ehd-range" type="text" data-option="range" value="' + esc(options.range || '') + '" placeholder="' + esc(t('gallery.range.placeholder')) + '" autocomplete="off" spellcheck="false">' +
 		'</div>' +
-		'<label class="ehD-check-row"><input class="ehD-input-check" id="ehd-number" type="checkbox" data-option="numberImages"' + (options.numberImages ? ' checked' : '') + '><span>' + esc(t('gallery.number')) + '</span></label>' +
+	'</section>';
+}
+
+function renderCurrentPages(ctx) {
+	var pagesState = ctx.currentPages || { loading: false, error: '', pages: [] };
+	var pages = pagesState.pages || [];
+	var total = Number(ctx.gallery && ctx.gallery.pages) || pages.length;
+	var windowSize = Number(ctx.currentPageWindow) || SPLIT_PAGE_WINDOW;
+	var pageByIndex = {};
+	pages.forEach(function (page) { pageByIndex[page.index] = page; });
+	var totalRows = Math.max(total, pages.length);
+	var visibleCount = Math.min(totalRows, windowSize);
+	var rows = '';
+	for (var idx = 1; idx <= visibleCount; idx++) {
+		var page = pageByIndex[idx] || { index: idx, name: '', thumb: '' };
+		var name = page.name || ('#' + pad2(idx));
+		var thumb;
+		if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
+			thumb = '<span class="ehD-split-thumb ehD-cover--sprite">' + spriteInnerHtml(page.thumb, page.sprite, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT, 'contain') + '</span>';
+		}
+		else if (page.thumb) {
+			thumb = '<span class="ehD-split-thumb"><img src="' + esc(page.thumb) + '" alt="' + esc(t('list.split.thumbAlt', { n: idx })) + '" loading="lazy" referrerpolicy="no-referrer"></span>';
+		}
+		else {
+			thumb = '<span class="ehD-split-thumb"></span>';
+		}
+		var thumbHtml = page.thumb
+			? '<button class="ehD-split-thumb-btn" type="button" data-action="open-page-viewer" data-page="' + idx + '" aria-label="' + esc(t('viewer.open', { n: idx })) + '" title="' + esc(t('viewer.open', { n: idx })) + '">' + thumb + '</button>'
+			: thumb;
+		rows += '<div class="ehD-split-page ehD-current-page" data-current-page="' + idx + '">' +
+			thumbHtml +
+			'<div class="ehD-split-page-label">' +
+				'<span class="ehD-split-page-idx">#' + pad2(idx) + '</span>' +
+				'<span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
+			'</div>' +
+		'</div>';
+	}
+	var body = '';
+	if (pagesState.loading && !pages.length) {
+		body = '<div class="ehD-split-empty">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</div>';
+	}
+	else if (pagesState.error && !pages.length) {
+		body = '<div class="ehD-split-empty"><div class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</div>' +
+			'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="current-pages-retry">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div>';
+	}
+	else if (!visibleCount) {
+		body = '<div class="ehD-split-empty">' + esc(t('list.split.empty')) + '</div>';
+	}
+	else {
+		var notes = '';
+		if (pagesState.loading) notes += '<div class="ehD-split-note">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</div>';
+		if (pagesState.error) {
+			notes += '<div class="ehD-split-note"><div class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</div>' +
+				'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="current-pages-retry">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div>';
+		}
+		body = '<div class="ehD-split-pages ehD-current-pages-list">' + rows + notes + '</div>';
+		if (totalRows > visibleCount) {
+			body += '<div class="ehD-split-more"><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="current-more">' + esc(t('list.split.more', { n: fmtNum(totalRows - visibleCount) })) + '</button></div>';
+		}
+	}
+	var countText = total > 0 ? tp('listing.pages', total, { n: fmtNum(total) }) : '';
+	return '<section class="ehD-current-pages" aria-label="' + esc(t('list.split.pages')) + '">' +
+		'<div class="ehD-current-pages-head"><span class="ehD-section-label">' + esc(t('list.split.pages')) + '</span>' + (countText ? '<span class="ehD-helper">' + esc(countText) + '</span>' : '') + '</div>' +
+		body +
 	'</section>';
 }
 
@@ -252,11 +316,13 @@ function renderCurrentTab(ctx) {
 	if (item && (item.status === 'downloading' || item.status === 'paused')) {
 		html += renderTaskWell(ctx);
 		html += renderOptions(ctx);
+		html += renderCurrentPages(ctx);
 		return html;
 	}
 	if (item && (item.status === 'done' || item.status === 'failed')) {
 		html += renderResultWell(ctx);
 		html += renderOptions(ctx);
+		html += renderCurrentPages(ctx);
 		return html;
 	}
 	var inList = !!item;
@@ -271,6 +337,7 @@ function renderCurrentTab(ctx) {
 		html += '<div class="ehD-inline-note">' + icon('clock') + '<span>' + esc(t('gallery.statusInList', { status: ctx.currentStatusLabel || '' })) + '</span><span class="ehD-inline-spacer"></span><button type="button" data-action="tab" data-tab="list">' + esc(t('progress.result.viewList')) + '</button></div>';
 	}
 	html += renderOptions(ctx);
+	html += renderCurrentPages(ctx);
 	return html;
 }
 
@@ -280,6 +347,7 @@ export {
 	renderResultWell,
 	renderPageList,
 	renderOptions,
+	renderCurrentPages,
 	renderChips,
 	renderWarnings
 };

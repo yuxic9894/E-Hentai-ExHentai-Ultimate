@@ -57,7 +57,7 @@ describe('normalizeSetting', () => {
     expect(d['speed-min']).toBe(5);
     expect(d['compression-level']).toBe(0);
     expect(d['number-images']).toBe(false);
-    expect(d['number-separator']).toBe('：');
+    expect(d['number-separator']).toBe('');
     expect(d['dir-name']).toBe('');
     expect(d['file-name']).toBe('');
     expect(d['store-in-fs']).toBe(false);
@@ -92,7 +92,7 @@ describe('normalizeSetting', () => {
     });
     expect(s.theme).toBe('auto');
     expect(s.language).toBe('zh-CN');
-    expect(s['number-separator']).toBe('：');
+    expect(s['number-separator']).toBe('');
     expect(s['thread-count']).toBe(5);
     expect(s.timeout).toBe(300);
   });

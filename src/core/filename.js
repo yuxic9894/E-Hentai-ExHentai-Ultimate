@@ -52,7 +52,7 @@ function renameImages(imageList, opts) {
 		if (!elem) return;
 		var base = elem._imageName != null ? elem._imageName : elem.imageName;
 		if (opts.needNumberImages) {
-			elem.imageName = elem.imageNumber + (opts.numberSeparator || '：') + base;
+			elem.imageName = elem.imageNumber + (opts.numberSeparator || '') + base;
 			return;
 		}
 		var key = base.toLowerCase();

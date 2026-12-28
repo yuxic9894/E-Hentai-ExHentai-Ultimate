@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { renderCurrentTab, renderPageList, renderOptions, renderChips } from '../src/ui/panel-current.js';
+import { renderCurrentTab, renderPageList, renderOptions, renderCurrentPages, renderChips } from '../src/ui/panel-current.js';
 import { renderListingTab, quotaSummaryText } from '../src/ui/panel-listing.js';
 import { renderListTab, renderListFooter, renderSplitDetail } from '../src/ui/panel-list.js';
 import { setLanguage } from '../src/i18n/index.js';
@@ -25,6 +25,8 @@ function baseCtx(overrides = {}) {
       thumb: '',
     },
     currentItem: null,
+    currentPages: { loading: false, error: '', pages: [] },
+    currentPageWindow: 150,
     currentProgress: null,
     currentResult: null,
     currentStatusLabel: '',
@@ -81,6 +83,17 @@ describe('panel-current', () => {
     expect(dom.querySelector('.ehD-chip--warn')).not.toBeNull();
   });
 
+  it('clarifies GP cost chip with image quota wording and tooltip', () => {
+    const dom = toDom(renderChips(baseCtx({ cost: { cost: '35 + 243 GP', normalCost: 35, leastCost: 35, gp: 243, isUsingGP: true, isUsingOriginal: true } })));
+    const chip = Array.from(dom.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
+    expect(chip.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
+    expect(chip.getAttribute('title')).toBe('预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）');
+    const plain = toDom(renderChips(baseCtx()));
+    const plainChip = Array.from(plain.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
+    expect(plainChip.textContent).toBe('预计成本: 12');
+    expect(plainChip.getAttribute('title')).toContain('若浏览额度不足，则消耗 15 图片额度 + 3 GP');
+  });
+
   it('renders suspended / banned / loading limit chips', () => {
     expect(toDom(renderChips(baseCtx({ limits: { suspended: true } }))).textContent).toContain('账号已停用');
     expect(toDom(renderChips(baseCtx({ limits: { ipBanned: true } }))).textContent).toContain('IP 已被封禁');
@@ -122,16 +135,63 @@ describe('panel-current', () => {
     expect(inList.querySelector('.ehD-inline-note').textContent).toContain('已在清单中 · 等待中');
   });
 
-  it('renders options with range and numbering only (file/folder fields live in settings)', () => {
+  it('renders options with range only; numbering and file/folder fields live in settings', () => {
     const dom = toDom(renderOptions(baseCtx({
       options: { range: '2-3', numberImages: true, fileName: 'my-{title}', dirName: 'dir-{gid}' },
     })));
     expect(dom.querySelector('#ehd-range').value).toBe('2-3');
-    expect(dom.querySelector('#ehd-number').checked).toBe(true);
+    expect(dom.querySelector('#ehd-number')).toBeNull();
     expect(dom.querySelector('#ehd-filename')).toBeNull();
     expect(dom.querySelector('#ehd-dirname')).toBeNull();
     expect(dom.querySelector('.ehD-disclosure')).toBeNull();
     expect(dom.querySelector('.ehD-token-list')).toBeNull();
+  });
+
+  it('renders the current gallery page list with thumbnails, placeholders and viewer buttons', () => {
+    const pages = [
+      { index: 1, name: 'pageTitle_sketch.png', thumb: 'https://ehgt.org/w/sprite.webp', sprite: { x: 0, y: 0, w: 189, h: 300 } },
+      { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/t/2.jpg' },
+    ];
+    const dom = toDom(renderCurrentPages(baseCtx({
+      gallery: { ...baseCtx().gallery, pages: 25 },
+      currentPages: { loading: false, error: '', pages },
+    })));
+    expect(dom.querySelector('.ehD-current-pages-head').textContent).toContain('图片列表');
+    expect(dom.querySelector('.ehD-current-pages-head').textContent).toContain('25 页');
+    expect(dom.querySelectorAll('.ehD-current-page').length).toBe(25);
+    const first = dom.querySelector('[data-current-page="1"]');
+    expect(first.querySelector('.ehD-split-thumb').className).toContain('ehD-cover--sprite');
+    expect(first.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/sprite.webp")');
+    expect(first.querySelector('[data-action="open-page-viewer"]').getAttribute('data-page')).toBe('1');
+    expect(first.querySelector('.ehD-split-page-name').textContent).toBe('pageTitle_sketch.png');
+    const second = dom.querySelector('[data-current-page="2"]');
+    expect(second.querySelector('.ehD-split-thumb img').getAttribute('src')).toBe('https://ehgt.org/t/2.jpg');
+    expect(second.querySelector('[data-action="open-page-viewer"]').getAttribute('data-page')).toBe('2');
+    const placeholder = dom.querySelector('[data-current-page="3"]');
+    expect(placeholder.querySelector('.ehD-split-thumb-btn')).toBeNull();
+    expect(placeholder.querySelector('.ehD-split-page-name').textContent).toBe('#03');
+  });
+
+  it('renders current gallery page list loading, error, retry and show-more states', () => {
+    const loading = toDom(renderCurrentPages(baseCtx({ currentPages: { loading: true, error: '', pages: [] } })));
+    expect(loading.textContent).toContain('正在读取画廊页面');
+    const error = toDom(renderCurrentPages(baseCtx({ currentPages: { loading: false, error: 'network', pages: [] } })));
+    expect(error.textContent).toContain('无法读取画廊页面：network');
+    expect(error.querySelector('[data-action="current-pages-retry"]')).not.toBeNull();
+    const empty = toDom(renderCurrentPages(baseCtx({ gallery: { ...baseCtx().gallery, pages: 0 }, currentPages: { loading: false, error: '', pages: [] } })));
+    expect(empty.textContent).toContain('没有可显示的图片');
+
+    const pages = Array.from({ length: 200 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: `https://ehgt.org/t/${i + 1}.jpg` }));
+    const many = toDom(renderCurrentPages(baseCtx({ gallery: { ...baseCtx().gallery, pages: 200 }, currentPages: { loading: false, error: '', pages } })));
+    expect(many.querySelectorAll('.ehD-current-page').length).toBe(150);
+    expect(many.querySelector('[data-action="current-more"]').textContent).toContain('还有 50 页');
+
+    const partial = toDom(renderCurrentPages(baseCtx({
+      gallery: { ...baseCtx().gallery, pages: 25 },
+      currentPages: { loading: true, error: '', pages: [{ index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' }] },
+    })));
+    expect(partial.querySelectorAll('.ehD-current-page').length).toBe(25);
+    expect(partial.querySelector('.ehD-split-note').textContent).toContain('正在读取画廊页面');
   });
 
   it('renders sprite covers with scaled background-position thumbnails', () => {
@@ -250,6 +310,19 @@ describe('panel-listing', () => {
     expect(dom.querySelectorAll('.ehD-add-toggle')[0].getAttribute('aria-pressed')).toBe('true');
     expect(dom.querySelectorAll('.ehD-add-toggle')[1].getAttribute('aria-pressed')).toBe('false');
     expect(dom.querySelector('[data-action="add-all"]').disabled).toBe(false);
+  });
+
+  it('clarifies GP cost in listing meta with tooltip', () => {
+    const dom = toDom(renderListingTab(baseCtx({
+      scenario: 'listing',
+      listing,
+      listingCosts: { 4435713: { cost: '35 + 243 GP' }, 4435725: { cost: 456 } },
+    })));
+    const metas = dom.querySelectorAll('.ehD-pick-meta');
+    expect(metas[0].textContent).toBe('Doujinshi · 15 页 · 预计成本: 35 图片额度 + 243 GP');
+    expect(metas[0].getAttribute('title')).toBe('预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）');
+    expect(metas[1].textContent).toBe('Misc · 135 页 · 预计成本: 456');
+    expect(metas[1].hasAttribute('title')).toBe(false);
   });
 
   it('omits per-gallery cost when the listing cost is unknown', () => {
@@ -413,6 +486,18 @@ describe('panel-list', () => {
     expect(items[2].querySelector('.ehD-queue-detail').textContent).toBe('网络错误 · 已下载 6/84 页');
     expect(items[2].querySelector('.ehD-queue-detail--danger')).not.toBeNull();
     expect(dom.querySelector('[data-action="pause-all"]')).not.toBeNull();
+  });
+
+  it('clarifies GP cost on queue items and split detail with tooltip', () => {
+    const queue = [item()];
+    const dom = toDom(renderListTab(baseCtx({ queue, itemCosts: { [queue[0].id]: { cost: '35 + 243 GP' } } })));
+    const cost = dom.querySelector('.ehD-queue-cost');
+    expect(cost.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
+    expect(cost.getAttribute('title')).toBe('预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）');
+    const detail = toDom(renderSplitDetail(baseCtx({ splitItem: queue[0], splitPages: { loading: false, error: '', pages: [] }, splitTotal: 15, itemCosts: { [queue[0].id]: { cost: '35 + 243 GP' } } })));
+    const detailCost = detail.querySelector('.ehD-queue-cost');
+    expect(detailCost.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
+    expect(detailCost.getAttribute('title')).toBe('预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）');
   });
 
   it('hides per-item cost when the cost is unknown', () => {

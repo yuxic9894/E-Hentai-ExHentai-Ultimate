@@ -4,6 +4,7 @@ import {
   createGalleryContext,
   loadGalleryContext,
   parseGalleryPages,
+  parseGalleryPageCount,
   parseBackgroundThumb,
   parsePageTitleName,
 } from '../src/core/gallery-context.js';
@@ -43,6 +44,28 @@ const spriteGalleryHtml = `<!DOCTYPE html><html><head><title>Gallery</title></he
 <a href="https://e-hentai.org/s/a32ee974f8/4436003-2"><div title="Page 2: page0_sketch.png" style="width:189px;height:300px;background:transparent url(https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp) -200px 0 no-repeat"></div></a>
 <a href="https://e-hentai.org/s/de8256f01b/4436003-3"><div title="Page 3: page1_sketch.png" style="width:189px;height:300px;background:transparent url(https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp) -400px 0 no-repeat"></div></a>
 </div>
+</body></html>`;
+
+const paginatedGalleryHtml = `<!DOCTYPE html><html><head><title>Paginated</title></head><body>
+<div id="gdd"><table>
+<tr><td class="gdt1">File Size:</td><td class="gdt2">12.34 MiB</td></tr>
+<tr><td class="gdt1">Length:</td><td class="gdt2">25 pages</td></tr>
+</table></div>
+<div class="gpc">Showing 1 - 20 of 25 images</div>
+<h1 id="gn">Paginated Gallery</h1>
+<div id="gdt" class="gt200">
+<a href="https://e-hentai.org/s/a1/12345-1"><div title="Page 1: 001.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/p1.webp) -0px 0 no-repeat"></div></a>
+<a href="https://e-hentai.org/s/a2/12345-2"><div title="Page 2: 002.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/p1.webp) -200px 0 no-repeat"></div></a>
+</div>
+<table class="ptt"><tr><td><a href="?p=0">1</a></td><td><a href="?p=1">2</a></td></tr></table>
+</body></html>`;
+
+const paginatedPage2Html = `<!DOCTYPE html><html><head><title>Paginated</title></head><body>
+<h1 id="gn">Paginated Gallery</h1>
+<div id="gdt" class="gt200">
+<a href="https://e-hentai.org/s/a3/12345-3"><div title="Page 3: 003.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/p2.webp) -0px 0 no-repeat"></div></a>
+</div>
+<table class="ptt"><tr><td><a href="?p=0">1</a></td><td><a href="?p=1">2</a></td></tr></table>
 </body></html>`;
 
 function makeDoc(html) {
@@ -162,6 +185,67 @@ describe('parseBackgroundThumb / parsePageTitleName', () => {
     expect(parsePageTitleName('Page 3')).toBe('');
     expect(parsePageTitleName('plain-name.png')).toBe('plain-name.png');
     expect(parsePageTitleName('')).toBe('');
+  });
+});
+
+describe('parseGalleryPageCount', () => {
+  it('reads the highest pagination number from .ptt cells and links', () => {
+    expect(parseGalleryPageCount(makeDoc(paginatedGalleryHtml))).toBe(2);
+    expect(parseGalleryPageCount(makeDoc('<html><body><table class="ptt"><tr><td><a href="?p=0">1</a></td><td><a href="?p=1">2</a></td><td><a href="?p=2">3</a></td></tr></table></body></html>'))).toBe(3);
+    expect(parseGalleryPageCount(makeDoc('<html><body><div id="gdt"></div></body></html>'))).toBe(1);
+  });
+});
+
+describe('loadGalleryContext all pages', () => {
+  it('fetches remaining gallery pages and merges thumbnails in page order', async () => {
+    const fetchPage = vi.fn((url) => ({
+      promise: Promise.resolve({ status: 200, responseText: url.includes('?p=1') ? paginatedPage2Html : paginatedGalleryHtml, url }),
+      abort: vi.fn(),
+    }));
+    const ctx = await loadGalleryContext(ref, {
+      doc: makeDoc('<!DOCTYPE html><html><body></body></html>'),
+      location: { href: 'https://e-hentai.org/', origin: 'https://e-hentai.org' },
+      fetchPage,
+      allPages: true,
+    });
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+    expect(fetchPage.mock.calls.map((call) => call[0])).toEqual([ref.url, ref.url + '?p=1']);
+    expect(ctx.pageList).toEqual([
+      { index: 1, name: '001.jpg', thumb: 'https://ehgt.org/p1.webp', url: 'https://e-hentai.org/s/a1/12345-1', sprite: { x: 0, y: 0, w: 100, h: 140 } },
+      { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/p1.webp', url: 'https://e-hentai.org/s/a2/12345-2', sprite: { x: 200, y: 0, w: 100, h: 140 } },
+      { index: 3, name: '003.jpg', thumb: 'https://ehgt.org/p2.webp', url: 'https://e-hentai.org/s/a3/12345-3', sprite: { x: 0, y: 0, w: 100, h: 140 } },
+    ]);
+  });
+
+  it('loads the other pages for a live gallery opened on a later pagination page', async () => {
+    const doc = makeDoc(paginatedPage2Html);
+    const fetchPage = vi.fn((url) => ({
+      promise: Promise.resolve({ status: 200, responseText: paginatedGalleryHtml, url }),
+      abort: vi.fn(),
+    }));
+    const ctx = await loadGalleryContext(ref, {
+      doc,
+      location: { href: 'https://e-hentai.org/g/12345/abcdef0123/?p=1', origin: 'https://e-hentai.org' },
+      fetchPage,
+      allPages: true,
+    });
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+    expect(fetchPage.mock.calls[0][0]).toBe(ref.url + '?p=0');
+    expect(ctx.pageList.map((page) => page.index)).toEqual([1, 2, 3]);
+    expect(ctx.pageList.map((page) => page.name)).toEqual(['001.jpg', '002.jpg', '003.jpg']);
+  });
+
+  it('rejects when a pagination page fails to load', async () => {
+    const fetchPage = vi.fn((url) => ({
+      promise: url.includes('?p=1') ? Promise.reject(new Error('network')) : Promise.resolve({ status: 200, responseText: paginatedGalleryHtml, url }),
+      abort: vi.fn(),
+    }));
+    await expect(loadGalleryContext(ref, {
+      doc: makeDoc('<!DOCTYPE html><html><body></body></html>'),
+      location: { href: 'https://e-hentai.org/', origin: 'https://e-hentai.org' },
+      fetchPage,
+      allPages: true,
+    })).rejects.toThrow('network');
   });
 });
 

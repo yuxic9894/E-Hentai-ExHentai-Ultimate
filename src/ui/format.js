@@ -163,9 +163,27 @@ function launcherInfo(queueState, activeProgress) {
 	return { text: parts.join(' · '), tone: tone };
 }
 
+function parseGPCost(cost) {
+	if (typeof cost !== 'string') return null;
+	var match = cost.match(/^\s*(\d[\d,]*)\s*\+\s*(\d[\d,]*)\s*GP\s*$/i);
+	if (!match) return null;
+	return {
+		leastCost: match[1].replace(/,/g, ''),
+		gp: match[2].replace(/,/g, '')
+	};
+}
+
 function formatCost(cost) {
 	if (cost === null || cost === undefined || cost === '') return '—';
+	var gp = parseGPCost(cost);
+	if (gp) return t('cost.gp', { leastCost: fmtNum(gp.leastCost), gp: fmtNum(gp.gp) });
 	return String(cost);
+}
+
+function formatCostTitle(cost) {
+	var gp = parseGPCost(cost);
+	if (!gp) return '';
+	return t('cost.gp.title', { leastCost: fmtNum(gp.leastCost), gp: fmtNum(gp.gp) });
 }
 
 export {
@@ -185,5 +203,6 @@ export {
 	errorText,
 	itemDetail,
 	launcherInfo,
-	formatCost
+	formatCost,
+	formatCostTitle
 };

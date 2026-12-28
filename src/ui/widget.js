@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.5';
+var VERSION = '2.0.6';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -40,6 +40,7 @@ function mountWidget(deps) {
 		splitRangeDraft: '',
 		splitRangeError: '',
 		splitPageWindow: SPLIT_PAGE_WINDOW,
+		currentPageWindow: SPLIT_PAGE_WINDOW,
 		scrollByTab: {},
 		resetScroll: false,
 		lastTab: null,
@@ -77,6 +78,7 @@ function mountWidget(deps) {
 		ctx.splitRangeDraft = ui.splitRangeDraft !== '' ? ui.splitRangeDraft : ((ctx.splitItem && ctx.splitItem.options && ctx.splitItem.options.range) || '');
 		ctx.splitRangeError = ui.splitRangeError;
 		ctx.splitPageWindow = ui.splitPageWindow;
+		ctx.currentPageWindow = ui.currentPageWindow;
 		ctx.settings = ui.settingsSaved;
 		ctx.settingsDraft = ui.settingsDraft;
 		ctx.settingsDirty = settingsDirty(ui.settingsDraft, ui.settingsSaved);
@@ -483,10 +485,26 @@ function mountWidget(deps) {
 		}
 		if (action === 'open-page-viewer') {
 			var viewerPage = Number(el.dataset.page) || 0;
-			if (!viewerPage || !lastCtx || !lastCtx.splitItem) return true;
+			if (!viewerPage) return true;
+			if (ui.tab === 'current' && lastCtx && lastCtx.scenario === 'gallery' && lastCtx.gallery) {
+				ui.viewer = { source: 'current', id: String(lastCtx.gallery.gid), page: viewerPage };
+				render();
+				return true;
+			}
+			if (!lastCtx || !lastCtx.splitItem) return true;
 			var viewerSource = currentDetailSource();
 			var viewerId = viewerSource === 'listing' ? String(lastCtx.splitItem.gid) : lastCtx.splitItem.id;
 			ui.viewer = { source: viewerSource, id: viewerId, page: viewerPage };
+			render();
+			return true;
+		}
+		if (action === 'current-more') {
+			ui.currentPageWindow += SPLIT_PAGE_WINDOW;
+			render();
+			return true;
+		}
+		if (action === 'current-pages-retry') {
+			if (typeof deps.onCurrentPagesRequest === 'function') deps.onCurrentPagesRequest(true);
 			render();
 			return true;
 		}
@@ -764,10 +782,6 @@ function mountWidget(deps) {
 	function onChange(event) {
 		var el = event.target;
 		if (!el || !el.dataset) return;
-		if (el.dataset.option === 'numberImages') {
-			if (typeof deps.onOptionChange === 'function') deps.onOptionChange('numberImages', !!el.checked);
-			return;
-		}
 		if (el.dataset.action === 'split-toggle-page') {
 			var page = Number(el.dataset.page);
 			var total = currentSplitTotal();
