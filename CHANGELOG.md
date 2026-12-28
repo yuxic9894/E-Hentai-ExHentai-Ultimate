@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.7] - 2026-12-28
+
+- **GP 成本文案改用官方术语 Image Limits（用户反馈）**：`cost.gp` 在 zh-CN 与 en 均改为 `{leastCost} Image Limits + {gp} GP`（如 `35 Image Limits + 243 GP`），与 E-Hentai 官方 `Image Limits` / `GP`（Gallery Points）术语一致；tooltip `cost.gp.title` 更新为 `预计成本：{leastCost} Image Limits（图片浏览额度）+ {gp} GP（Gallery Points，下载原图所需）` / `Estimated cost: {leastCost} Image Limits (image viewing quota) + {gp} GP (Gallery Points, for original images)`；`box.cost.tooltip.extra` 同步改为 `Image Limits + GP`；普通数字成本保持 `预计成本: 496` 不变。
+- **工程与测试**：版本 2.0.7（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{format,i18n,panels,widget,userscript-smoke,image-fetch-smoke}.test.js`；全量 45 个测试文件 / 664 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 111/111 项通过（截图见 `renders/EHEN-22/`）。
+- 版本 2.0.6 → 2.0.7。
+
 ## [2.0.6] - 2026-12-28
 
 - **GP 成本文案澄清（用户反馈）**：`src/ui/format.js` 新增 `parseGPCost` / `formatCostTitle`，`formatCost` 将 `leastCost + gp GP` 格式化为 zh-CN `35 图片额度 + 243 GP` / en `35 quota + 243 GP`（数字带千分位，如 `2,299 GP`）；普通数字成本保持 `预计成本: 496` 不变；新增 i18n `cost.gp` / `cost.gp.title`（`预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）` / `Estimated cost: 35 image viewing quota + 243 GP (for original images)`）；当前画廊成本 chip、本页画廊条目 meta、下载清单条目 / 分栏详情 / 内联详情成本行均显示澄清文案与 tooltip；`box.cost.tooltip.extra` 同步使用「图片额度 / quota」措辞。

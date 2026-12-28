@@ -270,7 +270,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.6');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.7');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -900,7 +900,7 @@ describe('listing detail and split view', () => {
 describe('tabs and actions', () => {
   it('clarifies GP cost wording and tooltips in current, listing and queue views', () => {
     const gpCost = { cost: '35 + 243 GP', normalCost: 35, leastCost: 35, gp: 243, isUsingGP: true, isUsingOriginal: true };
-    const gpTitle = '预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）';
+    const gpTitle = '预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）';
     const queue = [makeItem(1)];
     const listing = [{ gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 15, category: 'Doujinshi', uploader: 'u', thumb: '' }];
     const { shadow } = createHarness({
@@ -911,20 +911,20 @@ describe('tabs and actions', () => {
       listingCosts: { 4435713: gpCost },
     });
     const chip = Array.from(shadow.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
-    expect(chip.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
+    expect(chip.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
     expect(chip.getAttribute('title')).toBe(gpTitle);
     click(shadow, '[data-action="tab"][data-tab="list"]');
     const queueCost = shadow.querySelector('.ehD-queue-cost');
-    expect(queueCost.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
+    expect(queueCost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
     expect(queueCost.getAttribute('title')).toBe(gpTitle);
     click(shadow, '[data-action="toggle-item-detail"]');
     const detailCost = shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost');
-    expect(detailCost.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
+    expect(detailCost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
     expect(detailCost.getAttribute('title')).toBe(gpTitle);
 
     const listingHarness = createHarness({ scenario: 'listing', listing, listingCosts: { 4435713: gpCost } });
     const meta = listingHarness.shadow.querySelector('.ehD-pick-meta');
-    expect(meta.textContent).toBe('Doujinshi · 15 页 · 预计成本: 35 图片额度 + 243 GP');
+    expect(meta.textContent).toBe('Doujinshi · 15 页 · 预计成本: 35 Image Limits + 243 GP');
     expect(meta.getAttribute('title')).toBe(gpTitle);
   });
 

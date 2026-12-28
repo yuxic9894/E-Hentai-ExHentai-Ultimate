@@ -83,15 +83,15 @@ describe('panel-current', () => {
     expect(dom.querySelector('.ehD-chip--warn')).not.toBeNull();
   });
 
-  it('clarifies GP cost chip with image quota wording and tooltip', () => {
+  it('uses Image Limits wording for GP cost chip and tooltip', () => {
     const dom = toDom(renderChips(baseCtx({ cost: { cost: '35 + 243 GP', normalCost: 35, leastCost: 35, gp: 243, isUsingGP: true, isUsingOriginal: true } })));
     const chip = Array.from(dom.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
-    expect(chip.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
-    expect(chip.getAttribute('title')).toBe('预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）');
+    expect(chip.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
+    expect(chip.getAttribute('title')).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
     const plain = toDom(renderChips(baseCtx()));
     const plainChip = Array.from(plain.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
     expect(plainChip.textContent).toBe('预计成本: 12');
-    expect(plainChip.getAttribute('title')).toContain('若浏览额度不足，则消耗 15 图片额度 + 3 GP');
+    expect(plainChip.getAttribute('title')).toContain('若浏览额度不足，则消耗 15 Image Limits + 3 GP');
   });
 
   it('renders suspended / banned / loading limit chips', () => {
@@ -319,8 +319,8 @@ describe('panel-listing', () => {
       listingCosts: { 4435713: { cost: '35 + 243 GP' }, 4435725: { cost: 456 } },
     })));
     const metas = dom.querySelectorAll('.ehD-pick-meta');
-    expect(metas[0].textContent).toBe('Doujinshi · 15 页 · 预计成本: 35 图片额度 + 243 GP');
-    expect(metas[0].getAttribute('title')).toBe('预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）');
+    expect(metas[0].textContent).toBe('Doujinshi · 15 页 · 预计成本: 35 Image Limits + 243 GP');
+    expect(metas[0].getAttribute('title')).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
     expect(metas[1].textContent).toBe('Misc · 135 页 · 预计成本: 456');
     expect(metas[1].hasAttribute('title')).toBe(false);
   });
@@ -492,12 +492,12 @@ describe('panel-list', () => {
     const queue = [item()];
     const dom = toDom(renderListTab(baseCtx({ queue, itemCosts: { [queue[0].id]: { cost: '35 + 243 GP' } } })));
     const cost = dom.querySelector('.ehD-queue-cost');
-    expect(cost.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
-    expect(cost.getAttribute('title')).toBe('预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）');
+    expect(cost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
+    expect(cost.getAttribute('title')).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
     const detail = toDom(renderSplitDetail(baseCtx({ splitItem: queue[0], splitPages: { loading: false, error: '', pages: [] }, splitTotal: 15, itemCosts: { [queue[0].id]: { cost: '35 + 243 GP' } } })));
     const detailCost = detail.querySelector('.ehD-queue-cost');
-    expect(detailCost.textContent).toBe('预计成本: 35 图片额度 + 243 GP');
-    expect(detailCost.getAttribute('title')).toBe('预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）');
+    expect(detailCost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
+    expect(detailCost.getAttribute('title')).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
   });
 
   it('hides per-item cost when the cost is unknown', () => {

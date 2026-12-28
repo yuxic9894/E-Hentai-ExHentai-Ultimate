@@ -93,13 +93,13 @@ describe('i18n tables', () => {
     expect(t('gallery.total', { total: '5,000' })).toBe('Total 5,000');
   });
 
-  it('clarifies GP cost as image viewing quota + GP in both languages', () => {
+  it('uses the official Image Limits term for GP cost in both languages', () => {
     setLanguage('zh-CN');
-    expect(t('cost.gp', { leastCost: '35', gp: '243' })).toBe('35 图片额度 + 243 GP');
-    expect(t('cost.gp.title', { leastCost: '35', gp: '243' })).toBe('预计成本：35 图片额度（浏览图片所需额度）+ 243 GP（下载原图所需 GP）');
+    expect(t('cost.gp', { leastCost: '35', gp: '243' })).toBe('35 Image Limits + 243 GP');
+    expect(t('cost.gp.title', { leastCost: '35', gp: '243' })).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
     setLanguage('en');
-    expect(t('cost.gp', { leastCost: '35', gp: '243' })).toBe('35 quota + 243 GP');
-    expect(t('cost.gp.title', { leastCost: '35', gp: '243' })).toBe('Estimated cost: 35 image viewing quota + 243 GP (for original images)');
+    expect(t('cost.gp', { leastCost: '35', gp: '243' })).toBe('35 Image Limits + 243 GP');
+    expect(t('cost.gp.title', { leastCost: '35', gp: '243' })).toBe('Estimated cost: 35 Image Limits (image viewing quota) + 243 GP (Gallery Points, for original images)');
   });
 });
 
