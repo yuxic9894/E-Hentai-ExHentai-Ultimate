@@ -11,7 +11,7 @@ var ehDownloadRegex = {
 	pagesRange: /^(!?\d*(-\d*(\/\d+)?)?\s*,\s*)*!?\d*(-\d*(\/\d+)?)?$/,
 	pagesURL: /(?:<a href=").+?(?=")/gi,
 	mpvKey: /var imagelist\s*=\s*(\[.+?\]);/,
-	imageLimits: /You are currently at <strong>([\d,]+)<\/strong> towards.*?limit of <strong>([\d,]+)<\/strong>/,
+	imageLimits: /You are currently at\s+(?:<[^>]+>)?([\d,]+)(?:<\/[^>]+>)?\s+towards\s+(?:your\s+)?(?:account\s+)?(?:a\s+)?limit of\s+(?:<[^>]+>)?([\d,]+)(?:<\/[^>]+>)?/i,
 	pagesLength: /<table class="ptt".+>(\d+)<\/a>.+?<\/table>/,
 	IPBanExpires: /The ban expires in \d+ (?:hours?|minutes?|seconds?)(?:(?:,| and)\s*\d+ (?:hours?|minutes?|seconds?))*/,
 	donatorPower: /<td>Donations<\/td><td.*>([+-]?[\d\.]+)<\/td>/,

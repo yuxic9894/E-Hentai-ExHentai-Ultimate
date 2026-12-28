@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.18] - 2026-12-28
+
+- **适配 E-Hentai 2024-08-26 后的 home.php 图片配额格式（用户反馈：状态条显示 图片配额 — · IP 状态 未知 · 未更新）**：`src/core/regex.js` 的 `imageLimits` 支持可选 `<strong>` 与「towards your account limit of」/「towards a limit of」；`src/core/parse/limits.js` 的 `parseImageLimits` 在数字格式时返回 `mode: 'account'`（新账号格式缺少 Donations 行时仍视为 `complete: true`），否则解析 homebox 文本：包含「No restrictions」→ `mode: 'ip', restricted: false`，包含 restricted / high-resolution / 1280 → `mode: 'ip', restricted: true`；保留 suspended / ipBanned 检测与封禁剩余时间解析；新增 `parseDonatorPower`。
+- **保存并暴露配额模式与受限状态**：`src/main.js` 的 `loadImageLimits` 在成功解析后保存 `mode`（`account` / `ip`）与 `restricted` 标志，IP 制时清理旧 `cur` / `total`，账号制时清理封禁字段；`getLimitsView` 返回 `mode` 与 `restricted`；成功解析（含 IP 制）会保存 `timestamp`，状态条不再显示「未更新」。
+- **状态条显示 IP 制配额与 1280x 受限**：`src/ui/widget.js` 的 `accountIpState` / `renderAccountStripHtml` 在 `mode === 'ip'` 时显示「图片配额 按 IP 计算（不显示具体数值）」与「IP 状态 正常」或「IP 状态 受限（1280x）」（警告色 + 状态点）；账号制保持「图片配额 cur/total（可用 available）· IP 状态 正常」；保留「受限（IP 被暂时封禁）」「账号被暂停」「加载中」「未知」状态；刷新中保留缓存的 IP 制配额与状态并显示刷新旋转图标。
+- **状态条自动收起按整个面板容器判断（用户反馈：鼠标移出整个 E-Hentai Ultimate Downloader 容器才开始 5 秒倒计时）**：`src/ui/widget.js` 将悬停暂停监听从状态条改为 `.ehD-panel` 容器（`mouseenter` / `mouseleave`），鼠标在面板内任意位置时状态条保持展开，移出面板后才开始 5 秒倒计时；状态条内 `focusin` / `focusout` 仍暂停 / 重启倒计时；点击状态按钮重新展开并刷新。
+- **账号状态按钮改用用户图标（用户反馈：图标应该是 👤）**：`src/ui/icons.js` 新增 `user` 图标（头部 + 肩部轮廓），`src/ui/widget.js` 的账号状态切换按钮改用 `icon('user')`。
+- **i18n 与测试**：`src/i18n/zh-CN.js` / `src/i18n/en.js` 新增 `account.quota.ip`（按 IP 计算（不显示具体数值）/ IP-based (no numbers)）与 `account.ip.restricted`（受限（1280x）/ Restricted (1280x)）；新增 fixtures `home-account-limits.html`、`home-ip-limits.html`、`home-ip-restricted.html`；`tests/parse-limits.test.js`、`tests/net-limits.test.js`、`tests/widget.test.js`、`tests/i18n.test.js`、`tests/styles.test.js`、`tests/userscript-smoke.test.js` 同步更新。
+- **工程与测试**：版本 2.0.18（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；全量 48 个测试文件 / 748 项测试通过；Playwright 真实浏览器验证 210/210 项通过（含新 IP 制 / 受限 / 新账号制格式、面板容器悬停暂停、用户图标；截图见 `renders/EHEN-22/`，新增 `account-status-strip-ip.png`、`account-status-strip-ip-restricted.png`）。
+- 版本 2.0.17 → 2.0.18。
+
 ## [2.0.17] - 2026-12-28
 
 - **面板新增账号状态条（用户反馈：想查看当前图片配额与 IP 状态）**：`src/ui/widget.js` 在标签栏下方新增紧凑的账号状态条（`.ehD-account-strip`，位于标签栏与内容滚动区之间、不遮挡内容），显示「图片配额 cur/total（可用 available）」「IP 状态 正常 / 受限（IP 被暂时封禁）/ 账号被暂停 / 加载中」、缓存更新时间与刷新按钮；`src/ui/styles.css` 新增 `.ehD-tabs-row`、`.ehD-account-toggle`、`.ehD-account-dot`、`.ehD-account-strip` 等样式，状态条展开 / 收起使用 `max-height` + `opacity` 平滑过渡。

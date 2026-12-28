@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.17
+// @version      2.0.18
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -7922,7 +7922,7 @@
     pagesRange: /^(!?\d*(-\d*(\/\d+)?)?\s*,\s*)*!?\d*(-\d*(\/\d+)?)?$/,
     pagesURL: /(?:<a href=").+?(?=")/gi,
     mpvKey: /var imagelist\s*=\s*(\[.+?\]);/,
-    imageLimits: /You are currently at <strong>([\d,]+)<\/strong> towards.*?limit of <strong>([\d,]+)<\/strong>/,
+    imageLimits: /You are currently at\s+(?:<[^>]+>)?([\d,]+)(?:<\/[^>]+>)?\s+towards\s+(?:your\s+)?(?:account\s+)?(?:a\s+)?limit of\s+(?:<[^>]+>)?([\d,]+)(?:<\/[^>]+>)?/i,
     pagesLength: /<table class="ptt".+>(\d+)<\/a>.+?<\/table>/,
     IPBanExpires: /The ban expires in \d+ (?:hours?|minutes?|seconds?)(?:(?:,| and)\s*\d+ (?:hours?|minutes?|seconds?))*/,
     donatorPower: /<td>Donations<\/td><td.*>([+-]?[\d\.]+)<\/td>/,
@@ -8405,23 +8405,37 @@
     });
     return total > 0 ? total : null;
   }
+  function parseDonatorPower(text) {
+    var match = String(text || "").match(ehDownloadRegex.donatorPower);
+    return match && match.length >= 2 ? +match[1] : null;
+  }
   function parseImageLimits(html) {
     var text = String(html || "");
     if (text.indexOf("as your account has been suspended") >= 0) {
-      return { suspended: true, ipBanned: false, cur: null, total: null, donatorPower: null, complete: true, ipBanExpiresIn: null };
+      return { suspended: true, ipBanned: false, cur: null, total: null, donatorPower: null, complete: true, ipBanExpiresIn: null, mode: null, restricted: false };
     }
     if (text.indexOf("Your IP address has been temporarily banned") >= 0) {
-      return { suspended: false, ipBanned: true, cur: null, total: null, donatorPower: null, complete: true, ipBanExpiresIn: parseBanExpirySeconds(text) };
+      return { suspended: false, ipBanned: true, cur: null, total: null, donatorPower: null, complete: true, ipBanExpiresIn: parseBanExpirySeconds(text), mode: null, restricted: false };
     }
     var data = text.match(ehDownloadRegex.imageLimits);
-    if (!data || data.length < 3) return null;
-    var cur = +data[1].replace(/,/g, "");
-    var total = +data[2].replace(/,/g, "");
-    var donatorPower = text.match(ehDownloadRegex.donatorPower);
-    if (!donatorPower || donatorPower.length < 2) {
-      return { suspended: false, ipBanned: false, cur, total, donatorPower: null, complete: false, ipBanExpiresIn: null };
+    if (data && data.length >= 3) {
+      var cur = +data[1].replace(/,/g, "");
+      var total = +data[2].replace(/,/g, "");
+      var donatorPower = parseDonatorPower(text);
+      var accountFormat = /towards\s+(?:your\s+)?account\s+limit/i.test(text);
+      if (donatorPower === null && !accountFormat) {
+        return { suspended: false, ipBanned: false, cur, total, donatorPower: null, complete: false, ipBanExpiresIn: null, mode: "account", restricted: false };
+      }
+      return { suspended: false, ipBanned: false, cur, total, donatorPower, complete: true, ipBanExpiresIn: null, mode: "account", restricted: false };
     }
-    return { suspended: false, ipBanned: false, cur, total, donatorPower: +donatorPower[1], complete: true, ipBanExpiresIn: null };
+    var plain = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+    var ipBased = /IP-based limits/i.test(plain) || /No restrictions/i.test(plain) || /high-resolution images can be limited/i.test(plain) || /restricted to lower-resolution images/i.test(plain) || /currently restricted/i.test(plain) || /1280/i.test(plain);
+    if (ipBased) {
+      var unrestricted = /No restrictions/i.test(plain);
+      var restricted = !unrestricted && (/restricted/i.test(plain) || /high-resolution/i.test(plain) || /1280/i.test(plain));
+      return { suspended: false, ipBanned: false, cur: null, total: null, donatorPower: parseDonatorPower(text), complete: true, ipBanExpiresIn: null, mode: "ip", restricted };
+    }
+    return null;
   }
   function parseResolutionSetting(html) {
     var responseText = String(html || "");
@@ -8559,12 +8573,14 @@
     "account.toggle": "账号状态",
     "account.quotaLabel": "图片配额",
     "account.quotaValue": "{cur}/{total}（可用 {available}）",
+    "account.quota.ip": "按 IP 计算（不显示具体数值）",
     "account.quota.loading": "加载中…",
     "account.quota.empty": "—",
     "account.ip": "IP 状态",
     "account.ip.normal": "正常",
     "account.ip.banned": "受限（IP 被暂时封禁）",
     "account.ip.bannedRemaining": "受限 · 剩余 {time}",
+    "account.ip.restricted": "受限（1280x）",
     "account.ip.suspended": "账号被暂停",
     "account.ip.loading": "加载中",
     "account.ip.unknown": "未知",
@@ -8946,12 +8962,14 @@ Are you sure to continue downloading?`,
     "account.toggle": "Account status",
     "account.quotaLabel": "Image quota",
     "account.quotaValue": "{cur}/{total} (available {available})",
+    "account.quota.ip": "IP-based (no numbers)",
     "account.quota.loading": "Loading…",
     "account.quota.empty": "—",
     "account.ip": "IP status",
     "account.ip.normal": "Normal",
     "account.ip.banned": "Restricted (IP temporarily banned)",
     "account.ip.bannedRemaining": "Restricted · {time} left",
+    "account.ip.restricted": "Restricted (1280x)",
     "account.ip.suspended": "Account suspended",
     "account.ip.loading": "Loading",
     "account.ip.unknown": "Unknown",
@@ -12797,6 +12815,7 @@ Are you sure to continue downloading?`,
     plus: '<path d="M12 5v14M5 12h14"/>',
     check: '<path d="m5 12 5 5L20 7"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+    user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
     play: '<path d="m8 5 11 7-11 7V5Z"/>',
     pause: '<path d="M9 5v14M15 5v14"/>',
@@ -13708,7 +13727,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.17 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.18 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -14483,7 +14502,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.17";
+  var VERSION = "2.0.18";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -14540,7 +14559,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var confirmTimer = null;
     var closingTimer = null;
     var accountStripTimer = null;
-    var accountStripHover = false;
+    var panelHover = false;
     var accountStripFocus = false;
     var destroyed = false;
     var host = doc.createElement("div");
@@ -14662,15 +14681,23 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         if (remaining) return { tone: "warn", text: t("account.ip.bannedRemaining", { time: remaining }) };
         return { tone: "warn", text: t("account.ip.banned") };
       }
-      if (limits.loading) return { tone: "muted", text: t("account.ip.loading") };
+      if (limits.mode === "ip") {
+        if (limits.restricted) return { tone: "warn", text: t("account.ip.restricted") };
+        return { tone: "ok", text: t("account.ip.normal") };
+      }
       if (limits.cur !== null && limits.cur !== void 0 && limits.total !== null && limits.total !== void 0) return { tone: "ok", text: t("account.ip.normal") };
+      if (limits.loading) return { tone: "muted", text: t("account.ip.loading") };
       return { tone: "muted", text: t("account.ip.unknown") };
     }
     function renderAccountStripHtml(ctx) {
       var limits = ctx.limits || {};
       var loading = !!limits.loading;
       var hasQuota = limits.cur !== null && limits.cur !== void 0 && limits.total !== null && limits.total !== void 0;
-      var quotaValue = hasQuota ? t("account.quotaValue", { cur: fmtNum(limits.cur), total: fmtNum(limits.total), available: fmtNum(limits.available) }) : loading ? t("account.quota.loading") : t("account.quota.empty");
+      var quotaValue;
+      if (hasQuota) quotaValue = t("account.quotaValue", { cur: fmtNum(limits.cur), total: fmtNum(limits.total), available: fmtNum(limits.available) });
+      else if (limits.mode === "ip") quotaValue = t("account.quota.ip");
+      else if (loading) quotaValue = t("account.quota.loading");
+      else quotaValue = t("account.quota.empty");
       var ipState = accountIpState(limits);
       var updatedText = limits.timestamp ? formatTime(limits.timestamp) : t("account.updated.never");
       var updatedTitle = limits.timestamp ? t("account.updated", { time: formatTime(limits.timestamp) }) : t("account.updated.never");
@@ -14682,7 +14709,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var ipState = accountIpState(ctx.limits || {});
       var label = t("account.toggle");
       var open = ctx.accountStripOpen !== false;
-      return '<button class="ehD-account-toggle" type="button" data-action="toggle-account-strip" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="ehd-account-strip" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon("info") + '<span class="ehD-account-dot" data-tone="' + ipState.tone + '" aria-hidden="true"></span></button>';
+      return '<button class="ehD-account-toggle" type="button" data-action="toggle-account-strip" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="ehd-account-strip" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon("user") + '<span class="ehD-account-dot" data-tone="' + ipState.tone + '" aria-hidden="true"></span></button>';
     }
     function renderPanelHtml(anim, ctx) {
       var scenario = ctx.scenario || "none";
@@ -14997,7 +15024,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
     }
     function accountStripPaused() {
-      return accountStripHover || accountStripFocus;
+      return panelHover || accountStripFocus;
     }
     function applyAccountStripState() {
       var strip = shadow.getElementById("ehd-account-strip");
@@ -15046,12 +15073,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         clearAccountStripTimer();
       }
     }
-    function onAccountStripEnter() {
-      accountStripHover = true;
+    function onPanelEnter() {
+      panelHover = true;
       clearAccountStripTimer();
     }
-    function onAccountStripLeave() {
-      accountStripHover = false;
+    function onPanelLeave() {
+      panelHover = false;
       scheduleAccountStripAutoHide(false);
     }
     function onAccountStripFocusIn() {
@@ -15065,10 +15092,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       scheduleAccountStripAutoHide(false);
     }
     function attachAccountStripListeners() {
+      var panel = shadow.querySelector(".ehD-panel");
+      if (panel) {
+        panel.addEventListener("mouseenter", onPanelEnter);
+        panel.addEventListener("mouseleave", onPanelLeave);
+      }
       var strip = shadow.getElementById("ehd-account-strip");
       if (!strip) return;
-      strip.addEventListener("mouseenter", onAccountStripEnter);
-      strip.addEventListener("mouseleave", onAccountStripLeave);
       strip.addEventListener("focusin", onAccountStripFocusIn);
       strip.addEventListener("focusout", onAccountStripFocusOut);
     }
@@ -15189,7 +15219,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         ui.panelClosing = false;
         ui.open = true;
-        accountStripHover = false;
+        panelHover = false;
         accountStripFocus = false;
         ui.panelAnim = "enter";
         writeStoredBool("ehd-panel-open", true);
@@ -15201,7 +15231,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!ui.open || ui.panelClosing) return;
       ui.viewer = null;
       ui.panelClosing = true;
-      accountStripHover = false;
+      panelHover = false;
       accountStripFocus = false;
       clearAccountStripTimer();
       writeStoredBool("ehd-panel-open", false);
@@ -16232,12 +16262,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var timestamp = Number(data.timestamp) || 0;
     var ipBanExpiresAt = Number(data.ipBanExpiresAt) || 0;
     var ipBanRemainingMs = ipBanExpiresAt > 0 ? Math.max(0, ipBanExpiresAt - Date.now()) : 0;
-    if (data.suspended) return { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
-    if (data.ipBanned) return { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt, ipBanRemainingMs };
-    if (data.cur == null || data.total == null) return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
+    var mode = data.mode === "account" || data.mode === "ip" ? data.mode : null;
+    var restricted = !!data.restricted;
+    if (data.suspended) return { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: null, restricted: false };
+    if (data.ipBanned) return { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt, ipBanRemainingMs, mode: null, restricted: false };
+    if (mode === "ip") return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: "ip", restricted };
+    if (data.cur == null || data.total == null) return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode, restricted: false };
     var cur = Number(data.cur) || 0;
     var total = Number(data.total) || 0;
-    return { suspended: false, ipBanned: false, cur, total, available: Math.max(0, total - cur), loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
+    return { suspended: false, ipBanned: false, cur, total, available: Math.max(0, total - cur), loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: mode || "account", restricted: false };
   }
   function startLimitsPolling() {
     if (limitsTimer !== null) return;
@@ -16280,9 +16313,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           delete preData.ipBanned;
           delete preData.ipBanExpiresIn;
           delete preData.ipBanExpiresAt;
+          delete preData.mode;
+          delete preData.restricted;
         } else if (parsedLimits.ipBanned) {
           preData.ipBanned = true;
           delete preData.suspended;
+          delete preData.mode;
+          delete preData.restricted;
           if (parsedLimits.ipBanExpiresIn != null) {
             preData.ipBanExpiresIn = parsedLimits.ipBanExpiresIn;
             preData.ipBanExpiresAt = preData.timestamp + parsedLimits.ipBanExpiresIn * 1e3;
@@ -16290,6 +16327,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
             delete preData.ipBanExpiresIn;
             delete preData.ipBanExpiresAt;
           }
+        } else if (parsedLimits.mode === "ip") {
+          preData.mode = "ip";
+          preData.restricted = !!parsedLimits.restricted;
+          delete preData.cur;
+          delete preData.total;
+          preData.donatorPower = parsedLimits.donatorPower;
+          delete preData.suspended;
+          delete preData.ipBanned;
+          delete preData.ipBanExpiresIn;
+          delete preData.ipBanExpiresAt;
         } else {
           preData.cur = parsedLimits.cur;
           preData.total = parsedLimits.total;
@@ -16297,6 +16344,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
             refreshAll();
             return;
           }
+          preData.mode = "account";
+          preData.restricted = false;
           preData.donatorPower = parsedLimits.donatorPower;
           delete preData.suspended;
           delete preData.ipBanned;

@@ -312,7 +312,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.17');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.18');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -349,7 +349,10 @@ describe('widget shell', () => {
     expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('ok');
     expect(strip.querySelector('.ehD-account-updated').textContent).toMatch(/\d{2}:\d{2}/);
     expect(strip.querySelector('[data-action="refresh-limits"]')).not.toBeNull();
-    expect(shadow.querySelector('[data-action="toggle-account-strip"]').getAttribute('aria-expanded')).toBe('true');
+    const toggle = shadow.querySelector('[data-action="toggle-account-strip"]');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.querySelector('circle')).not.toBeNull();
+    expect(toggle.querySelector('path')).not.toBeNull();
     expect(shadow.querySelector('.ehD-account-dot').dataset.tone).toBe('ok');
     widget.destroy();
   });
@@ -377,13 +380,15 @@ describe('widget shell', () => {
     widget.destroy();
   });
 
-  it('pauses account strip auto-hide while hovered or focused and restarts the 5s countdown on leave', () => {
+  it('pauses account strip auto-hide while the pointer is inside the panel or focused in the strip and restarts on leave', () => {
     const { shadow, widget } = createHarness();
     const strip = shadow.getElementById('ehd-account-strip');
-    strip.dispatchEvent(new MouseEvent('mouseenter'));
+    const panel = shadow.querySelector('.ehD-panel');
+    panel.dispatchEvent(new MouseEvent('mouseenter'));
+    strip.dispatchEvent(new MouseEvent('mouseleave'));
     vi.advanceTimersByTime(10000);
     expect(strip.classList.contains('is-collapsed')).toBe(false);
-    strip.dispatchEvent(new MouseEvent('mouseleave'));
+    panel.dispatchEvent(new MouseEvent('mouseleave'));
     vi.advanceTimersByTime(4999);
     expect(strip.classList.contains('is-collapsed')).toBe(false);
     vi.advanceTimersByTime(1);
@@ -463,6 +468,53 @@ describe('widget shell', () => {
       expect(shadow.querySelector('.ehD-account-dot').dataset.tone).toBe(entry.tone);
       widget.destroy();
     }
+  });
+
+  it('shows IP-based quota and normal or 1280x restricted IP status in the strip', () => {
+    const base = { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: false, timestamp: Date.now(), ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
+    const unrestricted = createHarness({ limits: { ...base, mode: 'ip', restricted: false } });
+    let strip = unrestricted.shadow.getElementById('ehd-account-strip');
+    expect(strip.textContent).toContain('图片配额');
+    expect(strip.textContent).toContain('按 IP 计算（不显示具体数值）');
+    expect(strip.textContent).toContain('IP 状态');
+    expect(strip.textContent).toContain('正常');
+    expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('ok');
+    expect(unrestricted.shadow.querySelector('.ehD-account-dot').dataset.tone).toBe('ok');
+    unrestricted.widget.destroy();
+
+    const restricted = createHarness({ limits: { ...base, mode: 'ip', restricted: true } });
+    strip = restricted.shadow.getElementById('ehd-account-strip');
+    expect(strip.textContent).toContain('按 IP 计算（不显示具体数值）');
+    expect(strip.textContent).toContain('受限（1280x）');
+    expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
+    expect(restricted.shadow.querySelector('.ehD-account-dot').dataset.tone).toBe('warn');
+    restricted.widget.destroy();
+  });
+
+  it('keeps cached IP-based quota visible while refreshing', () => {
+    const { shadow, widget } = createHarness({
+      limits: {
+        mode: 'ip',
+        restricted: false,
+        suspended: false,
+        ipBanned: false,
+        cur: null,
+        total: null,
+        available: null,
+        loading: true,
+        timestamp: Date.now(),
+        ipBanExpiresAt: 0,
+        ipBanRemainingMs: 0,
+      },
+    });
+    const strip = shadow.getElementById('ehd-account-strip');
+    expect(strip.textContent).toContain('按 IP 计算（不显示具体数值）');
+    expect(strip.textContent).toContain('正常');
+    expect(strip.textContent).not.toContain('加载中…');
+    const refresh = strip.querySelector('[data-action="refresh-limits"]');
+    expect(refresh.disabled).toBe(true);
+    expect(refresh.querySelector('.ehD-icon').classList.contains('is-spinning')).toBe(true);
+    widget.destroy();
   });
 
   it('reopens the account strip and refreshes limits when the panel is reopened', () => {

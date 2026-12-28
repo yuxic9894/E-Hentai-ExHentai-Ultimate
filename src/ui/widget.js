@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.17';
+var VERSION = '2.0.18';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -69,7 +69,7 @@ function mountWidget(deps) {
 	var confirmTimer = null;
 	var closingTimer = null;
 	var accountStripTimer = null;
-	var accountStripHover = false;
+	var panelHover = false;
 	var accountStripFocus = false;
 	var destroyed = false;
 
@@ -199,8 +199,12 @@ function mountWidget(deps) {
 			if (remaining) return { tone: 'warn', text: t('account.ip.bannedRemaining', { time: remaining }) };
 			return { tone: 'warn', text: t('account.ip.banned') };
 		}
-		if (limits.loading) return { tone: 'muted', text: t('account.ip.loading') };
+		if (limits.mode === 'ip') {
+			if (limits.restricted) return { tone: 'warn', text: t('account.ip.restricted') };
+			return { tone: 'ok', text: t('account.ip.normal') };
+		}
 		if (limits.cur !== null && limits.cur !== undefined && limits.total !== null && limits.total !== undefined) return { tone: 'ok', text: t('account.ip.normal') };
+		if (limits.loading) return { tone: 'muted', text: t('account.ip.loading') };
 		return { tone: 'muted', text: t('account.ip.unknown') };
 	}
 
@@ -208,9 +212,11 @@ function mountWidget(deps) {
 		var limits = ctx.limits || {};
 		var loading = !!limits.loading;
 		var hasQuota = limits.cur !== null && limits.cur !== undefined && limits.total !== null && limits.total !== undefined;
-		var quotaValue = hasQuota
-			? t('account.quotaValue', { cur: fmtNum(limits.cur), total: fmtNum(limits.total), available: fmtNum(limits.available) })
-			: (loading ? t('account.quota.loading') : t('account.quota.empty'));
+		var quotaValue;
+		if (hasQuota) quotaValue = t('account.quotaValue', { cur: fmtNum(limits.cur), total: fmtNum(limits.total), available: fmtNum(limits.available) });
+		else if (limits.mode === 'ip') quotaValue = t('account.quota.ip');
+		else if (loading) quotaValue = t('account.quota.loading');
+		else quotaValue = t('account.quota.empty');
 		var ipState = accountIpState(limits);
 		var updatedText = limits.timestamp ? formatTime(limits.timestamp) : t('account.updated.never');
 		var updatedTitle = limits.timestamp ? t('account.updated', { time: formatTime(limits.timestamp) }) : t('account.updated.never');
@@ -232,7 +238,7 @@ function mountWidget(deps) {
 		var ipState = accountIpState(ctx.limits || {});
 		var label = t('account.toggle');
 		var open = ctx.accountStripOpen !== false;
-		return '<button class="ehD-account-toggle" type="button" data-action="toggle-account-strip" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="ehd-account-strip" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon('info') + '<span class="ehD-account-dot" data-tone="' + ipState.tone + '" aria-hidden="true"></span></button>';
+		return '<button class="ehD-account-toggle" type="button" data-action="toggle-account-strip" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="ehd-account-strip" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon('user') + '<span class="ehD-account-dot" data-tone="' + ipState.tone + '" aria-hidden="true"></span></button>';
 	}
 
 	function renderPanelHtml(anim, ctx) {
@@ -618,7 +624,7 @@ function mountWidget(deps) {
 	}
 
 	function accountStripPaused() {
-		return accountStripHover || accountStripFocus;
+		return panelHover || accountStripFocus;
 	}
 
 	function applyAccountStripState() {
@@ -674,13 +680,13 @@ function mountWidget(deps) {
 		}
 	}
 
-	function onAccountStripEnter() {
-		accountStripHover = true;
+	function onPanelEnter() {
+		panelHover = true;
 		clearAccountStripTimer();
 	}
 
-	function onAccountStripLeave() {
-		accountStripHover = false;
+	function onPanelLeave() {
+		panelHover = false;
 		scheduleAccountStripAutoHide(false);
 	}
 
@@ -697,10 +703,13 @@ function mountWidget(deps) {
 	}
 
 	function attachAccountStripListeners() {
+		var panel = shadow.querySelector('.ehD-panel');
+		if (panel) {
+			panel.addEventListener('mouseenter', onPanelEnter);
+			panel.addEventListener('mouseleave', onPanelLeave);
+		}
 		var strip = shadow.getElementById('ehd-account-strip');
 		if (!strip) return;
-		strip.addEventListener('mouseenter', onAccountStripEnter);
-		strip.addEventListener('mouseleave', onAccountStripLeave);
 		strip.addEventListener('focusin', onAccountStripFocusIn);
 		strip.addEventListener('focusout', onAccountStripFocusOut);
 	}
@@ -814,7 +823,7 @@ function mountWidget(deps) {
 			}
 			ui.panelClosing = false;
 			ui.open = true;
-			accountStripHover = false;
+			panelHover = false;
 			accountStripFocus = false;
 			ui.panelAnim = 'enter';
 			writeStoredBool('ehd-panel-open', true);
@@ -826,7 +835,7 @@ function mountWidget(deps) {
 		if (!ui.open || ui.panelClosing) return;
 		ui.viewer = null;
 		ui.panelClosing = true;
-		accountStripHover = false;
+		panelHover = false;
 		accountStripFocus = false;
 		clearAccountStripTimer();
 		writeStoredBool('ehd-panel-open', false);

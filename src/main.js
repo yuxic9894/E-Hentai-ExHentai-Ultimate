@@ -206,12 +206,15 @@ function getLimitsView() {
 	var timestamp = Number(data.timestamp) || 0;
 	var ipBanExpiresAt = Number(data.ipBanExpiresAt) || 0;
 	var ipBanRemainingMs = ipBanExpiresAt > 0 ? Math.max(0, ipBanExpiresAt - Date.now()) : 0;
-	if (data.suspended) return { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
-	if (data.ipBanned) return { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: ipBanExpiresAt, ipBanRemainingMs: ipBanRemainingMs };
-	if (data.cur == null || data.total == null) return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
+	var mode = data.mode === 'account' || data.mode === 'ip' ? data.mode : null;
+	var restricted = !!data.restricted;
+	if (data.suspended) return { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: null, restricted: false };
+	if (data.ipBanned) return { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: ipBanExpiresAt, ipBanRemainingMs: ipBanRemainingMs, mode: null, restricted: false };
+	if (mode === 'ip') return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: 'ip', restricted: restricted };
+	if (data.cur == null || data.total == null) return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: mode, restricted: false };
 	var cur = Number(data.cur) || 0;
 	var total = Number(data.total) || 0;
-	return { suspended: false, ipBanned: false, cur: cur, total: total, available: Math.max(0, total - cur), loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
+	return { suspended: false, ipBanned: false, cur: cur, total: total, available: Math.max(0, total - cur), loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: mode || 'account', restricted: false };
 }
 
 function startLimitsPolling() {
@@ -256,10 +259,14 @@ function loadImageLimits(forced, host) {
 				delete preData.ipBanned;
 				delete preData.ipBanExpiresIn;
 				delete preData.ipBanExpiresAt;
+				delete preData.mode;
+				delete preData.restricted;
 			}
 			else if (parsedLimits.ipBanned) {
 				preData.ipBanned = true;
 				delete preData.suspended;
+				delete preData.mode;
+				delete preData.restricted;
 				if (parsedLimits.ipBanExpiresIn != null) {
 					preData.ipBanExpiresIn = parsedLimits.ipBanExpiresIn;
 					preData.ipBanExpiresAt = preData.timestamp + parsedLimits.ipBanExpiresIn * 1000;
@@ -269,6 +276,17 @@ function loadImageLimits(forced, host) {
 					delete preData.ipBanExpiresAt;
 				}
 			}
+			else if (parsedLimits.mode === 'ip') {
+				preData.mode = 'ip';
+				preData.restricted = !!parsedLimits.restricted;
+				delete preData.cur;
+				delete preData.total;
+				preData.donatorPower = parsedLimits.donatorPower;
+				delete preData.suspended;
+				delete preData.ipBanned;
+				delete preData.ipBanExpiresIn;
+				delete preData.ipBanExpiresAt;
+			}
 			else {
 				preData.cur = parsedLimits.cur;
 				preData.total = parsedLimits.total;
@@ -276,6 +294,8 @@ function loadImageLimits(forced, host) {
 					refreshAll();
 					return;
 				}
+				preData.mode = 'account';
+				preData.restricted = false;
 				preData.donatorPower = parsedLimits.donatorPower;
 				delete preData.suspended;
 				delete preData.ipBanned;

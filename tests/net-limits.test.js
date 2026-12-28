@@ -354,6 +354,103 @@ describe('image limits request guard and error handling', () => {
     }
   });
 
+  it('stores IP-based limits mode and unrestricted state and shows them in the account strip', async () => {
+    const env = createEnv({
+      settings: { 'hide-image-limits': false },
+      autoLimits: false,
+      onGmRequest: (details) => {
+        if (/\/home\.php$/.test(details.url)) {
+          setTimeout(() => details.onload({
+            status: 200,
+            responseText: '<div class="homebox"><p>Due to widespread usage of bulk downloaders, high-resolution images can be limited. You are currently using IP-based limits. No restrictions are currently in effect.</p></div>',
+          }), 0);
+        }
+      },
+    });
+    try {
+      await wait(40);
+      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      expect(saved.mode).toBe('ip');
+      expect(saved.restricted).toBe(false);
+      expect(saved.cur).toBeUndefined();
+      expect(saved.total).toBeUndefined();
+      expect(saved.timestamp).toBeGreaterThan(0);
+      const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
+      const strip = shadow.getElementById('ehd-account-strip');
+      expect(strip.textContent).toContain('图片配额');
+      expect(strip.textContent).toContain('按 IP 计算（不显示具体数值）');
+      expect(strip.textContent).toContain('IP 状态');
+      expect(strip.textContent).toContain('正常');
+      expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('ok');
+      expect(strip.querySelector('.ehD-account-updated').textContent).not.toContain('未更新');
+      expect(strip.querySelector('.ehD-account-updated').textContent).toMatch(/\d{2}:\d{2}/);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('stores IP-based restricted state and shows 1280x restriction in the account strip', async () => {
+    const env = createEnv({
+      settings: { 'hide-image-limits': false },
+      autoLimits: false,
+      onGmRequest: (details) => {
+        if (/\/home\.php$/.test(details.url)) {
+          setTimeout(() => details.onload({
+            status: 200,
+            responseText: '<div class="homebox"><p>Due to widespread usage of bulk downloaders, high-resolution images can be limited. You are currently using IP-based limits. Due to a high request rate, your IP is currently restricted to lower-resolution images.</p></div>',
+          }), 0);
+        }
+      },
+    });
+    try {
+      await wait(40);
+      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      expect(saved.mode).toBe('ip');
+      expect(saved.restricted).toBe(true);
+      expect(saved.timestamp).toBeGreaterThan(0);
+      const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
+      const strip = shadow.getElementById('ehd-account-strip');
+      expect(strip.textContent).toContain('按 IP 计算（不显示具体数值）');
+      expect(strip.textContent).toContain('受限（1280x）');
+      expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
+      expect(shadow.querySelector('.ehD-account-dot').dataset.tone).toBe('warn');
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('stores new account-based limits without donator power and shows numeric quota', async () => {
+    const env = createEnv({
+      settings: { 'hide-image-limits': false },
+      autoLimits: false,
+      onGmRequest: (details) => {
+        if (/\/home\.php$/.test(details.url)) {
+          setTimeout(() => details.onload({
+            status: 200,
+            responseText: '<div class="homebox"><p>You are currently at <strong>0</strong> towards your account limit of <strong>50,000</strong>.</p></div>',
+          }), 0);
+        }
+      },
+    });
+    try {
+      await wait(40);
+      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      expect(saved.mode).toBe('account');
+      expect(saved.restricted).toBe(false);
+      expect(saved.cur).toBe(0);
+      expect(saved.total).toBe(50000);
+      expect(saved.timestamp).toBeGreaterThan(0);
+      const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
+      const strip = shadow.getElementById('ehd-account-strip');
+      expect(strip.textContent).toContain('0/50,000');
+      expect(strip.textContent).toContain('可用 50,000');
+      expect(strip.textContent).toContain('正常');
+      expect(strip.querySelector('.ehD-account-updated').textContent).not.toContain('未更新');
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
   it('logs image limits errors and caps retries', async () => {
     const env = createEnv({
       settings: { 'hide-image-limits': false },

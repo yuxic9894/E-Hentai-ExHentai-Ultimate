@@ -15,6 +15,8 @@ describe('parseImageLimits', () => {
       donatorPower: 12.5,
       complete: true,
       ipBanExpiresIn: null,
+      mode: 'account',
+      restricted: false,
     });
   });
 
@@ -27,6 +29,8 @@ describe('parseImageLimits', () => {
       donatorPower: null,
       complete: true,
       ipBanExpiresIn: null,
+      mode: null,
+      restricted: false,
     });
   });
 
@@ -39,6 +43,8 @@ describe('parseImageLimits', () => {
       donatorPower: null,
       complete: true,
       ipBanExpiresIn: 9000,
+      mode: null,
+      restricted: false,
     });
   });
 
@@ -52,6 +58,8 @@ describe('parseImageLimits', () => {
       donatorPower: null,
       complete: true,
       ipBanExpiresIn: 3599,
+      mode: null,
+      restricted: false,
     });
     expect(parseImageLimits('Your IP address has been temporarily banned. The ban expires in 45 seconds.').ipBanExpiresIn).toBe(45);
     expect(parseImageLimits('Your IP address has been temporarily banned. The ban expires in 1 hour.').ipBanExpiresIn).toBe(3600);
@@ -68,6 +76,8 @@ describe('parseImageLimits', () => {
       donatorPower: null,
       complete: true,
       ipBanExpiresIn: null,
+      mode: null,
+      restricted: false,
     });
   });
 
@@ -81,7 +91,73 @@ describe('parseImageLimits', () => {
       donatorPower: null,
       complete: false,
       ipBanExpiresIn: null,
+      mode: 'account',
+      restricted: false,
     });
+  });
+
+  it('parses new account-based limits without donator power as complete', () => {
+    expect(parseImageLimits(fixture('home-account-limits.html'))).toEqual({
+      suspended: false,
+      ipBanned: false,
+      cur: 0,
+      total: 50000,
+      donatorPower: null,
+      complete: true,
+      ipBanExpiresIn: null,
+      mode: 'account',
+      restricted: false,
+    });
+  });
+
+  it('parses new account-based plain text limits with donator power', () => {
+    const html = 'You are currently at 1,234 towards your account limit of 50,000.<table><tr><td>Donations</td><td>12.5</td></tr></table>';
+    expect(parseImageLimits(html)).toEqual({
+      suspended: false,
+      ipBanned: false,
+      cur: 1234,
+      total: 50000,
+      donatorPower: 12.5,
+      complete: true,
+      ipBanExpiresIn: null,
+      mode: 'account',
+      restricted: false,
+    });
+  });
+
+  it('parses IP-based limits without restrictions', () => {
+    expect(parseImageLimits(fixture('home-ip-limits.html'))).toEqual({
+      suspended: false,
+      ipBanned: false,
+      cur: null,
+      total: null,
+      donatorPower: null,
+      complete: true,
+      ipBanExpiresIn: null,
+      mode: 'ip',
+      restricted: false,
+    });
+  });
+
+  it('parses IP-based restricted limits', () => {
+    expect(parseImageLimits(fixture('home-ip-restricted.html'))).toEqual({
+      suspended: false,
+      ipBanned: false,
+      cur: null,
+      total: null,
+      donatorPower: null,
+      complete: true,
+      ipBanExpiresIn: null,
+      mode: 'ip',
+      restricted: true,
+    });
+  });
+
+  it('detects IP-based restrictions from 1280 or high-resolution text', () => {
+    expect(parseImageLimits('You are currently using IP-based limits. Your IP is restricted to 1280x images.')).toMatchObject({ mode: 'ip', restricted: true });
+    expect(parseImageLimits('Due to a high request rate, your IP is currently restricted to lower-resolution images.')).toMatchObject({ mode: 'ip', restricted: true });
+    expect(parseImageLimits('No restrictions are currently in effect.').restricted).toBe(false);
+    expect(parseImageLimits('No restrictions are currently in effect.').mode).toBe('ip');
   });
 
   it('returns null when no limits are present', () => {

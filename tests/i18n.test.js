@@ -38,7 +38,7 @@ describe('i18n tables', () => {
   it('includes the v2 product keys and drops removed settings keys', () => {
     for (const key of [
       'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
-      'account.toggle', 'account.quotaLabel', 'account.quotaValue', 'account.quota.loading', 'account.quota.empty', 'account.ip', 'account.ip.normal', 'account.ip.banned', 'account.ip.bannedRemaining', 'account.ip.suspended', 'account.ip.loading', 'account.ip.unknown', 'account.updated', 'account.updated.never', 'account.refresh', 'account.duration.hm', 'account.duration.h', 'account.duration.m', 'account.duration.s',
+      'account.toggle', 'account.quotaLabel', 'account.quotaValue', 'account.quota.ip', 'account.quota.loading', 'account.quota.empty', 'account.ip', 'account.ip.normal', 'account.ip.banned', 'account.ip.bannedRemaining', 'account.ip.restricted', 'account.ip.suspended', 'account.ip.loading', 'account.ip.unknown', 'account.updated', 'account.updated.never', 'account.refresh', 'account.duration.hm', 'account.duration.h', 'account.duration.m', 'account.duration.s',
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
       'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.full.loading', 'viewer.full.error', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.full',
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
@@ -128,10 +128,12 @@ describe('i18n tables', () => {
     expect(t('account.toggle')).toBe('账号状态');
     expect(t('account.quotaLabel')).toBe('图片配额');
     expect(t('account.quotaValue', { cur: '1,234', total: '5,000', available: '3,766' })).toBe('1,234/5,000（可用 3,766）');
+    expect(t('account.quota.ip')).toBe('按 IP 计算（不显示具体数值）');
     expect(t('account.ip')).toBe('IP 状态');
     expect(t('account.ip.normal')).toBe('正常');
     expect(t('account.ip.banned')).toBe('受限（IP 被暂时封禁）');
     expect(t('account.ip.bannedRemaining', { time: '59 分钟' })).toBe('受限 · 剩余 59 分钟');
+    expect(t('account.ip.restricted')).toBe('受限（1280x）');
     expect(t('account.ip.suspended')).toBe('账号被暂停');
     expect(t('account.ip.loading')).toBe('加载中');
     expect(t('account.updated', { time: '19:40' })).toBe('更新于 19:40');
@@ -142,10 +144,12 @@ describe('i18n tables', () => {
     expect(t('account.toggle')).toBe('Account status');
     expect(t('account.quotaLabel')).toBe('Image quota');
     expect(t('account.quotaValue', { cur: '1,234', total: '5,000', available: '3,766' })).toBe('1,234/5,000 (available 3,766)');
+    expect(t('account.quota.ip')).toBe('IP-based (no numbers)');
     expect(t('account.ip')).toBe('IP status');
     expect(t('account.ip.normal')).toBe('Normal');
     expect(t('account.ip.banned')).toBe('Restricted (IP temporarily banned)');
     expect(t('account.ip.bannedRemaining', { time: '59m' })).toBe('Restricted · 59m left');
+    expect(t('account.ip.restricted')).toBe('Restricted (1280x)');
     expect(t('account.ip.suspended')).toBe('Account suspended');
     expect(t('account.ip.loading')).toBe('Loading');
     expect(t('account.updated', { time: '19:40' })).toBe('Updated 19:40');

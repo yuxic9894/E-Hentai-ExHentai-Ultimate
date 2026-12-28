@@ -128,8 +128,16 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain('mouseenter');
     expect(widgetSource).toContain('focusin');
     expect(widgetSource).toContain("t('account.ip.bannedRemaining'");
+    expect(widgetSource).toContain("t('account.quota.ip')");
+    expect(widgetSource).toContain("t('account.ip.restricted')");
+    expect(widgetSource).toContain("limits.mode === 'ip'");
+    expect(widgetSource).toContain("panel.addEventListener('mouseenter'");
+    expect(widgetSource).toContain("panel.addEventListener('mouseleave'");
+    expect(widgetSource).toContain("icon('user')");
     expect(mainSource).toContain('ipBanExpiresAt');
     expect(mainSource).toContain('onRefreshLimits');
+    expect(mainSource).toContain("mode: 'ip'");
+    expect(mainSource).toContain('restricted');
   });
 
   it('gives split view fixed-height panes with independent scrolling', () => {
