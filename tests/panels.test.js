@@ -371,6 +371,8 @@ describe('panel-list', () => {
     expect(dom.querySelector('[data-action="clear-done"]').textContent).toContain('清除已完成 (1)');
     expect(dom.querySelector('[data-action="clear-done"]').disabled).toBe(false);
     expect(dom.querySelector('[data-action="clear-all"]').textContent).toContain('清空清单');
+    expect(dom.querySelector('.ehD-list-foot .ehD-helper')).toBeNull();
+    expect(dom.querySelector('.ehD-list-foot').textContent).not.toContain('清单保存在本地');
     const confirm = toDom(renderListFooter(baseCtx({ queue, confirmClearAll: true })));
     expect(confirm.querySelector('[data-action="clear-all"]').textContent).toContain('确认清空？');
     const noneDone = toDom(renderListFooter(baseCtx({ queue: [item()] })));
@@ -393,9 +395,12 @@ describe('panel-list', () => {
     expect(dom.querySelectorAll('.ehD-split-item').length).toBe(2);
     expect(dom.querySelector('.ehD-split-item.is-selected')).not.toBeNull();
     expect(dom.querySelector('.ehD-split-count').textContent).toBe('已选 14/15 页');
-    expect(dom.querySelector('[data-action="split-select-all"]').textContent).toContain('全选');
-    expect(dom.querySelector('[data-action="split-invert"]').textContent).toContain('反选');
-    expect(dom.querySelector('[data-action="split-clear"]').textContent).toContain('取消选择');
+    expect(dom.querySelector('.ehD-split-actions')).toBeNull();
+    expect(dom.querySelector('[data-action="split-select-all"]')).toBeNull();
+    expect(dom.querySelector('[data-action="split-invert"]')).toBeNull();
+    expect(dom.querySelector('[data-action="split-clear"]')).toBeNull();
+    expect(dom.querySelector('[data-split-range]')).not.toBeNull();
+    expect(dom.querySelector('[data-action="split-apply-range"]').textContent).toContain('应用');
     expect(dom.querySelectorAll('.ehD-split-page').length).toBe(15);
     expect(dom.querySelector('[data-split-page="2"]').className).toContain('is-excluded');
     expect(dom.querySelector('[data-split-page="2"] input').checked).toBe(false);

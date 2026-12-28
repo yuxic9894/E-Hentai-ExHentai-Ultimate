@@ -41,8 +41,8 @@ describe('i18n tables', () => {
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.available', 'gallery.total', 'gallery.cost', 'gallery.quotaShort', 'quota.summary',
       'listing.detected', 'listing.detected.one', 'listing.addAllInline',
-      'list.summary.one', 'list.summary.g1', 'list.summary.p1', 'list.split', 'list.split.invert',
-      'list.split.selectAll', 'list.split.clear', 'list.output', 'list.cost', 'list.quota',
+      'list.summary.one', 'list.summary.g1', 'list.summary.p1', 'list.split',
+      'list.output', 'list.cost', 'list.quota',
       'progress.result.doneSummary', 'progress.result.failedSummary', 'progress.page.moreBefore',
       'settings.savedToast', 'settings.builtin.title', 'settings.template.gid',
       's.number-images', 's.dir-name', 's.file-name', 's.store-in-fs', 'n.compression', 'n.storeInFs',
@@ -59,6 +59,7 @@ describe('i18n tables', () => {
       's.replace-with-full-width', 's.force-pause', 's.save-as-cbz', 's.pass-cookies',
       's.force-as-login', 's.original-download-domain', 's.checksum', 's.patch-tm',
       'gallery.files', 'gallery.fileName', 'gallery.dirName', 'gallery.templates',
+      'list.footNote', 'list.split.selectAll', 'list.split.invert', 'list.split.clear',
     ]) {
       expect(zhCN[key], `removed ${key}`).toBeUndefined();
       expect(en[key], `removed ${key}`).toBeUndefined();

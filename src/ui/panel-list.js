@@ -100,11 +100,6 @@ function renderSplitDetail(ctx) {
 		'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-apply-range">' + esc(t('list.split.rangeApply')) + '</button>' +
 	'</div>';
 	var rangeError = ctx.splitRangeError ? '<div class="ehD-split-error">' + esc(ctx.splitRangeError) + '</div>' : '';
-	var actions = '<div class="ehD-split-actions">' +
-		'<button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="split-select-all">' + icon('checkSquare') + '<span>' + esc(t('list.split.selectAll')) + '</span></button>' +
-		'<button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="split-invert">' + icon('layers') + '<span>' + esc(t('list.split.invert')) + '</span></button>' +
-		'<button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="split-clear">' + icon('square') + '<span>' + esc(t('list.split.clear')) + '</span></button>' +
-	'</div>';
 	var body = '';
 	if (pagesState.loading) {
 		body = '<div class="ehD-split-empty">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</div>';
@@ -151,7 +146,7 @@ function renderSplitDetail(ctx) {
 		body = '<div class="ehD-split-pages">' + rows + '</div>';
 	}
 	var hint = '<p class="ehD-helper" style="margin-top:5px">' + esc(t('list.split.hint')) + '</p>';
-	return '<div class="ehD-split-detail">' + head + metaLine + rangeRow + rangeError + actions + hint + body + '</div>';
+	return '<div class="ehD-split-detail">' + head + metaLine + rangeRow + rangeError + hint + body + '</div>';
 }
 
 function renderListTab(ctx) {
@@ -229,7 +224,6 @@ function renderListFooter(ctx) {
 	return '<footer class="ehD-panel-footer ehD-list-foot">' +
 		'<button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="clear-done"' + (doneCount ? '' : ' disabled') + '>' + icon('check') + '<span>' + esc(t('list.clearDone', { n: fmtNum(doneCount) })) + '</span></button>' +
 		'<button class="ehD-btn ehD-btn--danger-ghost ehD-btn--sm" type="button" data-action="clear-all">' + icon('trash') + '<span>' + esc(ctx.confirmClearAll ? t('list.clearAllConfirm') : t('list.clearAll')) + '</span></button>' +
-		'<span class="ehD-helper">' + esc(t('list.footNote')) + '</span>' +
 	'</footer>';
 }
 

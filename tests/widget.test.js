@@ -184,7 +184,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.2');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.3');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -304,7 +304,8 @@ describe('scroll preservation and fixed footer', () => {
     expect(footer.parentElement).toBe(shadow.querySelector('.ehD-panel'));
     expect(footer.querySelector('[data-action="clear-done"]').textContent).toContain('清除已完成 (1)');
     expect(footer.querySelector('[data-action="clear-all"]').textContent).toContain('清空清单');
-    expect(footer.querySelector('.ehD-helper').textContent).toContain('清单保存在本地');
+    expect(footer.querySelector('.ehD-helper')).toBeNull();
+    expect(footer.textContent).not.toContain('清单保存在本地');
   });
 
   it('requires a second click to clear the list and keeps the scroll position', () => {
@@ -393,9 +394,9 @@ describe('settings tab', () => {
 });
 
 describe('download list split view', () => {
-  it('opens split view, selects items, and emits selection patches', () => {
+  it('opens split view, selects items, and keeps range input + checkboxes without bulk buttons', () => {
     const queue = [makeItem(1), makeItem(2)];
-    const { shadow, splitRequests, splitSelections, ui } = createHarness({ queue });
+    const { shadow, splitRequests, ui } = createHarness({ queue });
     click(shadow, '[data-action="tab"][data-tab="list"]');
     click(shadow, '[data-action="toggle-split"]');
     expect(ui.splitMode).toBe(true);
@@ -403,20 +404,16 @@ describe('download list split view', () => {
     expect(splitRequests[0].id).toBe(queue[0].id);
     expect(shadow.querySelector('.ehD-split')).not.toBeNull();
     expect(shadow.querySelectorAll('.ehD-split-item').length).toBe(2);
+    expect(shadow.querySelector('.ehD-split-actions')).toBeNull();
+    expect(shadow.querySelector('[data-action="split-select-all"]')).toBeNull();
+    expect(shadow.querySelector('[data-action="split-invert"]')).toBeNull();
+    expect(shadow.querySelector('[data-action="split-clear"]')).toBeNull();
+    expect(shadow.querySelector('[data-split-range]')).not.toBeNull();
+    expect(shadow.querySelector('[data-action="split-apply-range"]')).not.toBeNull();
+    expect(shadow.querySelectorAll('[data-action="split-toggle-page"]').length).toBe(15);
 
     click(shadow, `[data-action="split-select"][data-id="${queue[1].id}"]`);
     expect(splitRequests[splitRequests.length - 1].id).toBe(queue[1].id);
-
-    click(shadow, '[data-action="split-clear"]');
-    expect(splitSelections[splitSelections.length - 1].patch).toEqual({ range: '', excludedPages: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] });
-    expect(shadow.querySelectorAll('.ehD-split-page.is-excluded').length).toBe(15);
-
-    click(shadow, '[data-action="split-select-all"]');
-    expect(splitSelections[splitSelections.length - 1].patch).toEqual({ range: '', excludedPages: [] });
-    expect(shadow.querySelectorAll('.ehD-split-page.is-excluded').length).toBe(0);
-
-    click(shadow, '[data-action="split-invert"]');
-    expect(splitSelections[splitSelections.length - 1].patch).toEqual({ range: '', excludedPages: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] });
   });
 
   it('toggles individual pages and applies a page range', () => {

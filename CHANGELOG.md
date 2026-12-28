@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.3] - 2026-12-28
+
+- **下载清单底部说明移除（用户反馈）**：`src/ui/panel-list.js` 的 `renderListFooter` 不再渲染「清单保存在本地，刷新或切换页面不会丢失」提示，为清单内容腾出空间；移除 `list.footNote` i18n 键（zh-CN / en）与 `.ehD-list-foot .ehD-helper` 样式。
+- **悬浮面板放大（用户反馈）**：`.ehD-panel` 宽度 `min(392px, calc(100% - 32px))` → `min(480px, calc(100% - 32px))`，高度 `min(560px, calc(100% - 32px))` → `min(680px, calc(100% - 32px))`；`@media (max-width: 520px)` 仍保持全屏尺寸（`calc(100% - 16px)`）；逐页列表最大高度 128px → 200px、分栏图片列表最大高度 240px → 360px，利用更大面板展示更多内容；分栏视图 / 设置 / 逐页列表 / 下载清单在更大面板下布局正常（Playwright 验证）。
+- **设置页模板变量只显示一次（用户反馈）**：`src/ui/panel-settings.js` 不再在「文件夹名」与「压缩包文件名」两行各渲染一次「可用模板」，改为在基础设置字段下方渲染一个共享的 `.ehD-setting-templates--shared` 块（`TEMPLATE_KEYS` 仍为 6 项）；移除 schema 的 `templates` 标记与行内模板渲染；`tests/settings-panel.test.js` 更新为断言仅一个 `.ehD-token-list` 且位于两行之后。
+- **分栏视图移除全选 / 反选 / 取消选择（用户反馈）**：`renderSplitDetail` 移除 `.ehD-split-actions` 行（全选 / 反选 / 取消选择三个按钮），保留页码范围输入 + 应用按钮与逐页复选框；移除 `list.split.selectAll` / `list.split.invert` / `list.split.clear` i18n 键、widget 对应 action 处理与 `.ehD-split-actions` 样式；更新 `tests/{panels,widget,i18n}.test.js`。
+- **工程与测试**：版本 2.0.3（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{styles,widget,panels,i18n,settings-panel,userscript-smoke,image-fetch-smoke}.test.js`；全量 45 个测试文件 / 633 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 60/60 项通过（截图见 `renders/EHEN-22/`）。
+- 版本 2.0.2 → 2.0.3。
+
 ## [2.0.2] - 2026-12-28
 
 - **下载清单条目不再重复显示预计成本（用户反馈）**：`src/ui/panel-list.js` 的队列条目此前在 meta 行（`itemMetaWithCost` 追加 `gallery.quotaShort`）与独立成本行（`list.cost`）各显示一次「预计成本: …」；现移除 meta 行中的成本，仅保留独立成本行（分栏详情与「本页画廊」条目仍各显示一次）。

@@ -31,12 +31,14 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
   });
 
   it('keeps the panel geometry, uniform height and fixed footer outside the scroll area', () => {
-    expect(css).toContain('width: min(392px, calc(100% - 32px));');
-    expect(css).toContain('height: min(560px, calc(100% - 32px));');
+    expect(css).toContain('width: min(480px, calc(100% - 32px));');
+    expect(css).toContain('height: min(680px, calc(100% - 32px));');
     expect(css).toContain('max-height: calc(100% - 32px);');
     expect(css).toMatch(/\.ehD-panel-scroll\s*\{[^}]*overflow-y:\s*auto/);
     expect(css).toMatch(/\.ehD-list-foot\s*\{[^}]*flex:\s*none/);
     expect(css).toMatch(/\.ehD-panel-footer\s*\{[^}]*flex:\s*none/);
+    expect(css).not.toContain('.ehD-list-foot .ehD-helper');
+    expect(css).toMatch(/@media \(max-width: 520px\)\s*\{\s*\.ehD-panel\s*\{[^}]*width:\s*calc\(100% - 16px\);\s*height:\s*calc\(100% - 16px\);/);
     expect(widgetSource).toContain("footer = renderListFooter(ctx)");
     expect(widgetSource).toContain("'<div class=\"ehD-panel-scroll\" id=\"ehd-tabpanel\"");
   });
@@ -76,6 +78,8 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-split-thumb\s*\{[^}]*width:\s*64px;\s*height:\s*80px/);
     expect(css).toMatch(/\.ehD-split-thumb img\s*\{[^}]*object-fit:\s*contain/);
     expect(css).toMatch(/\.ehD-sprite-inner\s*\{[^}]*transform-origin:\s*top left/);
+    expect(css).toMatch(/\.ehD-page-list\s*\{[^}]*max-height:\s*200px/);
+    expect(css).toMatch(/\.ehD-split-pages\s*\{[^}]*max-height:\s*360px/);
   });
 
   it('scopes listing-page styles to .ehD-page-scope in a separate stylesheet', () => {

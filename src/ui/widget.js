@@ -6,11 +6,11 @@ import { renderListingTab } from './panel-listing.js';
 import { renderListTab, renderListFooter } from './panel-list.js';
 import { renderSettingsTab, renderSettingsFooter, settingsDirty } from './panel-settings.js';
 import { normalizeSetting } from '../core/settings.js';
-import { invertSelection, clearAllPages, applyRangeSelection, togglePageSelection } from '../core/download-list.js';
+import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
 import { SPLIT_PAGE_WINDOW } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.2';
+var VERSION = '2.0.3';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -393,30 +393,6 @@ function mountWidget(deps) {
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
 			if (ui.splitSelectedId && typeof deps.onSplitRequest === 'function') deps.onSplitRequest(ui.splitSelectedId);
-			render();
-			return true;
-		}
-		if (action === 'split-select-all') {
-			applySplitSelection({ range: '', excludedPages: [] });
-			ui.splitRangeDraft = '';
-			ui.splitRangeError = '';
-			render();
-			return true;
-		}
-		if (action === 'split-invert') {
-			var total = currentSplitTotal();
-			var patch = invertSelection(currentSplitOptions(), total);
-			applySplitSelection(patch);
-			ui.splitRangeDraft = '';
-			ui.splitRangeError = '';
-			render();
-			return true;
-		}
-		if (action === 'split-clear') {
-			var totalClear = currentSplitTotal();
-			applySplitSelection(clearAllPages(totalClear));
-			ui.splitRangeDraft = '';
-			ui.splitRangeError = '';
 			render();
 			return true;
 		}

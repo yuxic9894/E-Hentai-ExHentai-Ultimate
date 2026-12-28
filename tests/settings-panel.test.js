@@ -89,31 +89,35 @@ describe('renderSettingsTab', () => {
     setLanguage('zh-CN');
   });
 
-  it('lists template variables with descriptions under dir-name and file-name', () => {
+  it('lists template variables once in a shared block below dir-name and file-name', () => {
     const panel = renderTab();
-    const rows = Array.from(panel.querySelectorAll('.ehD-setting-row'));
     const dirRow = control(panel, 'dir-name').closest('.ehD-setting-row');
     const fileRow = control(panel, 'file-name').closest('.ehD-setting-row');
-    expect(rows).toContain(dirRow);
-    expect(rows).toContain(fileRow);
-    for (const row of [dirRow, fileRow]) {
-      const tokens = row.querySelectorAll('.ehD-token-list > span');
-      expect(tokens.length).toBe(6);
-      const text = row.textContent;
-      expect(text).toContain('{gid}');
-      expect(text).toContain('{token}');
-      expect(text).toContain('{title}');
-      expect(text).toContain('{subtitle}');
-      expect(text).toContain('{tag}');
-      expect(text).toContain('{category}');
-      expect(text).toContain('{uploader}');
-      expect(text).toContain('画廊 GID');
-      expect(text).toContain('画廊 token');
-      expect(text).toContain('画廊标题');
-      expect(text).toContain('画廊副标题');
-      expect(text).toContain('画廊分类');
-      expect(text).toContain('上传者');
-    }
+    expect(dirRow.querySelector('.ehD-token-list')).toBeNull();
+    expect(fileRow.querySelector('.ehD-token-list')).toBeNull();
+    const lists = panel.querySelectorAll('.ehD-token-list');
+    expect(lists.length).toBe(1);
+    const shared = lists[0].closest('.ehD-setting-templates');
+    expect(shared).not.toBeNull();
+    expect(shared.classList.contains('ehD-setting-templates--shared')).toBe(true);
+    expect(dirRow.nextElementSibling).toBe(fileRow);
+    expect(fileRow.nextElementSibling).toBe(shared);
+    const tokens = shared.querySelectorAll('.ehD-token-list > span');
+    expect(tokens.length).toBe(6);
+    const text = shared.textContent;
+    expect(text).toContain('{gid}');
+    expect(text).toContain('{token}');
+    expect(text).toContain('{title}');
+    expect(text).toContain('{subtitle}');
+    expect(text).toContain('{tag}');
+    expect(text).toContain('{category}');
+    expect(text).toContain('{uploader}');
+    expect(text).toContain('画廊 GID');
+    expect(text).toContain('画廊 token');
+    expect(text).toContain('画廊标题');
+    expect(text).toContain('画廊副标题');
+    expect(text).toContain('画廊分类');
+    expect(text).toContain('上传者');
   });
 
   it('renders advanced rows, builtin note and notes disclosure', () => {

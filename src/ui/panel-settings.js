@@ -52,8 +52,7 @@ var SETTINGS_SCHEMA = [
 		group: 'basic',
 		placeholder: '{gid}_{token}',
 		default: '',
-		inputWidth: '112px',
-		templates: true
+		inputWidth: '112px'
 	},
 	{
 		key: 'file-name',
@@ -61,8 +60,7 @@ var SETTINGS_SCHEMA = [
 		group: 'basic',
 		placeholder: '{title}',
 		default: '',
-		inputWidth: '112px',
-		templates: true
+		inputWidth: '112px'
 	},
 	{
 		key: 'compression-level',
@@ -167,10 +165,7 @@ function renderSettingRow(entry, ctx, noteNumbers) {
 	else {
 		content = esc(label);
 	}
-	var templates = entry.templates
-		? '<div class="ehD-setting-templates"><p class="ehD-helper">' + esc(t('settings.template.note')) + '</p>' + renderTemplateList() + '</div>'
-		: '';
-	return '<div class="ehD-setting-row' + disabledClass + '"' + disabledTitle + '>' + content + templates + '</div>';
+	return '<div class="ehD-setting-row' + disabledClass + '"' + disabledTitle + '>' + content + '</div>';
 }
 
 function renderSegment(label, action, options, current) {
@@ -213,6 +208,7 @@ function renderSettingsTab(ctx) {
 		SETTINGS_SCHEMA.filter(function (entry) { return entry.group === 'basic'; }).forEach(function (entry) {
 			html += renderSettingRow(entry, ctx, noteNumbers);
 		});
+		html += '<div class="ehD-setting-templates ehD-setting-templates--shared"><p class="ehD-helper">' + esc(t('settings.template.note')) + '</p>' + renderTemplateList() + '</div>';
 	}
 	html += '</div>';
 	return html;
