@@ -26,7 +26,8 @@ import { createDownloadHelpers } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
 import { state, resetDownloadState } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
-import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, DOWNLOAD_LIST_MAX_ITEMS } from './core/constants.js';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS } from './core/constants.js';
+import { createPageListCache } from './core/page-list-cache.js';
 import { createProgressTable, updateProgress } from './ui/progress-table.js';
 import { createVisibilityHandler } from './ui/visibility.js';
 import { createDownloadList, resolveSelectedPages } from './core/download-list.js';
@@ -114,7 +115,7 @@ var listingDetails = {};
 var listingDraftOptions = {};
 var currentContext = null;
 var currentDraftOptions = { range: '', numberImages: null, fileName: '', dirName: '' };
-var pageListCache = new Map();
+var pageListCache = createPageListCache(PAGE_LIST_CACHE_MAX_ENTRIES);
 var refreshTimer = null;
 var limitsTimer = null;
 var mq = null;
@@ -455,16 +456,6 @@ function PageData(pageURL, imageURL, imageName, nextNL, realIndex, imageNumber) 
 	this.imageNumber = imageNumber;
 }
 
-function createBlob(abdata, config) {
-	try {
-		return new Blob(abdata, config);
-	}
-	catch (error) {
-		console.error('[EHD] An error occurred when generating Blob object. Error Name >', error.name, '| Error Message >', error.message);
-		throw error;
-	}
-}
-
 function pushDialogText(str) {
 	console.log('[EHD] ' + String(str == null ? '' : str).trim());
 }
@@ -509,17 +500,16 @@ function generateZip(isRetry, forced) {
 	state.activity = { kind: 'generating' };
 	scheduleWidgetRefresh();
 
-	var saveToBlob = function (abData) {
+	var saveToBlob = function (blob) {
 		state.activity = { kind: 'saving' };
 		scheduleWidgetRefresh();
-		var blob = createBlob([abData], { type: 'application/zip' });
+		clearZip();
 		downloadBlob(blob, state.fileName + '.zip');
 		setTimeout(function () {
 			blob = null;
 		}, 10e3);
 		if (!forced) {
 			if (state.emptyAudio) state.emptyAudio.pause();
-			clearZip();
 			state.isSaving = false;
 			finishDownload();
 		}
@@ -531,7 +521,7 @@ function generateZip(isRetry, forced) {
 
 	var errorHandler = function (error) {
 		if (myId !== state.downloadId) return;
-		console.error('[EHD] An error occurred when generating Zip file as ArrayBuffer.', error);
+		console.error('[EHD] An error occurred when generating Zip file as Blob.', error);
 		state.isSaving = false;
 		if (!forced) {
 			state.isDownloading = false;
@@ -542,22 +532,22 @@ function generateZip(isRetry, forced) {
 	};
 
 	var defaultHandle = function () {
-		state.zip.generateAsync(generateConfig, onProgress).then(function (abData) {
+		state.zip.generateAsync(blobConfig, onProgress).then(function (blob) {
 			if (myId !== state.downloadId) return;
-			saveToBlob(abData);
-			abData = undefined;
+			saveToBlob(blob);
+			blob = undefined;
 		}).catch(errorHandler);
 	};
 
 	var saveWithStream = function (fileHandle) {
 		state.activity = { kind: 'saving' };
 		scheduleWidgetRefresh();
-		var stream = buildZipStream(state.zip, generateConfig, onProgress);
+		var stream = buildZipStream(state.zip, streamConfig, onProgress);
 		saveWithFileSystemAccess(stream, fileHandle).then(function () {
 			if (myId !== state.downloadId) return;
+			clearZip();
 			if (!forced) {
 				if (state.emptyAudio) state.emptyAudio.pause();
-				clearZip();
 				state.isSaving = false;
 				finishDownload();
 			}
@@ -574,7 +564,8 @@ function generateZip(isRetry, forced) {
 
 	try {
 		var lastMetaTime = 0;
-		var generateConfig = createGenerateConfig(setting);
+		var blobConfig = createGenerateConfig(setting, 'blob');
+		var streamConfig = createGenerateConfig(setting, 'arraybuffer');
 		var onProgress = function (meta) {
 			var thisMetaTime = Date.now();
 			if (thisMetaTime - lastMetaTime < 300) return;
@@ -732,17 +723,20 @@ function saveDownloaded(forced) {
 	renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting['number-separator'] });
 	var safeDirName = sanitizeZipPath(state.dirName);
 	var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+	var data = null;
 	for (var j = 0; j < state.totalCount; j++) {
 		if (state.results.has(j)) {
-			var data = normalizeZipData(state.results.get(j));
+			data = normalizeZipData(state.results.get(j));
 			if (data === null) {
 				state.results.delete(j);
 				continue;
 			}
 			target.file(sanitizeZipFileName(state.imageList[j]['imageName']), data);
+			data = null;
 			if (!forced) state.results.delete(j);
 		}
 	}
+	data = null;
 	generateZip(false, forced);
 	if (forced) {
 		state.imageList.forEach(function (elem) {
@@ -1948,7 +1942,17 @@ function getViewModel(ui) {
 			if (torrentsCount > 0) warnings.push({ tone: 'accent', text: t('gallery.torrent.note', { count: torrentsCount }) });
 		}
 		if (!state.isTor && !readGalleryMeta().loggedIn) warnings.push({ tone: 'warn', text: t('gallery.notLoggedIn.note') });
-		if (gallery.fileSizeMB >= LARGE_GALLERY_WARN_MB) warnings.push({ tone: 'warn', text: t('gallery.large.note', { size: formatSize(gallery.fileSizeMB) }) });
+		var galleryPages = Number(gallery.pages) || 0;
+		var gallerySizeMB = Number(gallery.fileSizeMB) || (galleryPages * ESTIMATED_PAGE_SIZE_MB);
+		var largeGallery = gallerySizeMB >= LARGE_GALLERY_WARN_MB || galleryPages > LARGE_GALLERY_WARN_PAGES;
+		if (largeGallery) {
+			if (!isFileSystemAccessSupported()) {
+				warnings.push({ tone: 'warn', text: t('gallery.large.batchNote', { size: formatSize(gallerySizeMB), pages: fmtNum(galleryPages) }) });
+			}
+			else if (gallerySizeMB >= LARGE_GALLERY_WARN_MB) {
+				warnings.push({ tone: 'warn', text: t('gallery.large.note', { size: formatSize(gallerySizeMB) }) });
+			}
+		}
 		if (limits.cur !== null && limits.total !== null && cost) {
 			var costValue = cost.isUsingGP ? cost.leastCost : cost.normalCost;
 			var finalLimits = limits.cur + (Number(costValue) || 0);

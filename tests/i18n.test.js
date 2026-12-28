@@ -41,7 +41,7 @@ describe('i18n tables', () => {
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.hint', 'viewer.empty', 'viewer.open',
       'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel',
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
-      'gallery.cost', 'gallery.quotaShort',
+      'gallery.cost', 'gallery.quotaShort', 'gallery.large.note', 'gallery.large.batchNote',
       'cost.gp', 'cost.gp.title',
       'listing.detected', 'listing.detected.one', 'listing.addAllInline',
       'list.summary.one', 'list.summary.g1', 'list.summary.p1', 'list.split',
@@ -100,6 +100,24 @@ describe('i18n tables', () => {
     expect(t('viewer.prevGallery', { title: 'First' })).toBe('Previous gallery: First');
     expect(t('viewer.nextGalleryLabel')).toBe('Next gallery');
     expect(t('viewer.prevGalleryLabel')).toBe('Previous gallery');
+  });
+
+  it('formats large-gallery batch warnings in both languages', () => {
+    setLanguage('zh-CN');
+    const zh = t('gallery.large.batchNote', { size: '350.0 MB', pages: '600' });
+    expect(zh).toContain('350.0 MB');
+    expect(zh).toContain('600 页');
+    expect(zh).toContain('页码范围');
+    expect(zh).toContain('1-500');
+    expect(zh).toContain('501-1000');
+    expect(zh).toContain('分批');
+    setLanguage('en');
+    const enText = t('gallery.large.batchNote', { size: '350.0 MB', pages: '600' });
+    expect(enText).toContain('350.0 MB');
+    expect(enText).toContain('600 pages');
+    expect(enText).toContain('1-500');
+    expect(enText).toContain('501-1000');
+    expect(enText).toContain('batches');
   });
 
   it('uses the official Image Limits term for GP cost in both languages', () => {

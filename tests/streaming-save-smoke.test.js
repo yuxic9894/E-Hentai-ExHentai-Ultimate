@@ -305,6 +305,8 @@ describe('streaming save smoke test', () => {
 
       expect(ctx.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
       expect(ctx.w.URL.createObjectURL).toHaveBeenCalledTimes(1);
+      expect(ctx.w.URL.createObjectURL.mock.calls[0][0]).toBeInstanceOf(ctx.w.Blob);
+      expect(ctx.w.URL.createObjectURL.mock.calls[0][0].type).toBe('application/zip');
       expect(ctx.errors).toEqual([]);
       assertNotSaving(ctx.w);
     } finally {
@@ -341,6 +343,59 @@ describe('streaming save smoke test', () => {
       expect(note.textContent).toContain('这个压缩包体积较大');
       expect(note.textContent).toContain('File System Access API');
       expect(ctx.confirms.some((message) => message.includes('使用 File System Access API 流式保存大型 Zip'))).toBe(false);
+    } finally {
+      ctx.dom.window.close();
+    }
+  });
+
+  it('shows a batch-range warning for large galleries when File System Access streaming is unavailable', async () => {
+    const ctx = await setupGallery({
+      galleryHtml: largeGalleryHtml,
+      picker: null,
+    });
+    try {
+      const shadow = getShadow(ctx.w);
+      const note = shadow.querySelector('.ehD-inline-note--warn');
+      expect(note).not.toBeNull();
+      expect(note.textContent).toContain('当前浏览器不支持 File System Access 流式保存');
+      expect(note.textContent).toContain('页码范围');
+      expect(note.textContent).toContain('1-500');
+      expect(note.textContent).toContain('501-1000');
+      expect(note.textContent).toContain('分批');
+      expect(note.textContent).not.toContain('可在设置中启用 File System Access API 流式保存');
+    } finally {
+      ctx.dom.window.close();
+    }
+  });
+
+  it('warns for galleries over 500 pages on browsers without File System Access streaming', async () => {
+    const manyPagesHtml = galleryHtml
+      .replace('1 pages', '501 pages')
+      .replace('Showing 1 - 1 of 1 images', 'Showing 1 - 501 of 501 images');
+    const ctx = await setupGallery({
+      galleryHtml: manyPagesHtml,
+      picker: null,
+    });
+    try {
+      const shadow = getShadow(ctx.w);
+      const note = shadow.querySelector('.ehD-inline-note--warn');
+      expect(note).not.toBeNull();
+      expect(note.textContent).toContain('501 页');
+      expect(note.textContent).toContain('1-500');
+      expect(note.textContent).toContain('501-1000');
+    } finally {
+      ctx.dom.window.close();
+    }
+  });
+
+  it('does not show the batch-range warning when File System Access streaming is available', async () => {
+    const manyPagesHtml = galleryHtml
+      .replace('1 pages', '501 pages')
+      .replace('Showing 1 - 1 of 1 images', 'Showing 1 - 501 of 501 images');
+    const ctx = await setupGallery({ galleryHtml: manyPagesHtml });
+    try {
+      const shadow = getShadow(ctx.w);
+      expect(shadow.querySelector('.ehD-inline-note--warn')).toBeNull();
     } finally {
       ctx.dom.window.close();
     }

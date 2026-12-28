@@ -203,7 +203,7 @@ describe('saveWithFileSystemAccess', () => {
     zip.file('a.txt', 'A'.repeat(50 * 1024));
     zip.file('b.txt', 'B'.repeat(50 * 1024));
     zip.file('c.txt', 'C'.repeat(50 * 1024));
-    const config = createGenerateConfig({ 'compression-level': 0 }, '');
+    const config = createGenerateConfig({ 'compression-level': 0 }, 'arraybuffer');
     const expected = new Uint8Array(await zip.generateAsync(config));
     const writer = createMockWriter();
     const fileHandle = { createWritable: vi.fn(async () => writer) };
@@ -222,7 +222,7 @@ describe('saveWithFileSystemAccess', () => {
   it('reports progress and chunks through options callbacks', async () => {
     const zip = new JSZip();
     zip.file('a.txt', 'A'.repeat(40 * 1024));
-    const config = createGenerateConfig({ 'compression-level': 0 }, '');
+    const config = createGenerateConfig({ 'compression-level': 0 }, 'arraybuffer');
     const writer = createMockWriter();
     const progress = [];
     const seen = [];

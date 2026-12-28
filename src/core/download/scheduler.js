@@ -155,6 +155,8 @@ function createScheduler(deps) {
 				target.file(sanitizeZipFileName(state.imageList[k]['imageName']), normalized[k]);
 				state.results.delete(k);
 			}
+			normalized = null;
+			data = null;
 			generateZip();
 			state.isDownloading = false;
 			loadImageLimits(true);

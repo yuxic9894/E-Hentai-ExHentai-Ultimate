@@ -160,6 +160,7 @@ export default {
 	'gallery.torrent.note': 'This gallery has {count} torrent(s) available; torrents do not use image limits',
 	'gallery.notLoggedIn.note': 'Not logged in to E-Hentai Forums; original images are unavailable, resized images will be downloaded',
 	'gallery.large.note': 'This archive is large (about {size}); generating the Zip may use a lot of memory. Enable File System Access API streaming save in Settings.',
+	'gallery.large.batchNote': 'This gallery is large (about {size}, {pages} pages). File System Access streaming save is not available in this browser (e.g. Safari / Firefox), so generating the Zip may use a lot of memory. Split the range into batches (e.g. 1-500, 501-1000) to avoid running out of memory.',
 	'gallery.limits.note': 'Image limits may run out: used {cur} + estimated {cost} = {final} > total {total}',
 	'gallery.suspended.note': 'Account suspended; original images are unavailable',
 	'gallery.ipBanned.note': 'IP address temporarily banned',

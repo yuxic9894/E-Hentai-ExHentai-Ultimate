@@ -44,13 +44,19 @@ function compressionMagic(loadedZip, name) {
 }
 
 describe('createGenerateConfig', () => {
-  it('uses STORE and defaults when compression is disabled', () => {
+  it('defaults to Blob output with STORE when compression is disabled', () => {
     const config = createGenerateConfig({}, '');
-    expect(config.type).toBe('arraybuffer');
+    expect(config.type).toBe('blob');
     expect(config.compression).toBe('STORE');
     expect(config.compressionOptions).toEqual({ level: 1 });
     expect(config.streamFiles).toBeUndefined();
     expect(config.comment).toBeUndefined();
+  });
+
+  it('supports explicit ArrayBuffer output for streaming saves', () => {
+    const config = createGenerateConfig({ 'compression-level': 0 }, 'arraybuffer');
+    expect(config.type).toBe('arraybuffer');
+    expect(config.compression).toBe('STORE');
   });
 
   it('uses DEFLATE with the configured level', () => {
@@ -71,6 +77,22 @@ describe('createGenerateConfig', () => {
   });
 });
 
+describe('Blob zip generation', () => {
+  it('generates a Blob archive directly with the default config', async () => {
+    const zip = new JSZip();
+    zip.file('a.txt', 'hello blob');
+    const config = createGenerateConfig({ 'compression-level': 0 });
+    expect(config.type).toBe('blob');
+
+    const blob = await zip.generateAsync(config);
+
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob.type).toBe('application/zip');
+    const loaded = await JSZip.loadAsync(await blob.arrayBuffer());
+    expect(await loaded.file('a.txt').async('string')).toBe('hello blob');
+  });
+});
+
 describe('clearZip', () => {
   it('removes every file entry', () => {
     const zip = new JSZip();
@@ -82,7 +104,9 @@ describe('clearZip', () => {
 
     expect(zip.file(/.*/)).toEqual([]);
     expect(zip.files['dir/a.txt']).toBeUndefined();
+    expect(zip.files['dir/']).toBeUndefined();
     expect(zip.files['b.txt']).toBeUndefined();
+    expect(Object.keys(zip.files)).toEqual([]);
   });
 
   it('ignores missing zip instances', () => {
@@ -154,7 +178,7 @@ describe('JSZip 3.10.2 zip generation', () => {
     zip.file('cross-view.bin', crossView);
     zip.file('normalized.bin', normalizeZipData(crossBuffer));
 
-    const ab = await zip.generateAsync(createGenerateConfig({ 'compression-level': 0 }, ''));
+    const ab = await zip.generateAsync(createGenerateConfig({ 'compression-level': 0 }, 'arraybuffer'));
     const loaded = await JSZip.loadAsync(ab);
     expect(Array.from(await loaded.file('cross-buffer.bin').async('uint8array'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(Array.from(await loaded.file('cross-view.bin').async('uint8array'))).toEqual([9, 10, 11]);
@@ -166,8 +190,8 @@ describe('JSZip 3.10.2 zip generation', () => {
     const content = 'hello world '.repeat(200);
     zip.file('a.txt', content);
 
-    const storeAb = await zip.generateAsync(createGenerateConfig({ 'compression-level': 0 }, ''));
-    const deflateAb = await zip.generateAsync(createGenerateConfig({ 'compression-level': 5 }, ''));
+    const storeAb = await zip.generateAsync(createGenerateConfig({ 'compression-level': 0 }, 'arraybuffer'));
+    const deflateAb = await zip.generateAsync(createGenerateConfig({ 'compression-level': 5 }, 'arraybuffer'));
 
     const storeLoaded = await JSZip.loadAsync(storeAb);
     const deflateLoaded = await JSZip.loadAsync(deflateAb);
@@ -184,7 +208,7 @@ describe('JSZip 3.10.2 zip generation', () => {
     zip.folder('dir').file('a.txt', 'alpha');
     zip.file('b.txt', 'beta');
 
-    const ab = await zip.generateAsync(createGenerateConfig({ 'compression-level': 0 }, 'line1\nline2'));
+    const ab = await zip.generateAsync(createGenerateConfig({ 'compression-level': 0 }, 'arraybuffer'));
 
     const loaded = await JSZip.loadAsync(ab);
     expect(loaded.comment).toBeNull();
@@ -215,7 +239,7 @@ describe('JSZip 3.10.2 zip generation', () => {
     expect(getter).toHaveBeenCalled();
     expect(zip.file('a.txt').date.getTime()).toBe(fixed.getTime());
 
-    const ab = await zip.generateAsync(createGenerateConfig({ 'compression-level': 0 }, ''));
+    const ab = await zip.generateAsync(createGenerateConfig({ 'compression-level': 0 }, 'arraybuffer'));
     const loaded = await JSZip.loadAsync(ab);
     expect(loaded.file('a.txt').date.getTime()).toBe(fixed.getTime());
   });
@@ -226,7 +250,7 @@ describe('buildZipStream', () => {
     const zip = new JSZip();
     zip.file('a.txt', 'A'.repeat(40 * 1024));
     zip.file('b.txt', 'B'.repeat(40 * 1024));
-    const config = createGenerateConfig({ 'compression-level': 0 }, '');
+    const config = createGenerateConfig({ 'compression-level': 0 }, 'arraybuffer');
     const expected = new Uint8Array(await zip.generateAsync(config));
     const progress = [];
 
@@ -241,10 +265,23 @@ describe('buildZipStream', () => {
     expect(metas.length).toBe(chunks.length);
   });
 
+  it('forces ArrayBuffer output for streaming even when the config requests Blob', async () => {
+    const zip = new JSZip();
+    zip.file('a.txt', 'A'.repeat(40 * 1024));
+    const config = createGenerateConfig({ 'compression-level': 0 });
+    expect(config.type).toBe('blob');
+
+    const { chunks } = await collectStream(buildZipStream(zip, config));
+
+    expect(chunks.every((chunk) => chunk instanceof Uint8Array)).toBe(true);
+    const loaded = await JSZip.loadAsync(concatChunks(chunks));
+    expect(await loaded.file('a.txt').async('string')).toBe('A'.repeat(40 * 1024));
+  });
+
   it('streams DEFLATE archives', async () => {
     const zip = new JSZip();
     zip.file('a.txt', 'compress me '.repeat(500));
-    const config = createGenerateConfig({ 'compression-level': 6 }, 'stream comment');
+    const config = createGenerateConfig({ 'compression-level': 6 }, 'arraybuffer');
 
     const { chunks } = await collectStream(buildZipStream(zip, config));
     const loaded = await JSZip.loadAsync(concatChunks(chunks));
@@ -257,7 +294,7 @@ describe('buildZipStream', () => {
   it('supports pausing and resuming without losing chunks', async () => {
     const zip = new JSZip();
     zip.file('big.bin', new Uint8Array(100 * 1024).fill(7));
-    const config = createGenerateConfig({ 'compression-level': 0 }, '');
+    const config = createGenerateConfig({ 'compression-level': 0 }, 'arraybuffer');
     const expected = new Uint8Array(await zip.generateAsync(config));
     const stream = zip.generateInternalStream(config);
     const chunks = [];

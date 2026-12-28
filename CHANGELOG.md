@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.12] - 2026-12-28
+
+- **降低 Zip 生成峰值内存（用户反馈：Safari 提示内存过大页面已重启）**：`src/core/zip/zip-builder.js` 的 `createGenerateConfig(setting, type)` 默认输出 `type: 'blob'`，仅显式传入 `'arraybuffer'` 时输出 ArrayBuffer；`buildZipStream` 强制使用 `type: 'arraybuffer'` 配置生成流式分块（File System Access 路径）。`src/main.js` 的 `generateZip` 默认路径改为 `state.zip.generateAsync(blobConfig, onProgress)` 直接得到 Blob 并传给 `downloadBlob(blob, ...)`，不再经过 ArrayBuffer + `new Blob([abData])` 二次拷贝；`saveToBlob` 在 Blob 创建后、开始下载前立即 `clearZip()` 释放 JSZip 中所有文件与文件夹条目（`clearZip` 改为遍历 `zip.files` 全部移除）；File System Access 流式路径继续使用 `streamConfig`（`type: 'arraybuffer'`）与 `buildZipStream`，成功后同样 `clearZip()`。
+- **释放图片缓冲引用**：`saveDownloaded` 在把每张图片加入 zip 后立即释放局部引用，非强制保存逐项 `state.results.delete(j)`；`scheduler.checkFailed` 在加入 zip 后清空 `normalized` / `data` 局部引用再调用 `generateZip()`；强制保存（`forceSaveCurrent`）为继续下载保留 `state.results`，但每次生成 Blob 后同样清空 JSZip 条目，避免重复占用。
+- **页面列表缓存上限**：新增 `src/core/page-list-cache.js`（`createPageListCache(maxEntries)`，LRU：`get` / `set` 刷新最近使用，超过上限淘汰最旧条目），`src/core/constants.js` 新增 `PAGE_LIST_CACHE_MAX_ENTRIES = 40`；`src/main.js` 的 `pageListCache` 改为该有界缓存，浏览大量画廊 / 列表页时不再无限增长。
+- **大画廊分批提示（非 File System Access 浏览器）**：`src/core/constants.js` 新增 `LARGE_GALLERY_WARN_PAGES = 500`；`src/main.js` 的 `getViewModel` 估算画廊大小（实际大小优先，否则按页数 × 2.5 MB），当估算大小 ≥ 300 MB 或页数 > 500 且 `isFileSystemAccessSupported()` 为 false（Safari / Firefox 等）时显示警告，建议在「页码范围」中分批下载（如 `1-500`、`501-1000`）以避免浏览器内存不足；支持 File System Access 的浏览器仍显示原有 `gallery.large.note`（提示可在设置中启用流式保存）。新增 i18n 键 `gallery.large.batchNote`（zh-CN / en，占位符 `{size}` / `{pages}`）。
+- **工程与测试**：版本 2.0.12（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；新增 `tests/page-list-cache.test.js`；更新 `tests/{zip-builder,save,i18n,streaming-save-smoke,image-fetch-smoke,userscript-smoke,widget}.test.js`；全量 47 个测试文件 / 685 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 137/137 项通过（截图见 `renders/EHEN-22/`，新增 `large-gallery-warning.png`）。
+- 版本 2.0.11 → 2.0.12。
+
 ## [2.0.11] - 2026-12-28
 
 - **查看器不再自动展开面板（用户反馈）**：`src/ui/widget.js` 的 `render()` 改为无论面板是否打开都渲染 `renderViewerHtml(ctx)`（`(ui.open ? renderPanelHtml(...) : renderLauncherHtml(...)) + renderViewerHtml(ctx)`）；`openViewer()` 不再设置 `ui.open = true`、写入 `ehd-panel-open` 或调用 `onOpenChange(true)`，只保留 `ui.tab` 切换与查看器状态；点击列表页眼睛按钮时若面板已最小化则保持启动器胶囊（查看器覆盖其上），若面板已打开则保持打开；关闭查看器（Esc / × / 遮罩）后最小化状态不变，焦点回到启动器或查看器缩略图；查看器关闭按钮新增 `id="ehd-viewer-close"` 以保证异步加载后焦点仍保持在关闭按钮。

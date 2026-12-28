@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.11
+// @version      2.0.12
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8296,7 +8296,9 @@
   var SPLIT_PAGE_WINDOW = 150;
   var FS_STREAM_THRESHOLD_MB = 200;
   var LARGE_GALLERY_WARN_MB = 300;
+  var LARGE_GALLERY_WARN_PAGES = 500;
   var ESTIMATED_PAGE_SIZE_MB = 2.5;
+  var PAGE_LIST_CACHE_MAX_ENTRIES = 40;
   var IMAGE_MIME_PREFIXES = /* @__PURE__ */ new Set(["image", "jpg", "jpeg", "gif", "png", "bmp", "tif", "tiff", "webp", "apng"]);
   var FORBIDDEN_RESPONSE_BYTES = /* @__PURE__ */ new Set([925, 28]);
   var QUOTA_RESPONSE_BYTES = /* @__PURE__ */ new Set([142, 144, 28658, 102, 93]);
@@ -8563,6 +8565,7 @@
     "gallery.torrent.note": "这个画廊有 {count} 个种子可用，用种子下载不消耗图片额度",
     "gallery.notLoggedIn.note": "尚未登录 E-Hentai 论坛，无法下载原图，将下载缩放图",
     "gallery.large.note": "这个压缩包体积较大（约 {size}），生成 Zip 时可能占用较多内存；可在设置中启用 File System Access API 流式保存",
+    "gallery.large.batchNote": "这个画廊较大（约 {size}，{pages} 页），当前浏览器不支持 File System Access 流式保存（Safari / Firefox 等），生成 Zip 时可能占用大量内存；建议在「页码范围」中分批下载（如 1-500、501-1000）以避免浏览器内存不足。",
     "gallery.limits.note": "图片额度可能不足：已用 {cur} + 预估 {cost} = {final} > 总额 {total}",
     "gallery.suspended.note": "账号已停用，无法下载原图",
     "gallery.ipBanned.note": "IP 已被暂时封禁",
@@ -8915,6 +8918,7 @@ Are you sure to continue downloading?`,
     "gallery.torrent.note": "This gallery has {count} torrent(s) available; torrents do not use image limits",
     "gallery.notLoggedIn.note": "Not logged in to E-Hentai Forums; original images are unavailable, resized images will be downloaded",
     "gallery.large.note": "This archive is large (about {size}); generating the Zip may use a lot of memory. Enable File System Access API streaming save in Settings.",
+    "gallery.large.batchNote": "This gallery is large (about {size}, {pages} pages). File System Access streaming save is not available in this browser (e.g. Safari / Firefox), so generating the Zip may use a lot of memory. Split the range into batches (e.g. 1-500, 501-1000) to avoid running out of memory.",
     "gallery.limits.note": "Image limits may run out: used {cur} + estimated {cost} = {final} > total {total}",
     "gallery.suspended.note": "Account suspended; original images are unavailable",
     "gallery.ipBanned.note": "IP address temporarily banned",
@@ -9505,11 +9509,11 @@ Are you sure to continue downloading?`,
   }
 
   // src/core/zip/zip-builder.js
-  function createGenerateConfig(setting2) {
+  function createGenerateConfig(setting2, type) {
     setting2 = setting2 || {};
     var level = Number(setting2["compression-level"]) || 0;
     return {
-      type: "arraybuffer",
+      type: type === "arraybuffer" ? "arraybuffer" : "blob",
       compression: level ? "DEFLATE" : "STORE",
       compressionOptions: {
         level: Math.min(Math.max(level, 1), 9)
@@ -9517,7 +9521,8 @@ Are you sure to continue downloading?`,
     };
   }
   function buildZipStream(zip, config, onProgress) {
-    var stream = zip.generateInternalStream(config);
+    var streamConfig = Object.assign({}, config || {}, { type: "arraybuffer" });
+    var stream = zip.generateInternalStream(streamConfig);
     if (typeof onProgress === "function") {
       stream.on("data", function(data, meta) {
         onProgress(meta);
@@ -9527,8 +9532,8 @@ Are you sure to continue downloading?`,
   }
   function clearZip(zip) {
     if (!zip) return;
-    zip.file(/.*/).forEach(function(elem) {
-      zip.remove(elem.name);
+    Object.keys(zip.files).forEach(function(name) {
+      zip.remove(name);
     });
   }
   function normalizeZipData(data) {
@@ -11007,6 +11012,8 @@ Are you sure to continue downloading?`,
           target.file(sanitizeZipFileName(state.imageList[k]["imageName"]), normalized[k]);
           state.results.delete(k);
         }
+        normalized = null;
+        data = null;
         generateZip2();
         state.isDownloading = false;
         loadImageLimits2(true);
@@ -11052,6 +11059,46 @@ Are you sure to continue downloading?`,
       retryAllFailed,
       retryFailedPages
     };
+  }
+
+  // src/core/page-list-cache.js
+  function createPageListCache(maxEntries) {
+    var limit = Math.max(1, Number(maxEntries) || 1);
+    var entries = /* @__PURE__ */ new Map();
+    var cache = {
+      get: function(key) {
+        if (!entries.has(key)) return void 0;
+        var value = entries.get(key);
+        entries.delete(key);
+        entries.set(key, value);
+        return value;
+      },
+      set: function(key, value) {
+        if (entries.has(key)) entries.delete(key);
+        entries.set(key, value);
+        while (entries.size > limit) {
+          var oldest = entries.keys().next().value;
+          entries.delete(oldest);
+        }
+        return cache;
+      },
+      has: function(key) {
+        return entries.has(key);
+      },
+      delete: function(key) {
+        return entries.delete(key);
+      },
+      clear: function() {
+        entries.clear();
+      },
+      keys: function() {
+        return entries.keys();
+      },
+      get size() {
+        return entries.size;
+      }
+    };
+    return cache;
   }
 
   // src/ui/visibility.js
@@ -13216,7 +13263,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.11 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.12 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13905,7 +13952,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.11";
+  var VERSION = "2.0.12";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -15094,7 +15141,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   var listingDraftOptions = {};
   var currentContext = null;
   var currentDraftOptions = { range: "", numberImages: null, fileName: "", dirName: "" };
-  var pageListCache = /* @__PURE__ */ new Map();
+  var pageListCache = createPageListCache(PAGE_LIST_CACHE_MAX_ENTRIES);
   var refreshTimer = null;
   var limitsTimer = null;
   var mq = null;
@@ -15402,14 +15449,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     this.realIndex = realIndex;
     this.imageNumber = imageNumber;
   }
-  function createBlob(abdata, config) {
-    try {
-      return new Blob(abdata, config);
-    } catch (error) {
-      console.error("[EHD] An error occurred when generating Blob object. Error Name >", error.name, "| Error Message >", error.message);
-      throw error;
-    }
-  }
   function pushDialogText(str) {
     console.log("[EHD] " + String(str == null ? "" : str).trim());
   }
@@ -15450,17 +15489,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var myId = state.downloadId;
     state.activity = { kind: "generating" };
     scheduleWidgetRefresh();
-    var saveToBlob = function(abData) {
+    var saveToBlob = function(blob) {
       state.activity = { kind: "saving" };
       scheduleWidgetRefresh();
-      var blob = createBlob([abData], { type: "application/zip" });
+      clearZip2();
       downloadBlob(blob, state.fileName + ".zip");
       setTimeout(function() {
         blob = null;
       }, 1e4);
       if (!forced) {
         if (state.emptyAudio) state.emptyAudio.pause();
-        clearZip2();
         state.isSaving = false;
         finishDownload();
       } else {
@@ -15470,7 +15508,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     };
     var errorHandler = function(error) {
       if (myId !== state.downloadId) return;
-      console.error("[EHD] An error occurred when generating Zip file as ArrayBuffer.", error);
+      console.error("[EHD] An error occurred when generating Zip file as Blob.", error);
       state.isSaving = false;
       if (!forced) {
         state.isDownloading = false;
@@ -15480,21 +15518,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       refreshAll();
     };
     var defaultHandle = function() {
-      state.zip.generateAsync(generateConfig, onProgress).then(function(abData) {
+      state.zip.generateAsync(blobConfig, onProgress).then(function(blob) {
         if (myId !== state.downloadId) return;
-        saveToBlob(abData);
-        abData = void 0;
+        saveToBlob(blob);
+        blob = void 0;
       }).catch(errorHandler);
     };
     var saveWithStream = function(fileHandle) {
       state.activity = { kind: "saving" };
       scheduleWidgetRefresh();
-      var stream = buildZipStream(state.zip, generateConfig, onProgress);
+      var stream = buildZipStream(state.zip, streamConfig, onProgress);
       saveWithFileSystemAccess(stream, fileHandle).then(function() {
         if (myId !== state.downloadId) return;
+        clearZip2();
         if (!forced) {
           if (state.emptyAudio) state.emptyAudio.pause();
-          clearZip2();
           state.isSaving = false;
           finishDownload();
         } else {
@@ -15509,7 +15547,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     };
     try {
       var lastMetaTime = 0;
-      var generateConfig = createGenerateConfig(setting);
+      var blobConfig = createGenerateConfig(setting, "blob");
+      var streamConfig = createGenerateConfig(setting, "arraybuffer");
       var onProgress = function(meta) {
         var thisMetaTime = Date.now();
         if (thisMetaTime - lastMetaTime < 300) return;
@@ -15656,17 +15695,20 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting["number-separator"] });
     var safeDirName = sanitizeZipPath(state.dirName);
     var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+    var data = null;
     for (var j = 0; j < state.totalCount; j++) {
       if (state.results.has(j)) {
-        var data = normalizeZipData(state.results.get(j));
+        data = normalizeZipData(state.results.get(j));
         if (data === null) {
           state.results.delete(j);
           continue;
         }
         target.file(sanitizeZipFileName(state.imageList[j]["imageName"]), data);
+        data = null;
         if (!forced) state.results.delete(j);
       }
     }
+    data = null;
     generateZip(false, forced);
     if (forced) {
       state.imageList.forEach(function(elem) {
@@ -16867,7 +16909,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         if (torrentsCount > 0) warnings.push({ tone: "accent", text: t("gallery.torrent.note", { count: torrentsCount }) });
       }
       if (!state.isTor && !readGalleryMeta().loggedIn) warnings.push({ tone: "warn", text: t("gallery.notLoggedIn.note") });
-      if (gallery.fileSizeMB >= LARGE_GALLERY_WARN_MB) warnings.push({ tone: "warn", text: t("gallery.large.note", { size: formatSize(gallery.fileSizeMB) }) });
+      var galleryPages = Number(gallery.pages) || 0;
+      var gallerySizeMB = Number(gallery.fileSizeMB) || galleryPages * ESTIMATED_PAGE_SIZE_MB;
+      var largeGallery = gallerySizeMB >= LARGE_GALLERY_WARN_MB || galleryPages > LARGE_GALLERY_WARN_PAGES;
+      if (largeGallery) {
+        if (!isFileSystemAccessSupported()) {
+          warnings.push({ tone: "warn", text: t("gallery.large.batchNote", { size: formatSize(gallerySizeMB), pages: fmtNum(galleryPages) }) });
+        } else if (gallerySizeMB >= LARGE_GALLERY_WARN_MB) {
+          warnings.push({ tone: "warn", text: t("gallery.large.note", { size: formatSize(gallerySizeMB) }) });
+        }
+      }
       if (limits.cur !== null && limits.total !== null && cost) {
         var costValue = cost.isUsingGP ? cost.leastCost : cost.normalCost;
         var finalLimits = limits.cur + (Number(costValue) || 0);

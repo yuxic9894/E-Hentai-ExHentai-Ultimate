@@ -1,8 +1,8 @@
-function createGenerateConfig(setting) {
+function createGenerateConfig(setting, type) {
 	setting = setting || {};
 	var level = Number(setting['compression-level']) || 0;
 	return {
-		type: 'arraybuffer',
+		type: type === 'arraybuffer' ? 'arraybuffer' : 'blob',
 		compression: level ? 'DEFLATE' : 'STORE',
 		compressionOptions: {
 			level: Math.min(Math.max(level, 1), 9)
@@ -11,7 +11,8 @@ function createGenerateConfig(setting) {
 }
 
 function buildZipStream(zip, config, onProgress) {
-	var stream = zip.generateInternalStream(config);
+	var streamConfig = Object.assign({}, config || {}, { type: 'arraybuffer' });
+	var stream = zip.generateInternalStream(streamConfig);
 	if (typeof onProgress === 'function') {
 		stream.on('data', function (data, meta) {
 			onProgress(meta);
@@ -22,8 +23,8 @@ function buildZipStream(zip, config, onProgress) {
 
 function clearZip(zip) {
 	if (!zip) return;
-	zip.file(/.*/).forEach(function (elem) {
-		zip.remove(elem.name);
+	Object.keys(zip.files).forEach(function (name) {
+		zip.remove(name);
 	});
 }
 
