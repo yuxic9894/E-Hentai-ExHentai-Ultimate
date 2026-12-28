@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.17] - 2026-12-28
+
+- **面板新增账号状态条（用户反馈：想查看当前图片配额与 IP 状态）**：`src/ui/widget.js` 在标签栏下方新增紧凑的账号状态条（`.ehD-account-strip`，位于标签栏与内容滚动区之间、不遮挡内容），显示「图片配额 cur/total（可用 available）」「IP 状态 正常 / 受限（IP 被暂时封禁）/ 账号被暂停 / 加载中」、缓存更新时间与刷新按钮；`src/ui/styles.css` 新增 `.ehD-tabs-row`、`.ehD-account-toggle`、`.ehD-account-dot`、`.ehD-account-strip` 等样式，状态条展开 / 收起使用 `max-height` + `opacity` 平滑过渡。
+- **自动收起与悬停 / 聚焦暂停（用户反馈：5 秒后自动隐藏在标签栏后面，留按钮打开；悬停 / 聚焦不收起）**：`src/core/constants.js` 新增 `ACCOUNT_STRIP_AUTO_HIDE_MS = 5000`；状态条默认展开，5 秒后自动收起（`.is-collapsed`），标签栏右侧保留紧凑的账号状态按钮（`data-action="toggle-account-strip"`，带状态色点与 `aria-expanded`）可再次展开；鼠标悬停（`mouseenter` / `mouseleave`）或焦点位于状态条内（`focusin` / `focusout`）时暂停倒计时，离开后重新开始 5 秒倒计时；每次展开状态条（点击按钮、重新打开面板）都会调用 `loadImageLimits(true)` 重新获取当前配额与 IP 状态；状态条内刷新按钮（`data-action="refresh-limits"`）同样强制刷新并重置倒计时。
+- **IP 封禁剩余时间解析**：`src/core/parse/limits.js` 新增 `parseBanExpirySeconds`，从 `home.php` 的「The ban expires in ...」文本解析小时 / 分钟 / 秒（支持 `2 hours and 30 minutes`、`59 minutes and 59 seconds`、`45 seconds` 等），`parseImageLimits` 返回 `ipBanExpiresIn`；`src/core/regex.js` 的 `IPBanExpires` 扩展为支持分钟 / 秒与单复数；`src/main.js` 在保存 IP 封禁状态时写入 `ipBanExpiresIn` 与 `ipBanExpiresAt`，`getLimitsView` 返回 `timestamp`、`ipBanExpiresAt`、`ipBanRemainingMs` 与 `loading`，状态条显示「受限 · 剩余 59 分钟」等剩余时间。
+- **i18n 与测试**：`src/i18n/zh-CN.js` / `src/i18n/en.js` 新增 `account.*` 文案（配额、IP 状态、剩余时间、更新时间、刷新、时长单位）；`tests/parse-limits.test.js` 新增封禁剩余时间解析测试；`tests/net-limits.test.js` 新增保存 `ipBanExpiresAt` 与状态条剩余时间测试；`tests/widget.test.js` 新增状态条布局、5 秒自动收起、按钮重新展开并刷新、悬停 / 聚焦暂停、刷新按钮重置倒计时、IP 状态 / 剩余时间 / 加载中 / 未知、重新打开面板刷新 7 项测试；`tests/i18n.test.js`、`tests/styles.test.js`、`tests/userscript-smoke.test.js` 同步更新。
+- **工程与测试**：版本 2.0.17（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；全量 48 个测试文件 / 737 项测试通过；Playwright 真实浏览器验证 206/206 项通过（含状态条布局不遮挡、配额 / IP 正常与封禁剩余时间、5 秒自动收起、悬停 / 聚焦暂停、重新展开刷新与刷新按钮；截图见 `renders/EHEN-22/`，新增 `account-status-strip.png`、`account-status-strip-banned.png`）。
+- 版本 2.0.16 → 2.0.17。
+
 ## [2.0.16] - 2026-12-28
 
 - **设置新增查看器图片源（用户反馈：在设置添加可以设置查看器查看的是雪碧图还是加载过的分辨率图）**：`src/core/constants.js` 新增 `DEFAULT_SETTINGS['viewer-image'] = 'sprite'`、`VIEWER_IMAGE_MODES = ['sprite', 'full']` 与 `VIEWER_IMAGE_CACHE_MAX_ENTRIES = 4`；`src/core/settings.js` 的 `normalizeSetting` 将非法值回退为 `'sprite'`；`src/ui/panel-settings.js` 在设置页基础分组首行新增「查看器图片」分段选择（`viewer-image`：雪碧图 / 分辨率图，zh-CN / en 文案 `s.viewer-image` / `s.viewer-image.sprite` / `s.viewer-image.full`），支持草稿、保存与脏标记。

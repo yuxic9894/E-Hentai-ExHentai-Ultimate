@@ -110,6 +110,28 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain("(ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx)");
   });
 
+  it('styles the account status strip under the tabs with collapse animation and toggle', () => {
+    for (const selector of ['.ehD-tabs-row', '.ehD-account-toggle', '.ehD-account-dot', '.ehD-account-strip', '.ehD-account-strip-inner', '.ehD-account-quota', '.ehD-account-ip', '.ehD-account-updated', '.ehD-account-refresh']) {
+      expect(css, selector).toContain(selector);
+    }
+    expect(css).toMatch(/\.ehD-account-strip\s*\{[^}]*max-height:\s*32px;[^}]*transition:\s*max-height/);
+    expect(css).toMatch(/\.ehD-account-strip\.is-collapsed\s*\{[^}]*max-height:\s*0;[^}]*opacity:\s*0/);
+    expect(css).toMatch(/\.ehD-account-toggle\[aria-expanded="true"\]/);
+    expect(css).toMatch(/\.ehD-account-ip\[data-tone="ok"\]/);
+    expect(css).toMatch(/\.ehD-account-ip\[data-tone="warn"\]/);
+    expect(css).toMatch(/\.ehD-account-ip\[data-tone="danger"\]/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.ehD-account-strip\s*\{[^}]*transition:\s*none/);
+    expect(widgetSource).toContain('ACCOUNT_STRIP_AUTO_HIDE_MS');
+    expect(widgetSource).toContain('data-action="toggle-account-strip"');
+    expect(widgetSource).toContain('data-action="refresh-limits"');
+    expect(widgetSource).toContain('onRefreshLimits');
+    expect(widgetSource).toContain('mouseenter');
+    expect(widgetSource).toContain('focusin');
+    expect(widgetSource).toContain("t('account.ip.bannedRemaining'");
+    expect(mainSource).toContain('ipBanExpiresAt');
+    expect(mainSource).toContain('onRefreshLimits');
+  });
+
   it('gives split view fixed-height panes with independent scrolling', () => {
     expect(css).toMatch(/\.ehD-panel-scroll--split\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow:\s*hidden/);
     expect(css).toMatch(/\.ehD-split\s*\{[^}]*grid-template-rows:\s*minmax\(0,\s*1fr\);[^}]*align-items:\s*stretch;[^}]*min-height:\s*0/);

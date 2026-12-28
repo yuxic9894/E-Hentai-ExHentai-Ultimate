@@ -1,4 +1,4 @@
-/* E-Hentai Ultimate Downloader v2.0.16 — floating widget styles (Shadow DOM) */
+/* E-Hentai Ultimate Downloader v2.0.17 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -145,7 +145,7 @@
 .ehD-icon-btn--sm { width: 28px; height: 28px; }
 .ehD-icon-btn--sm .ehD-icon { width: 14px; height: 14px; }
 .ehD-btn:disabled, .ehD-icon-btn:disabled { opacity: 0.42; cursor: not-allowed; }
-.ehD-btn:focus-visible, .ehD-icon-btn:focus-visible, .ehD-tab:focus-visible, .ehD-disclosure-trigger:focus-visible,
+.ehD-btn:focus-visible, .ehD-icon-btn:focus-visible, .ehD-tab:focus-visible, .ehD-account-toggle:focus-visible, .ehD-account-refresh:focus-visible, .ehD-disclosure-trigger:focus-visible,
 .ehD-launcher:focus-visible, .ehD-seg button:focus-visible, .ehD-add-toggle:focus-visible, .ehD-subtab:focus-visible,
 .ehD-split-item:focus-visible, .ehD-split-page:focus-visible, .ehD-split-thumb-btn:focus-visible, .ehD-page-abort:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
@@ -236,11 +236,70 @@
 .ehD-panel-title strong { overflow: hidden; color: var(--text); font-size: 13px; font-weight: 650; letter-spacing: -0.012em; text-overflow: ellipsis; }
 .ehD-panel-version { flex: none; color: var(--text-3); font-size: 10.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
+.ehD-tabs-row {
+  display: flex; align-items: center; flex: none; gap: 6px;
+  margin: 8px 16px 0;
+}
 .ehD-tabs {
-  display: flex; flex: none; gap: 2px;
-  margin: 8px 16px 0; padding: 2px;
+  display: flex; flex: 1; min-width: 0; gap: 2px;
+  padding: 2px;
   border: 1px solid var(--border); border-radius: 7px; background: var(--bg-inset);
 }
+.ehD-account-toggle {
+  position: relative; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  width: 30px; height: 30px; padding: 0;
+  border: 1px solid var(--border); border-radius: 7px;
+  background: var(--bg-inset); color: var(--text-2);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.ehD-account-toggle:hover { background: var(--bg-hover); color: var(--text); }
+.ehD-account-toggle[aria-expanded="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent); }
+.ehD-account-toggle .ehD-icon { width: 14px; height: 14px; }
+.ehD-account-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--text-3); }
+.ehD-account-dot[data-tone="ok"] { background: var(--success); }
+.ehD-account-dot[data-tone="warn"] { background: var(--warning); }
+.ehD-account-dot[data-tone="danger"] { background: var(--danger); }
+.ehD-account-dot[data-tone="muted"] { background: var(--text-3); }
+
+.ehD-account-strip {
+  flex: none; overflow: hidden;
+  max-height: 32px; opacity: 1;
+  transition: max-height 200ms var(--ease-out), opacity 160ms ease;
+}
+.ehD-account-strip.is-collapsed { max-height: 0; opacity: 0; pointer-events: none; }
+.ehD-account-strip-inner {
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 16px 6px;
+  border-bottom: 1px solid var(--border-subtle); background: var(--bg-subtle);
+  color: var(--text-3); font-size: 10.5px; line-height: 16px; white-space: nowrap;
+  overflow: hidden;
+}
+.ehD-account-item { display: inline-block; min-width: 0; }
+.ehD-account-quota { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.ehD-account-ip { flex: none; }
+.ehD-account-label { color: var(--text-3); }
+.ehD-account-value { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ehD-account-ip[data-tone="ok"] .ehD-account-value { color: var(--success); }
+.ehD-account-ip[data-tone="warn"] .ehD-account-value { color: var(--warning); }
+.ehD-account-ip[data-tone="danger"] .ehD-account-value { color: var(--danger); }
+.ehD-account-ip[data-tone="muted"] .ehD-account-value { color: var(--text-3); }
+.ehD-account-sep { flex: none; color: var(--border-strong); }
+.ehD-account-spacer { flex: 1 1 auto; min-width: 2px; }
+.ehD-account-updated {
+  display: inline-flex; align-items: center; gap: 3px; flex: none;
+  color: var(--text-3); font-variant-numeric: tabular-nums;
+}
+.ehD-account-updated .ehD-icon { width: 12px; height: 12px; }
+.ehD-account-refresh {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 22px; height: 22px; padding: 0; border-radius: 5px;
+  color: var(--text-3);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.ehD-account-refresh:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
+.ehD-account-refresh:disabled { opacity: 0.55; cursor: default; }
+.ehD-account-refresh .ehD-icon { width: 13px; height: 13px; }
 .ehD-tab {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   height: 28px; padding: 0 6px; border-radius: 5px;
@@ -683,6 +742,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-panel--enter { animation: ehD-fade-in 160ms ease; }
   .ehD-launcher--enter { animation: ehD-fade-in 160ms ease; }
   .ehD-panel--closing { transform: none; transition: opacity 140ms ease; }
+  .ehD-account-strip { transition: none; }
   .ehD-toast { transition: opacity 200ms ease; }
   @starting-style { .ehD-toast { opacity: 0; transform: none; } }
   .ehD-toast.is-leaving { transform: none; }
@@ -707,5 +767,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-viewer-panel { width: 100%; height: 100%; max-height: 100%; }
   .ehD-viewer-hint { display: none; }
   .ehD-viewer-strip { padding: 5px 8px 3px; gap: 6px; }
+  .ehD-account-strip-inner { padding: 5px 12px 6px; gap: 5px; }
 }
 

@@ -13,7 +13,7 @@ var ehDownloadRegex = {
 	mpvKey: /var imagelist\s*=\s*(\[.+?\]);/,
 	imageLimits: /You are currently at <strong>([\d,]+)<\/strong> towards.*?limit of <strong>([\d,]+)<\/strong>/,
 	pagesLength: /<table class="ptt".+>(\d+)<\/a>.+?<\/table>/,
-	IPBanExpires: /The ban expires in \d+ hours?( and \d+ minutes?)?/,
+	IPBanExpires: /The ban expires in \d+ (?:hours?|minutes?|seconds?)(?:(?:,| and)\s*\d+ (?:hours?|minutes?|seconds?))*/,
 	donatorPower: /<td>Donations<\/td><td.*>([+-]?[\d\.]+)<\/td>/,
 	postedTime: /<td.*?>Posted:<\/td><td.*?>(.*?)<\/td>/,
 	slashOnly: /^[\\/]*$/,

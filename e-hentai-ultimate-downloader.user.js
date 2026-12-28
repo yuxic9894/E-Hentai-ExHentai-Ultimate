@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.16
+// @version      2.0.17
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -7924,7 +7924,7 @@
     mpvKey: /var imagelist\s*=\s*(\[.+?\]);/,
     imageLimits: /You are currently at <strong>([\d,]+)<\/strong> towards.*?limit of <strong>([\d,]+)<\/strong>/,
     pagesLength: /<table class="ptt".+>(\d+)<\/a>.+?<\/table>/,
-    IPBanExpires: /The ban expires in \d+ hours?( and \d+ minutes?)?/,
+    IPBanExpires: /The ban expires in \d+ (?:hours?|minutes?|seconds?)(?:(?:,| and)\s*\d+ (?:hours?|minutes?|seconds?))*/,
     donatorPower: /<td>Donations<\/td><td.*>([+-]?[\d\.]+)<\/td>/,
     postedTime: /<td.*?>Posted:<\/td><td.*?>(.*?)<\/td>/,
     slashOnly: /^[\\/]*$/,
@@ -8300,6 +8300,7 @@
   var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
   var VIEWER_IMAGE_MODES = ["sprite", "full"];
   var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 4;
+  var ACCOUNT_STRIP_AUTO_HIDE_MS = 5e3;
   var FS_STREAM_THRESHOLD_MB = 200;
   var LARGE_GALLERY_WARN_MB = 300;
   var LARGE_GALLERY_WARN_PAGES = 500;
@@ -8388,13 +8389,29 @@
   }
 
   // src/core/parse/limits.js
+  function parseBanExpirySeconds(text) {
+    var match = String(text || "").match(ehDownloadRegex.IPBanExpires);
+    if (!match) return null;
+    var parts = match[0].match(/\d+\s*(?:hours?|minutes?|seconds?)/gi) || [];
+    var total = 0;
+    parts.forEach(function(part) {
+      var m = part.match(/(\d+)\s*(hours?|minutes?|seconds?)/i);
+      if (!m) return;
+      var n = Number(m[1]) || 0;
+      var unit = m[2].toLowerCase();
+      if (unit.indexOf("hour") === 0) total += n * 3600;
+      else if (unit.indexOf("minute") === 0) total += n * 60;
+      else total += n;
+    });
+    return total > 0 ? total : null;
+  }
   function parseImageLimits(html) {
     var text = String(html || "");
     if (text.indexOf("as your account has been suspended") >= 0) {
-      return { suspended: true, ipBanned: false, cur: null, total: null, donatorPower: null, complete: true };
+      return { suspended: true, ipBanned: false, cur: null, total: null, donatorPower: null, complete: true, ipBanExpiresIn: null };
     }
     if (text.indexOf("Your IP address has been temporarily banned") >= 0) {
-      return { suspended: false, ipBanned: true, cur: null, total: null, donatorPower: null, complete: true };
+      return { suspended: false, ipBanned: true, cur: null, total: null, donatorPower: null, complete: true, ipBanExpiresIn: parseBanExpirySeconds(text) };
     }
     var data = text.match(ehDownloadRegex.imageLimits);
     if (!data || data.length < 3) return null;
@@ -8402,9 +8419,9 @@
     var total = +data[2].replace(/,/g, "");
     var donatorPower = text.match(ehDownloadRegex.donatorPower);
     if (!donatorPower || donatorPower.length < 2) {
-      return { suspended: false, ipBanned: false, cur, total, donatorPower: null, complete: false };
+      return { suspended: false, ipBanned: false, cur, total, donatorPower: null, complete: false, ipBanExpiresIn: null };
     }
-    return { suspended: false, ipBanned: false, cur, total, donatorPower: +donatorPower[1], complete: true };
+    return { suspended: false, ipBanned: false, cur, total, donatorPower: +donatorPower[1], complete: true, ipBanExpiresIn: null };
   }
   function parseResolutionSetting(html) {
     var responseText = String(html || "");
@@ -8539,6 +8556,25 @@
     "tab.listing": "本页画廊",
     "tab.list": "下载清单",
     "tab.settings": "设置",
+    "account.toggle": "账号状态",
+    "account.quotaLabel": "图片配额",
+    "account.quotaValue": "{cur}/{total}（可用 {available}）",
+    "account.quota.loading": "加载中…",
+    "account.quota.empty": "—",
+    "account.ip": "IP 状态",
+    "account.ip.normal": "正常",
+    "account.ip.banned": "受限（IP 被暂时封禁）",
+    "account.ip.bannedRemaining": "受限 · 剩余 {time}",
+    "account.ip.suspended": "账号被暂停",
+    "account.ip.loading": "加载中",
+    "account.ip.unknown": "未知",
+    "account.updated": "更新于 {time}",
+    "account.updated.never": "未更新",
+    "account.refresh": "刷新图片配额与 IP 状态",
+    "account.duration.hm": "{hours} 小时 {minutes} 分钟",
+    "account.duration.h": "{hours} 小时",
+    "account.duration.m": "{minutes} 分钟",
+    "account.duration.s": "{seconds} 秒",
     "launcher.label": "EH 下载器",
     "launcher.open": "打开 E-Hentai 下载器",
     "launcher.aria": "E-Hentai 下载器，{meta}",
@@ -8907,6 +8943,25 @@ Are you sure to continue downloading?`,
     "tab.listing": "This page",
     "tab.list": "Download list",
     "tab.settings": "Settings",
+    "account.toggle": "Account status",
+    "account.quotaLabel": "Image quota",
+    "account.quotaValue": "{cur}/{total} (available {available})",
+    "account.quota.loading": "Loading…",
+    "account.quota.empty": "—",
+    "account.ip": "IP status",
+    "account.ip.normal": "Normal",
+    "account.ip.banned": "Restricted (IP temporarily banned)",
+    "account.ip.bannedRemaining": "Restricted · {time} left",
+    "account.ip.suspended": "Account suspended",
+    "account.ip.loading": "Loading",
+    "account.ip.unknown": "Unknown",
+    "account.updated": "Updated {time}",
+    "account.updated.never": "Never updated",
+    "account.refresh": "Refresh image quota and IP status",
+    "account.duration.hm": "{hours}h {minutes}m",
+    "account.duration.h": "{hours}h",
+    "account.duration.m": "{minutes}m",
+    "account.duration.s": "{seconds}s",
     "launcher.label": "EH Downloader",
     "launcher.open": "Open E-Hentai Downloader",
     "launcher.aria": "E-Hentai Downloader, {meta}",
@@ -13653,7 +13708,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.16 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.17 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13800,7 +13855,7 @@ Are you sure to continue downloading?`,
 .ehD-icon-btn--sm { width: 28px; height: 28px; }
 .ehD-icon-btn--sm .ehD-icon { width: 14px; height: 14px; }
 .ehD-btn:disabled, .ehD-icon-btn:disabled { opacity: 0.42; cursor: not-allowed; }
-.ehD-btn:focus-visible, .ehD-icon-btn:focus-visible, .ehD-tab:focus-visible, .ehD-disclosure-trigger:focus-visible,
+.ehD-btn:focus-visible, .ehD-icon-btn:focus-visible, .ehD-tab:focus-visible, .ehD-account-toggle:focus-visible, .ehD-account-refresh:focus-visible, .ehD-disclosure-trigger:focus-visible,
 .ehD-launcher:focus-visible, .ehD-seg button:focus-visible, .ehD-add-toggle:focus-visible, .ehD-subtab:focus-visible,
 .ehD-split-item:focus-visible, .ehD-split-page:focus-visible, .ehD-split-thumb-btn:focus-visible, .ehD-page-abort:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
@@ -13891,11 +13946,70 @@ Are you sure to continue downloading?`,
 .ehD-panel-title strong { overflow: hidden; color: var(--text); font-size: 13px; font-weight: 650; letter-spacing: -0.012em; text-overflow: ellipsis; }
 .ehD-panel-version { flex: none; color: var(--text-3); font-size: 10.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
+.ehD-tabs-row {
+  display: flex; align-items: center; flex: none; gap: 6px;
+  margin: 8px 16px 0;
+}
 .ehD-tabs {
-  display: flex; flex: none; gap: 2px;
-  margin: 8px 16px 0; padding: 2px;
+  display: flex; flex: 1; min-width: 0; gap: 2px;
+  padding: 2px;
   border: 1px solid var(--border); border-radius: 7px; background: var(--bg-inset);
 }
+.ehD-account-toggle {
+  position: relative; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  width: 30px; height: 30px; padding: 0;
+  border: 1px solid var(--border); border-radius: 7px;
+  background: var(--bg-inset); color: var(--text-2);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.ehD-account-toggle:hover { background: var(--bg-hover); color: var(--text); }
+.ehD-account-toggle[aria-expanded="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent); }
+.ehD-account-toggle .ehD-icon { width: 14px; height: 14px; }
+.ehD-account-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--text-3); }
+.ehD-account-dot[data-tone="ok"] { background: var(--success); }
+.ehD-account-dot[data-tone="warn"] { background: var(--warning); }
+.ehD-account-dot[data-tone="danger"] { background: var(--danger); }
+.ehD-account-dot[data-tone="muted"] { background: var(--text-3); }
+
+.ehD-account-strip {
+  flex: none; overflow: hidden;
+  max-height: 32px; opacity: 1;
+  transition: max-height 200ms var(--ease-out), opacity 160ms ease;
+}
+.ehD-account-strip.is-collapsed { max-height: 0; opacity: 0; pointer-events: none; }
+.ehD-account-strip-inner {
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 16px 6px;
+  border-bottom: 1px solid var(--border-subtle); background: var(--bg-subtle);
+  color: var(--text-3); font-size: 10.5px; line-height: 16px; white-space: nowrap;
+  overflow: hidden;
+}
+.ehD-account-item { display: inline-block; min-width: 0; }
+.ehD-account-quota { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.ehD-account-ip { flex: none; }
+.ehD-account-label { color: var(--text-3); }
+.ehD-account-value { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ehD-account-ip[data-tone="ok"] .ehD-account-value { color: var(--success); }
+.ehD-account-ip[data-tone="warn"] .ehD-account-value { color: var(--warning); }
+.ehD-account-ip[data-tone="danger"] .ehD-account-value { color: var(--danger); }
+.ehD-account-ip[data-tone="muted"] .ehD-account-value { color: var(--text-3); }
+.ehD-account-sep { flex: none; color: var(--border-strong); }
+.ehD-account-spacer { flex: 1 1 auto; min-width: 2px; }
+.ehD-account-updated {
+  display: inline-flex; align-items: center; gap: 3px; flex: none;
+  color: var(--text-3); font-variant-numeric: tabular-nums;
+}
+.ehD-account-updated .ehD-icon { width: 12px; height: 12px; }
+.ehD-account-refresh {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 22px; height: 22px; padding: 0; border-radius: 5px;
+  color: var(--text-3);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.ehD-account-refresh:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
+.ehD-account-refresh:disabled { opacity: 0.55; cursor: default; }
+.ehD-account-refresh .ehD-icon { width: 13px; height: 13px; }
 .ehD-tab {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   height: 28px; padding: 0 6px; border-radius: 5px;
@@ -14338,6 +14452,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-panel--enter { animation: ehD-fade-in 160ms ease; }
   .ehD-launcher--enter { animation: ehD-fade-in 160ms ease; }
   .ehD-panel--closing { transform: none; transition: opacity 140ms ease; }
+  .ehD-account-strip { transition: none; }
   .ehD-toast { transition: opacity 200ms ease; }
   @starting-style { .ehD-toast { opacity: 0; transform: none; } }
   .ehD-toast.is-leaving { transform: none; }
@@ -14362,12 +14477,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-viewer-panel { width: 100%; height: 100%; max-height: 100%; }
   .ehD-viewer-hint { display: none; }
   .ehD-viewer-strip { padding: 5px 8px 3px; gap: 6px; }
+  .ehD-account-strip-inner { padding: 5px 12px 6px; gap: 5px; }
 }
 
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.16";
+  var VERSION = "2.0.17";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -14406,6 +14522,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       listingSplitSelectedGid: null,
       expandedListingGid: null,
       panelExpanded: readStoredBool("ehd-panel-expanded", false),
+      accountStripOpen: true,
       viewer: null,
       splitRangeDraft: "",
       splitRangeError: "",
@@ -14422,6 +14539,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var stripObserver = null;
     var confirmTimer = null;
     var closingTimer = null;
+    var accountStripTimer = null;
+    var accountStripHover = false;
+    var accountStripFocus = false;
     var destroyed = false;
     var host = doc.createElement("div");
     host.id = "ehd-root";
@@ -14446,6 +14566,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ctx.listingSplitSelectedGid = ui.listingSplitSelectedGid;
       ctx.expandedListingGid = ui.expandedListingGid;
       ctx.panelExpanded = ui.panelExpanded;
+      ctx.accountStripOpen = ui.accountStripOpen;
       ctx.splitRangeDraft = ui.splitRangeDraft !== "" ? ui.splitRangeDraft : ctx.splitItem && ctx.splitItem.options && ctx.splitItem.options.range || "";
       ctx.splitRangeError = ui.splitRangeError;
       ctx.splitPageWindow = ui.splitPageWindow;
@@ -14521,6 +14642,48 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var aria = info.text ? t("launcher.aria", { meta: info.text }) : t("launcher.open");
       return '<button class="ehD-launcher' + (anim === "enter" ? " ehD-launcher--enter" : "") + '" id="ehd-launcher" type="button" data-action="open-panel" aria-label="' + esc(aria) + '" title="' + esc(t("launcher.open")) + '"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><span class="ehD-launcher-label">' + esc(t("launcher.label")) + '</span><span class="ehD-launcher-meta"' + (info.tone ? ' data-tone="' + info.tone + '"' : "") + ">" + esc(info.text) + "</span></button>";
     }
+    function formatBanRemaining(ms) {
+      var total = Math.floor((Number(ms) || 0) / 1e3);
+      if (total <= 0) return "";
+      var hours = Math.floor(total / 3600);
+      var minutes = Math.floor(total % 3600 / 60);
+      var seconds = total % 60;
+      if (hours > 0) {
+        if (minutes > 0) return t("account.duration.hm", { hours, minutes });
+        return t("account.duration.h", { hours });
+      }
+      if (minutes > 0) return t("account.duration.m", { minutes });
+      return t("account.duration.s", { seconds });
+    }
+    function accountIpState(limits) {
+      if (limits.suspended) return { tone: "danger", text: t("account.ip.suspended") };
+      if (limits.ipBanned) {
+        var remaining = formatBanRemaining(limits.ipBanRemainingMs);
+        if (remaining) return { tone: "warn", text: t("account.ip.bannedRemaining", { time: remaining }) };
+        return { tone: "warn", text: t("account.ip.banned") };
+      }
+      if (limits.loading) return { tone: "muted", text: t("account.ip.loading") };
+      if (limits.cur !== null && limits.cur !== void 0 && limits.total !== null && limits.total !== void 0) return { tone: "ok", text: t("account.ip.normal") };
+      return { tone: "muted", text: t("account.ip.unknown") };
+    }
+    function renderAccountStripHtml(ctx) {
+      var limits = ctx.limits || {};
+      var loading = !!limits.loading;
+      var hasQuota = limits.cur !== null && limits.cur !== void 0 && limits.total !== null && limits.total !== void 0;
+      var quotaValue = hasQuota ? t("account.quotaValue", { cur: fmtNum(limits.cur), total: fmtNum(limits.total), available: fmtNum(limits.available) }) : loading ? t("account.quota.loading") : t("account.quota.empty");
+      var ipState = accountIpState(limits);
+      var updatedText = limits.timestamp ? formatTime(limits.timestamp) : t("account.updated.never");
+      var updatedTitle = limits.timestamp ? t("account.updated", { time: formatTime(limits.timestamp) }) : t("account.updated.never");
+      var refreshLabel = t("account.refresh");
+      var open = ctx.accountStripOpen !== false;
+      return '<div class="ehD-account-strip' + (open ? "" : " is-collapsed") + '" id="ehd-account-strip" aria-hidden="' + (open ? "false" : "true") + '"><div class="ehD-account-strip-inner"><span class="ehD-account-item ehD-account-quota" title="' + esc(t("account.quotaLabel") + " " + quotaValue) + '"><span class="ehD-account-label">' + esc(t("account.quotaLabel")) + '</span> <span class="ehD-account-value">' + esc(quotaValue) + '</span></span><span class="ehD-account-sep" aria-hidden="true">·</span><span class="ehD-account-item ehD-account-ip" data-tone="' + ipState.tone + '" title="' + esc(t("account.ip") + " " + ipState.text) + '"><span class="ehD-account-label">' + esc(t("account.ip")) + '</span> <span class="ehD-account-value">' + esc(ipState.text) + '</span></span><span class="ehD-account-spacer"></span><span class="ehD-account-updated" title="' + esc(updatedTitle) + '" aria-label="' + esc(updatedTitle) + '">' + icon("clock") + "<span>" + esc(updatedText) + '</span></span><button class="ehD-account-refresh" type="button" data-action="refresh-limits" aria-label="' + esc(refreshLabel) + '" title="' + esc(refreshLabel) + '"' + (loading ? " disabled" : "") + ">" + icon("retry", loading ? "is-spinning" : "") + "</button></div></div>";
+    }
+    function renderAccountToggleHtml(ctx) {
+      var ipState = accountIpState(ctx.limits || {});
+      var label = t("account.toggle");
+      var open = ctx.accountStripOpen !== false;
+      return '<button class="ehD-account-toggle" type="button" data-action="toggle-account-strip" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="ehd-account-strip" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon("info") + '<span class="ehD-account-dot" data-tone="' + ipState.tone + '" aria-hidden="true"></span></button>';
+    }
     function renderPanelHtml(anim, ctx) {
       var scenario = ctx.scenario || "none";
       var tabs = [
@@ -14542,7 +14705,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var splitScrollActive = ctx.tab === "list" && ctx.splitMode || ctx.tab === "current" && ctx.scenario === "listing" && ctx.listingSplitMode;
       var scrollClass = "ehD-panel-scroll" + (splitScrollActive ? " ehD-panel-scroll--split" : "");
       var expandLabel = ctx.panelExpanded ? t("panel.restore") : t("panel.expand");
-      return '<section class="ehD-panel' + (ctx.panelExpanded ? " ehD-panel--expanded" : "") + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '"><header class="ehD-panel-header"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-brand"><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div></div><button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? "restore" : "maximize") + '</button><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + '</div><div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
+      var accountHtml = renderAccountStripHtml(ctx);
+      var accountToggleHtml = renderAccountToggleHtml(ctx);
+      return '<section class="ehD-panel' + (ctx.panelExpanded ? " ehD-panel--expanded" : "") + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '"><header class="ehD-panel-header"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-brand"><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div></div><button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? "restore" : "maximize") + '</button><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs-row"><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + "</div>" + accountToggleHtml + "</div>" + accountHtml + '<div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
     }
     function stripPageThumbHtml(page, index, sharedThumbs) {
       if (page && page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
@@ -14825,6 +14990,88 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var delta = currentRect.left + currentRect.width / 2 - (trackRect.left + trackRect.width / 2);
       track.scrollLeft = Math.max(0, track.scrollLeft + delta);
     }
+    function clearAccountStripTimer() {
+      if (accountStripTimer !== null) {
+        clearTimeout(accountStripTimer);
+        accountStripTimer = null;
+      }
+    }
+    function accountStripPaused() {
+      return accountStripHover || accountStripFocus;
+    }
+    function applyAccountStripState() {
+      var strip = shadow.getElementById("ehd-account-strip");
+      if (strip) {
+        strip.classList.toggle("is-collapsed", !ui.accountStripOpen);
+        strip.setAttribute("aria-hidden", ui.accountStripOpen ? "false" : "true");
+      }
+      var toggle = shadow.querySelector('[data-action="toggle-account-strip"]');
+      if (toggle) toggle.setAttribute("aria-expanded", ui.accountStripOpen ? "true" : "false");
+    }
+    function setAccountStripRefreshLoading(loading) {
+      var btn = shadow.querySelector(".ehD-account-refresh");
+      if (!btn) return;
+      btn.disabled = !!loading;
+      var svg = btn.querySelector(".ehD-icon");
+      if (svg) svg.classList.toggle("is-spinning", !!loading);
+    }
+    function scheduleAccountStripAutoHide(reset) {
+      if (!ui.accountStripOpen || !ui.open || accountStripPaused()) {
+        clearAccountStripTimer();
+        return;
+      }
+      if (!reset && accountStripTimer !== null) return;
+      clearAccountStripTimer();
+      accountStripTimer = setTimeout(function() {
+        accountStripTimer = null;
+        if (!ui.accountStripOpen || accountStripPaused()) return;
+        ui.accountStripOpen = false;
+        applyAccountStripState();
+      }, ACCOUNT_STRIP_AUTO_HIDE_MS);
+    }
+    function refreshAccountStripData() {
+      if (typeof deps.onRefreshLimits !== "function") return;
+      deps.onRefreshLimits();
+      setAccountStripRefreshLoading(true);
+    }
+    function setAccountStripOpen(open, options) {
+      var next = !!open;
+      var wasOpen = ui.accountStripOpen;
+      ui.accountStripOpen = next;
+      applyAccountStripState();
+      if (next) {
+        if (!wasOpen || options && options.refresh) refreshAccountStripData();
+        scheduleAccountStripAutoHide(true);
+      } else {
+        clearAccountStripTimer();
+      }
+    }
+    function onAccountStripEnter() {
+      accountStripHover = true;
+      clearAccountStripTimer();
+    }
+    function onAccountStripLeave() {
+      accountStripHover = false;
+      scheduleAccountStripAutoHide(false);
+    }
+    function onAccountStripFocusIn() {
+      accountStripFocus = true;
+      clearAccountStripTimer();
+    }
+    function onAccountStripFocusOut(event) {
+      var strip = shadow.getElementById("ehd-account-strip");
+      if (strip && event.relatedTarget && strip.contains(event.relatedTarget)) return;
+      accountStripFocus = false;
+      scheduleAccountStripAutoHide(false);
+    }
+    function attachAccountStripListeners() {
+      var strip = shadow.getElementById("ehd-account-strip");
+      if (!strip) return;
+      strip.addEventListener("mouseenter", onAccountStripEnter);
+      strip.addEventListener("mouseleave", onAccountStripLeave);
+      strip.addEventListener("focusin", onAccountStripFocusIn);
+      strip.addEventListener("focusout", onAccountStripFocusOut);
+    }
     function render() {
       if (destroyed) return;
       var focus = captureFocus();
@@ -14867,6 +15114,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx);
       widgetEl.innerHTML = html;
+      attachAccountStripListeners();
+      applyAccountStripState();
+      scheduleAccountStripAutoHide(false);
       var stripTrack = shadow.querySelector(".ehD-viewer-strip-track");
       if (stripTrack) stripTrack.addEventListener("scroll", onViewerStripScroll, { passive: true });
       if (ui.panelAnim) ui.panelAnim = "";
@@ -14939,15 +15189,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         ui.panelClosing = false;
         ui.open = true;
+        accountStripHover = false;
+        accountStripFocus = false;
         ui.panelAnim = "enter";
         writeStoredBool("ehd-panel-open", true);
         if (typeof deps.onOpenChange === "function") deps.onOpenChange(true);
+        setAccountStripOpen(true, { refresh: true });
         render();
         return;
       }
       if (!ui.open || ui.panelClosing) return;
       ui.viewer = null;
       ui.panelClosing = true;
+      accountStripHover = false;
+      accountStripFocus = false;
+      clearAccountStripTimer();
       writeStoredBool("ehd-panel-open", false);
       render();
       closingTimer = setTimeout(function() {
@@ -15187,6 +15443,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (action === "viewer-gallery-next") {
         stepViewerGallery(1);
+        return true;
+      }
+      if (action === "toggle-account-strip") {
+        setAccountStripOpen(!ui.accountStripOpen);
+        return true;
+      }
+      if (action === "refresh-limits") {
+        refreshAccountStripData();
+        scheduleAccountStripAutoHide(true);
         return true;
       }
       if (action === "tab") {
@@ -15532,6 +15797,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (confirmTimer !== null) clearTimeout(confirmTimer);
       if (closingTimer !== null) clearTimeout(closingTimer);
+      clearAccountStripTimer();
       shadow.removeEventListener("click", onClick);
       shadow.removeEventListener("input", onInput);
       shadow.removeEventListener("change", onChange);
@@ -15962,12 +16228,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   function getLimitsView() {
     var data = getImageLimits();
-    if (data.suspended) return { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading: false };
-    if (data.ipBanned) return { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading: false };
-    if (data.cur == null || data.total == null) return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: !!state.limitsLoading };
+    var loading = !!state.limitsLoading;
+    var timestamp = Number(data.timestamp) || 0;
+    var ipBanExpiresAt = Number(data.ipBanExpiresAt) || 0;
+    var ipBanRemainingMs = ipBanExpiresAt > 0 ? Math.max(0, ipBanExpiresAt - Date.now()) : 0;
+    if (data.suspended) return { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
+    if (data.ipBanned) return { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt, ipBanRemainingMs };
+    if (data.cur == null || data.total == null) return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
     var cur = Number(data.cur) || 0;
     var total = Number(data.total) || 0;
-    return { suspended: false, ipBanned: false, cur, total, available: Math.max(0, total - cur), loading: false };
+    return { suspended: false, ipBanned: false, cur, total, available: Math.max(0, total - cur), loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
   }
   function startLimitsPolling() {
     if (limitsTimer !== null) return;
@@ -16007,8 +16277,19 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         if (parsedLimits.suspended) {
           preData.suspended = true;
+          delete preData.ipBanned;
+          delete preData.ipBanExpiresIn;
+          delete preData.ipBanExpiresAt;
         } else if (parsedLimits.ipBanned) {
           preData.ipBanned = true;
+          delete preData.suspended;
+          if (parsedLimits.ipBanExpiresIn != null) {
+            preData.ipBanExpiresIn = parsedLimits.ipBanExpiresIn;
+            preData.ipBanExpiresAt = preData.timestamp + parsedLimits.ipBanExpiresIn * 1e3;
+          } else {
+            delete preData.ipBanExpiresIn;
+            delete preData.ipBanExpiresAt;
+          }
         } else {
           preData.cur = parsedLimits.cur;
           preData.total = parsedLimits.total;
@@ -16019,6 +16300,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           preData.donatorPower = parsedLimits.donatorPower;
           delete preData.suspended;
           delete preData.ipBanned;
+          delete preData.ipBanExpiresIn;
+          delete preData.ipBanExpiresAt;
         }
         console.log("[EHD] Image Limits >", JSON.stringify(preData));
         try {
@@ -18067,6 +18350,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       onSplitRequest: requestSplitPages,
       onCurrentPagesRequest: requestCurrentPages,
       onViewerFullImageRetry: retryViewerFullImage,
+      onRefreshLimits: function() {
+        loadImageLimits(true);
+      },
       onSplitSelectionChange,
       onOpenChange: function(open) {
         if (open) {

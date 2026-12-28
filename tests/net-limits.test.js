@@ -327,6 +327,33 @@ describe('image limits request guard and error handling', () => {
     }
   });
 
+  it('stores IP ban expiry from home.php and shows remaining time in the account strip', async () => {
+    const env = createEnv({
+      settings: { 'hide-image-limits': false },
+      autoLimits: false,
+      onGmRequest: (details) => {
+        if (/\/home\.php$/.test(details.url)) {
+          setTimeout(() => details.onload({
+            status: 200,
+            responseText: '<p>Your IP address has been temporarily banned. The ban expires in 59 minutes and 59 seconds.</p>',
+          }), 0);
+        }
+      },
+    });
+    try {
+      await wait(40);
+      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      expect(saved.ipBanned).toBe(true);
+      expect(saved.ipBanExpiresIn).toBe(3599);
+      expect(saved.ipBanExpiresAt - saved.timestamp).toBe(3599000);
+      const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
+      expect(shadow.querySelector('.ehD-account-ip').textContent).toContain('受限 · 剩余 59 分钟');
+      expect(shadow.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
   it('logs image limits errors and caps retries', async () => {
     const env = createEnv({
       settings: { 'hide-image-limits': false },

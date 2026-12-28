@@ -75,6 +75,7 @@ function createHarness(overrides = {}) {
   const currentPageRequests = [];
   const splitSelections = [];
   const fullImageRetries = [];
+  const refreshLimits = [];
   const savedSettings = [];
   const previewThemes = [];
   const previewLanguages = [];
@@ -218,6 +219,7 @@ function createHarness(overrides = {}) {
     onSplitRequest: (id, opts) => splitRequests.push({ id, opts }),
     onCurrentPagesRequest: (force) => currentPageRequests.push({ force }),
     onViewerFullImageRetry: (page) => fullImageRetries.push(page),
+    onRefreshLimits: () => refreshLimits.push(true),
     onSplitSelectionChange: (id, patch) => {
       splitSelections.push({ id, patch });
       if (String(id).startsWith('listing:')) {
@@ -240,6 +242,7 @@ function createHarness(overrides = {}) {
     currentPageRequests,
     splitSelections,
     fullImageRetries,
+    refreshLimits,
     savedSettings,
     previewThemes,
     previewLanguages,
@@ -309,12 +312,173 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.16');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.17');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
     widget.destroy();
     expect(document.getElementById('ehd-root')).toBeNull();
+  });
+
+  it('renders the account status strip in flow under the tabs with quota, IP status, updated time and refresh', () => {
+    const { shadow, widget } = createHarness({
+      limits: {
+        cur: 1234,
+        total: 5000,
+        available: 3766,
+        suspended: false,
+        ipBanned: false,
+        loading: false,
+        timestamp: Date.UTC(2026, 11, 28, 11, 40),
+        ipBanExpiresAt: 0,
+        ipBanRemainingMs: 0,
+      },
+    });
+    const panel = shadow.querySelector('.ehD-panel');
+    const children = Array.from(panel.children);
+    expect(children[1].classList.contains('ehD-tabs-row')).toBe(true);
+    expect(children[2].id).toBe('ehd-account-strip');
+    expect(children[3].classList.contains('ehD-panel-scroll')).toBe(true);
+    const strip = shadow.getElementById('ehd-account-strip');
+    expect(strip.classList.contains('is-collapsed')).toBe(false);
+    expect(strip.textContent).toContain('图片配额');
+    expect(strip.textContent).toContain('1,234/5,000');
+    expect(strip.textContent).toContain('可用 3,766');
+    expect(strip.textContent).toContain('IP 状态');
+    expect(strip.textContent).toContain('正常');
+    expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('ok');
+    expect(strip.querySelector('.ehD-account-updated').textContent).toMatch(/\d{2}:\d{2}/);
+    expect(strip.querySelector('[data-action="refresh-limits"]')).not.toBeNull();
+    expect(shadow.querySelector('[data-action="toggle-account-strip"]').getAttribute('aria-expanded')).toBe('true');
+    expect(shadow.querySelector('.ehD-account-dot').dataset.tone).toBe('ok');
+    widget.destroy();
+  });
+
+  it('auto-hides the account strip after 5s and reopens it with a fresh limits request', () => {
+    const { shadow, widget, refreshLimits } = createHarness();
+    const strip = shadow.getElementById('ehd-account-strip');
+    expect(strip.classList.contains('is-collapsed')).toBe(false);
+    vi.advanceTimersByTime(4999);
+    expect(strip.classList.contains('is-collapsed')).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(strip.classList.contains('is-collapsed')).toBe(true);
+    expect(shadow.querySelector('[data-action="toggle-account-strip"]').getAttribute('aria-expanded')).toBe('false');
+    const before = refreshLimits.length;
+    click(shadow, '[data-action="toggle-account-strip"]');
+    expect(refreshLimits.length).toBe(before + 1);
+    expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(false);
+    expect(shadow.querySelector('[data-action="toggle-account-strip"]').getAttribute('aria-expanded')).toBe('true');
+    vi.advanceTimersByTime(5000);
+    expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(true);
+    click(shadow, '[data-action="toggle-account-strip"]');
+    expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(false);
+    click(shadow, '[data-action="toggle-account-strip"]');
+    expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(true);
+    widget.destroy();
+  });
+
+  it('pauses account strip auto-hide while hovered or focused and restarts the 5s countdown on leave', () => {
+    const { shadow, widget } = createHarness();
+    const strip = shadow.getElementById('ehd-account-strip');
+    strip.dispatchEvent(new MouseEvent('mouseenter'));
+    vi.advanceTimersByTime(10000);
+    expect(strip.classList.contains('is-collapsed')).toBe(false);
+    strip.dispatchEvent(new MouseEvent('mouseleave'));
+    vi.advanceTimersByTime(4999);
+    expect(strip.classList.contains('is-collapsed')).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(strip.classList.contains('is-collapsed')).toBe(true);
+
+    click(shadow, '[data-action="toggle-account-strip"]');
+    const reopened = shadow.getElementById('ehd-account-strip');
+    const refreshBtn = reopened.querySelector('[data-action="refresh-limits"]');
+    const updated = reopened.querySelector('.ehD-account-updated');
+    refreshBtn.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    vi.advanceTimersByTime(10000);
+    expect(reopened.classList.contains('is-collapsed')).toBe(false);
+    refreshBtn.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: updated }));
+    vi.advanceTimersByTime(6000);
+    expect(reopened.classList.contains('is-collapsed')).toBe(false);
+    refreshBtn.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
+    vi.advanceTimersByTime(4999);
+    expect(reopened.classList.contains('is-collapsed')).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(reopened.classList.contains('is-collapsed')).toBe(true);
+    widget.destroy();
+  });
+
+  it('refreshes limits from the strip button and resets the auto-hide countdown', () => {
+    const { shadow, widget, refreshLimits } = createHarness();
+    vi.advanceTimersByTime(4000);
+    const btn = shadow.querySelector('[data-action="refresh-limits"]');
+    click(shadow, '[data-action="refresh-limits"]');
+    expect(refreshLimits.length).toBe(1);
+    expect(btn.disabled).toBe(true);
+    expect(btn.querySelector('.ehD-icon').classList.contains('is-spinning')).toBe(true);
+    vi.advanceTimersByTime(4000);
+    expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(true);
+    widget.destroy();
+  });
+
+  it('shows IP ban remaining time, suspended, loading and unknown states in the strip', () => {
+    const cases = [
+      {
+        limits: { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading: false, timestamp: Date.now(), ipBanExpiresAt: Date.now() + 3599000, ipBanRemainingMs: 3599000 },
+        text: '受限 · 剩余 59 分钟',
+        tone: 'warn',
+      },
+      {
+        limits: { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading: false, timestamp: Date.now(), ipBanExpiresAt: Date.now() + 9000000, ipBanRemainingMs: 9000000 },
+        text: '受限 · 剩余 2 小时 30 分钟',
+        tone: 'warn',
+      },
+      {
+        limits: { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading: false, timestamp: Date.now(), ipBanExpiresAt: 0, ipBanRemainingMs: 0 },
+        text: '受限（IP 被暂时封禁）',
+        tone: 'warn',
+      },
+      {
+        limits: { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading: false, timestamp: Date.now(), ipBanExpiresAt: 0, ipBanRemainingMs: 0 },
+        text: '账号被暂停',
+        tone: 'danger',
+      },
+      {
+        limits: { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: true, timestamp: 0, ipBanExpiresAt: 0, ipBanRemainingMs: 0 },
+        text: '加载中',
+        tone: 'muted',
+      },
+      {
+        limits: { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: false, timestamp: 0, ipBanExpiresAt: 0, ipBanRemainingMs: 0 },
+        text: '未知',
+        tone: 'muted',
+      },
+    ];
+    for (const entry of cases) {
+      const { shadow, widget } = createHarness({ limits: entry.limits });
+      const ip = shadow.querySelector('.ehD-account-ip');
+      expect(ip.textContent).toContain(entry.text);
+      expect(ip.dataset.tone).toBe(entry.tone);
+      expect(shadow.querySelector('.ehD-account-dot').dataset.tone).toBe(entry.tone);
+      widget.destroy();
+    }
+  });
+
+  it('reopens the account strip and refreshes limits when the panel is reopened', () => {
+    const { shadow, widget, refreshLimits } = createHarness();
+    vi.advanceTimersByTime(5000);
+    expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(true);
+    click(shadow, '[data-action="minimize"]');
+    vi.advanceTimersByTime(160);
+    expect(shadow.querySelector('.ehD-panel')).toBeNull();
+    click(shadow, '[data-action="open-panel"]');
+    expect(refreshLimits.length).toBe(1);
+    const strip = shadow.getElementById('ehd-account-strip');
+    expect(strip.classList.contains('is-collapsed')).toBe(false);
+    vi.advanceTimersByTime(5000);
+    expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(true);
+    widget.destroy();
   });
 
   it('minimizes to the launcher with a closing animation and reopens with an enter animation', () => {

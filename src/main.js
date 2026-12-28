@@ -202,12 +202,16 @@ function getImageLimits() {
 
 function getLimitsView() {
 	var data = getImageLimits();
-	if (data.suspended) return { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading: false };
-	if (data.ipBanned) return { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading: false };
-	if (data.cur == null || data.total == null) return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: !!state.limitsLoading };
+	var loading = !!state.limitsLoading;
+	var timestamp = Number(data.timestamp) || 0;
+	var ipBanExpiresAt = Number(data.ipBanExpiresAt) || 0;
+	var ipBanRemainingMs = ipBanExpiresAt > 0 ? Math.max(0, ipBanExpiresAt - Date.now()) : 0;
+	if (data.suspended) return { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
+	if (data.ipBanned) return { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: ipBanExpiresAt, ipBanRemainingMs: ipBanRemainingMs };
+	if (data.cur == null || data.total == null) return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
 	var cur = Number(data.cur) || 0;
 	var total = Number(data.total) || 0;
-	return { suspended: false, ipBanned: false, cur: cur, total: total, available: Math.max(0, total - cur), loading: false };
+	return { suspended: false, ipBanned: false, cur: cur, total: total, available: Math.max(0, total - cur), loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0 };
 }
 
 function startLimitsPolling() {
@@ -249,9 +253,21 @@ function loadImageLimits(forced, host) {
 			}
 			if (parsedLimits.suspended) {
 				preData.suspended = true;
+				delete preData.ipBanned;
+				delete preData.ipBanExpiresIn;
+				delete preData.ipBanExpiresAt;
 			}
 			else if (parsedLimits.ipBanned) {
 				preData.ipBanned = true;
+				delete preData.suspended;
+				if (parsedLimits.ipBanExpiresIn != null) {
+					preData.ipBanExpiresIn = parsedLimits.ipBanExpiresIn;
+					preData.ipBanExpiresAt = preData.timestamp + parsedLimits.ipBanExpiresIn * 1000;
+				}
+				else {
+					delete preData.ipBanExpiresIn;
+					delete preData.ipBanExpiresAt;
+				}
 			}
 			else {
 				preData.cur = parsedLimits.cur;
@@ -263,6 +279,8 @@ function loadImageLimits(forced, host) {
 				preData.donatorPower = parsedLimits.donatorPower;
 				delete preData.suspended;
 				delete preData.ipBanned;
+				delete preData.ipBanExpiresIn;
+				delete preData.ipBanExpiresAt;
 			}
 			console.log('[EHD] Image Limits >', JSON.stringify(preData));
 			try {
@@ -2362,6 +2380,7 @@ function setupWidget() {
 		onSplitRequest: requestSplitPages,
 		onCurrentPagesRequest: requestCurrentPages,
 		onViewerFullImageRetry: retryViewerFullImage,
+		onRefreshLimits: function () { loadImageLimits(true); },
 		onSplitSelectionChange: onSplitSelectionChange,
 		onOpenChange: function (open) {
 			if (open) {

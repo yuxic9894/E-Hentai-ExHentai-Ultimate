@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc } from './format.js';
+import { esc, fmtNum, formatTime } from './format.js';
 import { renderCurrentTab } from './panel-current.js';
 import { renderListingTab } from './panel-listing.js';
 import { renderListTab, renderListFooter } from './panel-list.js';
@@ -8,10 +8,10 @@ import { renderSettingsTab, renderSettingsFooter, settingsDirty } from './panel-
 import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from './thumb.js';
 import { normalizeSetting } from '../core/settings.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.16';
+var VERSION = '2.0.17';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -51,6 +51,7 @@ function mountWidget(deps) {
 		listingSplitSelectedGid: null,
 		expandedListingGid: null,
 		panelExpanded: readStoredBool('ehd-panel-expanded', false),
+		accountStripOpen: true,
 		viewer: null,
 		splitRangeDraft: '',
 		splitRangeError: '',
@@ -67,6 +68,9 @@ function mountWidget(deps) {
 	var stripObserver = null;
 	var confirmTimer = null;
 	var closingTimer = null;
+	var accountStripTimer = null;
+	var accountStripHover = false;
+	var accountStripFocus = false;
 	var destroyed = false;
 
 	var host = doc.createElement('div');
@@ -93,6 +97,7 @@ function mountWidget(deps) {
 		ctx.listingSplitSelectedGid = ui.listingSplitSelectedGid;
 		ctx.expandedListingGid = ui.expandedListingGid;
 		ctx.panelExpanded = ui.panelExpanded;
+		ctx.accountStripOpen = ui.accountStripOpen;
 		ctx.splitRangeDraft = ui.splitRangeDraft !== '' ? ui.splitRangeDraft : ((ctx.splitItem && ctx.splitItem.options && ctx.splitItem.options.range) || '');
 		ctx.splitRangeError = ui.splitRangeError;
 		ctx.splitPageWindow = ui.splitPageWindow;
@@ -173,6 +178,63 @@ function mountWidget(deps) {
 		'</button>';
 	}
 
+	function formatBanRemaining(ms) {
+		var total = Math.floor((Number(ms) || 0) / 1000);
+		if (total <= 0) return '';
+		var hours = Math.floor(total / 3600);
+		var minutes = Math.floor((total % 3600) / 60);
+		var seconds = total % 60;
+		if (hours > 0) {
+			if (minutes > 0) return t('account.duration.hm', { hours: hours, minutes: minutes });
+			return t('account.duration.h', { hours: hours });
+		}
+		if (minutes > 0) return t('account.duration.m', { minutes: minutes });
+		return t('account.duration.s', { seconds: seconds });
+	}
+
+	function accountIpState(limits) {
+		if (limits.suspended) return { tone: 'danger', text: t('account.ip.suspended') };
+		if (limits.ipBanned) {
+			var remaining = formatBanRemaining(limits.ipBanRemainingMs);
+			if (remaining) return { tone: 'warn', text: t('account.ip.bannedRemaining', { time: remaining }) };
+			return { tone: 'warn', text: t('account.ip.banned') };
+		}
+		if (limits.loading) return { tone: 'muted', text: t('account.ip.loading') };
+		if (limits.cur !== null && limits.cur !== undefined && limits.total !== null && limits.total !== undefined) return { tone: 'ok', text: t('account.ip.normal') };
+		return { tone: 'muted', text: t('account.ip.unknown') };
+	}
+
+	function renderAccountStripHtml(ctx) {
+		var limits = ctx.limits || {};
+		var loading = !!limits.loading;
+		var hasQuota = limits.cur !== null && limits.cur !== undefined && limits.total !== null && limits.total !== undefined;
+		var quotaValue = hasQuota
+			? t('account.quotaValue', { cur: fmtNum(limits.cur), total: fmtNum(limits.total), available: fmtNum(limits.available) })
+			: (loading ? t('account.quota.loading') : t('account.quota.empty'));
+		var ipState = accountIpState(limits);
+		var updatedText = limits.timestamp ? formatTime(limits.timestamp) : t('account.updated.never');
+		var updatedTitle = limits.timestamp ? t('account.updated', { time: formatTime(limits.timestamp) }) : t('account.updated.never');
+		var refreshLabel = t('account.refresh');
+		var open = ctx.accountStripOpen !== false;
+		return '<div class="ehD-account-strip' + (open ? '' : ' is-collapsed') + '" id="ehd-account-strip" aria-hidden="' + (open ? 'false' : 'true') + '">' +
+			'<div class="ehD-account-strip-inner">' +
+				'<span class="ehD-account-item ehD-account-quota" title="' + esc(t('account.quotaLabel') + ' ' + quotaValue) + '"><span class="ehD-account-label">' + esc(t('account.quotaLabel')) + '</span> <span class="ehD-account-value">' + esc(quotaValue) + '</span></span>' +
+				'<span class="ehD-account-sep" aria-hidden="true">·</span>' +
+				'<span class="ehD-account-item ehD-account-ip" data-tone="' + ipState.tone + '" title="' + esc(t('account.ip') + ' ' + ipState.text) + '"><span class="ehD-account-label">' + esc(t('account.ip')) + '</span> <span class="ehD-account-value">' + esc(ipState.text) + '</span></span>' +
+				'<span class="ehD-account-spacer"></span>' +
+				'<span class="ehD-account-updated" title="' + esc(updatedTitle) + '" aria-label="' + esc(updatedTitle) + '">' + icon('clock') + '<span>' + esc(updatedText) + '</span></span>' +
+				'<button class="ehD-account-refresh" type="button" data-action="refresh-limits" aria-label="' + esc(refreshLabel) + '" title="' + esc(refreshLabel) + '"' + (loading ? ' disabled' : '') + '>' + icon('retry', loading ? 'is-spinning' : '') + '</button>' +
+			'</div>' +
+		'</div>';
+	}
+
+	function renderAccountToggleHtml(ctx) {
+		var ipState = accountIpState(ctx.limits || {});
+		var label = t('account.toggle');
+		var open = ctx.accountStripOpen !== false;
+		return '<button class="ehD-account-toggle" type="button" data-action="toggle-account-strip" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="ehd-account-strip" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon('info') + '<span class="ehD-account-dot" data-tone="' + ipState.tone + '" aria-hidden="true"></span></button>';
+	}
+
 	function renderPanelHtml(anim, ctx) {
 		var scenario = ctx.scenario || 'none';
 		var tabs = [
@@ -195,6 +257,8 @@ function mountWidget(deps) {
 		var splitScrollActive = (ctx.tab === 'list' && ctx.splitMode) || (ctx.tab === 'current' && ctx.scenario === 'listing' && ctx.listingSplitMode);
 		var scrollClass = 'ehD-panel-scroll' + (splitScrollActive ? ' ehD-panel-scroll--split' : '');
 		var expandLabel = ctx.panelExpanded ? t('panel.restore') : t('panel.expand');
+		var accountHtml = renderAccountStripHtml(ctx);
+		var accountToggleHtml = renderAccountToggleHtml(ctx);
 		return '<section class="ehD-panel' + (ctx.panelExpanded ? ' ehD-panel--expanded' : '') + (anim === 'enter' ? ' ehD-panel--enter' : (anim === 'closing' ? ' ehD-panel--closing' : '')) + '" id="ehd-panel" role="dialog" aria-label="' + esc(t('panel.title')) + '">' +
 			'<header class="ehD-panel-header">' +
 				'<span class="ehD-brand-mark" aria-hidden="true">' + icon('download') + '</span>' +
@@ -202,7 +266,8 @@ function mountWidget(deps) {
 				'<button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? 'true' : 'false') + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? 'restore' : 'maximize') + '</button>' +
 				'<button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t('panel.minimize')) + '" title="' + esc(t('panel.minimize')) + '">' + icon('minus') + '</button>' +
 			'</header>' +
-			'<div class="ehD-tabs" role="tablist" aria-label="' + esc(t('panel.title')) + '">' + tabHtml + '</div>' +
+			'<div class="ehD-tabs-row"><div class="ehD-tabs" role="tablist" aria-label="' + esc(t('panel.title')) + '">' + tabHtml + '</div>' + accountToggleHtml + '</div>' +
+			accountHtml +
 			'<div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + '</div>' +
 			footer +
 		'</section>';
@@ -545,6 +610,101 @@ function mountWidget(deps) {
 		track.scrollLeft = Math.max(0, track.scrollLeft + delta);
 	}
 
+	function clearAccountStripTimer() {
+		if (accountStripTimer !== null) {
+			clearTimeout(accountStripTimer);
+			accountStripTimer = null;
+		}
+	}
+
+	function accountStripPaused() {
+		return accountStripHover || accountStripFocus;
+	}
+
+	function applyAccountStripState() {
+		var strip = shadow.getElementById('ehd-account-strip');
+		if (strip) {
+			strip.classList.toggle('is-collapsed', !ui.accountStripOpen);
+			strip.setAttribute('aria-hidden', ui.accountStripOpen ? 'false' : 'true');
+		}
+		var toggle = shadow.querySelector('[data-action="toggle-account-strip"]');
+		if (toggle) toggle.setAttribute('aria-expanded', ui.accountStripOpen ? 'true' : 'false');
+	}
+
+	function setAccountStripRefreshLoading(loading) {
+		var btn = shadow.querySelector('.ehD-account-refresh');
+		if (!btn) return;
+		btn.disabled = !!loading;
+		var svg = btn.querySelector('.ehD-icon');
+		if (svg) svg.classList.toggle('is-spinning', !!loading);
+	}
+
+	function scheduleAccountStripAutoHide(reset) {
+		if (!ui.accountStripOpen || !ui.open || accountStripPaused()) {
+			clearAccountStripTimer();
+			return;
+		}
+		if (!reset && accountStripTimer !== null) return;
+		clearAccountStripTimer();
+		accountStripTimer = setTimeout(function () {
+			accountStripTimer = null;
+			if (!ui.accountStripOpen || accountStripPaused()) return;
+			ui.accountStripOpen = false;
+			applyAccountStripState();
+		}, ACCOUNT_STRIP_AUTO_HIDE_MS);
+	}
+
+	function refreshAccountStripData() {
+		if (typeof deps.onRefreshLimits !== 'function') return;
+		deps.onRefreshLimits();
+		setAccountStripRefreshLoading(true);
+	}
+
+	function setAccountStripOpen(open, options) {
+		var next = !!open;
+		var wasOpen = ui.accountStripOpen;
+		ui.accountStripOpen = next;
+		applyAccountStripState();
+		if (next) {
+			if (!wasOpen || (options && options.refresh)) refreshAccountStripData();
+			scheduleAccountStripAutoHide(true);
+		}
+		else {
+			clearAccountStripTimer();
+		}
+	}
+
+	function onAccountStripEnter() {
+		accountStripHover = true;
+		clearAccountStripTimer();
+	}
+
+	function onAccountStripLeave() {
+		accountStripHover = false;
+		scheduleAccountStripAutoHide(false);
+	}
+
+	function onAccountStripFocusIn() {
+		accountStripFocus = true;
+		clearAccountStripTimer();
+	}
+
+	function onAccountStripFocusOut(event) {
+		var strip = shadow.getElementById('ehd-account-strip');
+		if (strip && event.relatedTarget && strip.contains(event.relatedTarget)) return;
+		accountStripFocus = false;
+		scheduleAccountStripAutoHide(false);
+	}
+
+	function attachAccountStripListeners() {
+		var strip = shadow.getElementById('ehd-account-strip');
+		if (!strip) return;
+		strip.addEventListener('mouseenter', onAccountStripEnter);
+		strip.addEventListener('mouseleave', onAccountStripLeave);
+		strip.addEventListener('focusin', onAccountStripFocusIn);
+		strip.addEventListener('focusout', onAccountStripFocusOut);
+	}
+
 	function render() {
 		if (destroyed) return;
 		var focus = captureFocus();
@@ -584,6 +744,9 @@ function mountWidget(deps) {
 		}
 		var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx);
 		widgetEl.innerHTML = html;
+		attachAccountStripListeners();
+		applyAccountStripState();
+		scheduleAccountStripAutoHide(false);
 		var stripTrack = shadow.querySelector('.ehD-viewer-strip-track');
 		if (stripTrack) stripTrack.addEventListener('scroll', onViewerStripScroll, { passive: true });
 		if (ui.panelAnim) ui.panelAnim = '';
@@ -651,15 +814,21 @@ function mountWidget(deps) {
 			}
 			ui.panelClosing = false;
 			ui.open = true;
+			accountStripHover = false;
+			accountStripFocus = false;
 			ui.panelAnim = 'enter';
 			writeStoredBool('ehd-panel-open', true);
 			if (typeof deps.onOpenChange === 'function') deps.onOpenChange(true);
+			setAccountStripOpen(true, { refresh: true });
 			render();
 			return;
 		}
 		if (!ui.open || ui.panelClosing) return;
 		ui.viewer = null;
 		ui.panelClosing = true;
+		accountStripHover = false;
+		accountStripFocus = false;
+		clearAccountStripTimer();
 		writeStoredBool('ehd-panel-open', false);
 		render();
 		closingTimer = setTimeout(function () {
@@ -918,6 +1087,15 @@ function mountWidget(deps) {
 		}
 		if (action === 'viewer-gallery-next') {
 			stepViewerGallery(1);
+			return true;
+		}
+		if (action === 'toggle-account-strip') {
+			setAccountStripOpen(!ui.accountStripOpen);
+			return true;
+		}
+		if (action === 'refresh-limits') {
+			refreshAccountStripData();
+			scheduleAccountStripAutoHide(true);
 			return true;
 		}
 		if (action === 'tab') {
@@ -1267,6 +1445,7 @@ function mountWidget(deps) {
 		}
 		if (confirmTimer !== null) clearTimeout(confirmTimer);
 		if (closingTimer !== null) clearTimeout(closingTimer);
+		clearAccountStripTimer();
 		shadow.removeEventListener('click', onClick);
 		shadow.removeEventListener('input', onInput);
 		shadow.removeEventListener('change', onChange);

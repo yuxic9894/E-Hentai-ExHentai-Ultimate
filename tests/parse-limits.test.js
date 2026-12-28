@@ -14,6 +14,7 @@ describe('parseImageLimits', () => {
       total: 5000,
       donatorPower: 12.5,
       complete: true,
+      ipBanExpiresIn: null,
     });
   });
 
@@ -25,10 +26,11 @@ describe('parseImageLimits', () => {
       total: null,
       donatorPower: null,
       complete: true,
+      ipBanExpiresIn: null,
     });
   });
 
-  it('parses IP bans', () => {
+  it('parses IP bans and their remaining expiry time', () => {
     expect(parseImageLimits(fixture('home-ip-banned.html'))).toEqual({
       suspended: false,
       ipBanned: true,
@@ -36,6 +38,36 @@ describe('parseImageLimits', () => {
       total: null,
       donatorPower: null,
       complete: true,
+      ipBanExpiresIn: 9000,
+    });
+  });
+
+  it('parses IP ban expiry in minutes and seconds', () => {
+    const html = '<p>Your IP address has been temporarily banned. The ban expires in 59 minutes and 59 seconds.</p>';
+    expect(parseImageLimits(html)).toEqual({
+      suspended: false,
+      ipBanned: true,
+      cur: null,
+      total: null,
+      donatorPower: null,
+      complete: true,
+      ipBanExpiresIn: 3599,
+    });
+    expect(parseImageLimits('Your IP address has been temporarily banned. The ban expires in 45 seconds.').ipBanExpiresIn).toBe(45);
+    expect(parseImageLimits('Your IP address has been temporarily banned. The ban expires in 1 hour.').ipBanExpiresIn).toBe(3600);
+    expect(parseImageLimits('Your IP address has been temporarily banned. The ban expires in 1 hour, 2 minutes and 3 seconds.').ipBanExpiresIn).toBe(3723);
+  });
+
+  it('returns null expiry when an IP ban has no expiry text', () => {
+    const html = '<p>Your IP address has been temporarily banned.</p>';
+    expect(parseImageLimits(html)).toEqual({
+      suspended: false,
+      ipBanned: true,
+      cur: null,
+      total: null,
+      donatorPower: null,
+      complete: true,
+      ipBanExpiresIn: null,
     });
   });
 
@@ -48,6 +80,7 @@ describe('parseImageLimits', () => {
       total: 100,
       donatorPower: null,
       complete: false,
+      ipBanExpiresIn: null,
     });
   });
 
