@@ -61,7 +61,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-split-item-cover\s*\{[^}]*width:\s*32px;\s*height:\s*40px/);
     expect(css).toMatch(/\.ehD-split-item\s*\{[^}]*flex-direction:\s*row/);
     expect(css).toMatch(/\.ehD-split-thumb-btn\s*\{[^}]*cursor:\s*zoom-in/);
-    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-mode', '.ehD-viewer-add', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading', '.ehD-viewer-strip-empty--error', '.ehD-viewer-full-img', '.ehD-viewer-full-status', '.ehD-viewer-full-pill', '.ehD-viewer-full-status--error']) {
+    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-mode', '.ehD-viewer-add', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading', '.ehD-viewer-strip-empty--error', '.ehD-viewer-full-img', '.ehD-viewer-full-status', '.ehD-viewer-full-pill', '.ehD-viewer-full-status--error', '.ehD-viewer-fallback-badge']) {
       expect(css, selector).toContain(selector);
     }
     expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40/);
@@ -91,17 +91,27 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(panelSettingsSource).toContain("action: 'set-viewer-image'");
     expect(panelSettingsSource).toContain("key: 'viewer-image'");
     expect(widgetSource).toContain("t('viewer.loadingSwitch')");
-    expect(widgetSource).toContain("t('viewer.full.loading')");
-    expect(widgetSource).toContain("t('viewer.full.error'");
+    expect(widgetSource).toContain("'viewer.full.loading'");
+    expect(widgetSource).toContain("'viewer.resample.loading'");
+    expect(widgetSource).toContain("'viewer.full.error'");
+    expect(widgetSource).toContain("'viewer.resample.error'");
+    expect(widgetSource).toContain("t('viewer.full.fallback')");
+    expect(widgetSource).toContain('ehD-viewer-fallback-badge');
+    expect(widgetSource).toContain('ehD-viewer-mode-label');
     expect(mainSource).toContain('createViewerImageCache');
     expect(mainSource).toContain('loadViewerFullImage');
     expect(mainSource).toContain('onViewerFullImageRetry');
     expect(mainSource).toContain('viewerImageCache');
     expect(css).toMatch(/\.ehD-viewer-stage\s*\{[^}]*position:\s*relative/);
-    expect(css).toMatch(/\.ehD-viewer-stage\s*\{[^}]*align-self:\s*stretch;[^}]*height:\s*100%/);
+    expect(css).toMatch(/\.ehD-viewer-stage\s*\{[^}]*flex:\s*none;[^}]*max-width:\s*100%;[^}]*max-height:\s*100%/);
     expect(css).toMatch(/\.ehD-viewer-full-img\s*\{[^}]*max-width:\s*100%;[^}]*max-height:\s*100%/);
+    expect(widgetSource).toContain('<div class="ehD-viewer-stage" style="width:\' + stageW + \'px;height:\' + stageH + \'px">');
     expect(widgetSource).toContain('data-action="toggle-viewer-image"');
     expect(widgetSource).toContain("t('viewer.imageMode'");
+    expect(widgetSource).toContain('VIEWER_IMAGE_MODES');
+    expect(css).toMatch(/\.ehD-viewer-mode\[data-mode="resample"\]/);
+    expect(css).toMatch(/\.ehD-viewer-mode\[data-mode="full"\]/);
+    expect(css).toMatch(/\.ehD-viewer-fallback-badge\s*\{[^}]*position:\s*absolute/);
     expect(css).toMatch(/\.ehD-viewer-full-status\s*\{[^}]*position:\s*absolute/);
     expect(css).toMatch(/\.ehD-viewer-full-status--error \.ehD-viewer-full-pill\s*\{[^}]*flex-direction:\s*column/);
     expect(css).toMatch(/\.ehD-split-thumb--empty\s*\{[^}]*display:\s*grid/);
@@ -135,6 +145,9 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain("t('account.ip.bannedRemaining'");
     expect(widgetSource).toContain("t('account.quota.ip')");
     expect(widgetSource).toContain("t('account.ip.restricted')");
+    expect(widgetSource).toContain("t('account.fetchFailedCache'");
+    expect(widgetSource).toContain('accountFetchFailed');
+    expect(css).toMatch(/\.ehD-account-fetch-error\s*\{[^}]*color:\s*var\(--warning\)/);
     expect(widgetSource).toContain("limits.mode === 'ip'");
     expect(widgetSource).toContain("panel.addEventListener('mouseenter'");
     expect(widgetSource).toContain("panel.addEventListener('mouseleave'");
@@ -143,6 +156,21 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(mainSource).toContain('onRefreshLimits');
     expect(mainSource).toContain("mode: 'ip'");
     expect(mainSource).toContain('restricted');
+    expect(mainSource).toContain('lastFetchOk');
+    expect(mainSource).toContain('markLimitsFailure');
+  });
+
+  it('flushes settings and download list on page hide and re-syncs settings from storage', () => {
+    expect(mainSource).toContain('flushSetting');
+    expect(mainSource).toContain("addEventListener('pagehide'");
+    expect(mainSource).toContain('flushPersistence');
+    expect(mainSource).toContain('reloadSettingFromStorage');
+    expect(mainSource).toContain('widget.syncSettings');
+    expect(mainSource).toContain('changedKeys');
+    expect(mainSource).toContain('downloadList.flush');
+    expect(widgetSource).toContain('keepDraft');
+    expect(widgetSource).toContain("deps.onSaveSettings(next, changedKeys)");
+    expect(widgetSource).toContain("deps.onSaveSettings(nextSaved, ['viewer-image'])");
   });
 
   it('gives split view fixed-height panes with independent scrolling', () => {

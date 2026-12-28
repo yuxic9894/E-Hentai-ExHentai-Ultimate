@@ -68,7 +68,8 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelectorAll('.ehD-subtab').length).toBe(2);
     expect(panel.querySelector('[data-action="set-theme"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="zh-CN"]').getAttribute('aria-checked')).toBe('true');
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
     for (const key of ['thread-count', 'timeout', 'speed-detect', 'speed-expired', 'speed-min', 'retry-count', 'number-images', 'number-separator', 'dir-name', 'file-name']) {
       expect(control(panel, key), key).not.toBeNull();
@@ -84,13 +85,15 @@ describe('renderSettingsTab', () => {
     const row = panel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(row.textContent).toContain('查看器图片');
     expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
-    expect(row.querySelector('[data-value="full"]').textContent).toBe('分辨率图');
+    expect(row.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
+    expect(row.querySelector('[data-value="full"]').textContent).toBe('原图');
     setLanguage('en');
     const enPanel = renderTab();
     const enRow = enPanel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(enRow.textContent).toContain('Viewer image');
     expect(enRow.querySelector('[data-value="sprite"]').textContent).toBe('Thumbnail');
-    expect(enRow.querySelector('[data-value="full"]').textContent).toBe('Full-resolution image');
+    expect(enRow.querySelector('[data-value="resample"]').textContent).toBe('1280x resized image');
+    expect(enRow.querySelector('[data-value="full"]').textContent).toBe('Original image');
     setLanguage('zh-CN');
   });
 
@@ -195,6 +198,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(panel.querySelector('[data-action="set-lang"][data-value="en"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
   });
 
   it('reads back the same normalized setting', () => {

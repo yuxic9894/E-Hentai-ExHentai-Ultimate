@@ -207,7 +207,7 @@ describe('resolution setting cache and error handling', () => {
       openSettingsAndSave(env.w);
       await wait(20);
       expect(env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php').length).toBe(0);
-      expect(env.w.GM.setValue).toHaveBeenCalledWith('ehD-setting', expect.any(String));
+      expect(env.w.GM_setValue).toHaveBeenCalledWith('ehD-setting', expect.any(String));
     } finally {
       env.dom.window.close();
     }
@@ -446,6 +446,102 @@ describe('image limits request guard and error handling', () => {
       expect(strip.textContent).toContain('可用 50,000');
       expect(strip.textContent).toContain('正常');
       expect(strip.querySelector('.ehD-account-updated').textContent).not.toContain('未更新');
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('marks fetch failure and shows cached limits with failure notice', async () => {
+    const cached = {
+      cur: 1200,
+      total: 5000,
+      timestamp: new Date(2026, 11, 28, 13, 45, 0).getTime(),
+      mode: 'account',
+      restricted: false,
+      lastFetchOk: true,
+    };
+    const env = createEnv({
+      settings: { 'hide-image-limits': false },
+      storage: { 'ehd-image-limits-e-hentai.org': JSON.stringify(cached) },
+      autoLimits: false,
+      onGmRequest: (details) => {
+        if (/\/home\.php$/.test(details.url)) {
+          setTimeout(() => details.onerror({ error: 'network', status: 0 }), 0);
+        }
+      },
+    });
+    try {
+      await wait(80);
+      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      expect(saved.lastFetchOk).toBe(false);
+      expect(saved.lastError).toBe('network');
+      expect(saved.cur).toBe(1200);
+      expect(saved.total).toBe(5000);
+      const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
+      const strip = shadow.getElementById('ehd-account-strip');
+      expect(strip.textContent).toContain('获取失败 · 显示缓存（13:45）');
+      expect(strip.textContent).toContain('1,200/5,000');
+      expect(strip.querySelector('.ehD-account-fetch-error').dataset.tone).toBe('warn');
+      expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
+      expect(strip.querySelector('.ehD-account-ip').textContent).toContain('未知');
+      expect(strip.textContent).not.toContain('正常');
+      expect(shadow.querySelector('.ehD-account-dot').dataset.tone).toBe('warn');
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('shows fetch failed without cache when the first limits request fails', async () => {
+    const env = createEnv({
+      settings: { 'hide-image-limits': false },
+      autoLimits: false,
+      onGmRequest: (details) => {
+        if (/\/home\.php$/.test(details.url)) {
+          setTimeout(() => details.ontimeout({ error: 'timeout', status: 0 }), 0);
+        }
+      },
+    });
+    try {
+      await wait(80);
+      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      expect(saved.lastFetchOk).toBe(false);
+      expect(saved.lastError).toBe('timeout');
+      const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
+      const strip = shadow.getElementById('ehd-account-strip');
+      expect(strip.querySelector('.ehD-account-fetch-error').textContent).toBe('获取失败');
+      expect(strip.querySelector('.ehD-account-ip').textContent).toContain('获取失败');
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('clears the failure flag after a later successful fetch', async () => {
+    const cached = {
+      cur: 1200,
+      total: 5000,
+      timestamp: new Date(2026, 11, 28, 13, 45, 0).getTime(),
+      mode: 'account',
+      restricted: false,
+      lastFetchOk: false,
+      lastError: 'network',
+    };
+    const env = createEnv({
+      settings: { 'hide-image-limits': false },
+      storage: { 'ehd-image-limits-e-hentai.org': JSON.stringify(cached) },
+      autoLimits: false,
+      onGmRequest: (details) => {
+        if (/\/home\.php$/.test(details.url)) {
+          setTimeout(() => details.onload({ status: 200, responseText: homeLimitsHtml }), 0);
+        }
+      },
+    });
+    try {
+      await wait(40);
+      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      expect(saved.lastFetchOk).toBe(true);
+      expect(saved.lastError).toBeUndefined();
+      const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
+      expect(shadow.querySelector('.ehD-account-fetch-error')).toBeNull();
     } finally {
       env.dom.window.close();
     }

@@ -38,9 +38,10 @@ describe('i18n tables', () => {
   it('includes the v2 product keys and drops removed settings keys', () => {
     for (const key of [
       'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
-      'account.toggle', 'account.quotaLabel', 'account.quotaValue', 'account.quota.ip', 'account.quota.loading', 'account.quota.empty', 'account.ip', 'account.ip.normal', 'account.ip.banned', 'account.ip.bannedRemaining', 'account.ip.restricted', 'account.ip.suspended', 'account.ip.loading', 'account.ip.unknown', 'account.updated', 'account.updated.never', 'account.refresh', 'account.duration.hm', 'account.duration.h', 'account.duration.m', 'account.duration.s',
-      'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.imageMode', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
-      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.full.loading', 'viewer.full.error', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.full',
+      'account.toggle', 'account.quotaLabel', 'account.quotaValue', 'account.quota.ip', 'account.quota.loading', 'account.quota.empty', 'account.ip', 'account.ip.normal', 'account.ip.banned', 'account.ip.bannedRemaining', 'account.ip.restricted', 'account.ip.suspended', 'account.ip.loading', 'account.ip.unknown', 'account.ip.fetchFailed', 'account.fetchFailed', 'account.fetchFailedCache', 'account.updated', 'account.updated.never', 'account.refresh', 'account.duration.hm', 'account.duration.h', 'account.duration.m', 'account.duration.s',
+      'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.imageMode', 'viewer.imageModeShort.sprite', 'viewer.imageModeShort.resample', 'viewer.imageModeShort.full', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
+      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.resample', 's.viewer-image.full',
+      'log.title', 'log.empty', 'log.clear', 'log.gallery.start', 'log.gallery.pause', 'log.gallery.resume', 'log.gallery.done', 'log.gallery.failed', 'log.page.start', 'log.page.done', 'log.page.failed', 'log.page.retry', 'log.quota', 'log.network',
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.cost', 'gallery.quotaShort', 'gallery.large.note', 'gallery.large.batchNote',
       'cost.gp', 'cost.gp.title',
@@ -158,22 +159,37 @@ describe('i18n tables', () => {
     expect(t('account.duration.s', { seconds: 45 })).toBe('45s');
   });
 
-  it('labels the viewer image source setting and full-image states in both languages', () => {
+  it('labels the viewer image source setting and image states in both languages', () => {
     setLanguage('zh-CN');
     expect(t('s.viewer-image')).toBe('查看器图片');
     expect(t('s.viewer-image.sprite')).toBe('缩略图');
-    expect(t('s.viewer-image.full')).toBe('分辨率图');
-    expect(t('viewer.imageMode', { mode: '缩略图', next: '分辨率图' })).toBe('查看器图片：缩略图（点击切换为分辨率图）');
-    expect(t('viewer.full.loading')).toBe('正在加载分辨率图…');
-    expect(t('viewer.full.error', { reason: '网络错误' })).toBe('分辨率图加载失败：网络错误');
+    expect(t('s.viewer-image.resample')).toBe('1280x 缩放图');
+    expect(t('s.viewer-image.full')).toBe('原图');
+    expect(t('viewer.imageMode', { mode: '缩略图', next: '1280x 缩放图' })).toBe('查看器图片：缩略图（点击切换为1280x 缩放图）');
+    expect(t('viewer.imageModeShort.resample')).toBe('1280x');
+    expect(t('viewer.full.loading')).toBe('正在加载原图…');
+    expect(t('viewer.resample.loading')).toBe('正在加载 1280x 缩放图…');
+    expect(t('viewer.full.error', { reason: '网络错误' })).toBe('原图加载失败：网络错误');
+    expect(t('viewer.resample.error', { reason: '网络错误' })).toBe('缩放图加载失败：网络错误');
+    expect(t('viewer.full.fallback')).toBe('已回退为缩放图');
+    expect(t('viewer.full.error.quota')).toContain('共享 IP 节点');
+    expect(t('viewer.full.error.quota')).toContain('1280x');
     expect(t('viewer.full.error.http', { status: 403 })).toBe('HTTP 403');
+    expect(t('account.fetchFailedCache', { time: '13:45' })).toBe('获取失败 · 显示缓存（13:45）');
     setLanguage('en');
     expect(t('s.viewer-image')).toBe('Viewer image');
     expect(t('s.viewer-image.sprite')).toBe('Thumbnail');
-    expect(t('s.viewer-image.full')).toBe('Full-resolution image');
-    expect(t('viewer.imageMode', { mode: 'Thumbnail', next: 'Full-resolution image' })).toBe('Viewer image: Thumbnail (click to switch to Full-resolution image)');
-    expect(t('viewer.full.loading')).toBe('Loading full-resolution image…');
-    expect(t('viewer.full.error', { reason: 'Network error' })).toBe('Failed to load full-resolution image: Network error');
+    expect(t('s.viewer-image.resample')).toBe('1280x resized image');
+    expect(t('s.viewer-image.full')).toBe('Original image');
+    expect(t('viewer.imageMode', { mode: 'Thumbnail', next: '1280x resized image' })).toBe('Viewer image: Thumbnail (click to switch to 1280x resized image)');
+    expect(t('viewer.imageModeShort.full')).toBe('Original');
+    expect(t('viewer.full.loading')).toBe('Loading original image…');
+    expect(t('viewer.resample.loading')).toBe('Loading 1280x image…');
+    expect(t('viewer.full.error', { reason: 'Network error' })).toBe('Failed to load original image: Network error');
+    expect(t('viewer.resample.error', { reason: 'Network error' })).toBe('Failed to load 1280x image: Network error');
+    expect(t('viewer.full.fallback')).toBe('Fell back to 1280x image');
+    expect(t('viewer.full.error.quota')).toContain('shared IP node');
+    expect(t('account.fetchFailedCache', { time: '13:45' })).toBe('Fetch failed · showing cache (13:45)');
     expect(t('viewer.full.error.http', { status: 403 })).toBe('HTTP 403');
   });
 

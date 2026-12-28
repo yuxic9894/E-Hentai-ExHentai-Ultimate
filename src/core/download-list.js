@@ -225,6 +225,7 @@ function createDownloadList(deps) {
 	var listeners = [];
 	var writeTimer = null;
 	var pendingWrite = false;
+	var dirty = false;
 	var loaded = false;
 
 	function emit(event) {
@@ -248,13 +249,28 @@ function createDownloadList(deps) {
 		});
 	}
 
-	function writeNow() {
-		if (writeTimer !== null) {
-			clearTimeout(writeTimer);
-			writeTimer = null;
-		}
-		pendingWrite = false;
+	function touch() {
 		state.updatedAt = now();
+		dirty = true;
+	}
+
+	function hasLocalActiveDownload() {
+		return state.items.some(function (item) { return item.status === 'downloading'; });
+	}
+
+	function applyStoredIfNewer(raw) {
+		var stored = normalizeList(raw);
+		if (stored.updatedAt > state.updatedAt) {
+			state = stored;
+			emit({ type: 'loaded' });
+			return true;
+		}
+		return false;
+	}
+
+	function writeSerialized() {
+		if (!state.updatedAt) state.updatedAt = now();
+		dirty = false;
 		try {
 			var result = storage.set(key, serialize());
 			if (result && typeof result.then === 'function') {
@@ -266,6 +282,32 @@ function createDownloadList(deps) {
 		catch (e) {
 			console.error('[EHD] Failed to save download list.', e);
 		}
+	}
+
+	function writeNow() {
+		if (writeTimer !== null) {
+			clearTimeout(writeTimer);
+			writeTimer = null;
+		}
+		pendingWrite = false;
+		var raw;
+		try {
+			raw = storage.get(key);
+		}
+		catch (e) {
+			raw = null;
+		}
+		if (raw && typeof raw.then === 'function') {
+			raw.then(function (value) {
+				if (!hasLocalActiveDownload()) applyStoredIfNewer(value);
+				writeSerialized();
+			}, function () {
+				writeSerialized();
+			});
+			return;
+		}
+		if (!hasLocalActiveDownload()) applyStoredIfNewer(raw);
+		writeSerialized();
 	}
 
 	function save(immediate) {
@@ -283,7 +325,7 @@ function createDownloadList(deps) {
 	}
 
 	function flush() {
-		if (pendingWrite || writeTimer !== null) writeNow();
+		if (pendingWrite || writeTimer !== null || dirty) writeNow();
 	}
 
 	function load() {
@@ -296,13 +338,13 @@ function createDownloadList(deps) {
 		}
 		return Promise.resolve(raw).then(function (value) {
 			var incoming = normalizeList(value);
-			var hasLocalDownloading = state.items.some(function (item) { return item.status === 'downloading'; });
-			if (loaded && hasLocalDownloading) {
+			if (loaded && hasLocalActiveDownload()) {
 				writeNow();
 				return state;
 			}
 			if (!loaded || incoming.updatedAt >= state.updatedAt) {
 				state = incoming;
+				dirty = false;
 			}
 			loaded = true;
 			emit({ type: 'loaded' });
@@ -366,6 +408,7 @@ function createDownloadList(deps) {
 		});
 		if (!item) return { ok: false, reason: 'invalid' };
 		state.items.push(item);
+		touch();
 		save(true);
 		emit({ type: 'item:added', item: item, id: item.id });
 		return { ok: true, item: item };
@@ -383,6 +426,7 @@ function createDownloadList(deps) {
 		var item = state.items[index];
 		state.items.splice(index, 1);
 		if (state.activeId === id) state.activeId = null;
+		touch();
 		save(true);
 		emit({ type: 'item:removed', item: item, id: id });
 		return item;
@@ -430,6 +474,7 @@ function createDownloadList(deps) {
 			});
 		}
 		var immediate = !opts || opts.immediate !== false;
+		touch();
 		save(immediate);
 		emit({ type: 'item:updated', item: item, id: id, patch: patch });
 		return item;
@@ -440,6 +485,7 @@ function createDownloadList(deps) {
 		state.items = state.items.filter(function (item) { return item.status !== 'done'; });
 		var removed = before - state.items.length;
 		if (removed > 0) {
+			touch();
 			save(true);
 			emit({ type: 'queue:cleared-done', removed: removed });
 		}
@@ -451,6 +497,7 @@ function createDownloadList(deps) {
 		state.items = [];
 		state.activeId = null;
 		state.queuePaused = false;
+		touch();
 		save(true);
 		emit({ type: 'queue:cleared', removed: removed });
 		return removed;
@@ -460,6 +507,7 @@ function createDownloadList(deps) {
 		var next = id && getItem(id) ? id : null;
 		if (state.activeId === next) return;
 		state.activeId = next;
+		touch();
 		save(true);
 		emit({ type: 'active:changed', id: next });
 	}
@@ -468,6 +516,7 @@ function createDownloadList(deps) {
 		var next = !!paused;
 		if (state.queuePaused === next) return;
 		state.queuePaused = next;
+		touch();
 		save(true);
 		emit({ type: 'queue:paused', paused: next });
 	}

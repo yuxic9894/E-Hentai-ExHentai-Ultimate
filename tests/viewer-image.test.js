@@ -185,6 +185,84 @@ describe('loadViewerFullImage', () => {
     await expect(imageHandle.promise).rejects.toMatchObject({ kind: 'abort' });
   });
 
+  it('loads the 1280x resampled image with forceResized in resample mode', async () => {
+    const fetchPage = vi.fn(() => ({ promise: Promise.resolve({ status: 200, responseText: '<html>page</html>' }), abort: vi.fn() }));
+    const parseImagePage = vi.fn(() => ({ imageURL: 'https://ehgt.org/h/resample-1280.jpg' }));
+    const gmRequest = vi.fn(() => ({
+      promise: Promise.resolve({
+        status: 200,
+        response: new Uint8Array([1, 2, 3]).buffer,
+        responseHeaders: 'content-type: image/jpeg',
+      }),
+      abort: vi.fn(),
+    }));
+    const handle = loadViewerFullImage(page, {
+      fetchPage,
+      parseImagePage,
+      gmRequest,
+      createObjectURL: () => 'blob:resample-1',
+      isLoggedIn: true,
+      mode: 'resample',
+    });
+    const entry = await handle.promise;
+    expect(parseImagePage).toHaveBeenCalledWith('<html>page</html>', expect.objectContaining({ forceResized: true }));
+    expect(gmRequest).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://ehgt.org/h/resample-1280.jpg' }));
+    expect(entry).toMatchObject({ src: 'blob:resample-1', imageURL: 'https://ehgt.org/h/resample-1280.jpg', mode: 'resample', fallback: false });
+  });
+
+  it('falls back to the resampled image when the original image hits the quota limit', async () => {
+    const fetchPage = vi.fn(() => ({ promise: Promise.resolve({ status: 200, responseText: '<html>page</html>' }), abort: vi.fn() }));
+    const parseImagePage = vi.fn((html, opts) => ({
+      imageURL: opts.forceResized ? 'https://ehgt.org/h/resample-1280.jpg' : 'https://e-hentai.org/fullimg.php?gid=1&page=1&key=x',
+    }));
+    const gmRequest = vi.fn((opts) => {
+      if (opts.url.includes('fullimg.php')) {
+        return {
+          promise: Promise.resolve({ status: 200, response: new ArrayBuffer(144), responseHeaders: 'content-type: text/html' }),
+          abort: vi.fn(),
+        };
+      }
+      return {
+        promise: Promise.resolve({ status: 200, response: new Uint8Array([1, 2, 3]).buffer, responseHeaders: 'content-type: image/jpeg' }),
+        abort: vi.fn(),
+      };
+    });
+    const handle = loadViewerFullImage(page, {
+      fetchPage,
+      parseImagePage,
+      gmRequest,
+      createObjectURL: () => 'blob:resample-fallback',
+      isLoggedIn: true,
+      mode: 'full',
+    });
+    const entry = await handle.promise;
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+    expect(parseImagePage).toHaveBeenNthCalledWith(1, '<html>page</html>', expect.objectContaining({ forceResized: false }));
+    expect(parseImagePage).toHaveBeenNthCalledWith(2, '<html>page</html>', expect.objectContaining({ forceResized: true }));
+    expect(gmRequest).toHaveBeenCalledTimes(2);
+    expect(entry).toMatchObject({
+      src: 'blob:resample-fallback',
+      imageURL: 'https://ehgt.org/h/resample-1280.jpg',
+      mode: 'resample',
+      fallback: true,
+    });
+  });
+
+  it('rejects with the original quota error when the resample fallback also fails', async () => {
+    const fetchPage = () => ({ promise: Promise.resolve({ status: 200, responseText: '<html>page</html>' }), abort: vi.fn() });
+    const parseImagePage = vi.fn((html, opts) => ({ imageURL: opts.forceResized ? 'https://ehgt.org/h/resample.jpg' : 'https://e-hentai.org/fullimg.php?gid=1&page=1&key=x' }));
+    const gmRequest = vi.fn(() => ({
+      promise: Promise.resolve({ status: 200, response: new ArrayBuffer(144), responseHeaders: 'content-type: text/html' }),
+      abort: vi.fn(),
+    }));
+    const handle = loadViewerFullImage(page, { fetchPage, parseImagePage, gmRequest, mode: 'full' });
+    await expect(handle.promise).rejects.toMatchObject({ kind: 'quota' });
+    expect(gmRequest).toHaveBeenCalledTimes(2);
+
+    const noFallback = loadViewerFullImage(page, { fetchPage, parseImagePage, gmRequest, mode: 'full', fallbackOnQuota: false });
+    await expect(noFallback.promise).rejects.toMatchObject({ kind: 'quota' });
+  });
+
   it('rejects immediately when the page URL is missing', async () => {
     const handle = loadViewerFullImage({ index: 1, url: '' });
     await expect(handle.promise).rejects.toMatchObject({ kind: 'missing-page' });

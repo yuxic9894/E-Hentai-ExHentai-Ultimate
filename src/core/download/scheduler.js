@@ -69,7 +69,7 @@ function createScheduler(deps) {
 		if (!isActive() || !state.inFlight.has(index) || state.results.has(index)) return;
 		var handle = state.fetchThread[index];
 		if (handle && typeof handle.abort === 'function') handle.abort();
-		console.error('[EHD] Index >', index + 1, ' | RealIndex >', (state.imageList[index] || {})['realIndex'], ' | Name >', (state.imageList[index] || {})['imageName'], ' | RetryCount >', state.retryCount[index], ' | DownloadedCount >', state.downloadedCount, ' | FetchCount >', state.inFlight.size, ' | FailedCount >', state.failedCount);
+		console.log('[EHD] Index >', index + 1, ' | RealIndex >', (state.imageList[index] || {})['realIndex'], ' | Name >', (state.imageList[index] || {})['imageName'], ' | RetryCount >', state.retryCount[index], ' | DownloadedCount >', state.downloadedCount, ' | FetchCount >', state.inFlight.size, ' | FailedCount >', state.failedCount);
 
 		var retryCount = state.retryCount[index] || 0;
 		if (!forced && retryCount < setting['retry-count']) {

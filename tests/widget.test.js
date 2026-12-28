@@ -316,7 +316,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.19');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.20');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1024,12 +1024,14 @@ describe('settings tab', () => {
     const row = shadow.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(row.textContent).toContain('查看器图片');
     expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
-    expect(row.querySelector('[data-value="full"]').textContent).toBe('分辨率图');
-    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
+    expect(row.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
+    expect(row.querySelector('[data-value="full"]').textContent).toBe('原图');
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
     click(shadow, '[data-action="set-viewer-image"][data-value="full"]');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
-    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
     expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
     click(shadow, '[data-action="settings-save"]');
     expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
@@ -2314,6 +2316,61 @@ describe('viewer lazy sprite loading and gallery switch gate', () => {
 });
 
 
+describe('account strip fetch failure', () => {
+  it('shows fetch failure with cached time instead of pretending normal', () => {
+    const timestamp = new Date(2026, 11, 28, 13, 45, 0).getTime();
+    const { shadow } = createHarness({
+      limits: { cur: 1200, total: 5000, available: 3800, suspended: false, ipBanned: false, loading: false, timestamp, lastFetchOk: false, lastError: 'network' },
+    });
+    const strip = shadow.getElementById('ehd-account-strip');
+    expect(strip.textContent).toContain('获取失败 · 显示缓存（13:45）');
+    expect(strip.querySelector('.ehD-account-fetch-error').dataset.tone).toBe('warn');
+    expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
+    expect(strip.querySelector('.ehD-account-ip').textContent).toContain('未知');
+    expect(strip.textContent).not.toContain('正常');
+    expect(shadow.querySelector('.ehD-account-dot').dataset.tone).toBe('warn');
+    expect(strip.textContent).toContain('1,200/5,000');
+  });
+
+  it('shows fetch failed and unknown IP when there is no cached data', () => {
+    const { shadow } = createHarness({
+      limits: { cur: null, total: null, available: null, suspended: false, ipBanned: false, loading: false, timestamp: 0, lastFetchOk: false, lastError: 'timeout' },
+    });
+    const strip = shadow.getElementById('ehd-account-strip');
+    expect(strip.querySelector('.ehD-account-fetch-error').textContent).toBe('获取失败');
+    expect(strip.querySelector('.ehD-account-ip').textContent).toContain('获取失败');
+    expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
+  });
+
+  it('keeps normal display when the last fetch succeeded', () => {
+    const timestamp = new Date(2026, 11, 28, 13, 45, 0).getTime();
+    const { shadow } = createHarness({
+      limits: { cur: 1200, total: 5000, available: 3800, suspended: false, ipBanned: false, loading: false, timestamp, lastFetchOk: true, lastError: '' },
+    });
+    const strip = shadow.getElementById('ehd-account-strip');
+    expect(strip.querySelector('.ehD-account-fetch-error')).toBeNull();
+    expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('ok');
+  });
+});
+
+describe('settings sync', () => {
+  it('syncSettings updates saved settings and keeps dirty drafts when keepDraft is set', () => {
+    const { widget, shadow, ui } = createHarness();
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    const threadCount = shadow.querySelector('[data-setting="thread-count"]');
+    threadCount.value = '9';
+    threadCount.dispatchEvent(new Event('input', { bubbles: true }));
+    widget.syncSettings(normalizeSetting({ 'viewer-image': 'full', 'thread-count': 7 }), { keepDraft: true });
+    expect(ui.settingsSaved['viewer-image']).toBe('full');
+    expect(ui.settingsSaved['thread-count']).toBe(7);
+    expect(ui.settingsDraft['viewer-image']).toBe('full');
+    expect(ui.settingsDraft['thread-count']).toBe(9);
+    widget.syncSettings(normalizeSetting({ 'viewer-image': 'sprite', 'thread-count': 4 }));
+    expect(ui.settingsSaved['viewer-image']).toBe('sprite');
+    expect(ui.settingsDraft['thread-count']).toBe(4);
+  });
+});
+
 describe('viewer image mode quick toggle', () => {
   const sheet = 'https://zurswtyclg.hath.network/c2/key0/4433088-0.webp';
   const pages = [
@@ -2322,7 +2379,7 @@ describe('viewer image mode quick toggle', () => {
   ];
   const queue = [makeItem(1, { totalPages: 2, pages: 2 })];
 
-  it('toggles between thumbnail and full-resolution modes from the viewer header and persists the setting', () => {
+  it('cycles thumbnail, 1280x resample and original modes from the viewer header and persists the setting', () => {
     const harness = createHarness({
       queue,
       pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
@@ -2335,19 +2392,29 @@ describe('viewer image mode quick toggle', () => {
     const button = shadow.querySelector('.ehD-viewer-mode');
     expect(button).not.toBeNull();
     expect(button.getAttribute('data-mode')).toBe('sprite');
-    expect(button.getAttribute('aria-label')).toBe('查看器图片：缩略图（点击切换为分辨率图）');
-    expect(button.getAttribute('title')).toBe('查看器图片：缩略图（点击切换为分辨率图）');
+    expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('缩略图');
+    expect(button.getAttribute('aria-label')).toBe('查看器图片：缩略图（点击切换为1280x 缩放图）');
+    expect(button.getAttribute('title')).toBe('查看器图片：缩略图（点击切换为1280x 缩放图）');
     expect(shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
 
     click(shadow, '.ehD-viewer-mode');
-    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
-    expect(ui.settingsSaved['viewer-image']).toBe('full');
-    expect(ui.settingsDraft['viewer-image']).toBe('full');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('查看器图片：分辨率图（点击切换为缩略图）');
+    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('resample');
+    expect(ui.settingsSaved['viewer-image']).toBe('resample');
+    expect(ui.settingsDraft['viewer-image']).toBe('resample');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('resample');
+    expect(shadow.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('查看器图片：1280x 缩放图（点击切换为原图）');
     expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
     expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+
+    click(shadow, '.ehD-viewer-mode');
+    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
+    expect(ui.settingsSaved['viewer-image']).toBe('full');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
+    expect(shadow.querySelector('.ehD-viewer-mode-label').textContent).toBe('原图');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('查看器图片：原图（点击切换为缩略图）');
+    expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
 
     click(shadow, '.ehD-viewer-mode');
     expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('sprite');
@@ -2362,6 +2429,7 @@ describe('viewer image mode quick toggle', () => {
       queue,
       pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
       splitTotal: 2,
+      viewerImageMode: 'resample',
     });
     click(shadow, '[data-action="tab"][data-tab="settings"]');
     const threadCount = shadow.querySelector('[data-setting="thread-count"]');
@@ -2400,7 +2468,7 @@ describe('viewer full-resolution image mode', () => {
     expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
     const loading = shadow.querySelector('.ehD-viewer-full-status--loading');
     expect(loading).not.toBeNull();
-    expect(loading.textContent).toContain('正在加载分辨率图…');
+    expect(loading.textContent).toContain('正在加载原图…');
     expect(shadow.querySelectorAll('.ehD-viewer-strip-thumb[data-sprite-url]').length).toBe(2);
   });
 
@@ -2422,7 +2490,7 @@ describe('viewer full-resolution image mode', () => {
     expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
     const status = shadow.querySelector('.ehD-viewer-full-status--error');
     expect(status).not.toBeNull();
-    expect(status.textContent).toContain('分辨率图加载失败：网络错误');
+    expect(status.textContent).toContain('原图加载失败：网络错误');
     const retry = status.querySelector('[data-action="viewer-full-retry"]');
     expect(retry).not.toBeNull();
     expect(retry.getAttribute('data-page')).toBe('1');
@@ -2436,5 +2504,34 @@ describe('viewer full-resolution image mode', () => {
     expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer-full-status')).toBeNull();
     expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
+  });
+
+  it('shows resample loading and error text in 1280x resample mode', () => {
+    const loadingHarness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+      splitTotal: 2,
+      viewerImageMode: 'resample',
+      viewerFullImage: { loading: true, error: '', src: '' },
+    });
+    loadingHarness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(loadingHarness.shadow.querySelector('.ehD-viewer-full-status--loading').textContent).toContain('正在加载 1280x 缩放图…');
+
+    const errorHarness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+      splitTotal: 2,
+      viewerImageMode: 'resample',
+      viewerFullImage: { loading: false, error: '网络错误', src: '' },
+    });
+    errorHarness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(errorHarness.shadow.querySelector('.ehD-viewer-full-status--error').textContent).toContain('缩放图加载失败：网络错误');
+  });
+
+  it('shows the fallback badge when the original image fell back to the resampled image', () => {
+    const { shadow, widget } = fullHarness({ loading: false, error: '', src: 'blob:resample-1', fallback: true, mode: 'resample' });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:resample-1');
+    expect(shadow.querySelector('.ehD-viewer-fallback-badge').textContent).toBe('已回退为缩放图');
   });
 });

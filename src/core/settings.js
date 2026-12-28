@@ -40,11 +40,6 @@ function hasLegacyGmApi() {
 }
 
 function loadSetting() {
-	if (hasAsyncGmApi()) {
-		return Promise.resolve().then(function () {
-			return GM.getValue(SETTING_KEY);
-		});
-	}
 	if (hasLegacyGmApi()) {
 		return new Promise(function (resolve, reject) {
 			try {
@@ -53,6 +48,11 @@ function loadSetting() {
 			catch (e) {
 				reject(e);
 			}
+		});
+	}
+	if (hasAsyncGmApi()) {
+		return Promise.resolve().then(function () {
+			return GM.getValue(SETTING_KEY);
 		});
 	}
 	return new Promise(function (resolve, reject) {
@@ -65,19 +65,24 @@ function loadSetting() {
 	});
 }
 
+var pendingSettingValue = null;
+
 function saveSetting(value) {
+	pendingSettingValue = value;
 	try {
 		var result;
-		if (hasAsyncGmApi()) {
-			result = GM.setValue(SETTING_KEY, value);
-		}
-		else if (hasLegacyGmApi()) {
+		if (hasLegacyGmApi()) {
 			result = GM_setValue(SETTING_KEY, value);
+		}
+		else if (hasAsyncGmApi()) {
+			result = GM.setValue(SETTING_KEY, value);
 		}
 		else {
 			result = localStorage.setItem(SETTING_KEY, value);
 		}
-		return Promise.resolve(result).catch(function (e) {
+		return Promise.resolve(result).then(function () {
+			if (pendingSettingValue === value) pendingSettingValue = null;
+		}, function (e) {
 			console.error('[EHD] Failed to save setting.', e);
 		});
 	}
@@ -85,6 +90,37 @@ function saveSetting(value) {
 		console.error('[EHD] Failed to save setting.', e);
 		return Promise.resolve();
 	}
+}
+
+function flushSetting() {
+	if (pendingSettingValue === null) return Promise.resolve();
+	var value = pendingSettingValue;
+	pendingSettingValue = null;
+	try {
+		if (hasLegacyGmApi()) {
+			GM_setValue(SETTING_KEY, value);
+			return Promise.resolve();
+		}
+		if (hasAsyncGmApi()) {
+			try {
+				var result = GM.setValue(SETTING_KEY, value);
+				if (result && typeof result.catch === 'function') {
+					result.catch(function (e) {
+						console.error('[EHD] Failed to flush setting.', e);
+					});
+				}
+			}
+			catch (e) {
+				console.error('[EHD] Failed to flush setting.', e);
+			}
+			return Promise.resolve();
+		}
+		localStorage.setItem(SETTING_KEY, value);
+	}
+	catch (e) {
+		console.error('[EHD] Failed to flush setting.', e);
+	}
+	return Promise.resolve();
 }
 
 function normalizeSetting(raw) {
@@ -102,7 +138,7 @@ function normalizeSetting(raw) {
 	}
 	if (LANGUAGES.indexOf(s['language']) < 0) s['language'] = 'zh-CN';
 	if (THEMES.indexOf(s['theme']) < 0) s['theme'] = 'auto';
-	if (VIEWER_IMAGE_MODES.indexOf(s['viewer-image']) < 0) s['viewer-image'] = 'sprite';
+	if (VIEWER_IMAGE_MODES.indexOf(s['viewer-image']) < 0) s['viewer-image'] = 'resample';
 	if (typeof s['number-separator'] !== 'string') s['number-separator'] = String(s['number-separator'] == null ? '' : s['number-separator']);
 	if (typeof s['dir-name'] !== 'string') s['dir-name'] = String(s['dir-name'] == null ? '' : s['dir-name']);
 	if (typeof s['file-name'] !== 'string') s['file-name'] = String(s['file-name'] == null ? '' : s['file-name']);
@@ -167,6 +203,7 @@ export {
 	applyTheme,
 	loadSetting,
 	saveSetting,
+	flushSetting,
 	normalizeSetting,
 	migrateSetting,
 	applySetting

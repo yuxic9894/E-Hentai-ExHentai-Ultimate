@@ -281,6 +281,40 @@ describe('download list store', () => {
     expect(list.count()).toBe(0);
     expect(list.getState().activeId).toBeNull();
     expect(list.getState().queuePaused).toBe(false);
+    expect(JSON.parse(storage.data[DOWNLOAD_LIST_KEY]).items).toEqual([]);
+  });
+
+  it('does not let a stale tab overwrite a newer cleared list when there is no local active download', async () => {
+    const oldList = JSON.stringify({
+      version: 1,
+      activeId: null,
+      queuePaused: false,
+      updatedAt: 1000,
+      items: [{ gid: '1', token: 'aaaaaaaaaa', url: 'https://e-hentai.org/g/1/aaaaaaaaaa/', title: 'Old', status: 'queued' }],
+    });
+    const storage = createMemoryStorage({ [DOWNLOAD_LIST_KEY]: oldList });
+    const list = createDownloadList({ storage, now: () => 2000 });
+    await list.load();
+    expect(list.count()).toBe(1);
+    storage.data[DOWNLOAD_LIST_KEY] = JSON.stringify({ version: 1, activeId: null, queuePaused: false, updatedAt: 5000, items: [] });
+    list.update(list.getState().items[0].id, { progress: 10 }, { immediate: false });
+    list.flush();
+    expect(list.count()).toBe(0);
+    expect(JSON.parse(storage.data[DOWNLOAD_LIST_KEY]).items).toEqual([]);
+    expect(JSON.parse(storage.data[DOWNLOAD_LIST_KEY]).updatedAt).toBe(5000);
+  });
+
+  it('keeps local state when a local item is actively downloading even if storage is newer', async () => {
+    const storage = createMemoryStorage();
+    const list = createDownloadList({ storage, now: () => 2000 });
+    const item = list.add(makeRef()).item;
+    list.update(item.id, { status: 'downloading' });
+    storage.data[DOWNLOAD_LIST_KEY] = JSON.stringify({ version: 1, activeId: null, queuePaused: false, updatedAt: 999999, items: [] });
+    list.update(item.id, { progress: 30 }, { immediate: false });
+    list.flush();
+    expect(list.count()).toBe(1);
+    expect(list.getItem(item.id).status).toBe('downloading');
+    expect(JSON.parse(storage.data[DOWNLOAD_LIST_KEY]).items.length).toBe(1);
   });
 
   it('loads from storage and merges by updatedAt unless a local item is downloading', async () => {

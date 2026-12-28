@@ -110,7 +110,7 @@ async function waitFor(predicate, timeout = 3000) {
 describe('built userscript smoke test', () => {
   it('loads in jsdom, mounts the shadow widget, exposes JSZip/getzip, and applies the TM patch', async () => {
     const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
     w.GM_getValue = () => JSON.stringify({ 'thread-count': 3 });
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = function () {
@@ -137,7 +137,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.19');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.20');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -162,7 +162,7 @@ describe('built userscript smoke test', () => {
     const setValue = vi.fn(async () => {});
     const xmlHttpRequest = vi.fn(() => ({ abort() {} }));
     w.GM = {
-      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '2.0.19' } },
+      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '2.0.20' } },
       getValue,
       setValue,
       xmlHttpRequest,
@@ -191,7 +191,7 @@ describe('built userscript smoke test', () => {
 
   it('does not mount on skipped pages such as /mpv/', async () => {
     const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/mpv/12345/abcdef0123/');
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
     w.GM_getValue = () => undefined;
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = () => ({ abort() {} });
@@ -214,7 +214,7 @@ describe('built userscript smoke test', () => {
   it('injects + buttons and the add-all bar on thumbnail-view listing pages', async () => {
     const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => {
       stored[key] = value;
@@ -295,7 +295,7 @@ describe('built userscript smoke test', () => {
 </body></html>`;
     const { w, errors } = createWindow(thumbnailListingHtml, 'https://exhentai.org/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => {
       stored[key] = value;
@@ -413,7 +413,7 @@ describe('built userscript smoke test', () => {
   it('opens the viewer from the listing eye button and toggles the gallery from the viewer header', async () => {
     const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = (details) => {
@@ -549,7 +549,7 @@ describe('built userscript smoke test', () => {
   it('shows loading state, gates gallery switching until pages load, and caches completed galleries', async () => {
     const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = (details) => {
@@ -690,7 +690,7 @@ describe('built userscript smoke test', () => {
     }
     w.XMLHttpRequest = PaginationXHR;
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = () => ({ abort() {} });
@@ -768,7 +768,7 @@ describe('built userscript smoke test', () => {
 </body></html>`;
     const { w, errors } = createWindow(spriteGalleryHtml, 'https://e-hentai.org/g/4436003/222b534d34/');
     const stored = {};
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => {
       stored[key] = value;
@@ -880,7 +880,7 @@ describe('built userscript account status strip smoke test', () => {
     const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
     const homeRequests = [];
     let homeResponse = '<div>You are currently at <strong>1,234</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></div>';
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
     w.GM_getValue = () => JSON.stringify({ 'thread-count': 3 });
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = (details) => {
@@ -954,7 +954,7 @@ describe('built userscript account status strip smoke test', () => {
     const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
     const homeRequests = [];
     let homeResponse = '<div class="homebox"><p>Due to widespread usage of bulk downloaders, high-resolution images can be limited. You are currently using IP-based limits. No restrictions are currently in effect.</p></div>';
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
     w.GM_getValue = () => JSON.stringify({ 'thread-count': 3 });
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = (details) => {
@@ -1077,7 +1077,7 @@ describe('built userscript full-resolution viewer smoke test', () => {
       }
     }
     w.XMLHttpRequest = FullImageXHR;
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({ 'viewer-image': 'full' }) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = (details) => {
@@ -1130,7 +1130,7 @@ describe('built userscript full-resolution viewer smoke test', () => {
       await waitFor(() => {
         const current = getShadow(w);
         const status = current && current.querySelector('.ehD-viewer-full-status--error');
-        return !!(status && status.textContent.includes('分辨率图加载失败：网络错误'));
+        return !!(status && status.textContent.includes('原图加载失败：网络错误'));
       });
       sr = getShadow(w);
       expect(sr.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 2 页');
@@ -1169,4 +1169,312 @@ describe('built userscript full-resolution viewer smoke test', () => {
     }
   });
 
+});
+
+describe('built userscript viewer image modes and persistence smoke test', () => {
+  const viewerGalleryHtml = `<!DOCTYPE html><html><head><title>Viewer Mode Gallery</title></head><body>
+<div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>
+<div id="gd1"><div style="width:236px; height:375px; background:transparent url(https://ehgt.org/w/02/909/83100-vecs82f6.webp) 0 0 no-repeat"></div></div>
+<div id="gdd"><table><tr><td class="gdt1">Length:</td><td class="gdt2">1 pages</td></tr></table></div>
+<div class="gpc">Showing 1 - 1 of 1 images</div>
+<h1 id="gn">Viewer Mode Gallery</h1>
+<div id="gdc"><div class="cs">Doujinshi</div></div>
+<div id="gdn">uploader</div>
+<div id="gdt" class="gt200">
+<a href="https://e-hentai.org/s/a/4436003-1"><div title="Page 1: 001.jpg" style="width:200px;height:283px;background:transparent url(https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp) -0px 0 no-repeat"></div></a>
+</div>
+</body></html>`;
+
+  function setupViewerEnv(settings, options = {}) {
+    const { w, errors } = createWindow(viewerGalleryHtml, 'https://e-hentai.org/g/4436003/222b534d34/');
+    const stored = {};
+    const pageRequests = [];
+    const imageRequests = [];
+    let blobSeq = 0;
+    w.URL.createObjectURL = () => 'blob:viewer-' + (++blobSeq);
+    w.URL.revokeObjectURL = () => {};
+    class ViewerXHR {
+      constructor() {
+        this.status = 0;
+        this.responseText = '';
+        this.timeout = 0;
+        this.onload = null;
+        this.onerror = null;
+        this.ontimeout = null;
+        this.onabort = null;
+      }
+      open(method, url) {
+        this.method = method;
+        this.url = url;
+      }
+      send() {
+        if (this.url.includes('/s/')) {
+          pageRequests.push(this.url);
+          setTimeout(() => {
+            this.status = 200;
+            this.responseText = '<html><body><div id="i3"><a href="https://e-hentai.org/fullimg.php?gid=4436003&amp;page=1&amp;key=abc"><img id="img" src="https://ehgt.org/h/resample-1.jpg"></a></div><div>001.jpg :: 1000 x 1500 :: 1.2 MiB</div></body></html>';
+            if (typeof this.onload === 'function') this.onload();
+          }, 0);
+        }
+      }
+      abort() {
+        if (typeof this.onabort === 'function') this.onabort();
+      }
+    }
+    w.XMLHttpRequest = ViewerXHR;
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? (stored['ehD-setting'] !== undefined ? stored['ehD-setting'] : JSON.stringify(settings)) : stored[key]);
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></body></html>' }), 0);
+        return { abort() {} };
+      }
+      if (url.includes('fullimg.php')) {
+        imageRequests.push(url);
+        if (options.quotaOriginal) {
+          setTimeout(() => details.onload && details.onload({ status: 200, response: new ArrayBuffer(144), responseHeaders: 'content-type: text/html' }), 0);
+          return { abort() {} };
+        }
+      }
+      if (url.includes('ehgt.org/h/') || url.includes('ehgt.org/full/')) {
+        imageRequests.push(url);
+        setTimeout(() => details.onload && details.onload({
+          status: 200,
+          response: new Uint8Array([1, 2, 3]).buffer,
+          responseHeaders: 'content-type: image/jpeg',
+          finalUrl: url,
+        }), 0);
+        return { abort() {} };
+      }
+      return { abort() {} };
+    };
+    w.GM = {
+      info: w.GM_info,
+      getValue: async (key) => w.GM_getValue(key),
+      setValue: async (key, value) => w.GM_setValue(key, value),
+      xmlHttpRequest: w.GM_xmlhttpRequest,
+    };
+    return { w, errors, stored, pageRequests, imageRequests };
+  }
+
+  async function openViewerFromCurrent(w) {
+    w.eval(script);
+    await waitFor(() => {
+      const shadow = getShadow(w);
+      return !!(shadow && shadow.querySelector('[data-current-page="1"] [data-action="open-page-viewer"]'));
+    });
+    const shadow = getShadow(w);
+    shadow.querySelector('[data-current-page="1"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  }
+
+  it('defaults to 1280x resample mode and loads the #img resample URL', async () => {
+    const { w, errors, imageRequests } = setupViewerEnv({});
+    try {
+      await openViewerFromCurrent(w);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        const img = shadow && shadow.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src').startsWith('blob:'));
+      });
+      const shadow = getShadow(w);
+      const button = shadow.querySelector('.ehD-viewer-mode');
+      expect(button.getAttribute('data-mode')).toBe('resample');
+      expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
+      expect(button.getAttribute('aria-label')).toContain('1280x 缩放图');
+      expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
+      expect(imageRequests).toEqual(['https://ehgt.org/h/resample-1.jpg']);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('falls back to the resampled image with a badge when the original hits the quota limit', async () => {
+    const { w, errors, imageRequests } = setupViewerEnv({ 'viewer-image': 'full' }, { quotaOriginal: true });
+    try {
+      await openViewerFromCurrent(w);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        const img = shadow && shadow.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src').startsWith('blob:'));
+      });
+      const shadow = getShadow(w);
+      expect(shadow.querySelector('.ehD-viewer-fallback-badge').textContent).toBe('已回退为缩放图');
+      expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
+      expect(imageRequests).toEqual([
+        'https://e-hentai.org/fullimg.php?gid=4436003&page=1&key=abc',
+        'https://ehgt.org/h/resample-1.jpg',
+      ]);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('saves settings with sync GM_setValue, merges only changed keys and re-syncs on panel open', async () => {
+    const { w, errors, stored } = setupViewerEnv({ 'thread-count': 5, 'viewer-image': 'sprite' });
+    stored['ehD-setting'] = JSON.stringify({ 'thread-count': 5, 'viewer-image': 'sprite' });
+    try {
+      w.eval(script);
+      await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
+      let shadow = getShadow(w);
+      shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      shadow.querySelector('[data-action="settings-save"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-setting'])['viewer-image'] === 'full');
+      expect(JSON.parse(stored['ehD-setting'])['thread-count']).toBe(5);
+
+      stored['ehD-setting'] = JSON.stringify({ 'thread-count': 8, 'viewer-image': 'full', 'file-name': 'Other' });
+      shadow = getShadow(w);
+      shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      shadow.querySelector('[data-action="settings-save"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-setting'])['viewer-image'] === 'sprite');
+      const merged = JSON.parse(stored['ehD-setting']);
+      expect(merged['thread-count']).toBe(8);
+      expect(merged['file-name']).toBe('Other');
+      expect(merged['viewer-image']).toBe('sprite');
+
+      stored['ehD-setting'] = JSON.stringify({ 'thread-count': 9, 'viewer-image': 'resample', 'file-name': 'Other' });
+      shadow.querySelector('[data-action="minimize"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !getShadow(w).querySelector('.ehD-panel'));
+      shadow.querySelector('.ehD-launcher').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const input = sr && sr.querySelector('[data-setting="thread-count"]');
+        return !!(sr && sr.querySelector('.ehD-panel') && input && input.value === '9');
+      });
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('does not overwrite newer settings when saving with no changed keys from a stale tab', async () => {
+    const { w, errors, stored } = setupViewerEnv({ 'thread-count': 5, 'viewer-image': 'sprite' });
+    stored['ehD-setting'] = JSON.stringify({ 'thread-count': 5, 'viewer-image': 'sprite' });
+    try {
+      w.eval(script);
+      await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
+      const shadow = getShadow(w);
+      shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      stored['ehD-setting'] = JSON.stringify({ 'thread-count': 8, 'viewer-image': 'full', 'file-name': 'Other' });
+      shadow.querySelector('[data-action="settings-save"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const input = sr && sr.querySelector('[data-setting="thread-count"]');
+        return !!(input && input.value === '8');
+      });
+      const saved = JSON.parse(stored['ehD-setting']);
+      expect(saved['thread-count']).toBe(8);
+      expect(saved['viewer-image']).toBe('full');
+      expect(saved['file-name']).toBe('Other');
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('persists clearing the download list immediately and survives reload', async () => {
+    const list = {
+      version: 1,
+      activeId: null,
+      queuePaused: false,
+      updatedAt: 1,
+      items: [
+        { gid: '4435713', token: '394ebf9d8b', url: 'https://e-hentai.org/g/4435713/394ebf9d8b/', title: 'First', status: 'queued', pages: 15, totalPages: 15, options: { range: '', excludedPages: [] } },
+        { gid: '4435725', token: 'a529d7c71d', url: 'https://e-hentai.org/g/4435725/a529d7c71d/', title: 'Second', status: 'done', pages: 10, totalPages: 10, options: { range: '', excludedPages: [] } },
+      ],
+    };
+    const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
+    const stored = { 'ehD-download-list': JSON.stringify(list) };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+    w.GM_xmlhttpRequest = (details) => {
+      if (details.url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></body></html>' }), 0);
+      }
+      return { abort() {} };
+    };
+    w.GM = {
+      info: w.GM_info,
+      getValue: async (key) => w.GM_getValue(key),
+      setValue: async (key, value) => w.GM_setValue(key, value),
+      xmlHttpRequest: w.GM_xmlhttpRequest,
+    };
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        return !!(shadow && shadow.querySelector('.ehD-tab[data-tab="list"] .ehD-tab-count') && shadow.querySelector('.ehD-tab[data-tab="list"] .ehD-tab-count').textContent === '2');
+      });
+      let shadow = getShadow(w);
+      shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      shadow.querySelector('[data-action="clear-all"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      shadow.querySelector('[data-action="clear-all"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-download-list']).items.length === 0);
+      expect(JSON.parse(stored['ehD-download-list']).items).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+
+    const second = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
+    second.w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
+    second.w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
+    second.w.GM_setValue = (key, value) => { stored[key] = value; };
+    second.w.GM_xmlhttpRequest = () => ({ abort() {} });
+    second.w.GM = {
+      info: second.w.GM_info,
+      getValue: async (key) => second.w.GM_getValue(key),
+      setValue: async (key, value) => second.w.GM_setValue(key, value),
+      xmlHttpRequest: second.w.GM_xmlhttpRequest,
+    };
+    try {
+      second.w.eval(script);
+      await waitFor(() => !!getShadow(second.w) && !!getShadow(second.w).querySelector('.ehD-panel'));
+      const shadow = getShadow(second.w);
+      shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new second.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(shadow.querySelectorAll('.ehD-queue-item').length).toBe(0);
+      expect(shadow.querySelector('.ehD-empty')).not.toBeNull();
+      expect(second.errors).toEqual([]);
+    } finally {
+      second.w.close();
+    }
+  });
+
+  it('flushes pending async setting writes on pagehide', async () => {
+    const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
+    const setValue = vi.fn(() => new Promise(() => {}));
+    w.GM_info = { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '2.0.20' } };
+    w.GM_getValue = undefined;
+    w.GM_setValue = undefined;
+    w.GM = {
+      info: w.GM_info,
+      getValue: vi.fn(async () => JSON.stringify({})),
+      setValue,
+      xmlHttpRequest: vi.fn(() => ({ abort() {} })),
+    };
+    try {
+      w.eval(script);
+      await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
+      const shadow = getShadow(w);
+      shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      shadow.querySelector('[data-action="settings-save"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => setValue.mock.calls.some((call) => {
+        try { return JSON.parse(call[1])['viewer-image'] === 'full'; } catch (e) { return false; }
+      }));
+      const before = setValue.mock.calls.length;
+      w.dispatchEvent(new w.Event('pagehide'));
+      await waitFor(() => setValue.mock.calls.length > before);
+      expect(setValue.mock.calls[setValue.mock.calls.length - 1][0]).toBe('ehD-setting');
+      expect(JSON.parse(setValue.mock.calls[setValue.mock.calls.length - 1][1])['viewer-image']).toBe('full');
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
 });

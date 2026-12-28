@@ -8,10 +8,10 @@ import { renderSettingsTab, renderSettingsFooter, settingsDirty } from './panel-
 import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from './thumb.js';
 import { normalizeSetting } from '../core/settings.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.19';
+var VERSION = '2.0.20';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -315,7 +315,12 @@ function mountWidget(deps) {
 		return t('account.duration.s', { seconds: seconds });
 	}
 
+	function accountFetchFailed(limits) {
+		return limits.lastFetchOk === false && !limits.loading;
+	}
+
 	function accountIpState(limits) {
+		var failed = accountFetchFailed(limits);
 		if (limits.suspended) return { tone: 'danger', text: t('account.ip.suspended') };
 		if (limits.ipBanned) {
 			var remaining = formatBanRemaining(limits.ipBanRemainingMs);
@@ -324,10 +329,15 @@ function mountWidget(deps) {
 		}
 		if (limits.mode === 'ip') {
 			if (limits.restricted) return { tone: 'warn', text: t('account.ip.restricted') };
+			if (failed) return { tone: 'warn', text: t('account.ip.unknown') };
 			return { tone: 'ok', text: t('account.ip.normal') };
 		}
-		if (limits.cur !== null && limits.cur !== undefined && limits.total !== null && limits.total !== undefined) return { tone: 'ok', text: t('account.ip.normal') };
+		if (limits.cur !== null && limits.cur !== undefined && limits.total !== null && limits.total !== undefined) {
+			if (failed) return { tone: 'warn', text: t('account.ip.unknown') };
+			return { tone: 'ok', text: t('account.ip.normal') };
+		}
 		if (limits.loading) return { tone: 'muted', text: t('account.ip.loading') };
+		if (failed) return { tone: 'warn', text: t('account.ip.fetchFailed') };
 		return { tone: 'muted', text: t('account.ip.unknown') };
 	}
 
@@ -341,6 +351,12 @@ function mountWidget(deps) {
 		else if (loading) quotaValue = t('account.quota.loading');
 		else quotaValue = t('account.quota.empty');
 		var ipState = accountIpState(limits);
+		var failed = accountFetchFailed(limits);
+		var fetchErrorHtml = '';
+		if (failed) {
+			var failText = limits.timestamp ? t('account.fetchFailedCache', { time: formatTime(limits.timestamp) }) : t('account.fetchFailed');
+			fetchErrorHtml = '<span class="ehD-account-sep" aria-hidden="true">·</span><span class="ehD-account-item ehD-account-fetch-error" data-tone="warn" title="' + esc(limits.lastError || '') + '">' + esc(failText) + '</span>';
+		}
 		var updatedText = limits.timestamp ? formatTime(limits.timestamp) : t('account.updated.never');
 		var updatedTitle = limits.timestamp ? t('account.updated', { time: formatTime(limits.timestamp) }) : t('account.updated.never');
 		var refreshLabel = t('account.refresh');
@@ -350,6 +366,7 @@ function mountWidget(deps) {
 				'<span class="ehD-account-item ehD-account-quota" title="' + esc(t('account.quotaLabel') + ' ' + quotaValue) + '"><span class="ehD-account-label">' + esc(t('account.quotaLabel')) + '</span> <span class="ehD-account-value">' + esc(quotaValue) + '</span></span>' +
 				'<span class="ehD-account-sep" aria-hidden="true">·</span>' +
 				'<span class="ehD-account-item ehD-account-ip" data-tone="' + ipState.tone + '" title="' + esc(t('account.ip') + ' ' + ipState.text) + '"><span class="ehD-account-label">' + esc(t('account.ip')) + '</span> <span class="ehD-account-value">' + esc(ipState.text) + '</span></span>' +
+				fetchErrorHtml +
 				'<span class="ehD-account-spacer"></span>' +
 				'<span class="ehD-account-updated" title="' + esc(updatedTitle) + '" aria-label="' + esc(updatedTitle) + '">' + icon('clock') + '<span>' + esc(updatedText) + '</span></span>' +
 				'<button class="ehD-account-refresh" type="button" data-action="refresh-limits" aria-label="' + esc(refreshLabel) + '" title="' + esc(refreshLabel) + '"' + (loading ? ' disabled' : '') + '>' + icon('retry', loading ? 'is-spinning' : '') + '</button>' +
@@ -358,10 +375,12 @@ function mountWidget(deps) {
 	}
 
 	function renderAccountToggleHtml(ctx) {
-		var ipState = accountIpState(ctx.limits || {});
+		var limits = ctx.limits || {};
+		var ipState = accountIpState(limits);
+		var dotTone = accountFetchFailed(limits) && ipState.tone !== 'danger' ? 'warn' : ipState.tone;
 		var label = t('account.toggle');
 		var open = ctx.accountStripOpen !== false;
-		return '<button class="ehD-account-toggle" type="button" data-action="toggle-account-strip" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="ehd-account-strip" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon('user') + '<span class="ehD-account-dot" data-tone="' + ipState.tone + '" aria-hidden="true"></span></button>';
+		return '<button class="ehD-account-toggle" type="button" data-action="toggle-account-strip" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="ehd-account-strip" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon('user') + '<span class="ehD-account-dot" data-tone="' + dotTone + '" aria-hidden="true"></span></button>';
 	}
 
 	function renderPanelHtml(anim, ctx) {
@@ -629,7 +648,7 @@ function mountWidget(deps) {
 		var vh = (win && win.innerHeight) || 768;
 		var stageW = Math.min(720, Math.max(240, vw - 160));
 		var stageH = Math.min(720, Math.max(240, vh - 300));
-		var imageMode = viewer.imageMode === 'full' ? 'full' : 'sprite';
+		var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : 'resample';
 		var fullImage = viewer.fullImage || null;
 		var imageHtml;
 		if (pagesState.loading && !pages.length) {
@@ -640,7 +659,7 @@ function mountWidget(deps) {
 		}
 		else {
 			var baseImageHtml;
-			if (imageMode === 'full' && fullImage && fullImage.src) {
+			if (imageMode !== 'sprite' && fullImage && fullImage.src) {
 				baseImageHtml = '<img class="ehD-viewer-img ehD-viewer-full-img" src="' + esc(fullImage.src) + '" alt="' + esc(name) + '" referrerpolicy="no-referrer">';
 			}
 			else if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
@@ -656,15 +675,20 @@ function mountWidget(deps) {
 				baseImageHtml = '<div class="ehD-viewer-empty">' + esc(t('viewer.empty')) + '</div>';
 			}
 			var fullOverlayHtml = '';
-			if (imageMode === 'full' && fullImage && !fullImage.src) {
+			if (imageMode !== 'sprite' && fullImage && !fullImage.src) {
 				if (fullImage.error) {
-					fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--error"><div class="ehD-viewer-full-pill"><div class="ehD-split-error">' + esc(t('viewer.full.error', { reason: fullImage.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-full-retry" data-page="' + pageIndex + '">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div></div>';
+					var errorKey = imageMode === 'full' ? 'viewer.full.error' : 'viewer.resample.error';
+					fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--error"><div class="ehD-viewer-full-pill"><div class="ehD-split-error">' + esc(t(errorKey, { reason: fullImage.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-full-retry" data-page="' + pageIndex + '">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div></div>';
 				}
 				else if (fullImage.loading) {
-					fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--loading"><span class="ehD-viewer-full-pill">' + icon('loader', 'is-spinning') + '<span>' + esc(t('viewer.full.loading')) + '</span></span></div>';
+					var loadingKey = imageMode === 'full' ? 'viewer.full.loading' : 'viewer.resample.loading';
+					fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--loading"><span class="ehD-viewer-full-pill">' + icon('loader', 'is-spinning') + '<span>' + esc(t(loadingKey)) + '</span></span></div>';
 				}
 			}
-			imageHtml = baseImageHtml + fullOverlayHtml;
+			var fallbackHtml = imageMode !== 'sprite' && fullImage && fullImage.src && fullImage.fallback
+				? '<div class="ehD-viewer-fallback-badge">' + esc(t('viewer.full.fallback')) + '</div>'
+				: '';
+			imageHtml = baseImageHtml + fullOverlayHtml + fallbackHtml;
 		}
 		var hasPrev = pageIndex > 1 || !!viewer.prev;
 		var hasNext = (total > 0 && pageIndex < total) || !!viewer.next;
@@ -681,12 +705,14 @@ function mountWidget(deps) {
 		var viewerAddButton = viewerGid
 			? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" aria-pressed="' + (viewerAdded ? 'true' : 'false') + '" aria-label="' + esc(viewerAddLabel) + '" title="' + esc(viewerAddLabel) + '">' + icon(viewerAdded ? 'check' : 'plus') + '</button>'
 			: '';
-		var nextImageMode = imageMode === 'full' ? 'sprite' : 'full';
+		var modeIndex = VIEWER_IMAGE_MODES.indexOf(imageMode);
+		if (modeIndex < 0) modeIndex = 1;
+		var nextImageMode = VIEWER_IMAGE_MODES[(modeIndex + 1) % VIEWER_IMAGE_MODES.length];
 		var imageModeLabel = t('viewer.imageMode', {
 			mode: t('s.viewer-image.' + imageMode),
 			next: t('s.viewer-image.' + nextImageMode)
 		});
-		var viewerModeButton = '<button class="ehD-icon-btn ehD-viewer-mode" type="button" data-action="toggle-viewer-image" data-mode="' + imageMode + '" aria-label="' + esc(imageModeLabel) + '" title="' + esc(imageModeLabel) + '">' + icon('image') + '</button>';
+		var viewerModeButton = '<button class="ehD-icon-btn ehD-viewer-mode" type="button" data-action="toggle-viewer-image" data-mode="' + imageMode + '" aria-label="' + esc(imageModeLabel) + '" title="' + esc(imageModeLabel) + '">' + icon('image') + '<span class="ehD-viewer-mode-label">' + esc(t('viewer.imageModeShort.' + imageMode)) + '</span></button>';
 		var galleryCount = viewer.count > 1 ? '<span class="ehD-viewer-gallery-count">' + ((Number(viewer.index) || 0) + 1) + '/' + viewer.count + '</span>' : '';
 		var stripAll = total > 0 && total <= VIEWER_STRIP_ALL_LIMIT;
 		var stripStart = stripAll ? 1 : Math.max(1, pageIndex - VIEWER_STRIP_WINDOW);
@@ -742,7 +768,7 @@ function mountWidget(deps) {
 				'</div>' +
 				'<div class="ehD-viewer-body">' +
 					'<button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? ' disabled' : '') + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon('chevronLeft') + '</button>' +
-					'<div class="ehD-viewer-stage">' + imageHtml + '</div>' +
+					'<div class="ehD-viewer-stage" style="width:' + stageW + 'px;height:' + stageH + 'px">' + imageHtml + '</div>' +
 					'<button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? ' disabled' : '') + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon('chevronRight') + '</button>' +
 				'</div>' +
 				stripHtml +
@@ -1316,25 +1342,29 @@ function mountWidget(deps) {
 			return true;
 		}
 		if (action === 'toggle-viewer-image') {
-			var currentImageMode = lastCtx && lastCtx.viewer && lastCtx.viewer.imageMode === 'full' ? 'full' : 'sprite';
-			var nextImageMode = currentImageMode === 'full' ? 'sprite' : 'full';
+			var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : 'resample';
+			var nextImageMode = VIEWER_IMAGE_MODES[(VIEWER_IMAGE_MODES.indexOf(currentImageMode) + 1) % VIEWER_IMAGE_MODES.length];
 			var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { 'viewer-image': nextImageMode }));
 			ui.settingsSaved = nextSaved;
 			ui.settingsDraft = normalizeSetting(Object.assign({}, ui.settingsDraft, { 'viewer-image': nextImageMode }));
-			if (typeof deps.onSaveSettings === 'function') deps.onSaveSettings(nextSaved);
+			if (typeof deps.onSaveSettings === 'function') deps.onSaveSettings(nextSaved, ['viewer-image']);
 			render();
 			return true;
 		}
 		if (action === 'set-viewer-image') {
-			ui.settingsDraft['viewer-image'] = el.dataset.value === 'full' ? 'full' : 'sprite';
+			var imageValue = el.dataset.value;
+			ui.settingsDraft['viewer-image'] = VIEWER_IMAGE_MODES.indexOf(imageValue) >= 0 ? imageValue : 'resample';
 			render();
 			return true;
 		}
 		if (action === 'settings-save') {
 			var next = normalizeSetting(ui.settingsDraft);
+			var changedKeys = Object.keys(next).filter(function (key) {
+				return key !== '__version' && next[key] !== ui.settingsSaved[key];
+			});
 			ui.settingsSaved = normalizeSetting(next);
 			ui.settingsDraft = normalizeSetting(next);
-			if (typeof deps.onSaveSettings === 'function') deps.onSaveSettings(next);
+			if (typeof deps.onSaveSettings === 'function') deps.onSaveSettings(next, changedKeys);
 			toast(t('settings.savedToast'));
 			render();
 			return true;
@@ -1669,9 +1699,21 @@ function mountWidget(deps) {
 		setTheme: function (resolved) {
 			host.setAttribute('data-theme', resolved === 'dark' ? 'dark' : 'light');
 		},
-		syncSettings: function (setting) {
-			ui.settingsSaved = normalizeSetting(setting);
-			ui.settingsDraft = normalizeSetting(setting);
+		syncSettings: function (setting, options) {
+			var nextSaved = normalizeSetting(setting);
+			if (options && options.keepDraft) {
+				var prevSaved = ui.settingsSaved;
+				var nextDraft = normalizeSetting(ui.settingsDraft);
+				Object.keys(nextSaved).forEach(function (key) {
+					if (key === '__version') return;
+					if (ui.settingsDraft[key] === prevSaved[key]) nextDraft[key] = nextSaved[key];
+				});
+				ui.settingsSaved = nextSaved;
+				ui.settingsDraft = normalizeSetting(nextDraft);
+				return;
+			}
+			ui.settingsSaved = nextSaved;
+			ui.settingsDraft = normalizeSetting(nextSaved);
 		},
 		render: render
 	};

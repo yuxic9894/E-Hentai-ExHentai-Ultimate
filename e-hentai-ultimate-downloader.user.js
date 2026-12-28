@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.19
+// @version      2.0.20
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8277,7 +8277,7 @@
     "store-in-fs": false,
     "theme": "auto",
     "language": "zh-CN",
-    "viewer-image": "sprite"
+    "viewer-image": "resample"
   };
   var SETTINGS_VERSION = 2;
   var NUMERIC_SETTING_LIMITS = {
@@ -8297,7 +8297,7 @@
   var VIEWER_STRIP_WINDOW = 20;
   var VIEWER_STRIP_ALL_LIMIT = 300;
   var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
-  var VIEWER_IMAGE_MODES = ["sprite", "full"];
+  var VIEWER_IMAGE_MODES = ["sprite", "resample", "full"];
   var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 4;
   var ACCOUNT_STRIP_AUTO_HIDE_MS = 5e3;
   var FS_STREAM_THRESHOLD_MB = 200;
@@ -8583,6 +8583,9 @@
     "account.ip.suspended": "账号被暂停",
     "account.ip.loading": "加载中",
     "account.ip.unknown": "未知",
+    "account.ip.fetchFailed": "获取失败",
+    "account.fetchFailed": "获取失败",
+    "account.fetchFailedCache": "获取失败 · 显示缓存（{time}）",
     "account.updated": "更新于 {time}",
     "account.updated.never": "未更新",
     "account.refresh": "刷新图片配额与 IP 状态",
@@ -8742,13 +8745,19 @@
     "viewer.next": "下一页",
     "viewer.close": "关闭",
     "viewer.imageMode": "查看器图片：{mode}（点击切换为{next}）",
+    "viewer.imageModeShort.sprite": "缩略图",
+    "viewer.imageModeShort.resample": "1280x",
+    "viewer.imageModeShort.full": "原图",
     "viewer.hint": "←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭",
     "viewer.loadingSwitch": "加载中…",
-    "viewer.full.loading": "正在加载分辨率图…",
-    "viewer.full.error": "分辨率图加载失败：{reason}",
+    "viewer.full.loading": "正在加载原图…",
+    "viewer.resample.loading": "正在加载 1280x 缩放图…",
+    "viewer.full.error": "原图加载失败：{reason}",
+    "viewer.resample.error": "缩放图加载失败：{reason}",
+    "viewer.full.fallback": "已回退为缩放图",
     "viewer.full.error.network": "网络错误",
     "viewer.full.error.timeout": "请求超时",
-    "viewer.full.error.quota": "图片额度不足",
+    "viewer.full.error.quota": "原图额度不足：查看原图会消耗图片配额；你正在使用共享 IP 节点，配额由同节点用户共享，可能已被耗尽。站点普通浏览会自动降级为 1280x 缩放图，可切换到「1280x 缩放图」继续查看。",
     "viewer.full.error.forbidden": "访问被拒绝",
     "viewer.full.error.parse": "无法解析图片地址",
     "viewer.full.error.mime": "不是有效图片",
@@ -8833,7 +8842,8 @@
     "settings.template.uploader.title": "可在画廊页面左侧找到。",
     "s.viewer-image": "查看器图片",
     "s.viewer-image.sprite": "缩略图",
-    "s.viewer-image.full": "分辨率图",
+    "s.viewer-image.resample": "1280x 缩放图",
+    "s.viewer-image.full": "原图",
     "s.thread-count": "同时下载 {input} 张图片（建议不超过 5）",
     "s.timeout": "当前图片下载超过 {input} 秒后中止（0 表示永不中止）",
     "s.speed-detect": "若速度连续 {expired} 秒低于 {min} KB/s，则中止当前图片",
@@ -8997,6 +9007,9 @@ Are you sure to continue downloading?`,
     "account.ip.suspended": "Account suspended",
     "account.ip.loading": "Loading",
     "account.ip.unknown": "Unknown",
+    "account.ip.fetchFailed": "Fetch failed",
+    "account.fetchFailed": "Fetch failed",
+    "account.fetchFailedCache": "Fetch failed · showing cache ({time})",
     "account.updated": "Updated {time}",
     "account.updated.never": "Never updated",
     "account.refresh": "Refresh image quota and IP status",
@@ -9156,13 +9169,19 @@ Are you sure to continue downloading?`,
     "viewer.next": "Next",
     "viewer.close": "Close",
     "viewer.imageMode": "Viewer image: {mode} (click to switch to {next})",
+    "viewer.imageModeShort.sprite": "Thumb",
+    "viewer.imageModeShort.resample": "1280x",
+    "viewer.imageModeShort.full": "Original",
     "viewer.hint": "←/→ flip pages · ↑/↓ previous/next manga · Esc to close",
     "viewer.loadingSwitch": "Loading…",
-    "viewer.full.loading": "Loading full-resolution image…",
-    "viewer.full.error": "Failed to load full-resolution image: {reason}",
+    "viewer.full.loading": "Loading original image…",
+    "viewer.resample.loading": "Loading 1280x image…",
+    "viewer.full.error": "Failed to load original image: {reason}",
+    "viewer.resample.error": "Failed to load 1280x image: {reason}",
+    "viewer.full.fallback": "Fell back to 1280x image",
     "viewer.full.error.network": "Network error",
     "viewer.full.error.timeout": "Request timed out",
-    "viewer.full.error.quota": "Image viewing limit reached",
+    "viewer.full.error.quota": 'Original image quota exhausted: viewing originals consumes image limits, and your shared IP node shares its quota with other users, so it may be used up. Normal browsing on the site falls back to 1280x images automatically; switch to "1280x resized image" to keep viewing.',
     "viewer.full.error.forbidden": "Access denied",
     "viewer.full.error.parse": "Unable to parse image URL",
     "viewer.full.error.mime": "Not a valid image",
@@ -9247,7 +9266,8 @@ Are you sure to continue downloading?`,
     "settings.template.uploader.title": "Can be found on the left side of the gallery page.",
     "s.viewer-image": "Viewer image",
     "s.viewer-image.sprite": "Thumbnail",
-    "s.viewer-image.full": "Full-resolution image",
+    "s.viewer-image.resample": "1280x resized image",
+    "s.viewer-image.full": "Original image",
     "s.thread-count": "Download {input} images at the same time (≤ 5 is recommended)",
     "s.timeout": "Abort downloading current image after {input} second(s) (0 is never abort)",
     "s.speed-detect": "Abort downloading current image if speed is less than {min} KB/s in {expired} second(s)",
@@ -9318,11 +9338,6 @@ Are you sure to continue downloading?`,
     return typeof GM_getValue === "function" && typeof GM_setValue === "function";
   }
   function loadSetting() {
-    if (hasAsyncGmApi()) {
-      return Promise.resolve().then(function() {
-        return GM.getValue(SETTING_KEY);
-      });
-    }
     if (hasLegacyGmApi()) {
       return new Promise(function(resolve, reject) {
         try {
@@ -9330,6 +9345,11 @@ Are you sure to continue downloading?`,
         } catch (e) {
           reject(e);
         }
+      });
+    }
+    if (hasAsyncGmApi()) {
+      return Promise.resolve().then(function() {
+        return GM.getValue(SETTING_KEY);
       });
     }
     return new Promise(function(resolve, reject) {
@@ -9340,23 +9360,55 @@ Are you sure to continue downloading?`,
       }
     });
   }
+  var pendingSettingValue = null;
   function saveSetting(value) {
+    pendingSettingValue = value;
     try {
       var result;
-      if (hasAsyncGmApi()) {
-        result = GM.setValue(SETTING_KEY, value);
-      } else if (hasLegacyGmApi()) {
+      if (hasLegacyGmApi()) {
         result = GM_setValue(SETTING_KEY, value);
+      } else if (hasAsyncGmApi()) {
+        result = GM.setValue(SETTING_KEY, value);
       } else {
         result = localStorage.setItem(SETTING_KEY, value);
       }
-      return Promise.resolve(result).catch(function(e) {
+      return Promise.resolve(result).then(function() {
+        if (pendingSettingValue === value) pendingSettingValue = null;
+      }, function(e) {
         console.error("[EHD] Failed to save setting.", e);
       });
     } catch (e) {
       console.error("[EHD] Failed to save setting.", e);
       return Promise.resolve();
     }
+  }
+  function flushSetting() {
+    if (pendingSettingValue === null) return Promise.resolve();
+    var value = pendingSettingValue;
+    pendingSettingValue = null;
+    try {
+      if (hasLegacyGmApi()) {
+        GM_setValue(SETTING_KEY, value);
+        return Promise.resolve();
+      }
+      if (hasAsyncGmApi()) {
+        try {
+          var result = GM.setValue(SETTING_KEY, value);
+          if (result && typeof result.catch === "function") {
+            result.catch(function(e) {
+              console.error("[EHD] Failed to flush setting.", e);
+            });
+          }
+        } catch (e) {
+          console.error("[EHD] Failed to flush setting.", e);
+        }
+        return Promise.resolve();
+      }
+      localStorage.setItem(SETTING_KEY, value);
+    } catch (e) {
+      console.error("[EHD] Failed to flush setting.", e);
+    }
+    return Promise.resolve();
   }
   function normalizeSetting(raw) {
     var s = {};
@@ -9373,7 +9425,7 @@ Are you sure to continue downloading?`,
     }
     if (LANGUAGES.indexOf(s["language"]) < 0) s["language"] = "zh-CN";
     if (THEMES.indexOf(s["theme"]) < 0) s["theme"] = "auto";
-    if (VIEWER_IMAGE_MODES.indexOf(s["viewer-image"]) < 0) s["viewer-image"] = "sprite";
+    if (VIEWER_IMAGE_MODES.indexOf(s["viewer-image"]) < 0) s["viewer-image"] = "resample";
     if (typeof s["number-separator"] !== "string") s["number-separator"] = String(s["number-separator"] == null ? "" : s["number-separator"]);
     if (typeof s["dir-name"] !== "string") s["dir-name"] = String(s["dir-name"] == null ? "" : s["dir-name"]);
     if (typeof s["file-name"] !== "string") s["file-name"] = String(s["file-name"] == null ? "" : s["file-name"]);
@@ -11116,7 +11168,7 @@ Are you sure to continue downloading?`,
       if (!isActive() || !state.inFlight.has(index) || state.results.has(index)) return;
       var handle = state.fetchThread[index];
       if (handle && typeof handle.abort === "function") handle.abort();
-      console.error("[EHD] Index >", index + 1, " | RealIndex >", (state.imageList[index] || {})["realIndex"], " | Name >", (state.imageList[index] || {})["imageName"], " | RetryCount >", state.retryCount[index], " | DownloadedCount >", state.downloadedCount, " | FetchCount >", state.inFlight.size, " | FailedCount >", state.failedCount);
+      console.log("[EHD] Index >", index + 1, " | RealIndex >", (state.imageList[index] || {})["realIndex"], " | Name >", (state.imageList[index] || {})["imageName"], " | RetryCount >", state.retryCount[index], " | DownloadedCount >", state.downloadedCount, " | FetchCount >", state.inFlight.size, " | FailedCount >", state.failedCount);
       var retryCount = state.retryCount[index] || 0;
       if (!forced && retryCount < setting2["retry-count"]) {
         state.retryCount[index] = retryCount + 1;
@@ -11401,12 +11453,88 @@ Are you sure to continue downloading?`,
     var createObjectURL = options.createObjectURL || (typeof URL !== "undefined" && typeof URL.createObjectURL === "function" ? URL.createObjectURL.bind(URL) : null);
     var revokeObjectURL = options.revokeObjectURL || (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function" ? URL.revokeObjectURL.bind(URL) : null);
     var timeout = options.timeout === void 0 ? 3e4 : Number(options.timeout);
+    var mode = options.mode === "resample" ? "resample" : "full";
+    var fallbackOnQuota = mode === "full" && options.fallbackOnQuota !== false;
     var aborted = false;
     var pageHandle = null;
     var imageHandle = null;
     var promise = new Promise(function(resolve, reject) {
       function rejectAbort() {
         reject(createViewerImageError("abort", "Aborted"));
+      }
+      function parseHtml(html, forceResized) {
+        var parsed;
+        try {
+          parsed = parseFn(html, {
+            isLoggedIn: !!options.isLoggedIn,
+            forceAsLogin: false,
+            forceResized,
+            neverSendNL: false,
+            prevNextNL: null
+          });
+        } catch (error) {
+          throw createViewerImageError("parse", "Failed to parse image page", { cause: error });
+        }
+        if (!parsed || !parsed.imageURL) {
+          throw createViewerImageError("parse", "Failed to parse image page");
+        }
+        return parsed;
+      }
+      function requestImage(imageURL) {
+        var handle;
+        try {
+          handle = requestFn({
+            method: "GET",
+            url: imageURL,
+            responseType: "arraybuffer",
+            timeout,
+            headers: {
+              Referer: page.url,
+              "X-Alt-Referer": page.url
+            }
+          });
+        } catch (error) {
+          return Promise.reject(error);
+        }
+        imageHandle = handle;
+        return handlePromise(handle).then(function(imageRes) {
+          if (aborted) throw createViewerImageError("abort", "Aborted");
+          if (!imageRes || imageRes.status !== 200) {
+            throw createViewerImageError("http", "HTTP " + (imageRes && imageRes.status), { status: imageRes && imageRes.status });
+          }
+          var response = imageRes.response;
+          if (!response) throw createViewerImageError("empty", "Empty image response");
+          var headerMatch = String(imageRes.responseHeaders || "").match(/content-type:\s*([^\r\n;]+)/i);
+          var mimeText = headerMatch ? headerMatch[1].trim() : inferMimeFromUrl(imageURL);
+          var mimeParts = mimeText ? mimeText.split("/") : ["image", ""];
+          var responseText = decodeResponseText(response, mimeParts);
+          var classification = classifyFn(imageRes, responseText, mimeParts);
+          if (classification && classification.kind && classification.kind !== "ok") {
+            var kind = classification.kind === "bad-status" ? "http" : classification.kind === "bad-mime" ? "mime" : classification.kind;
+            throw createViewerImageError(kind, "Image request failed: " + classification.kind, {
+              status: imageRes.status,
+              classification
+            });
+          }
+          var blob = new Blob([response], { type: mimeText || "image/jpeg" });
+          var objectUrl = "";
+          if (createObjectURL) {
+            try {
+              objectUrl = createObjectURL(blob);
+            } catch (e) {
+              objectUrl = "";
+            }
+          }
+          return {
+            src: objectUrl || imageURL,
+            imageURL,
+            objectUrl,
+            revokeObjectURL,
+            pageURL: page.url,
+            mode,
+            fallback: false
+          };
+        });
       }
       try {
         pageHandle = fetchPageFn(page.url, {
@@ -11424,82 +11552,43 @@ Are you sure to continue downloading?`,
           rejectAbort();
           return;
         }
+        var html = res && res.responseText;
         var parsed;
         try {
-          parsed = parseFn(res && res.responseText, {
-            isLoggedIn: !!options.isLoggedIn,
-            forceAsLogin: false,
-            forceResized: false,
-            neverSendNL: false,
-            prevNextNL: null
-          });
-        } catch (error) {
-          reject(createViewerImageError("parse", "Failed to parse image page", { cause: error }));
-          return;
-        }
-        if (!parsed || !parsed.imageURL) {
-          reject(createViewerImageError("parse", "Failed to parse image page"));
-          return;
-        }
-        var imageURL = parsed.imageURL;
-        try {
-          imageHandle = requestFn({
-            method: "GET",
-            url: imageURL,
-            responseType: "arraybuffer",
-            timeout,
-            headers: {
-              Referer: page.url,
-              "X-Alt-Referer": page.url
-            }
-          });
+          parsed = parseHtml(html, mode === "resample");
         } catch (error) {
           reject(error);
           return;
         }
-        handlePromise(imageHandle).then(function(imageRes) {
+        requestImage(parsed.imageURL).then(function(entry) {
+          resolve(entry);
+        }, function(error) {
           if (aborted) {
             rejectAbort();
             return;
           }
-          try {
-            if (!imageRes || imageRes.status !== 200) {
-              throw createViewerImageError("http", "HTTP " + (imageRes && imageRes.status), { status: imageRes && imageRes.status });
+          if (error && error.kind === "quota" && fallbackOnQuota) {
+            var fallbackParsed;
+            try {
+              fallbackParsed = parseHtml(html, true);
+            } catch (parseError) {
+              reject(error);
+              return;
             }
-            var response = imageRes.response;
-            if (!response) throw createViewerImageError("empty", "Empty image response");
-            var headerMatch = String(imageRes.responseHeaders || "").match(/content-type:\s*([^\r\n;]+)/i);
-            var mimeText = headerMatch ? headerMatch[1].trim() : inferMimeFromUrl(imageURL);
-            var mimeParts = mimeText ? mimeText.split("/") : ["image", ""];
-            var responseText = decodeResponseText(response, mimeParts);
-            var classification = classifyFn(imageRes, responseText, mimeParts);
-            if (classification && classification.kind && classification.kind !== "ok") {
-              var kind = classification.kind === "bad-status" ? "http" : classification.kind === "bad-mime" ? "mime" : classification.kind;
-              throw createViewerImageError(kind, "Image request failed: " + classification.kind, {
-                status: imageRes.status,
-                classification
-              });
-            }
-            var blob = new Blob([response], { type: mimeText || "image/jpeg" });
-            var objectUrl = "";
-            if (createObjectURL) {
-              try {
-                objectUrl = createObjectURL(blob);
-              } catch (e) {
-                objectUrl = "";
+            requestImage(fallbackParsed.imageURL).then(function(entry) {
+              entry.fallback = true;
+              entry.mode = "resample";
+              resolve(entry);
+            }, function(fallbackError) {
+              if (aborted) {
+                rejectAbort();
+                return;
               }
-            }
-            resolve({
-              src: objectUrl || imageURL,
-              imageURL,
-              objectUrl,
-              revokeObjectURL,
-              pageURL: page.url
+              if (fallbackError && fallbackError.kind === "quota") reject(error);
+              else reject(fallbackError);
             });
-          } catch (error) {
-            reject(error);
+            return;
           }
-        }, function(error) {
           reject(error);
         });
       }, function(error) {
@@ -11754,6 +11843,7 @@ Are you sure to continue downloading?`,
     var listeners = [];
     var writeTimer = null;
     var pendingWrite = false;
+    var dirty = false;
     var loaded = false;
     function emit(event) {
       listeners.slice().forEach(function(fn) {
@@ -11773,13 +11863,27 @@ Are you sure to continue downloading?`,
         items: state2.items
       });
     }
-    function writeNow() {
-      if (writeTimer !== null) {
-        clearTimeout(writeTimer);
-        writeTimer = null;
-      }
-      pendingWrite = false;
+    function touch() {
       state2.updatedAt = now();
+      dirty = true;
+    }
+    function hasLocalActiveDownload() {
+      return state2.items.some(function(item) {
+        return item.status === "downloading";
+      });
+    }
+    function applyStoredIfNewer(raw) {
+      var stored = normalizeList(raw);
+      if (stored.updatedAt > state2.updatedAt) {
+        state2 = stored;
+        emit({ type: "loaded" });
+        return true;
+      }
+      return false;
+    }
+    function writeSerialized() {
+      if (!state2.updatedAt) state2.updatedAt = now();
+      dirty = false;
       try {
         var result = storage.set(key, serialize());
         if (result && typeof result.then === "function") {
@@ -11790,6 +11894,30 @@ Are you sure to continue downloading?`,
       } catch (e) {
         console.error("[EHD] Failed to save download list.", e);
       }
+    }
+    function writeNow() {
+      if (writeTimer !== null) {
+        clearTimeout(writeTimer);
+        writeTimer = null;
+      }
+      pendingWrite = false;
+      var raw;
+      try {
+        raw = storage.get(key);
+      } catch (e) {
+        raw = null;
+      }
+      if (raw && typeof raw.then === "function") {
+        raw.then(function(value) {
+          if (!hasLocalActiveDownload()) applyStoredIfNewer(value);
+          writeSerialized();
+        }, function() {
+          writeSerialized();
+        });
+        return;
+      }
+      if (!hasLocalActiveDownload()) applyStoredIfNewer(raw);
+      writeSerialized();
     }
     function save(immediate) {
       if (immediate === false) {
@@ -11805,7 +11933,7 @@ Are you sure to continue downloading?`,
       writeNow();
     }
     function flush() {
-      if (pendingWrite || writeTimer !== null) writeNow();
+      if (pendingWrite || writeTimer !== null || dirty) writeNow();
     }
     function load() {
       var raw;
@@ -11816,15 +11944,13 @@ Are you sure to continue downloading?`,
       }
       return Promise.resolve(raw).then(function(value) {
         var incoming = normalizeList(value);
-        var hasLocalDownloading = state2.items.some(function(item) {
-          return item.status === "downloading";
-        });
-        if (loaded && hasLocalDownloading) {
+        if (loaded && hasLocalActiveDownload()) {
           writeNow();
           return state2;
         }
         if (!loaded || incoming.updatedAt >= state2.updatedAt) {
           state2 = incoming;
+          dirty = false;
         }
         loaded = true;
         emit({ type: "loaded" });
@@ -11882,6 +12008,7 @@ Are you sure to continue downloading?`,
       });
       if (!item) return { ok: false, reason: "invalid" };
       state2.items.push(item);
+      touch();
       save(true);
       emit({ type: "item:added", item, id: item.id });
       return { ok: true, item };
@@ -11898,6 +12025,7 @@ Are you sure to continue downloading?`,
       var item = state2.items[index];
       state2.items.splice(index, 1);
       if (state2.activeId === id) state2.activeId = null;
+      touch();
       save(true);
       emit({ type: "item:removed", item, id });
       return item;
@@ -11944,6 +12072,7 @@ Are you sure to continue downloading?`,
         });
       }
       var immediate = !opts || opts.immediate !== false;
+      touch();
       save(immediate);
       emit({ type: "item:updated", item, id, patch });
       return item;
@@ -11955,6 +12084,7 @@ Are you sure to continue downloading?`,
       });
       var removed = before - state2.items.length;
       if (removed > 0) {
+        touch();
         save(true);
         emit({ type: "queue:cleared-done", removed });
       }
@@ -11965,6 +12095,7 @@ Are you sure to continue downloading?`,
       state2.items = [];
       state2.activeId = null;
       state2.queuePaused = false;
+      touch();
       save(true);
       emit({ type: "queue:cleared", removed });
       return removed;
@@ -11973,6 +12104,7 @@ Are you sure to continue downloading?`,
       var next = id && getItem(id) ? id : null;
       if (state2.activeId === next) return;
       state2.activeId = next;
+      touch();
       save(true);
       emit({ type: "active:changed", id: next });
     }
@@ -11980,6 +12112,7 @@ Are you sure to continue downloading?`,
       var next = !!paused;
       if (state2.queuePaused === next) return;
       state2.queuePaused = next;
+      touch();
       save(true);
       emit({ type: "queue:paused", paused: next });
     }
@@ -13675,9 +13808,9 @@ Are you sure to continue downloading?`,
       key: "viewer-image",
       type: "segment",
       group: "basic",
-      default: "sprite",
+      default: "resample",
       action: "set-viewer-image",
-      options: [["sprite", "s.viewer-image.sprite"], ["full", "s.viewer-image.full"]]
+      options: [["sprite", "s.viewer-image.sprite"], ["resample", "s.viewer-image.resample"], ["full", "s.viewer-image.full"]]
     },
     {
       key: "thread-count",
@@ -13887,7 +14020,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.19 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.20 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -14173,6 +14306,7 @@ Are you sure to continue downloading?`,
 .ehD-account-ip[data-tone="warn"] .ehD-account-value { color: var(--warning); }
 .ehD-account-ip[data-tone="danger"] .ehD-account-value { color: var(--danger); }
 .ehD-account-ip[data-tone="muted"] .ehD-account-value { color: var(--text-3); }
+.ehD-account-fetch-error { flex: none; color: var(--warning); font-size: 10.5px; white-space: nowrap; }
 .ehD-account-sep { flex: none; color: var(--border-strong); }
 .ehD-account-spacer { flex: 1 1 auto; min-width: 2px; }
 .ehD-account-updated {
@@ -14558,9 +14692,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 }
 .ehD-viewer-head { display: flex; align-items: center; flex: none; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border-subtle); }
 .ehD-viewer-actions { display: flex; align-items: center; flex: none; gap: 4px; }
-.ehD-viewer-mode { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); }
+.ehD-viewer-mode { display: inline-flex; align-items: center; gap: 4px; width: auto; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-window); color: var(--text-2); font-size: 10px; font-weight: 550; white-space: nowrap; }
 .ehD-viewer-mode:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.ehD-viewer-mode[data-mode="full"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.ehD-viewer-mode .ehD-icon { width: 13px; height: 13px; }
+.ehD-viewer-mode[data-mode="resample"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.ehD-viewer-mode[data-mode="full"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
+.ehD-viewer-mode[data-mode="full"]:hover:not(:disabled) { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); color: var(--on-accent); }
 .ehD-viewer-add { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); }
 .ehD-viewer-add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-add[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
@@ -14573,14 +14710,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-page { flex: none; color: var(--text-2); font-size: 10.5px; font-weight: 550; line-height: 14px; font-variant-numeric: tabular-nums; }
 .ehD-viewer-name { min-width: 0; overflow: hidden; color: var(--text-3); font-family: var(--font-mono); font-size: 10px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .ehD-viewer-body { display: flex; align-items: center; flex: 1 1 auto; gap: 8px; min-height: 0; overflow: hidden; padding: 10px; background: var(--bg-subtle); }
-.ehD-viewer-stage { position: relative; display: flex; align-items: center; justify-content: center; flex: 1 1 auto; align-self: stretch; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
+.ehD-viewer-stage { position: relative; display: flex; align-items: center; justify-content: center; flex: none; max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
 .ehD-viewer-sprite { position: relative; flex: none; overflow: hidden; border-radius: 4px; background: var(--thumb-bg); box-shadow: var(--shadow-control); }
 .ehD-viewer-img { display: block; max-width: 100%; max-height: 100%; border-radius: 4px; object-fit: contain; box-shadow: var(--shadow-control); }
 .ehD-viewer-full-img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 4px; object-fit: contain; box-shadow: var(--shadow-control); }
 .ehD-viewer-full-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }
 .ehD-viewer-full-status > * { pointer-events: auto; }
 .ehD-viewer-full-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 999px; background: var(--bg-window); color: var(--text-2); box-shadow: var(--shadow-control); font-size: 11px; line-height: 16px; }
-.ehD-viewer-full-status--error .ehD-viewer-full-pill { flex-direction: column; border-radius: 8px; padding: 10px 12px; max-width: 280px; text-align: center; }
+.ehD-viewer-full-status--error .ehD-viewer-full-pill { flex-direction: column; border-radius: 8px; padding: 10px 12px; max-width: 360px; text-align: center; }
+.ehD-viewer-fallback-badge { position: absolute; left: 8px; top: 8px; z-index: 1; display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; background: var(--bg-window); color: var(--warning); box-shadow: var(--shadow-control); font-size: 10px; line-height: 14px; pointer-events: none; }
 .ehD-viewer-empty { padding: 20px; color: var(--text-3); font-size: 11px; line-height: 16px; text-align: center; }
 .ehD-viewer-nav { flex: none; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); color: var(--text-2); }
 .ehD-viewer-nav:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg-hover); color: var(--text); }
@@ -14693,7 +14831,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.19";
+  var VERSION = "2.0.20";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -14974,7 +15112,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (minutes > 0) return t("account.duration.m", { minutes });
       return t("account.duration.s", { seconds });
     }
+    function accountFetchFailed(limits) {
+      return limits.lastFetchOk === false && !limits.loading;
+    }
     function accountIpState(limits) {
+      var failed = accountFetchFailed(limits);
       if (limits.suspended) return { tone: "danger", text: t("account.ip.suspended") };
       if (limits.ipBanned) {
         var remaining = formatBanRemaining(limits.ipBanRemainingMs);
@@ -14983,10 +15125,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (limits.mode === "ip") {
         if (limits.restricted) return { tone: "warn", text: t("account.ip.restricted") };
+        if (failed) return { tone: "warn", text: t("account.ip.unknown") };
         return { tone: "ok", text: t("account.ip.normal") };
       }
-      if (limits.cur !== null && limits.cur !== void 0 && limits.total !== null && limits.total !== void 0) return { tone: "ok", text: t("account.ip.normal") };
+      if (limits.cur !== null && limits.cur !== void 0 && limits.total !== null && limits.total !== void 0) {
+        if (failed) return { tone: "warn", text: t("account.ip.unknown") };
+        return { tone: "ok", text: t("account.ip.normal") };
+      }
       if (limits.loading) return { tone: "muted", text: t("account.ip.loading") };
+      if (failed) return { tone: "warn", text: t("account.ip.fetchFailed") };
       return { tone: "muted", text: t("account.ip.unknown") };
     }
     function renderAccountStripHtml(ctx) {
@@ -14999,17 +15146,25 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       else if (loading) quotaValue = t("account.quota.loading");
       else quotaValue = t("account.quota.empty");
       var ipState = accountIpState(limits);
+      var failed = accountFetchFailed(limits);
+      var fetchErrorHtml = "";
+      if (failed) {
+        var failText = limits.timestamp ? t("account.fetchFailedCache", { time: formatTime(limits.timestamp) }) : t("account.fetchFailed");
+        fetchErrorHtml = '<span class="ehD-account-sep" aria-hidden="true">·</span><span class="ehD-account-item ehD-account-fetch-error" data-tone="warn" title="' + esc(limits.lastError || "") + '">' + esc(failText) + "</span>";
+      }
       var updatedText = limits.timestamp ? formatTime(limits.timestamp) : t("account.updated.never");
       var updatedTitle = limits.timestamp ? t("account.updated", { time: formatTime(limits.timestamp) }) : t("account.updated.never");
       var refreshLabel = t("account.refresh");
       var open = ctx.accountStripOpen !== false;
-      return '<div class="ehD-account-strip' + (open ? "" : " is-collapsed") + '" id="ehd-account-strip" aria-hidden="' + (open ? "false" : "true") + '"><div class="ehD-account-strip-inner"><span class="ehD-account-item ehD-account-quota" title="' + esc(t("account.quotaLabel") + " " + quotaValue) + '"><span class="ehD-account-label">' + esc(t("account.quotaLabel")) + '</span> <span class="ehD-account-value">' + esc(quotaValue) + '</span></span><span class="ehD-account-sep" aria-hidden="true">·</span><span class="ehD-account-item ehD-account-ip" data-tone="' + ipState.tone + '" title="' + esc(t("account.ip") + " " + ipState.text) + '"><span class="ehD-account-label">' + esc(t("account.ip")) + '</span> <span class="ehD-account-value">' + esc(ipState.text) + '</span></span><span class="ehD-account-spacer"></span><span class="ehD-account-updated" title="' + esc(updatedTitle) + '" aria-label="' + esc(updatedTitle) + '">' + icon("clock") + "<span>" + esc(updatedText) + '</span></span><button class="ehD-account-refresh" type="button" data-action="refresh-limits" aria-label="' + esc(refreshLabel) + '" title="' + esc(refreshLabel) + '"' + (loading ? " disabled" : "") + ">" + icon("retry", loading ? "is-spinning" : "") + "</button></div></div>";
+      return '<div class="ehD-account-strip' + (open ? "" : " is-collapsed") + '" id="ehd-account-strip" aria-hidden="' + (open ? "false" : "true") + '"><div class="ehD-account-strip-inner"><span class="ehD-account-item ehD-account-quota" title="' + esc(t("account.quotaLabel") + " " + quotaValue) + '"><span class="ehD-account-label">' + esc(t("account.quotaLabel")) + '</span> <span class="ehD-account-value">' + esc(quotaValue) + '</span></span><span class="ehD-account-sep" aria-hidden="true">·</span><span class="ehD-account-item ehD-account-ip" data-tone="' + ipState.tone + '" title="' + esc(t("account.ip") + " " + ipState.text) + '"><span class="ehD-account-label">' + esc(t("account.ip")) + '</span> <span class="ehD-account-value">' + esc(ipState.text) + "</span></span>" + fetchErrorHtml + '<span class="ehD-account-spacer"></span><span class="ehD-account-updated" title="' + esc(updatedTitle) + '" aria-label="' + esc(updatedTitle) + '">' + icon("clock") + "<span>" + esc(updatedText) + '</span></span><button class="ehD-account-refresh" type="button" data-action="refresh-limits" aria-label="' + esc(refreshLabel) + '" title="' + esc(refreshLabel) + '"' + (loading ? " disabled" : "") + ">" + icon("retry", loading ? "is-spinning" : "") + "</button></div></div>";
     }
     function renderAccountToggleHtml(ctx) {
-      var ipState = accountIpState(ctx.limits || {});
+      var limits = ctx.limits || {};
+      var ipState = accountIpState(limits);
+      var dotTone = accountFetchFailed(limits) && ipState.tone !== "danger" ? "warn" : ipState.tone;
       var label = t("account.toggle");
       var open = ctx.accountStripOpen !== false;
-      return '<button class="ehD-account-toggle" type="button" data-action="toggle-account-strip" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="ehd-account-strip" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon("user") + '<span class="ehD-account-dot" data-tone="' + ipState.tone + '" aria-hidden="true"></span></button>';
+      return '<button class="ehD-account-toggle" type="button" data-action="toggle-account-strip" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="ehd-account-strip" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon("user") + '<span class="ehD-account-dot" data-tone="' + dotTone + '" aria-hidden="true"></span></button>';
     }
     function renderPanelHtml(anim, ctx) {
       var scenario = ctx.scenario || "none";
@@ -15250,7 +15405,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var vh = win && win.innerHeight || 768;
       var stageW = Math.min(720, Math.max(240, vw - 160));
       var stageH = Math.min(720, Math.max(240, vh - 300));
-      var imageMode = viewer.imageMode === "full" ? "full" : "sprite";
+      var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : "resample";
       var fullImage = viewer.fullImage || null;
       var imageHtml;
       if (pagesState.loading && !pages.length) {
@@ -15259,7 +15414,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         imageHtml = '<div class="ehD-viewer-empty"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-pages-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
       } else {
         var baseImageHtml;
-        if (imageMode === "full" && fullImage && fullImage.src) {
+        if (imageMode !== "sprite" && fullImage && fullImage.src) {
           baseImageHtml = '<img class="ehD-viewer-img ehD-viewer-full-img" src="' + esc(fullImage.src) + '" alt="' + esc(name) + '" referrerpolicy="no-referrer">';
         } else if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
           baseImageHtml = '<div class="ehD-viewer-sprite" style="width:' + stageW + "px;height:" + stageH + 'px">' + spriteInnerHtml(page.thumb, page.sprite, stageW, stageH, "contain") + "</div>";
@@ -15271,14 +15426,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           baseImageHtml = '<div class="ehD-viewer-empty">' + esc(t("viewer.empty")) + "</div>";
         }
         var fullOverlayHtml = "";
-        if (imageMode === "full" && fullImage && !fullImage.src) {
+        if (imageMode !== "sprite" && fullImage && !fullImage.src) {
           if (fullImage.error) {
-            fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--error"><div class="ehD-viewer-full-pill"><div class="ehD-split-error">' + esc(t("viewer.full.error", { reason: fullImage.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-full-retry" data-page="' + pageIndex + '">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div></div>";
+            var errorKey = imageMode === "full" ? "viewer.full.error" : "viewer.resample.error";
+            fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--error"><div class="ehD-viewer-full-pill"><div class="ehD-split-error">' + esc(t(errorKey, { reason: fullImage.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-full-retry" data-page="' + pageIndex + '">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div></div>";
           } else if (fullImage.loading) {
-            fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--loading"><span class="ehD-viewer-full-pill">' + icon("loader", "is-spinning") + "<span>" + esc(t("viewer.full.loading")) + "</span></span></div>";
+            var loadingKey = imageMode === "full" ? "viewer.full.loading" : "viewer.resample.loading";
+            fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--loading"><span class="ehD-viewer-full-pill">' + icon("loader", "is-spinning") + "<span>" + esc(t(loadingKey)) + "</span></span></div>";
           }
         }
-        imageHtml = baseImageHtml + fullOverlayHtml;
+        var fallbackHtml = imageMode !== "sprite" && fullImage && fullImage.src && fullImage.fallback ? '<div class="ehD-viewer-fallback-badge">' + esc(t("viewer.full.fallback")) + "</div>" : "";
+        imageHtml = baseImageHtml + fullOverlayHtml + fallbackHtml;
       }
       var hasPrev = pageIndex > 1 || !!viewer.prev;
       var hasNext = total > 0 && pageIndex < total || !!viewer.next;
@@ -15293,12 +15451,14 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var viewerAdded = !!(viewerGid && ctx.queueByGid && ctx.queueByGid[viewerGid]);
       var viewerAddLabel = viewerAdded ? t("listing.added") : t("listing.addOne");
       var viewerAddButton = viewerGid ? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" aria-pressed="' + (viewerAdded ? "true" : "false") + '" aria-label="' + esc(viewerAddLabel) + '" title="' + esc(viewerAddLabel) + '">' + icon(viewerAdded ? "check" : "plus") + "</button>" : "";
-      var nextImageMode = imageMode === "full" ? "sprite" : "full";
+      var modeIndex = VIEWER_IMAGE_MODES.indexOf(imageMode);
+      if (modeIndex < 0) modeIndex = 1;
+      var nextImageMode = VIEWER_IMAGE_MODES[(modeIndex + 1) % VIEWER_IMAGE_MODES.length];
       var imageModeLabel = t("viewer.imageMode", {
         mode: t("s.viewer-image." + imageMode),
         next: t("s.viewer-image." + nextImageMode)
       });
-      var viewerModeButton = '<button class="ehD-icon-btn ehD-viewer-mode" type="button" data-action="toggle-viewer-image" data-mode="' + imageMode + '" aria-label="' + esc(imageModeLabel) + '" title="' + esc(imageModeLabel) + '">' + icon("image") + "</button>";
+      var viewerModeButton = '<button class="ehD-icon-btn ehD-viewer-mode" type="button" data-action="toggle-viewer-image" data-mode="' + imageMode + '" aria-label="' + esc(imageModeLabel) + '" title="' + esc(imageModeLabel) + '">' + icon("image") + '<span class="ehD-viewer-mode-label">' + esc(t("viewer.imageModeShort." + imageMode)) + "</span></button>";
       var galleryCount = viewer.count > 1 ? '<span class="ehD-viewer-gallery-count">' + ((Number(viewer.index) || 0) + 1) + "/" + viewer.count + "</span>" : "";
       var stripAll = total > 0 && total <= VIEWER_STRIP_ALL_LIMIT;
       var stripStart = stripAll ? 1 : Math.max(1, pageIndex - VIEWER_STRIP_WINDOW);
@@ -15330,7 +15490,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         nextCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-next" aria-label="' + esc(nextCoverLabel) + '" title="' + esc(nextCoverLabel) + '">' + stripCoverThumbHtml(viewer.next) + "</button>";
       }
       var stripHtml = '<div class="ehD-viewer-strip" role="region" aria-label="' + esc(t("viewer.strip")) + '">' + prevCoverHtml + '<div class="ehD-viewer-strip-track" data-strip-start="' + stripRenderedStart + '" data-strip-end="' + stripRenderedEnd + '" data-strip-total="' + total + '" data-strip-all="' + (stripAll ? "1" : "0") + '">' + stripPagesHtml + "</div>" + nextCoverHtml + "</div>";
-      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><div class="ehD-viewer-info"><div class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</div><div class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></div></div><div class="ehD-viewer-actions">' + viewerModeButton + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + '</button></div></div><div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + "</button></div>" + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
+      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><div class="ehD-viewer-info"><div class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</div><div class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></div></div><div class="ehD-viewer-actions">' + viewerModeButton + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + '</button></div></div><div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage" style="width:' + stageW + "px;height:" + stageH + 'px">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + "</button></div>" + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
     }
     function centerViewerStrip() {
       var track = shadow.querySelector(".ehD-viewer-strip-track");
@@ -15864,25 +16024,29 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return true;
       }
       if (action === "toggle-viewer-image") {
-        var currentImageMode = lastCtx && lastCtx.viewer && lastCtx.viewer.imageMode === "full" ? "full" : "sprite";
-        var nextImageMode = currentImageMode === "full" ? "sprite" : "full";
+        var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : "resample";
+        var nextImageMode = VIEWER_IMAGE_MODES[(VIEWER_IMAGE_MODES.indexOf(currentImageMode) + 1) % VIEWER_IMAGE_MODES.length];
         var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { "viewer-image": nextImageMode }));
         ui.settingsSaved = nextSaved;
         ui.settingsDraft = normalizeSetting(Object.assign({}, ui.settingsDraft, { "viewer-image": nextImageMode }));
-        if (typeof deps.onSaveSettings === "function") deps.onSaveSettings(nextSaved);
+        if (typeof deps.onSaveSettings === "function") deps.onSaveSettings(nextSaved, ["viewer-image"]);
         render();
         return true;
       }
       if (action === "set-viewer-image") {
-        ui.settingsDraft["viewer-image"] = el.dataset.value === "full" ? "full" : "sprite";
+        var imageValue = el.dataset.value;
+        ui.settingsDraft["viewer-image"] = VIEWER_IMAGE_MODES.indexOf(imageValue) >= 0 ? imageValue : "resample";
         render();
         return true;
       }
       if (action === "settings-save") {
         var next = normalizeSetting(ui.settingsDraft);
+        var changedKeys = Object.keys(next).filter(function(key) {
+          return key !== "__version" && next[key] !== ui.settingsSaved[key];
+        });
         ui.settingsSaved = normalizeSetting(next);
         ui.settingsDraft = normalizeSetting(next);
-        if (typeof deps.onSaveSettings === "function") deps.onSaveSettings(next);
+        if (typeof deps.onSaveSettings === "function") deps.onSaveSettings(next, changedKeys);
         toast2(t("settings.savedToast"));
         render();
         return true;
@@ -16218,9 +16382,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       setTheme: function(resolved) {
         host.setAttribute("data-theme", resolved === "dark" ? "dark" : "light");
       },
-      syncSettings: function(setting2) {
-        ui.settingsSaved = normalizeSetting(setting2);
-        ui.settingsDraft = normalizeSetting(setting2);
+      syncSettings: function(setting2, options) {
+        var nextSaved = normalizeSetting(setting2);
+        if (options && options.keepDraft) {
+          var prevSaved = ui.settingsSaved;
+          var nextDraft = normalizeSetting(ui.settingsDraft);
+          Object.keys(nextSaved).forEach(function(key) {
+            if (key === "__version") return;
+            if (ui.settingsDraft[key] === prevSaved[key]) nextDraft[key] = nextSaved[key];
+          });
+          ui.settingsSaved = nextSaved;
+          ui.settingsDraft = normalizeSetting(nextDraft);
+          return;
+        }
+        ui.settingsSaved = nextSaved;
+        ui.settingsDraft = normalizeSetting(nextSaved);
       },
       render
     };
@@ -16550,7 +16726,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   var viewerImageErrors = /* @__PURE__ */ new Map();
   var viewerImageGeneration = 0;
   var viewerImageGalleryKey = "";
-  var viewerImageModeState = "sprite";
+  var viewerImageModeState = "resample";
   var lastViewerContext = null;
   var refreshTimer = null;
   var limitsTimer = null;
@@ -16623,13 +16799,36 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var ipBanRemainingMs = ipBanExpiresAt > 0 ? Math.max(0, ipBanExpiresAt - Date.now()) : 0;
     var mode = data.mode === "account" || data.mode === "ip" ? data.mode : null;
     var restricted = !!data.restricted;
-    if (data.suspended) return { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: null, restricted: false };
-    if (data.ipBanned) return { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt, ipBanRemainingMs, mode: null, restricted: false };
-    if (mode === "ip") return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: "ip", restricted };
-    if (data.cur == null || data.total == null) return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode, restricted: false };
+    var lastFetchOk = data.lastFetchOk === void 0 ? timestamp > 0 : !!data.lastFetchOk;
+    var lastError = typeof data.lastError === "string" ? data.lastError : "";
+    var base = { loading, timestamp, lastFetchOk, lastError };
+    if (data.suspended) return Object.assign({ suspended: true, ipBanned: false, cur: null, total: null, available: null, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: null, restricted: false }, base);
+    if (data.ipBanned) return Object.assign({ suspended: false, ipBanned: true, cur: null, total: null, available: null, ipBanExpiresAt, ipBanRemainingMs, mode: null, restricted: false }, base);
+    if (mode === "ip") return Object.assign({ suspended: false, ipBanned: false, cur: null, total: null, available: null, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: "ip", restricted }, base);
+    if (data.cur == null || data.total == null) return Object.assign({ suspended: false, ipBanned: false, cur: null, total: null, available: null, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode, restricted: false }, base);
     var cur = Number(data.cur) || 0;
     var total = Number(data.total) || 0;
-    return { suspended: false, ipBanned: false, cur, total, available: Math.max(0, total - cur), loading, timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: mode || "account", restricted: false };
+    return Object.assign({ suspended: false, ipBanned: false, cur, total, available: Math.max(0, total - cur), ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: mode || "account", restricted: false }, base);
+  }
+  function saveImageLimits(host, data) {
+    try {
+      localStorage.setItem("ehd-image-limits-" + host, JSON.stringify(data));
+    } catch (e) {
+      console.warn("[EHD] Failed to save image limits.", e);
+    }
+  }
+  function limitsErrorReason(error) {
+    var kind = error && error.kind;
+    if (kind === "timeout") return "timeout";
+    if (kind === "error" || kind === "request") return "network";
+    return kind || "network";
+  }
+  function markLimitsFailure(host, reason) {
+    var latest = getImageLimits();
+    latest.lastFetchOk = false;
+    latest.lastError = reason || "network";
+    saveImageLimits(host, latest);
+    refreshAll();
   }
   function startLimitsPolling() {
     if (limitsTimer !== null) return;
@@ -16656,15 +16855,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       handle.promise.then(function(res) {
         state.limitsRequestHandle = null;
         state.limitsLoading = false;
-        var responseText = res.responseText;
+        var responseText = res && res.responseText;
         if (!responseText) {
-          refreshAll();
+          markLimitsFailure(host, "empty");
           return;
         }
         preData.timestamp = (/* @__PURE__ */ new Date()).getTime();
         var parsedLimits = parseImageLimits(responseText);
         if (!parsedLimits) {
-          refreshAll();
+          markLimitsFailure(host, "parse");
           return;
         }
         if (parsedLimits.suspended) {
@@ -16700,7 +16899,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           preData.cur = parsedLimits.cur;
           preData.total = parsedLimits.total;
           if (!parsedLimits.complete) {
-            refreshAll();
+            markLimitsFailure(host, "parse");
             return;
           }
           preData.mode = "account";
@@ -16711,12 +16910,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           delete preData.ipBanExpiresIn;
           delete preData.ipBanExpiresAt;
         }
+        preData.lastFetchOk = true;
+        delete preData.lastError;
         console.log("[EHD] Image Limits >", JSON.stringify(preData));
-        try {
-          localStorage.setItem("ehd-image-limits-" + host, JSON.stringify(preData));
-        } catch (e) {
-          console.warn("[EHD] Failed to save image limits.", e);
-        }
+        saveImageLimits(host, preData);
         invalidateDonatorCache();
         refreshAll();
       }, function(error) {
@@ -16735,7 +16932,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         if (error && error.retryable === false) {
           state.limitsLoading = false;
-          refreshAll();
+          markLimitsFailure(host, limitsErrorReason(error));
           return;
         }
         if (attempt < LIMITS_MAX_RETRIES) {
@@ -16744,7 +16941,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           return;
         }
         state.limitsLoading = false;
-        refreshAll();
+        markLimitsFailure(host, limitsErrorReason(error));
       });
     };
     request();
@@ -18352,11 +18549,67 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return;
     }
   }
-  function onSaveSettings(next) {
-    setting = normalizeSetting(next);
-    saveSetting(JSON.stringify(setting));
-    applySettingToUi();
-    refreshAll();
+  function parseStoredSetting(res) {
+    var parsed = res;
+    if (typeof res === "string") {
+      try {
+        parsed = res ? JSON.parse(res) : {};
+      } catch (e) {
+        parsed = {};
+      }
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) parsed = {};
+    return parsed;
+  }
+  var settingsTaskQueue = Promise.resolve();
+  function enqueueSettingsTask(task) {
+    var run = settingsTaskQueue.then(task, task);
+    settingsTaskQueue = run.then(function() {
+    }, function() {
+    });
+    return run;
+  }
+  function reloadSettingFromStorage(options) {
+    options = options || {};
+    return enqueueSettingsTask(function() {
+      return loadSetting().then(function(res) {
+        var migrated = migrateSetting(parseStoredSetting(res));
+        setting = migrated.setting;
+        if (widget && typeof widget.syncSettings === "function") widget.syncSettings(setting, options.keepDraft ? { keepDraft: true } : void 0);
+        applySettingToUi();
+        refreshAll();
+        return setting;
+      }, function() {
+        return setting;
+      });
+    });
+  }
+  function onSaveSettings(next, changedKeys) {
+    var normalizedNext = normalizeSetting(next);
+    var keys = Array.isArray(changedKeys) ? changedKeys.filter(function(key) {
+      return key !== "__version";
+    }) : Object.keys(normalizedNext).filter(function(key) {
+      return key !== "__version";
+    });
+    return enqueueSettingsTask(function() {
+      var applyMerged = function(latestRaw) {
+        var merged = normalizeSetting(parseStoredSetting(latestRaw));
+        keys.forEach(function(key) {
+          if (Object.prototype.hasOwnProperty.call(normalizedNext, key)) merged[key] = normalizedNext[key];
+        });
+        merged = normalizeSetting(merged);
+        setting = merged;
+        saveSetting(JSON.stringify(setting));
+        if (widget && typeof widget.syncSettings === "function") widget.syncSettings(setting, { keepDraft: true });
+        applySettingToUi();
+        refreshAll();
+      };
+      return loadSetting().then(function(res) {
+        applyMerged(res);
+      }, function() {
+        applyMerged(null);
+      });
+    });
   }
   function onPreviewTheme(theme) {
     applyTheme(theme, document, widget ? widget.getHost() : null);
@@ -18405,10 +18658,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     return pages[Number(pageIndex) - 1] || null;
   }
-  function scheduleViewerFullImageLoad(viewer, page, key) {
+  function scheduleViewerFullImageLoad(viewer, page, key, mode) {
     if (!viewer || !page || !page.url || viewerImagePending.has(key)) return;
     var generation = viewerImageGeneration;
-    var pending = { generation, handle: null };
+    var pending = { generation, handle: null, mode };
     viewerImagePending.set(key, pending);
     setTimeout(function() {
       if (generation !== viewerImageGeneration || !viewerImagePending.has(key)) return;
@@ -18418,6 +18671,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           transport: transportFor(page.url),
           timeout: 3e4,
           maxRetries: 1,
+          mode,
           isLoggedIn: readGalleryMeta().loggedIn,
           isActive: function() {
             return generation === viewerImageGeneration;
@@ -18448,15 +18702,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       });
     }, 0);
   }
-  function getViewerFullImageState(viewer, page) {
-    if (!page || !page.url) return { loading: false, error: "", src: "", unavailable: true };
+  function getViewerFullImageState(viewer, page, mode) {
+    mode = mode === "resample" ? "resample" : "full";
+    if (!page || !page.url) return { loading: false, error: "", src: "", unavailable: true, mode, fallback: false };
     var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
     var cached = viewerImageCache.get(key);
-    if (cached) return { loading: false, error: "", src: cached.src, imageURL: cached.imageURL, key };
-    if (viewerImagePending.has(key)) return { loading: true, error: "", src: "", key };
-    if (viewerImageErrors.has(key)) return { loading: false, error: viewerImageErrors.get(key), src: "", key };
-    scheduleViewerFullImageLoad(viewer, page, key);
-    return { loading: true, error: "", src: "", key };
+    if (cached) return { loading: false, error: "", src: cached.src, imageURL: cached.imageURL, key, mode: cached.mode || mode, fallback: !!cached.fallback };
+    if (viewerImagePending.has(key)) return { loading: true, error: "", src: "", key, mode, fallback: false };
+    if (viewerImageErrors.has(key)) return { loading: false, error: viewerImageErrors.get(key), src: "", key, mode, fallback: false };
+    scheduleViewerFullImageLoad(viewer, page, key, mode);
+    return { loading: true, error: "", src: "", key, mode, fallback: false };
   }
   function retryViewerFullImage(pageIndex) {
     var viewer = lastViewerContext;
@@ -18465,9 +18720,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var page = findViewerPage(viewer, index);
     if (!page || !page.url) return;
     var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
+    var mode = viewer.imageMode === "resample" ? "resample" : "full";
     viewerImageErrors.delete(key);
     if (viewerImagePending.has(key)) return;
-    scheduleViewerFullImageLoad(viewer, page, key);
+    scheduleViewerFullImageLoad(viewer, page, key, mode);
     refreshWidget();
   }
   function getViewModel(ui) {
@@ -18670,7 +18926,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
       }
     }
-    var viewerImageMode = setting["viewer-image"] === "full" ? "full" : "sprite";
+    var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting["viewer-image"]) >= 0 ? setting["viewer-image"] : "resample";
     var nextViewerGalleryKey = viewer ? viewer.source + ":" + viewer.id : "";
     if (viewerImageMode !== viewerImageModeState || nextViewerGalleryKey !== viewerImageGalleryKey) {
       resetViewerImageState();
@@ -18679,11 +18935,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     if (viewer) {
       viewer.imageMode = viewerImageMode;
-      if (viewerImageMode === "full") {
+      if (viewerImageMode !== "sprite") {
         var viewerPageTotal = Math.max(Number(viewer.total) || 0, viewer.pages && viewer.pages.pages ? viewer.pages.pages.length : 0);
         var viewerPageIndex = ui.viewer.page === null ? viewerPageTotal || 1 : Math.max(1, Math.min(viewerPageTotal || 1, Number(ui.viewer.page) || 1));
         var viewerPage = findViewerPage(viewer, viewerPageIndex);
-        viewer.fullImage = getViewerFullImageState(viewer, viewerPage);
+        viewer.fullImage = getViewerFullImageState(viewer, viewerPage, viewerImageMode);
       } else {
         viewer.fullImage = null;
       }
@@ -18749,6 +19005,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!document.hidden) {
         loadImageLimits();
         if (downloadList) downloadList.load().then(refreshAll);
+        reloadSettingFromStorage({ keepDraft: true });
       }
     });
     handler.handleVisibilityChange();
@@ -18800,6 +19057,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         if (open) {
           if (downloadList) downloadList.load().then(refreshAll);
           loadImageLimits();
+          reloadSettingFromStorage({});
         }
       }
     });
@@ -18876,6 +19134,18 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   window.getzip = function() {
     saveDownloaded(true);
   };
+  function flushPersistence() {
+    try {
+      flushSetting();
+    } catch (e) {
+    }
+    if (downloadList) {
+      try {
+        downloadList.flush();
+      } catch (e) {
+      }
+    }
+  }
   window.addEventListener("storage", function(event) {
     if (event && event.key === "ehd-resolution") {
       state.resolutionSettingCache = null;
@@ -18883,9 +19153,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (event && event.key === "ehD-download-list" && downloadList) {
       downloadList.load().then(refreshAll);
     }
+    if (event && event.key === SETTING_KEY) {
+      reloadSettingFromStorage({ keepDraft: true });
+    }
     refreshAll();
   });
+  window.addEventListener("pagehide", function() {
+    flushPersistence();
+  });
   window.addEventListener("beforeunload", function(event) {
+    flushPersistence();
     if (state.isDownloading || state.isPausing || state.isSaving) {
       event.returnValue = t("dialog.beforeUnload");
       return event.returnValue;

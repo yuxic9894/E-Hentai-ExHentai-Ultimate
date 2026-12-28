@@ -134,7 +134,7 @@ function createEnv(options = {}) {
     }, 0);
     return { abort() {} };
   });
-  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.19' } };
+  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.20' } };
   w.GM_getValue = vi.fn(() => settingsJson);
   w.GM_setValue = vi.fn();
   w.GM_xmlhttpRequest = xmlHttpRequest;
@@ -751,6 +751,26 @@ describe('fetchOriginalImage response branch smoke test', () => {
       expect(shadow.querySelector('tag')).toBeNull();
     } finally {
       env.dom.window.close();
+    }
+  });
+
+  it('keeps downloading original images regardless of the viewer-image setting', async () => {
+    for (const viewerImage of ['sprite', 'resample', 'full']) {
+      const env = createEnv({
+        settings: { 'viewer-image': viewerImage },
+        respond: ({ details, w, imageBytes }) => {
+          details.onload(makeResponse(w, imageBytes));
+        },
+      });
+      try {
+        await wait(30);
+        clickDownload(env.w);
+        await waitFor(() => env.imageRequests.length === 1);
+        expect(env.imageRequests[0], viewerImage).toContain('fullimg.php');
+        expect(env.imageRequests[0], viewerImage).not.toContain('abc.hath.network/h/');
+      } finally {
+        env.dom.window.close();
+      }
     }
   });
 

@@ -9,6 +9,7 @@ import {
   applySetting,
   loadSetting,
   saveSetting,
+  flushSetting,
 } from '../src/core/settings.js';
 import { DEFAULT_SETTINGS, SETTINGS_VERSION, BUILTIN_SETTINGS } from '../src/core/constants.js';
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
@@ -64,14 +65,15 @@ describe('normalizeSetting', () => {
     expect(d['store-in-fs']).toBe(false);
     expect(d['theme']).toBe('auto');
     expect(d['language']).toBe('zh-CN');
-    expect(d['viewer-image']).toBe('sprite');
+    expect(d['viewer-image']).toBe('resample');
   });
 
-  it('normalizes viewer-image to sprite or full', () => {
+  it('normalizes viewer-image to sprite, resample or full', () => {
     expect(normalizeSetting({ 'viewer-image': 'full' })['viewer-image']).toBe('full');
+    expect(normalizeSetting({ 'viewer-image': 'resample' })['viewer-image']).toBe('resample');
     expect(normalizeSetting({ 'viewer-image': 'sprite' })['viewer-image']).toBe('sprite');
-    expect(normalizeSetting({ 'viewer-image': 'bad' })['viewer-image']).toBe('sprite');
-    expect(normalizeSetting({ 'viewer-image': null })['viewer-image']).toBe('sprite');
+    expect(normalizeSetting({ 'viewer-image': 'bad' })['viewer-image']).toBe('resample');
+    expect(normalizeSetting({ 'viewer-image': null })['viewer-image']).toBe('resample');
   });
 
   it('clamps numeric settings', () => {
@@ -325,6 +327,8 @@ describe('loadSetting / saveSetting', () => {
   });
 
   it('uses async GM.* API when available', async () => {
+    delete globalThis.GM_getValue;
+    delete globalThis.GM_setValue;
     const getValue = vi.fn(async () => 'stored');
     const setValue = vi.fn(async () => {});
     globalThis.GM = { getValue, setValue, xmlHttpRequest: vi.fn() };
@@ -334,7 +338,39 @@ describe('loadSetting / saveSetting', () => {
     expect(setValue).toHaveBeenCalledWith(SETTING_KEY, 'value');
   });
 
+  it('prefers synchronous GM_getValue/GM_setValue when both APIs exist and flushes pending writes', async () => {
+    const legacyGet = vi.fn(() => 'stored');
+    const legacySet = vi.fn();
+    const asyncGet = vi.fn(async () => 'stored');
+    const asyncSet = vi.fn(async () => {});
+    globalThis.GM_getValue = legacyGet;
+    globalThis.GM_setValue = legacySet;
+    globalThis.GM = { getValue: asyncGet, setValue: asyncSet, xmlHttpRequest: vi.fn() };
+    await expect(loadSetting()).resolves.toBe('stored');
+    expect(legacyGet).toHaveBeenCalledWith(SETTING_KEY);
+    expect(asyncGet).not.toHaveBeenCalled();
+    await saveSetting('sync-value');
+    expect(legacySet).toHaveBeenCalledWith(SETTING_KEY, 'sync-value');
+    expect(asyncSet).not.toHaveBeenCalled();
+
+    delete globalThis.GM_getValue;
+    delete globalThis.GM_setValue;
+    let resolveSet;
+    const pendingPromise = new Promise((resolve) => { resolveSet = resolve; });
+    const pendingSet = vi.fn(() => pendingPromise);
+    globalThis.GM = { getValue: vi.fn(async () => 'stored'), setValue: pendingSet, xmlHttpRequest: vi.fn() };
+    const saving = saveSetting('pending-value');
+    expect(pendingSet).toHaveBeenCalledTimes(1);
+    await flushSetting();
+    expect(pendingSet).toHaveBeenCalledTimes(2);
+    expect(pendingSet).toHaveBeenLastCalledWith(SETTING_KEY, 'pending-value');
+    resolveSet();
+    await saving;
+  });
+
   it('catches rejected GM.setValue promises', async () => {
+    delete globalThis.GM_getValue;
+    delete globalThis.GM_setValue;
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     globalThis.GM = {
       getValue: vi.fn(async () => undefined),

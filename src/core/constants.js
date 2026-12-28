@@ -13,7 +13,7 @@ var DEFAULT_SETTINGS = {
 	'store-in-fs': false,
 	'theme': 'auto',
 	'language': 'zh-CN',
-	'viewer-image': 'sprite'
+	'viewer-image': 'resample'
 };
 var SETTINGS_VERSION = 2;
 var NUMERIC_SETTING_LIMITS = {
@@ -56,7 +56,7 @@ var SPLIT_PAGE_WINDOW = 150;
 var VIEWER_STRIP_WINDOW = 20;
 var VIEWER_STRIP_ALL_LIMIT = 300;
 var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
-var VIEWER_IMAGE_MODES = ['sprite', 'full'];
+var VIEWER_IMAGE_MODES = ['sprite', 'resample', 'full'];
 var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 4;
 var ACCOUNT_STRIP_AUTO_HIDE_MS = 5000;
 var FS_STREAM_THRESHOLD_MB = 200;

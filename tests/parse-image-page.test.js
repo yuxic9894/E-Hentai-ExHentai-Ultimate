@@ -95,6 +95,14 @@ describe('parseImagePage', () => {
       neverSendNL: false,
     });
     expect(result.imageURL).not.toContain('nl=');
+    const resized = parseImagePage(html, {
+      isLoggedIn: true,
+      forceResized: true,
+      prevNextNL: 'prev-nl',
+      neverSendNL: false,
+    });
+    expect(resized.imageURL).toContain('/h/');
+    expect(resized.imageURL).not.toContain('nl=');
   });
 
   it('throws on malformed HTML without image data', () => {

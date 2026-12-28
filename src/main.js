@@ -11,7 +11,7 @@ import { parseImagePage } from './core/parse/image-page.js';
 import { classifyImageResponse } from './core/parse/response.js';
 import { parseMpvResponse } from './core/parse/mpv.js';
 import { parseImageLimits, parseResolutionSetting } from './core/parse/limits.js';
-import { normalizeSetting, migrateSetting, applyTheme, loadSetting, saveSetting } from './core/settings.js';
+import { SETTING_KEY, normalizeSetting, migrateSetting, applyTheme, loadSetting, saveSetting, flushSetting } from './core/settings.js';
 import { readGalleryMeta, isRecentGallery, isAncientGallery, invalidateDonatorCache } from './core/gallery-meta.js';
 import { estimateCost } from './core/cost-estimate.js';
 import { isInPeakHours } from './core/time.js';
@@ -26,7 +26,7 @@ import { createDownloadHelpers } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
 import { state, resetDownloadState } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
-import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES } from './core/constants.js';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_MODES } from './core/constants.js';
 import { createPageListCache } from './core/page-list-cache.js';
 import { createViewerImageCache, loadViewerFullImage, revokeViewerImageEntry } from './core/viewer-image.js';
 import { createProgressTable, updateProgress } from './ui/progress-table.js';
@@ -130,7 +130,7 @@ var viewerImagePending = new Map();
 var viewerImageErrors = new Map();
 var viewerImageGeneration = 0;
 var viewerImageGalleryKey = '';
-var viewerImageModeState = 'sprite';
+var viewerImageModeState = 'resample';
 var lastViewerContext = null;
 var refreshTimer = null;
 var limitsTimer = null;
@@ -215,13 +215,40 @@ function getLimitsView() {
 	var ipBanRemainingMs = ipBanExpiresAt > 0 ? Math.max(0, ipBanExpiresAt - Date.now()) : 0;
 	var mode = data.mode === 'account' || data.mode === 'ip' ? data.mode : null;
 	var restricted = !!data.restricted;
-	if (data.suspended) return { suspended: true, ipBanned: false, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: null, restricted: false };
-	if (data.ipBanned) return { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: ipBanExpiresAt, ipBanRemainingMs: ipBanRemainingMs, mode: null, restricted: false };
-	if (mode === 'ip') return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: 'ip', restricted: restricted };
-	if (data.cur == null || data.total == null) return { suspended: false, ipBanned: false, cur: null, total: null, available: null, loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: mode, restricted: false };
+	var lastFetchOk = data.lastFetchOk === undefined ? timestamp > 0 : !!data.lastFetchOk;
+	var lastError = typeof data.lastError === 'string' ? data.lastError : '';
+	var base = { loading: loading, timestamp: timestamp, lastFetchOk: lastFetchOk, lastError: lastError };
+	if (data.suspended) return Object.assign({ suspended: true, ipBanned: false, cur: null, total: null, available: null, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: null, restricted: false }, base);
+	if (data.ipBanned) return Object.assign({ suspended: false, ipBanned: true, cur: null, total: null, available: null, ipBanExpiresAt: ipBanExpiresAt, ipBanRemainingMs: ipBanRemainingMs, mode: null, restricted: false }, base);
+	if (mode === 'ip') return Object.assign({ suspended: false, ipBanned: false, cur: null, total: null, available: null, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: 'ip', restricted: restricted }, base);
+	if (data.cur == null || data.total == null) return Object.assign({ suspended: false, ipBanned: false, cur: null, total: null, available: null, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: mode, restricted: false }, base);
 	var cur = Number(data.cur) || 0;
 	var total = Number(data.total) || 0;
-	return { suspended: false, ipBanned: false, cur: cur, total: total, available: Math.max(0, total - cur), loading: loading, timestamp: timestamp, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: mode || 'account', restricted: false };
+	return Object.assign({ suspended: false, ipBanned: false, cur: cur, total: total, available: Math.max(0, total - cur), ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: mode || 'account', restricted: false }, base);
+}
+
+function saveImageLimits(host, data) {
+	try {
+		localStorage.setItem('ehd-image-limits-' + host, JSON.stringify(data));
+	}
+	catch (e) {
+		console.warn('[EHD] Failed to save image limits.', e);
+	}
+}
+
+function limitsErrorReason(error) {
+	var kind = error && error.kind;
+	if (kind === 'timeout') return 'timeout';
+	if (kind === 'error' || kind === 'request') return 'network';
+	return kind || 'network';
+}
+
+function markLimitsFailure(host, reason) {
+	var latest = getImageLimits();
+	latest.lastFetchOk = false;
+	latest.lastError = reason || 'network';
+	saveImageLimits(host, latest);
+	refreshAll();
 }
 
 function startLimitsPolling() {
@@ -250,15 +277,15 @@ function loadImageLimits(forced, host) {
 		handle.promise.then(function (res) {
 			state.limitsRequestHandle = null;
 			state.limitsLoading = false;
-			var responseText = res.responseText;
+			var responseText = res && res.responseText;
 			if (!responseText) {
-				refreshAll();
+				markLimitsFailure(host, 'empty');
 				return;
 			}
 			preData.timestamp = new Date().getTime();
 			var parsedLimits = parseImageLimits(responseText);
 			if (!parsedLimits) {
-				refreshAll();
+				markLimitsFailure(host, 'parse');
 				return;
 			}
 			if (parsedLimits.suspended) {
@@ -298,7 +325,7 @@ function loadImageLimits(forced, host) {
 				preData.cur = parsedLimits.cur;
 				preData.total = parsedLimits.total;
 				if (!parsedLimits.complete) {
-					refreshAll();
+					markLimitsFailure(host, 'parse');
 					return;
 				}
 				preData.mode = 'account';
@@ -309,13 +336,10 @@ function loadImageLimits(forced, host) {
 				delete preData.ipBanExpiresIn;
 				delete preData.ipBanExpiresAt;
 			}
+			preData.lastFetchOk = true;
+			delete preData.lastError;
 			console.log('[EHD] Image Limits >', JSON.stringify(preData));
-			try {
-				localStorage.setItem('ehd-image-limits-' + host, JSON.stringify(preData));
-			}
-			catch (e) {
-				console.warn('[EHD] Failed to save image limits.', e);
-			}
+			saveImageLimits(host, preData);
 			invalidateDonatorCache();
 			refreshAll();
 		}, function (error) {
@@ -336,7 +360,7 @@ function loadImageLimits(forced, host) {
 			}
 			if (error && error.retryable === false) {
 				state.limitsLoading = false;
-				refreshAll();
+				markLimitsFailure(host, limitsErrorReason(error));
 				return;
 			}
 			if (attempt < LIMITS_MAX_RETRIES) {
@@ -345,7 +369,7 @@ function loadImageLimits(forced, host) {
 				return;
 			}
 			state.limitsLoading = false;
-			refreshAll();
+			markLimitsFailure(host, limitsErrorReason(error));
 		});
 	};
 	request();
@@ -1988,11 +2012,68 @@ function handleAction(action, payload) {
 	}
 }
 
-function onSaveSettings(next) {
-	setting = normalizeSetting(next);
-	saveSetting(JSON.stringify(setting));
-	applySettingToUi();
-	refreshAll();
+function parseStoredSetting(res) {
+	var parsed = res;
+	if (typeof res === 'string') {
+		try {
+			parsed = res ? JSON.parse(res) : {};
+		}
+		catch (e) {
+			parsed = {};
+		}
+	}
+	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) parsed = {};
+	return parsed;
+}
+
+var settingsTaskQueue = Promise.resolve();
+
+function enqueueSettingsTask(task) {
+	var run = settingsTaskQueue.then(task, task);
+	settingsTaskQueue = run.then(function () {}, function () {});
+	return run;
+}
+
+function reloadSettingFromStorage(options) {
+	options = options || {};
+	return enqueueSettingsTask(function () {
+		return loadSetting().then(function (res) {
+			var migrated = migrateSetting(parseStoredSetting(res));
+			setting = migrated.setting;
+			if (widget && typeof widget.syncSettings === 'function') widget.syncSettings(setting, options.keepDraft ? { keepDraft: true } : undefined);
+			applySettingToUi();
+			refreshAll();
+			return setting;
+		}, function () {
+			return setting;
+		});
+	});
+}
+
+function onSaveSettings(next, changedKeys) {
+	var normalizedNext = normalizeSetting(next);
+	var keys = Array.isArray(changedKeys)
+		? changedKeys.filter(function (key) { return key !== '__version'; })
+		: Object.keys(normalizedNext).filter(function (key) { return key !== '__version'; });
+	return enqueueSettingsTask(function () {
+		var applyMerged = function (latestRaw) {
+			var merged = normalizeSetting(parseStoredSetting(latestRaw));
+			keys.forEach(function (key) {
+				if (Object.prototype.hasOwnProperty.call(normalizedNext, key)) merged[key] = normalizedNext[key];
+			});
+			merged = normalizeSetting(merged);
+			setting = merged;
+			saveSetting(JSON.stringify(setting));
+			if (widget && typeof widget.syncSettings === 'function') widget.syncSettings(setting, { keepDraft: true });
+			applySettingToUi();
+			refreshAll();
+		};
+		return loadSetting().then(function (res) {
+			applyMerged(res);
+		}, function () {
+			applyMerged(null);
+		});
+	});
 }
 
 function onPreviewTheme(theme) {
@@ -2046,10 +2127,10 @@ function findViewerPage(viewer, pageIndex) {
 	return pages[Number(pageIndex) - 1] || null;
 }
 
-function scheduleViewerFullImageLoad(viewer, page, key) {
+function scheduleViewerFullImageLoad(viewer, page, key, mode) {
 	if (!viewer || !page || !page.url || viewerImagePending.has(key)) return;
 	var generation = viewerImageGeneration;
-	var pending = { generation: generation, handle: null };
+	var pending = { generation: generation, handle: null, mode: mode };
 	viewerImagePending.set(key, pending);
 	setTimeout(function () {
 		if (generation !== viewerImageGeneration || !viewerImagePending.has(key)) return;
@@ -2059,6 +2140,7 @@ function scheduleViewerFullImageLoad(viewer, page, key) {
 				transport: transportFor(page.url),
 				timeout: 30000,
 				maxRetries: 1,
+				mode: mode,
 				isLoggedIn: readGalleryMeta().loggedIn,
 				isActive: function () { return generation === viewerImageGeneration; }
 			});
@@ -2089,15 +2171,16 @@ function scheduleViewerFullImageLoad(viewer, page, key) {
 	}, 0);
 }
 
-function getViewerFullImageState(viewer, page) {
-	if (!page || !page.url) return { loading: false, error: '', src: '', unavailable: true };
+function getViewerFullImageState(viewer, page, mode) {
+	mode = mode === 'resample' ? 'resample' : 'full';
+	if (!page || !page.url) return { loading: false, error: '', src: '', unavailable: true, mode: mode, fallback: false };
 	var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
 	var cached = viewerImageCache.get(key);
-	if (cached) return { loading: false, error: '', src: cached.src, imageURL: cached.imageURL, key: key };
-	if (viewerImagePending.has(key)) return { loading: true, error: '', src: '', key: key };
-	if (viewerImageErrors.has(key)) return { loading: false, error: viewerImageErrors.get(key), src: '', key: key };
-	scheduleViewerFullImageLoad(viewer, page, key);
-	return { loading: true, error: '', src: '', key: key };
+	if (cached) return { loading: false, error: '', src: cached.src, imageURL: cached.imageURL, key: key, mode: cached.mode || mode, fallback: !!cached.fallback };
+	if (viewerImagePending.has(key)) return { loading: true, error: '', src: '', key: key, mode: mode, fallback: false };
+	if (viewerImageErrors.has(key)) return { loading: false, error: viewerImageErrors.get(key), src: '', key: key, mode: mode, fallback: false };
+	scheduleViewerFullImageLoad(viewer, page, key, mode);
+	return { loading: true, error: '', src: '', key: key, mode: mode, fallback: false };
 }
 
 function retryViewerFullImage(pageIndex) {
@@ -2107,9 +2190,10 @@ function retryViewerFullImage(pageIndex) {
 	var page = findViewerPage(viewer, index);
 	if (!page || !page.url) return;
 	var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
+	var mode = viewer.imageMode === 'resample' ? 'resample' : 'full';
 	viewerImageErrors.delete(key);
 	if (viewerImagePending.has(key)) return;
-	scheduleViewerFullImageLoad(viewer, page, key);
+	scheduleViewerFullImageLoad(viewer, page, key, mode);
 	refreshWidget();
 }
 
@@ -2319,7 +2403,7 @@ function getViewModel(ui) {
 			}
 		}
 	}
-	var viewerImageMode = setting['viewer-image'] === 'full' ? 'full' : 'sprite';
+	var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting['viewer-image']) >= 0 ? setting['viewer-image'] : 'resample';
 	var nextViewerGalleryKey = viewer ? (viewer.source + ':' + viewer.id) : '';
 	if (viewerImageMode !== viewerImageModeState || nextViewerGalleryKey !== viewerImageGalleryKey) {
 		resetViewerImageState();
@@ -2328,11 +2412,11 @@ function getViewModel(ui) {
 	}
 	if (viewer) {
 		viewer.imageMode = viewerImageMode;
-		if (viewerImageMode === 'full') {
+		if (viewerImageMode !== 'sprite') {
 			var viewerPageTotal = Math.max(Number(viewer.total) || 0, viewer.pages && viewer.pages.pages ? viewer.pages.pages.length : 0);
 			var viewerPageIndex = ui.viewer.page === null ? (viewerPageTotal || 1) : Math.max(1, Math.min(viewerPageTotal || 1, Number(ui.viewer.page) || 1));
 			var viewerPage = findViewerPage(viewer, viewerPageIndex);
-			viewer.fullImage = getViewerFullImageState(viewer, viewerPage);
+			viewer.fullImage = getViewerFullImageState(viewer, viewerPage, viewerImageMode);
 		}
 		else {
 			viewer.fullImage = null;
@@ -2397,6 +2481,7 @@ function initVisibilityListener() {
 		if (!document.hidden) {
 			loadImageLimits();
 			if (downloadList) downloadList.load().then(refreshAll);
+			reloadSettingFromStorage({ keepDraft: true });
 		}
 	});
 	handler.handleVisibilityChange();
@@ -2447,6 +2532,7 @@ function setupWidget() {
 			if (open) {
 				if (downloadList) downloadList.load().then(refreshAll);
 				loadImageLimits();
+				reloadSettingFromStorage({});
 			}
 		}
 	});
@@ -2529,6 +2615,19 @@ window.getzip = function () {
 	saveDownloaded(true);
 };
 
+function flushPersistence() {
+	try {
+		flushSetting();
+	}
+	catch (e) {}
+	if (downloadList) {
+		try {
+			downloadList.flush();
+		}
+		catch (e) {}
+	}
+}
+
 window.addEventListener('storage', function (event) {
 	if (event && event.key === 'ehd-resolution') {
 		state.resolutionSettingCache = null;
@@ -2536,10 +2635,18 @@ window.addEventListener('storage', function (event) {
 	if (event && event.key === 'ehD-download-list' && downloadList) {
 		downloadList.load().then(refreshAll);
 	}
+	if (event && event.key === SETTING_KEY) {
+		reloadSettingFromStorage({ keepDraft: true });
+	}
 	refreshAll();
 });
 
+window.addEventListener('pagehide', function () {
+	flushPersistence();
+});
+
 window.addEventListener('beforeunload', function (event) {
+	flushPersistence();
 	if (state.isDownloading || state.isPausing || state.isSaving) {
 		event.returnValue = t('dialog.beforeUnload');
 		return event.returnValue;

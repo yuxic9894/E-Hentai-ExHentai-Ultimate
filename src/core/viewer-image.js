@@ -118,12 +118,91 @@ function loadViewerFullImage(page, options) {
 	var createObjectURL = options.createObjectURL || (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' ? URL.createObjectURL.bind(URL) : null);
 	var revokeObjectURL = options.revokeObjectURL || (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function' ? URL.revokeObjectURL.bind(URL) : null);
 	var timeout = options.timeout === undefined ? 30000 : Number(options.timeout);
+	var mode = options.mode === 'resample' ? 'resample' : 'full';
+	var fallbackOnQuota = mode === 'full' && options.fallbackOnQuota !== false;
 	var aborted = false;
 	var pageHandle = null;
 	var imageHandle = null;
 	var promise = new Promise(function (resolve, reject) {
 		function rejectAbort() {
 			reject(createViewerImageError('abort', 'Aborted'));
+		}
+		function parseHtml(html, forceResized) {
+			var parsed;
+			try {
+				parsed = parseFn(html, {
+					isLoggedIn: !!options.isLoggedIn,
+					forceAsLogin: false,
+					forceResized: forceResized,
+					neverSendNL: false,
+					prevNextNL: null
+				});
+			}
+			catch (error) {
+				throw createViewerImageError('parse', 'Failed to parse image page', { cause: error });
+			}
+			if (!parsed || !parsed.imageURL) {
+				throw createViewerImageError('parse', 'Failed to parse image page');
+			}
+			return parsed;
+		}
+		function requestImage(imageURL) {
+			var handle;
+			try {
+				handle = requestFn({
+					method: 'GET',
+					url: imageURL,
+					responseType: 'arraybuffer',
+					timeout: timeout,
+					headers: {
+						Referer: page.url,
+						'X-Alt-Referer': page.url
+					}
+				});
+			}
+			catch (error) {
+				return Promise.reject(error);
+			}
+			imageHandle = handle;
+			return handlePromise(handle).then(function (imageRes) {
+				if (aborted) throw createViewerImageError('abort', 'Aborted');
+				if (!imageRes || imageRes.status !== 200) {
+					throw createViewerImageError('http', 'HTTP ' + (imageRes && imageRes.status), { status: imageRes && imageRes.status });
+				}
+				var response = imageRes.response;
+				if (!response) throw createViewerImageError('empty', 'Empty image response');
+				var headerMatch = String(imageRes.responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
+				var mimeText = headerMatch ? headerMatch[1].trim() : inferMimeFromUrl(imageURL);
+				var mimeParts = mimeText ? mimeText.split('/') : ['image', ''];
+				var responseText = decodeResponseText(response, mimeParts);
+				var classification = classifyFn(imageRes, responseText, mimeParts);
+				if (classification && classification.kind && classification.kind !== 'ok') {
+					var kind = classification.kind === 'bad-status' ? 'http' : (classification.kind === 'bad-mime' ? 'mime' : classification.kind);
+					throw createViewerImageError(kind, 'Image request failed: ' + classification.kind, {
+						status: imageRes.status,
+						classification: classification
+					});
+				}
+				var blob = new Blob([response], { type: mimeText || 'image/jpeg' });
+				var objectUrl = '';
+				if (createObjectURL) {
+					try {
+						objectUrl = createObjectURL(blob);
+					}
+					catch (e) {
+						objectUrl = '';
+					}
+				}
+				return {
+					src: objectUrl || imageURL,
+					imageURL: imageURL,
+					objectUrl: objectUrl,
+					revokeObjectURL: revokeObjectURL,
+					pageURL: page.url,
+					mode: mode,
+					fallback: false
+				};
+			});
 		}
 		try {
 			pageHandle = fetchPageFn(page.url, {
@@ -142,86 +221,45 @@ function loadViewerFullImage(page, options) {
 				rejectAbort();
 				return;
 			}
+			var html = res && res.responseText;
 			var parsed;
 			try {
-				parsed = parseFn(res && res.responseText, {
-					isLoggedIn: !!options.isLoggedIn,
-					forceAsLogin: false,
-					forceResized: false,
-					neverSendNL: false,
-					prevNextNL: null
-				});
-			}
-			catch (error) {
-				reject(createViewerImageError('parse', 'Failed to parse image page', { cause: error }));
-				return;
-			}
-			if (!parsed || !parsed.imageURL) {
-				reject(createViewerImageError('parse', 'Failed to parse image page'));
-				return;
-			}
-			var imageURL = parsed.imageURL;
-			try {
-				imageHandle = requestFn({
-					method: 'GET',
-					url: imageURL,
-					responseType: 'arraybuffer',
-					timeout: timeout,
-					headers: {
-						Referer: page.url,
-						'X-Alt-Referer': page.url
-					}
-				});
+				parsed = parseHtml(html, mode === 'resample');
 			}
 			catch (error) {
 				reject(error);
 				return;
 			}
-			handlePromise(imageHandle).then(function (imageRes) {
+			requestImage(parsed.imageURL).then(function (entry) {
+				resolve(entry);
+			}, function (error) {
 				if (aborted) {
 					rejectAbort();
 					return;
 				}
-				try {
-					if (!imageRes || imageRes.status !== 200) {
-						throw createViewerImageError('http', 'HTTP ' + (imageRes && imageRes.status), { status: imageRes && imageRes.status });
+				if (error && error.kind === 'quota' && fallbackOnQuota) {
+					var fallbackParsed;
+					try {
+						fallbackParsed = parseHtml(html, true);
 					}
-					var response = imageRes.response;
-					if (!response) throw createViewerImageError('empty', 'Empty image response');
-					var headerMatch = String(imageRes.responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
-					var mimeText = headerMatch ? headerMatch[1].trim() : inferMimeFromUrl(imageURL);
-					var mimeParts = mimeText ? mimeText.split('/') : ['image', ''];
-					var responseText = decodeResponseText(response, mimeParts);
-					var classification = classifyFn(imageRes, responseText, mimeParts);
-					if (classification && classification.kind && classification.kind !== 'ok') {
-						var kind = classification.kind === 'bad-status' ? 'http' : (classification.kind === 'bad-mime' ? 'mime' : classification.kind);
-						throw createViewerImageError(kind, 'Image request failed: ' + classification.kind, {
-							status: imageRes.status,
-							classification: classification
-						});
+					catch (parseError) {
+						reject(error);
+						return;
 					}
-					var blob = new Blob([response], { type: mimeText || 'image/jpeg' });
-					var objectUrl = '';
-					if (createObjectURL) {
-						try {
-							objectUrl = createObjectURL(blob);
+					requestImage(fallbackParsed.imageURL).then(function (entry) {
+						entry.fallback = true;
+						entry.mode = 'resample';
+						resolve(entry);
+					}, function (fallbackError) {
+						if (aborted) {
+							rejectAbort();
+							return;
 						}
-						catch (e) {
-							objectUrl = '';
-						}
-					}
-					resolve({
-						src: objectUrl || imageURL,
-						imageURL: imageURL,
-						objectUrl: objectUrl,
-						revokeObjectURL: revokeObjectURL,
-						pageURL: page.url
+						if (fallbackError && fallbackError.kind === 'quota') reject(error);
+						else reject(fallbackError);
 					});
+					return;
 				}
-				catch (error) {
-					reject(error);
-				}
-			}, function (error) {
 				reject(error);
 			});
 		}, function (error) {
