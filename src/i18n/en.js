@@ -260,6 +260,10 @@ export default {
 	'viewer.hint': '←/→ or ↑/↓ to flip pages · Esc to close',
 	'viewer.empty': 'No thumbnail available for this page',
 	'viewer.open': 'View page {n}',
+	'viewer.nextGallery': 'Next gallery: {title}',
+	'viewer.prevGallery': 'Previous gallery: {title}',
+	'viewer.nextGalleryLabel': 'Next gallery',
+	'viewer.prevGalleryLabel': 'Previous gallery',
 
 	'progress.heading': 'Download progress',
 	'progress.overall': 'Current download progress',

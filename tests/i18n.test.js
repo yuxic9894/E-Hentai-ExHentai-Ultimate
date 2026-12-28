@@ -39,6 +39,7 @@ describe('i18n tables', () => {
     for (const key of [
       'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.hint', 'viewer.empty', 'viewer.open',
+      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel',
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.cost', 'gallery.quotaShort',
       'cost.gp', 'cost.gp.title',
@@ -86,6 +87,19 @@ describe('i18n tables', () => {
     expect(t('gallery.cost', { cost: 424 })).toBe('Estimated cost: 424');
     expect(t('gallery.quotaShort', { cost: 424 })).toBe('Estimated cost: 424');
     expect(t('list.cost', { cost: 424 })).toBe('Estimated cost: 424');
+  });
+
+  it('formats viewer gallery switch hints in both languages', () => {
+    setLanguage('zh-CN');
+    expect(t('viewer.nextGallery', { title: 'Second' })).toBe('下一个画廊：Second');
+    expect(t('viewer.prevGallery', { title: 'First' })).toBe('上一个画廊：First');
+    expect(t('viewer.nextGalleryLabel')).toBe('下一个画廊');
+    expect(t('viewer.prevGalleryLabel')).toBe('上一个画廊');
+    setLanguage('en');
+    expect(t('viewer.nextGallery', { title: 'Second' })).toBe('Next gallery: Second');
+    expect(t('viewer.prevGallery', { title: 'First' })).toBe('Previous gallery: First');
+    expect(t('viewer.nextGalleryLabel')).toBe('Next gallery');
+    expect(t('viewer.prevGalleryLabel')).toBe('Previous gallery');
   });
 
   it('uses the official Image Limits term for GP cost in both languages', () => {

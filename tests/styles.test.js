@@ -65,11 +65,15 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40/);
     expect(css).toMatch(/\.ehD-viewer-sprite\s*\{[^}]*position:\s*relative/);
     expect(css).toMatch(/\.ehD-viewer-add\[aria-pressed="true"\]\s*\{[^}]*background:\s*var\(--accent-fill\)/);
+    expect(css).toMatch(/\.ehD-toasts\s*\{[^}]*z-index:\s*50/);
+    expect(css).toContain('.ehD-toasts--viewer');
     expect(widgetSource).toContain('data-action="toggle-gallery" data-gid=');
     expect(widgetSource).toContain('openViewer: openViewer');
+    expect(widgetSource).toContain("toastsEl.classList.toggle('ehD-toasts--viewer', !!ui.viewer)");
+    expect(widgetSource).toContain("t('viewer.nextGallery'");
     expect(css).toMatch(/\.ehD-viewer-img\s*\{[^}]*object-fit:\s*contain/);
     expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-viewer-hint\s*\{[^}]*display:\s*none/);
-    expect(widgetSource).toContain("renderPanelHtml(anim, ctx) + renderViewerHtml(ctx)");
+    expect(widgetSource).toContain("(ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx)");
   });
 
   it('gives split view fixed-height panes with independent scrolling', () => {

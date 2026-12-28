@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.10';
+var VERSION = '2.0.11';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -242,8 +242,10 @@ function mountWidget(deps) {
 		var hasNext = (total > 0 && pageIndex < total) || !!viewer.next;
 		var prevDisabled = !hasPrev;
 		var nextDisabled = !hasNext;
-		var prevLabel = t('viewer.prev');
-		var nextLabel = t('viewer.next');
+		var prevBoundary = pageIndex <= 1 && !!viewer.prev;
+		var nextBoundary = (total === 0 || pageIndex >= total) && !!viewer.next;
+		var prevLabel = prevBoundary ? t('viewer.prevGalleryLabel') : t('viewer.prev');
+		var nextLabel = nextBoundary ? t('viewer.nextGalleryLabel') : t('viewer.next');
 		var closeLabel = t('viewer.close');
 		var viewerGid = gallery.gid || (viewer.source === 'listing' ? viewer.id : '');
 		var viewerAdded = !!(viewerGid && ctx.queueByGid && ctx.queueByGid[viewerGid]);
@@ -264,7 +266,7 @@ function mountWidget(deps) {
 						'</div>' +
 					'</div>' +
 					'<div class="ehD-viewer-actions">' + viewerAddButton +
-						'<button class="ehD-icon-btn ehD-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon('x') + '</button>' +
+						'<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon('x') + '</button>' +
 					'</div>' +
 				'</div>' +
 				'<div class="ehD-viewer-body">' +
@@ -314,7 +316,7 @@ function mountWidget(deps) {
 			ui.resetScroll = false;
 		}
 		var anim = ui.panelClosing ? 'closing' : ui.panelAnim;
-		var html = ui.open ? renderPanelHtml(anim, ctx) + renderViewerHtml(ctx) : renderLauncherHtml(anim, ctx);
+		var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx);
 		widgetEl.innerHTML = html;
 		if (ui.panelAnim) ui.panelAnim = '';
 		var entering = widgetEl.querySelector('.ehD-panel--enter, .ehD-launcher--enter');
@@ -346,17 +348,24 @@ function mountWidget(deps) {
 			if (newSplitPages && newSplitItemId && newSplitItemId === splitScroll.itemId) newSplitPages.scrollTop = splitScroll.pagesTop;
 		}
 		toastsEl.classList.toggle('ehD-toasts--raised', !ui.open);
+		toastsEl.classList.toggle('ehD-toasts--viewer', !!ui.viewer);
 		restoreFocus(focus);
-		if (ui.open && ui.viewer && !hadViewer) {
+		if (ui.viewer && !hadViewer) {
 			var viewerClose = shadow.querySelector('.ehD-viewer-close');
 			if (viewerClose && typeof viewerClose.focus === 'function') {
 				try { viewerClose.focus({ preventScroll: true }); } catch (e) {}
 			}
 		}
-		else if (prevViewerPage !== null && !ui.viewer) {
-			var viewerThumb = shadow.querySelector('[data-action="open-page-viewer"][data-page="' + prevViewerPage + '"]');
+		else if (hadViewer && !ui.viewer) {
+			var viewerThumb = prevViewerPage !== null ? shadow.querySelector('[data-action="open-page-viewer"][data-page="' + prevViewerPage + '"]') : null;
 			if (viewerThumb && typeof viewerThumb.focus === 'function') {
 				try { viewerThumb.focus({ preventScroll: true }); } catch (e) {}
+			}
+			else if (!ui.open) {
+				var launcher = shadow.querySelector('.ehD-launcher');
+				if (launcher && typeof launcher.focus === 'function') {
+					try { launcher.focus({ preventScroll: true }); } catch (e) {}
+				}
 			}
 		}
 	}
@@ -392,7 +401,7 @@ function mountWidget(deps) {
 		}, 160);
 	}
 
-	function toast(text) {
+	function toast(text, duration) {
 		if (!text) return;
 		var el = doc.createElement('div');
 		el.className = 'ehD-toast';
@@ -401,12 +410,13 @@ function mountWidget(deps) {
 		el.appendChild(span);
 		toastsEl.appendChild(el);
 		while (toastsEl.children.length > 3) toastsEl.removeChild(toastsEl.firstChild);
+		var ttl = typeof duration === 'number' && duration > 0 ? duration : 2400;
 		setTimeout(function () {
 			el.classList.add('is-leaving');
 			setTimeout(function () {
 				if (el.parentNode) el.parentNode.removeChild(el);
 			}, 240);
-		}, 2400);
+		}, ttl);
 	}
 
 	function updateDirtyIndicator() {
@@ -442,7 +452,7 @@ function mountWidget(deps) {
 		return 'queue';
 	}
 
-	function selectViewerGallery(target, page) {
+	function selectViewerGallery(target, page, direction) {
 		if (!target) return;
 		ui.viewer = { source: target.source, id: String(target.id), page: page };
 		if (target.source === 'listing') {
@@ -457,6 +467,8 @@ function mountWidget(deps) {
 		ui.splitRangeError = '';
 		if (typeof deps.onSplitRequest === 'function') deps.onSplitRequest(target.detailKey || target.id);
 		render();
+		if (direction === 'next') toast(t('viewer.nextGallery', { title: target.title || String(target.id) }), 2000);
+		else if (direction === 'prev') toast(t('viewer.prevGallery', { title: target.title || String(target.id) }), 2000);
 	}
 
 	function openViewer(target) {
@@ -476,17 +488,6 @@ function mountWidget(deps) {
 		}
 		ui.splitRangeDraft = '';
 		ui.splitRangeError = '';
-		if (!ui.open || ui.panelClosing) {
-			if (closingTimer !== null) {
-				clearTimeout(closingTimer);
-				closingTimer = null;
-			}
-			ui.panelClosing = false;
-			ui.open = true;
-			ui.panelAnim = 'enter';
-			writeStoredBool('ehd-panel-open', true);
-			if (typeof deps.onOpenChange === 'function') deps.onOpenChange(true);
-		}
 		if (typeof deps.onSplitRequest === 'function') deps.onSplitRequest(target.detailKey || id);
 		render();
 	}
@@ -503,7 +504,7 @@ function mountWidget(deps) {
 				render();
 				return;
 			}
-			if (viewer.next) selectViewerGallery(viewer.next, 1);
+			if (viewer.next) selectViewerGallery(viewer.next, 1, 'next');
 			return;
 		}
 		if (total > 0 && current > 1) {
@@ -511,7 +512,7 @@ function mountWidget(deps) {
 			render();
 			return;
 		}
-		if (viewer.prev) selectViewerGallery(viewer.prev, null);
+		if (viewer.prev) selectViewerGallery(viewer.prev, null, 'prev');
 	}
 
 	function closeViewer() {

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.11] - 2026-12-28
+
+- **查看器不再自动展开面板（用户反馈）**：`src/ui/widget.js` 的 `render()` 改为无论面板是否打开都渲染 `renderViewerHtml(ctx)`（`(ui.open ? renderPanelHtml(...) : renderLauncherHtml(...)) + renderViewerHtml(ctx)`）；`openViewer()` 不再设置 `ui.open = true`、写入 `ehd-panel-open` 或调用 `onOpenChange(true)`，只保留 `ui.tab` 切换与查看器状态；点击列表页眼睛按钮时若面板已最小化则保持启动器胶囊（查看器覆盖其上），若面板已打开则保持打开；关闭查看器（Esc / × / 遮罩）后最小化状态不变，焦点回到启动器或查看器缩略图；查看器关闭按钮新增 `id="ehd-viewer-close"` 以保证异步加载后焦点仍保持在关闭按钮。
+- **查看器跨画廊切换提示（用户反馈）**：`selectViewerGallery` 接收方向参数，在切换到下一个 / 上一个画廊时显示 toast「下一个画廊：<title>」/「上一个画廊：<title>」（约 2 秒自动消失，`toast` 支持自定义时长）；`renderViewerHtml` 在首页且存在上一个画廊时将上一页按钮的 `aria-label` / `title` / 文案改为「上一个画廊」，在末页且存在下一个画廊时将下一页按钮改为「下一个画廊」；新增 i18n 键 `viewer.nextGallery` / `viewer.prevGallery` / `viewer.nextGalleryLabel` / `viewer.prevGalleryLabel`（zh-CN / en）；`.ehD-toasts` 提升到 `z-index: 50` 并新增 `.ehD-toasts--viewer`（顶部居中）确保提示显示在查看器覆盖层之上。
+- **工程与测试**：版本 2.0.11（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{widget,userscript-smoke,styles,i18n,image-fetch-smoke}.test.js`；全量 46 个测试文件 / 674 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 131/131 项通过（截图见 `renders/EHEN-22/`，新增 `viewer-gallery-hint.png`，更新 `viewer-add-button.png`）。
+- 版本 2.0.10 → 2.0.11。
+
 ## [2.0.10] - 2026-12-28
 
 - **列表页新增眼睛查看器按钮（用户反馈）**：`src/ui/listing-buttons.js` 在每个画廊的 `+` 按钮旁新增圆形眼睛按钮（`data-ehd-view="<gid>"`，`src/ui/icons.js` 新增 `eye` 图标，`listing-style.css` 新增 `.ehD-view-btn` 与细分隔线），视觉为 `+ | 👁️`；支持缩略图 / 扩展 / 紧凑 / 精简四种列表视图及无限滚动重挂载；点击后通过 `deps.onView` → `widget.openViewer({ source: 'listing', id: gid, page: 1, detailKey })` 打开面板并切到「本页画廊」，加载该画廊页面并打开查看器第 1 页，支持跨本页画廊上一页 / 下一页。

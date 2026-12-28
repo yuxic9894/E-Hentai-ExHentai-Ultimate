@@ -260,6 +260,10 @@ export default {
 	'viewer.hint': '←/→ 或 ↑/↓ 翻页 · Esc 关闭',
 	'viewer.empty': '该页没有可显示的缩略图',
 	'viewer.open': '查看第 {n} 页',
+	'viewer.nextGallery': '下一个画廊：{title}',
+	'viewer.prevGallery': '上一个画廊：{title}',
+	'viewer.nextGalleryLabel': '下一个画廊',
+	'viewer.prevGalleryLabel': '上一个画廊',
 
 	'progress.heading': '下载进度',
 	'progress.overall': '本次下载进度',

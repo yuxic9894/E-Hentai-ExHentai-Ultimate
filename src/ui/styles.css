@@ -1,4 +1,4 @@
-/* E-Hentai Ultimate Downloader v2.0.10 — floating widget styles (Shadow DOM) */
+/* E-Hentai Ultimate Downloader v2.0.11 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -636,11 +636,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 
 /* Toasts */
 .ehD-toasts {
-  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30;
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50;
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   pointer-events: none; max-width: calc(100% - 32px);
 }
 .ehD-toasts--raised { bottom: 68px; }
+.ehD-toasts--viewer { top: 8px; bottom: auto; }
 .ehD-toast {
   display: inline-flex; align-items: center; gap: 6px;
   max-width: 100%; padding: 7px 12px; border-radius: 999px;
@@ -673,6 +674,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-launcher { right: 8px; bottom: 8px; }
   .ehD-toasts { bottom: 58px; }
   .ehD-toasts--raised { bottom: 58px; }
+  .ehD-toasts--viewer { top: 8px; bottom: auto; }
   .ehD-split { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .ehD-panel--expanded .ehD-split { grid-template-columns: 1fr; }
   .ehD-split-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; padding-right: 0; }
