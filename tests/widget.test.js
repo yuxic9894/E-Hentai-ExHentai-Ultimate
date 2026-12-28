@@ -42,6 +42,7 @@ function createHarness(overrides = {}) {
     queuePaused: false,
     settings: normalizeSetting(overrides.settings || {}),
     splitPages: overrides.splitPages || { loading: false, error: '', pages: Array.from({ length: 15 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: '' })) },
+    pagesByKey: overrides.pagesByKey || {},
     splitTotal: overrides.splitTotal || 15,
     splitItemId: null,
     gallery: overrides.gallery || {
@@ -75,19 +76,68 @@ function createHarness(overrides = {}) {
     getSettings: () => state.settings,
     getViewModel: (ui) => {
       const queue = state.queue;
-      let splitItem = null;
-      if ((ui.splitMode || ui.expandedItemId) && queue.length) {
-        if (ui.splitMode) splitItem = queue.find((item) => item.id === ui.splitSelectedId) || queue[0];
-        else splitItem = queue.find((item) => item.id === ui.expandedItemId) || null;
-        state.splitItemId = splitItem ? splitItem.id : null;
-      }
-      const splitTotal = splitItem ? (splitItem.totalPages || splitItem.pages || 0) : 0;
+      const pagesFor = (key) => state.pagesByKey[key] || state.splitPages;
       const itemCosts = {};
       const itemOutputs = {};
       queue.forEach((item) => {
         itemCosts[item.id] = { cost: 12, estimated: true };
         itemOutputs[item.id] = { outputName: `dir/${item.title}.zip`, dirName: 'dir', fileName: item.title };
       });
+      let splitItem = null;
+      let splitPages = state.splitPages;
+      let splitTotal = 0;
+      let splitSelected = [];
+      const listingDetailActive = state.scenario === 'listing' && ui.tab !== 'list' && (ui.listingSplitMode || ui.expandedListingGid);
+      if (listingDetailActive) {
+        const gid = ui.listingSplitMode ? ui.listingSplitSelectedGid : ui.expandedListingGid;
+        let ref = state.listing.find((entry) => String(entry.gid) === String(gid)) || null;
+        if (!ref && ui.listingSplitMode) ref = state.listing[0] || null;
+        if (ref) {
+          const detailKey = `listing:${ref.gid}`;
+          splitItem = { ...ref, id: detailKey, totalPages: ref.pages, options: ref.options || { range: '', excludedPages: [] }, listing: true };
+          splitPages = pagesFor(detailKey);
+          splitTotal = Number(ref.pages) || (splitPages.pages ? splitPages.pages.length : 0);
+          splitSelected = resolveSelectedPages(splitItem.options, splitTotal);
+          itemCosts[detailKey] = { cost: 123, estimated: true };
+          itemOutputs[detailKey] = { outputName: `dir/${ref.title}.zip`, dirName: 'dir', fileName: ref.title };
+        }
+      }
+      else if ((ui.splitMode || ui.expandedItemId) && queue.length) {
+        if (ui.splitMode) splitItem = queue.find((item) => item.id === ui.splitSelectedId) || queue[0];
+        else splitItem = queue.find((item) => item.id === ui.expandedItemId) || null;
+        state.splitItemId = splitItem ? splitItem.id : null;
+        if (splitItem) {
+          splitPages = pagesFor(splitItem.id);
+          splitTotal = Number(splitItem.totalPages || splitItem.pages) || (splitPages.pages ? splitPages.pages.length : 0);
+          splitSelected = resolveSelectedPages(splitItem.options, splitTotal);
+        }
+      }
+      let viewer = null;
+      if (ui.viewer && ui.viewer.source) {
+        const source = ui.viewer.source === 'listing' ? 'listing' : 'queue';
+        const list = source === 'listing' ? state.listing : queue;
+        const index = list.findIndex((entry) => (source === 'listing' ? String(entry.gid) : entry.id) === String(ui.viewer.id));
+        if (index >= 0) {
+          const entry = list[index];
+          const detailKey = source === 'listing' ? `listing:${entry.gid}` : entry.id;
+          const pages = pagesFor(detailKey);
+          const total = source === 'listing' ? (Number(entry.pages) || (pages.pages ? pages.pages.length : 0)) : (Number(entry.totalPages || entry.pages) || (pages.pages ? pages.pages.length : 0));
+          const target = (e) => e ? { source, id: source === 'listing' ? String(e.gid) : e.id, detailKey: source === 'listing' ? `listing:${e.gid}` : e.id, title: e.title || '' } : null;
+          viewer = {
+            source,
+            id: source === 'listing' ? String(entry.gid) : entry.id,
+            detailKey,
+            gallery: source === 'listing' ? { ...entry, id: detailKey } : entry,
+            pages,
+            total,
+            selected: [],
+            index,
+            count: list.length,
+            prev: target(index > 0 ? list[index - 1] : null),
+            next: target(index < list.length - 1 ? list[index + 1] : null),
+          };
+        }
+      }
       return {
         scenario: state.scenario,
         gallery: state.scenario === 'gallery' ? state.gallery : null,
@@ -114,9 +164,10 @@ function createHarness(overrides = {}) {
         itemCosts,
         itemOutputs,
         splitItem,
-        splitPages: state.splitPages,
+        splitPages,
         splitTotal,
-        splitSelected: splitItem ? resolveSelectedPages(splitItem.options, splitTotal) : [],
+        splitSelected,
+        viewer,
         isFileSystemAccessSupported: true,
         launcher: { text: '', tone: '' },
       };
@@ -132,6 +183,12 @@ function createHarness(overrides = {}) {
     onSplitRequest: (id, opts) => splitRequests.push({ id, opts }),
     onSplitSelectionChange: (id, patch) => {
       splitSelections.push({ id, patch });
+      if (String(id).startsWith('listing:')) {
+        const gid = String(id).slice(8);
+        const ref = state.listing.find((entry) => String(entry.gid) === gid);
+        if (ref) ref.options = { ...(ref.options || { range: '', excludedPages: [] }), ...patch };
+        return;
+      }
       const item = state.queue.find((entry) => entry.id === id);
       if (item) item.options = { ...item.options, ...patch };
     },
@@ -185,7 +242,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.4');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.5');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -513,6 +570,232 @@ describe('download list split view', () => {
     click(third.shadow, '[data-action="split-retry"]');
     expect(splitRequests.length).toBe(1);
     expect(third.splitRequests[third.splitRequests.length - 1].opts).toEqual({ force: true });
+  });
+});
+
+describe('panel expand and split nav thumbnails', () => {
+  it('toggles the expanded panel from the header and restores compact state', () => {
+    const { shadow, ui } = createHarness();
+    const btn = shadow.querySelector('[data-action="toggle-expand"]');
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+    expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(false);
+    click(shadow, '[data-action="toggle-expand"]');
+    expect(ui.panelExpanded).toBe(true);
+    expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(true);
+    expect(shadow.querySelector('[data-action="toggle-expand"]').getAttribute('aria-pressed')).toBe('true');
+    expect(shadow.querySelector('[data-action="toggle-expand"]').getAttribute('aria-label')).toBe('还原面板');
+    click(shadow, '[data-action="toggle-expand"]');
+    expect(ui.panelExpanded).toBe(false);
+    expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(false);
+  });
+
+  it('renders cover thumbnails in split nav items for sprite, image and empty covers', () => {
+    const queue = [
+      makeItem(1, { thumb: 'https://ehgt.org/w/cover.webp', thumbSprite: { x: 0, y: 0, w: 200, h: 280 } }),
+      makeItem(2, { thumb: 'https://ehgt.org/t/cover2.jpg' }),
+      makeItem(3),
+    ];
+    const { shadow } = createHarness({ queue });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    const items = shadow.querySelectorAll('.ehD-split-item');
+    expect(items.length).toBe(3);
+    const firstCover = items[0].querySelector('.ehD-split-item-cover');
+    expect(firstCover.className).toContain('ehD-cover--sprite');
+    expect(firstCover.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/cover.webp")');
+    const secondCover = items[1].querySelector('.ehD-split-item-cover');
+    expect(secondCover.querySelector('img').getAttribute('src')).toBe('https://ehgt.org/t/cover2.jpg');
+    const thirdCover = items[2].querySelector('.ehD-split-item-cover');
+    expect(thirdCover.children.length).toBe(0);
+    expect(items[0].querySelector('.ehD-split-item-copy .ehD-split-item-title').textContent).toBe('Gallery 1');
+  });
+});
+
+describe('page image viewer', () => {
+  it('opens from split detail thumbnails and flips pages with buttons and keys', () => {
+    const queue = [makeItem(1)];
+    const pages = {
+      loading: false,
+      error: '',
+      pages: [
+        { index: 1, name: 'pageTitle_sketch.png', thumb: 'https://ehgt.org/w/sprite.webp', sprite: { x: 0, y: 0, w: 200, h: 280 } },
+        { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/t/2.jpg' },
+        { index: 3, name: '003.jpg', thumb: 'https://ehgt.org/t/3.jpg' },
+      ],
+    };
+    const { shadow, ui } = createHarness({ queue, splitPages: pages, splitTotal: 15 });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    const thumbBtn = shadow.querySelector('[data-action="open-page-viewer"][data-page="1"]');
+    expect(thumbBtn).not.toBeNull();
+    expect(thumbBtn.getAttribute('aria-label')).toBe('查看第 1 页');
+    click(shadow, '[data-action="open-page-viewer"][data-page="1"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 1');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 15 页');
+    expect(shadow.querySelector('.ehD-viewer-name').textContent).toBe('pageTitle_sketch.png');
+    expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/sprite.webp")');
+    expect(shadow.querySelector('.ehD-viewer-nav--prev').disabled).toBe(true);
+    expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(false);
+    expect(shadow.querySelector('.ehD-viewer-step[data-action="viewer-prev"]').textContent).toContain('上一页');
+    expect(shadow.querySelector('.ehD-viewer-step[data-action="viewer-next"]').textContent).toContain('下一页');
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer.page).toBe(2);
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 15 页');
+    expect(shadow.querySelector('.ehD-viewer-img').getAttribute('src')).toBe('https://ehgt.org/t/2.jpg');
+    expect(shadow.querySelector('.ehD-viewer-nav--prev').disabled).toBe(false);
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(ui.viewer.page).toBe(3);
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(ui.viewer.page).toBe(4);
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toContain('该页没有可显示的缩略图');
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(ui.viewer.page).toBe(3);
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(ui.viewer.page).toBe(2);
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).toBeNull();
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+    expect(ui.open).toBe(true);
+  });
+
+  it('opens from inline detail and closes via close button or backdrop', () => {
+    const queue = [makeItem(1, { totalPages: 1, pages: 1 })];
+    const pages = { loading: false, error: '', pages: [{ index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' }] };
+    const { shadow, ui } = createHarness({ queue, splitPages: pages, splitTotal: 1 });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, `[data-action="toggle-item-detail"][data-id="${queue[0].id}"]`);
+    click(shadow, '[data-action="open-page-viewer"][data-page="1"]');
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(true);
+    click(shadow, '.ehD-viewer-close');
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-queue-detail-panel')).not.toBeNull();
+    click(shadow, '[data-action="open-page-viewer"][data-page="1"]');
+    click(shadow, '.ehD-viewer-backdrop');
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-queue-detail-panel')).not.toBeNull();
+  });
+
+  it('moves to the next and previous gallery at page boundaries in queue order', () => {
+    const queue = [makeItem(1, { totalPages: 2, pages: 2 }), makeItem(2, { totalPages: 3, pages: 3 })];
+    const pagesByKey = {
+      [queue[0].id]: { loading: false, error: '', pages: [{ index: 1, name: 'a1.jpg', thumb: 'https://ehgt.org/a1.jpg' }, { index: 2, name: 'a2.jpg', thumb: 'https://ehgt.org/a2.jpg' }] },
+      [queue[1].id]: { loading: false, error: '', pages: [{ index: 1, name: 'b1.jpg', thumb: 'https://ehgt.org/b1.jpg' }, { index: 2, name: 'b2.jpg', thumb: 'https://ehgt.org/b2.jpg' }, { index: 3, name: 'b3.jpg', thumb: 'https://ehgt.org/b3.jpg' }] },
+    };
+    const { shadow, ui, splitRequests } = createHarness({ queue, pagesByKey, splitTotal: 2 });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    click(shadow, '[data-action="open-page-viewer"][data-page="2"]');
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 1');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 2 页');
+    expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(false);
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(ui.splitSelectedId).toBe(queue[1].id);
+    expect(splitRequests[splitRequests.length - 1].id).toBe(queue[1].id);
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 2');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 3 页');
+    expect(shadow.querySelector('.ehD-viewer-gallery-count').textContent).toBe('2/2');
+    expect(shadow.querySelector('.ehD-viewer-nav--prev').disabled).toBe(false);
+    click(shadow, '.ehD-viewer-step[data-action="viewer-prev"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: null });
+    expect(ui.splitSelectedId).toBe(queue[0].id);
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 1');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 2 页');
+    click(shadow, '.ehD-viewer-step[data-action="viewer-prev"]');
+    expect(ui.viewer.page).toBe(1);
+    expect(shadow.querySelector('.ehD-viewer-nav--prev').disabled).toBe(true);
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 3 });
+    expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(true);
+  });
+});
+
+describe('listing detail and split view', () => {
+  const listing = [
+    { gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 2, category: 'Doujinshi', uploader: 'u', thumb: 'https://ehgt.org/t/1.jpg' },
+    { gid: '4435725', token: 'a529d7c71d', url: 'https://exhentai.org/g/4435725/a529d7c71d/', host: 'exhentai.org', title: 'Second', pages: 3, category: 'Misc', uploader: 'v', thumb: '' },
+  ];
+  const pagesByKey = {
+    'listing:4435713': { loading: false, error: '', pages: [{ index: 1, name: 'a1.jpg', thumb: 'https://ehgt.org/a1.jpg' }, { index: 2, name: 'a2.jpg', thumb: 'https://ehgt.org/a2.jpg' }] },
+    'listing:4435725': { loading: false, error: '', pages: [{ index: 1, name: 'b1.jpg', thumb: 'https://ehgt.org/b1.jpg' }, { index: 2, name: 'b2.jpg', thumb: 'https://ehgt.org/b2.jpg' }, { index: 3, name: 'b3.jpg', thumb: 'https://ehgt.org/b3.jpg' }] },
+  };
+
+  it('expands inline detail with thumbnails, range, cost and output in the listing tab', () => {
+    const { shadow, ui, splitRequests, splitSelections } = createHarness({ scenario: 'listing', listing, pagesByKey });
+    expect(shadow.querySelectorAll('.ehD-pick-row').length).toBe(2);
+    expect(shadow.querySelector('[data-action="toggle-listing-detail"][data-gid="4435713"]').getAttribute('aria-expanded')).toBe('false');
+    click(shadow, '[data-action="toggle-listing-detail"][data-gid="4435713"]');
+    expect(ui.expandedListingGid).toBe('4435713');
+    expect(splitRequests[splitRequests.length - 1].id).toBe('listing:4435713');
+    const item = shadow.querySelector('.ehD-pick-item[data-gid="4435713"]');
+    expect(item.classList.contains('is-expanded')).toBe(true);
+    const detail = item.querySelector('.ehD-queue-detail-panel .ehD-split-detail');
+    expect(detail).not.toBeNull();
+    expect(detail.querySelector('[data-split-range]')).not.toBeNull();
+    expect(detail.querySelector('[data-action="split-apply-range"]')).not.toBeNull();
+    expect(detail.querySelectorAll('.ehD-split-page').length).toBe(2);
+    expect(detail.querySelector('.ehD-split-thumb-btn[data-action="open-page-viewer"][data-page="1"]')).not.toBeNull();
+    expect(detail.querySelector('.ehD-queue-cost').textContent).toBe('预计成本: 123');
+    expect(detail.querySelector('.ehD-queue-output').textContent).toContain('dir/First.zip');
+    const checkbox = detail.querySelector('[data-action="split-toggle-page"][data-page="2"]');
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(splitSelections[splitSelections.length - 1]).toEqual({ id: 'listing:4435713', patch: { range: '', excludedPages: [2] } });
+    expect(shadow.querySelector('.ehD-pick-item[data-gid="4435713"] [data-split-page="2"]').className).toContain('is-excluded');
+    click(shadow, '[data-action="toggle-listing-detail"][data-gid="4435713"]');
+    expect(ui.expandedListingGid).toBeNull();
+    expect(shadow.querySelector('.ehD-queue-detail-panel')).toBeNull();
+  });
+
+  it('renders listing split view with cover nav items and independent detail', () => {
+    const { shadow, ui, splitRequests } = createHarness({ scenario: 'listing', listing, pagesByKey });
+    click(shadow, '[data-action="toggle-listing-split"]');
+    expect(ui.listingSplitMode).toBe(true);
+    expect(ui.listingSplitSelectedGid).toBe('4435713');
+    expect(splitRequests[splitRequests.length - 1].id).toBe('listing:4435713');
+    expect(shadow.querySelector('.ehD-panel-scroll').className).toContain('ehD-panel-scroll--split');
+    expect(shadow.querySelector('.ehD-split')).not.toBeNull();
+    const navItems = shadow.querySelectorAll('.ehD-split-list .ehD-split-item');
+    expect(navItems.length).toBe(2);
+    expect(navItems[0].classList.contains('is-selected')).toBe(true);
+    expect(navItems[0].querySelector('.ehD-split-item-cover img').getAttribute('src')).toBe('https://ehgt.org/t/1.jpg');
+    expect(navItems[1].querySelector('.ehD-split-item-cover').children.length).toBe(0);
+    expect(shadow.querySelectorAll('.ehD-split-detail .ehD-split-page').length).toBe(2);
+    click(shadow, '[data-action="listing-split-select"][data-gid="4435725"]');
+    expect(ui.listingSplitSelectedGid).toBe('4435725');
+    expect(splitRequests[splitRequests.length - 1].id).toBe('listing:4435725');
+    expect(shadow.querySelector('.ehD-split-item.is-selected').getAttribute('data-gid')).toBe('4435725');
+    expect(shadow.querySelectorAll('.ehD-split-detail .ehD-split-page').length).toBe(3);
+    click(shadow, '[data-action="toggle-listing-split"]');
+    expect(ui.listingSplitMode).toBe(false);
+    expect(shadow.querySelector('.ehD-split')).toBeNull();
+  });
+
+  it('navigates across listing galleries in the viewer', () => {
+    const { shadow, ui, splitRequests } = createHarness({ scenario: 'listing', listing, pagesByKey });
+    click(shadow, '[data-action="toggle-listing-detail"][data-gid="4435713"]');
+    click(shadow, '[data-action="open-page-viewer"][data-page="2"]');
+    expect(ui.viewer).toEqual({ source: 'listing', id: '4435713', page: 2 });
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('First');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 2 页');
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer).toEqual({ source: 'listing', id: '4435725', page: 1 });
+    expect(ui.expandedListingGid).toBe('4435725');
+    expect(splitRequests[splitRequests.length - 1].id).toBe('listing:4435725');
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Second');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 3 页');
+    click(shadow, '.ehD-viewer-step[data-action="viewer-prev"]');
+    expect(ui.viewer).toEqual({ source: 'listing', id: '4435713', page: null });
+    expect(ui.expandedListingGid).toBe('4435713');
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('First');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 2 页');
   });
 });
 

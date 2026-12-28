@@ -110,6 +110,8 @@ var runner = null;
 var widget = null;
 var listingButtons = null;
 var listingRefs = [];
+var listingDetails = {};
+var listingDraftOptions = {};
 var currentContext = null;
 var currentDraftOptions = { range: '', numberImages: null, fileName: '', dirName: '' };
 var pageListCache = new Map();
@@ -151,6 +153,10 @@ function getListingRefs() {
 
 function refreshListingRefs() {
 	listingRefs = parseListingRows(document, location.href);
+	listingRefs.forEach(function (ref) {
+		var extra = listingDetails[ref.gid];
+		if (extra) Object.assign(ref, extra);
+	});
 }
 
 function refreshWidget() {
@@ -1526,6 +1532,7 @@ function handleRunnerEvent(event) {
 
 function addGalleryFromRef(ref, options) {
 	if (!ref) return null;
+	var draft = listingDraftOptions[ref.gid];
 	var result = downloadList.add({
 		gid: ref.gid,
 		token: ref.token,
@@ -1540,12 +1547,17 @@ function addGalleryFromRef(ref, options) {
 		thumbSprite: ref.thumbSprite || null,
 		sizeKB: ref.sizeKB,
 		posted: ref.posted,
-		options: options || undefined
+		options: options || draft || undefined
 	});
 	if (!result.ok) {
 		if (result.reason === 'limit') toast(t('list.limitToast', { max: DOWNLOAD_LIST_MAX_ITEMS }));
 		return null;
 	}
+	var listingKey = 'listing:' + ref.gid;
+	if (pageListCache.has(listingKey) && !pageListCache.has(result.item.id)) {
+		pageListCache.set(result.item.id, pageListCache.get(listingKey));
+	}
+	if (draft) delete listingDraftOptions[ref.gid];
 	return result.item;
 }
 
@@ -1592,23 +1604,43 @@ function addAllOnPage() {
 	var added = 0;
 	listingRefs.forEach(function (ref) {
 		if (downloadList.findByGid(ref.gid)) return;
-		var result = downloadList.add(ref);
-		if (result.ok) added++;
+		if (addGalleryFromRef(ref)) added++;
 	});
 	if (added > 0) toast(tp('listing.addAllToast', added, { n: fmtNum(added) }));
 	else toast(t('listing.addAllInlineDone'));
 }
 
 function requestSplitPages(itemId, opts) {
-	var item = downloadList.getItem(itemId);
-	if (!item) return;
-	var cached = pageListCache.get(itemId);
+	var key = String(itemId || '');
+	if (!key) return;
+	var isListing = key.indexOf('listing:') === 0;
+	var gid = isListing ? key.slice(8) : null;
+	var item = isListing ? null : downloadList.getItem(key);
+	var ref = null;
+	if (isListing) {
+		for (var i = 0; i < listingRefs.length; i++) {
+			if (listingRefs[i].gid === gid) {
+				ref = listingRefs[i];
+				break;
+			}
+		}
+		if (!ref) return;
+		var queued = downloadList.findByGid(gid);
+		if (queued) {
+			key = queued.id;
+			item = queued;
+			isListing = false;
+		}
+	}
+	else if (!item) return;
+	var cached = pageListCache.get(key);
 	if (cached && cached.pages && cached.pages.length && !(opts && opts.force)) return;
 	if (cached && cached.loading && !(opts && opts.force)) return;
-	pageListCache.set(itemId, { loading: true, error: '', pages: cached ? cached.pages : [] });
+	pageListCache.set(key, { loading: true, error: '', pages: cached ? cached.pages : [] });
 	refreshWidget();
-	loadGalleryContext({ gid: item.gid, token: item.token, url: item.url, host: item.host }).then(function (ctx) {
-		pageListCache.set(itemId, { loading: false, error: '', pages: ctx.pageList || [] });
+	var target = item ? { gid: item.gid, token: item.token, url: item.url, host: item.host } : { gid: ref.gid, token: ref.token, url: ref.url, host: ref.host };
+	loadGalleryContext(target).then(function (ctx) {
+		pageListCache.set(key, { loading: false, error: '', pages: ctx.pageList || [] });
 		var patch = {};
 		if (ctx.title) patch.title = ctx.title;
 		if (ctx.subtitle) patch.subtitle = ctx.subtitle;
@@ -1624,17 +1656,44 @@ function requestSplitPages(itemId, opts) {
 		}
 		if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
 		if (ctx.posted) patch.posted = ctx.posted;
-		if (Object.keys(patch).length) downloadList.update(itemId, patch);
+		if (item) {
+			if (Object.keys(patch).length) downloadList.update(item.id, patch);
+		}
+		else {
+			listingDetails[gid] = Object.assign({}, listingDetails[gid] || {}, patch);
+			for (var j = 0; j < listingRefs.length; j++) {
+				if (listingRefs[j].gid === gid) {
+					Object.assign(listingRefs[j], patch);
+					break;
+				}
+			}
+			var queuedAfter = downloadList.findByGid(gid);
+			if (queuedAfter) {
+				pageListCache.set(queuedAfter.id, pageListCache.get(key));
+				if (Object.keys(patch).length) downloadList.update(queuedAfter.id, patch);
+			}
+		}
 		refreshAll();
 	}, function (error) {
-		pageListCache.set(itemId, { loading: false, error: (error && error.message) || 'network', pages: [] });
+		pageListCache.set(key, { loading: false, error: (error && error.message) || 'network', pages: [] });
+		if (isListing) {
+			var queuedError = downloadList.findByGid(gid);
+			if (queuedError) pageListCache.set(queuedError.id, pageListCache.get(key));
+		}
 		refreshWidget();
 	});
 }
 
 function onSplitSelectionChange(itemId, patch) {
 	if (!itemId || !patch) return;
-	downloadList.update(itemId, { options: patch });
+	var key = String(itemId);
+	if (key.indexOf('listing:') === 0) {
+		var gid = key.slice(8);
+		listingDraftOptions[gid] = Object.assign({ range: '', excludedPages: [] }, listingDraftOptions[gid] || {}, patch);
+		refreshAll();
+		return;
+	}
+	downloadList.update(key, { options: patch });
 	refreshAll();
 }
 
@@ -1880,7 +1939,44 @@ function getViewModel(ui) {
 	var splitPages = null;
 	var splitTotal = 0;
 	var splitSelected = [];
-	if ((ui.splitMode || ui.expandedItemId) && queue.length) {
+	var listingDetailActive = scenario === 'listing' && ui.tab !== 'list' && (ui.listingSplitMode || ui.expandedListingGid);
+	if (listingDetailActive) {
+		var detailGid = ui.listingSplitMode ? ui.listingSplitSelectedGid : ui.expandedListingGid;
+		var detailRef = null;
+		for (var di = 0; di < listingRefs.length; di++) {
+			if (String(listingRefs[di].gid) === String(detailGid)) {
+				detailRef = listingRefs[di];
+				break;
+			}
+		}
+		if (!detailRef && ui.listingSplitMode) detailRef = listingRefs[0] || null;
+		if (detailRef) {
+			var detailQueueItem = downloadList.findByGid(detailRef.gid);
+			var detailKey = detailQueueItem ? detailQueueItem.id : ('listing:' + detailRef.gid);
+			var detailOptions = detailQueueItem ? detailQueueItem.options : (listingDraftOptions[detailRef.gid] || { range: '', excludedPages: [] });
+			splitItem = Object.assign({}, detailRef, {
+				id: detailKey,
+				gid: detailRef.gid,
+				token: detailRef.token,
+				url: detailRef.url,
+				host: detailRef.host,
+				pages: detailRef.pages,
+				totalPages: detailRef.pages,
+				options: detailOptions,
+				listing: true,
+				listingGid: detailRef.gid
+			});
+			var detailCached = pageListCache.get(detailKey);
+			splitPages = detailCached || { loading: false, error: '', pages: [] };
+			splitTotal = Number(detailRef.pages) || (splitPages.pages ? splitPages.pages.length : 0);
+			splitSelected = resolveSelectedPages(detailOptions, splitTotal);
+			if (!detailQueueItem) {
+				itemCosts[detailKey] = getListingCost(detailRef);
+				itemOutputs[detailKey] = computeOutputName(splitItem, detailOptions, setting);
+			}
+		}
+	}
+	else if ((ui.splitMode || ui.expandedItemId) && queue.length) {
 		var detailItemId = ui.splitMode ? ui.splitSelectedId : ui.expandedItemId;
 		splitItem = detailItemId ? downloadList.getItem(detailItemId) : null;
 		if (!splitItem && ui.splitMode) splitItem = activeItem || queue[0];
@@ -1889,6 +1985,54 @@ function getViewModel(ui) {
 			splitPages = cached || { loading: false, error: '', pages: [] };
 			splitTotal = Number(splitItem.totalPages || splitItem.pages) || (splitPages.pages ? splitPages.pages.length : 0);
 			splitSelected = resolveSelectedPages(splitItem.options, splitTotal);
+		}
+	}
+	var viewer = null;
+	if (ui.viewer && ui.viewer.source) {
+		var viewerSource = ui.viewer.source === 'listing' ? 'listing' : 'queue';
+		var viewerList = viewerSource === 'listing' ? listingRefs : queue;
+		var viewerIndex = -1;
+		for (var vi = 0; vi < viewerList.length; vi++) {
+			var viewerEntryId = viewerSource === 'listing' ? String(viewerList[vi].gid) : viewerList[vi].id;
+			if (viewerEntryId === String(ui.viewer.id)) {
+				viewerIndex = vi;
+				break;
+			}
+		}
+		if (viewerIndex >= 0) {
+			var viewerEntry = viewerList[viewerIndex];
+			var viewerQueueItem = viewerSource === 'listing' ? downloadList.findByGid(viewerEntry.gid) : viewerEntry;
+			var viewerDetailKey = viewerSource === 'listing' ? (viewerQueueItem ? viewerQueueItem.id : ('listing:' + viewerEntry.gid)) : viewerEntry.id;
+			var viewerOptions = viewerSource === 'listing' ? (viewerQueueItem ? viewerQueueItem.options : (listingDraftOptions[viewerEntry.gid] || { range: '', excludedPages: [] })) : viewerEntry.options;
+			var viewerCached = pageListCache.get(viewerDetailKey);
+			var viewerPages = viewerCached || { loading: false, error: '', pages: [] };
+			var viewerTotal = viewerSource === 'listing'
+				? (Number(viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0))
+				: (Number(viewerEntry.totalPages || viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0));
+			var viewerGallery = viewerSource === 'listing'
+				? Object.assign({}, viewerEntry, { id: viewerDetailKey, totalPages: viewerEntry.pages, options: viewerOptions })
+				: viewerEntry;
+			var makeViewerTarget = function (entry) {
+				if (!entry) return null;
+				if (viewerSource === 'listing') {
+					var q = downloadList.findByGid(entry.gid);
+					return { source: 'listing', id: String(entry.gid), detailKey: q ? q.id : ('listing:' + entry.gid), title: entry.title || '' };
+				}
+				return { source: 'queue', id: entry.id, detailKey: entry.id, title: entry.title || '' };
+			};
+			viewer = {
+				source: viewerSource,
+				id: viewerSource === 'listing' ? String(viewerEntry.gid) : viewerEntry.id,
+				detailKey: viewerDetailKey,
+				gallery: viewerGallery,
+				pages: viewerPages,
+				total: viewerTotal,
+				selected: resolveSelectedPages(viewerOptions, viewerTotal),
+				index: viewerIndex,
+				count: viewerList.length,
+				prev: makeViewerTarget(viewerIndex > 0 ? viewerList[viewerIndex - 1] : null),
+				next: makeViewerTarget(viewerIndex < viewerList.length - 1 ? viewerList[viewerIndex + 1] : null)
+			};
 		}
 	}
 	var currentStatusLabel = currentItem ? (currentItem.status === 'downloading' ? t('list.status.downloading', { percent: currentItem.progress || 0 }) : (currentItem.status === 'paused' ? t('list.status.paused', { percent: currentItem.progress || 0 }) : (currentItem.status === 'done' ? t('list.status.done') : (currentItem.status === 'failed' ? t('list.status.failed') : t('list.status.queued'))))) : '';
@@ -1926,6 +2070,7 @@ function getViewModel(ui) {
 		splitPages: splitPages,
 		splitTotal: splitTotal,
 		splitSelected: splitSelected,
+		viewer: viewer,
 		isFileSystemAccessSupported: isFileSystemAccessSupported(),
 		launcher: launcherInfo(queueState, activeProgress)
 	};

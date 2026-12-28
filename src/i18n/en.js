@@ -123,6 +123,8 @@ export default {
 
 	'panel.title': 'E-Hentai Ultimate Downloader',
 	'panel.minimize': 'Minimize to corner',
+	'panel.expand': 'Expand panel',
+	'panel.restore': 'Restore panel',
 	'tab.current': 'Current gallery',
 	'tab.listing': 'This page',
 	'tab.list': 'Download list',
@@ -258,6 +260,15 @@ export default {
 	'list.split.allExcluded': 'All pages excluded',
 	'list.split.estimated': 'est.',
 	'list.split.rangeTitle': 'Select pages by range, separated by commas; prefix ! to exclude; 30-40/2 sets a step; 70- goes to the last page',
+
+	'viewer.title': 'Image viewer',
+	'viewer.page': 'Page {n} / {total}',
+	'viewer.prev': 'Previous',
+	'viewer.next': 'Next',
+	'viewer.close': 'Close',
+	'viewer.hint': '←/→ or ↑/↓ to flip pages · Esc to close',
+	'viewer.empty': 'No thumbnail available for this page',
+	'viewer.open': 'View page {n}',
 
 	'progress.heading': 'Download progress',
 	'progress.overall': 'Current download progress',

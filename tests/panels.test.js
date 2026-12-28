@@ -52,6 +52,9 @@ function baseCtx(overrides = {}) {
     splitTotal: 0,
     splitSelected: [],
     expandedItemId: null,
+    listingSplitMode: false,
+    listingSplitSelectedGid: null,
+    expandedListingGid: null,
     splitRangeDraft: '',
     splitRangeError: '',
     splitPageWindow: 150,
@@ -277,6 +280,71 @@ describe('panel-listing', () => {
     expect(quotaSummaryText({ suspended: true })).toBe('');
     expect(quotaSummaryText({ cur: 1, total: 10 })).toBe('总额度 10 · 可用额度 9');
   });
+
+  it('renders an expand toggle and inline detail with thumbnails, range, cost and output', () => {
+    const pages = [
+      { index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' },
+      { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/t/2.jpg' },
+    ];
+    const splitItem = { ...listing[0], id: 'listing:4435713', totalPages: 15, options: { range: '', excludedPages: [] } };
+    const dom = toDom(renderListingTab(baseCtx({
+      scenario: 'listing',
+      listing,
+      expandedListingGid: '4435713',
+      splitItem,
+      splitPages: { loading: false, error: '', pages },
+      splitTotal: 15,
+      splitSelected: [1],
+      itemCosts: { 'listing:4435713': { cost: 123 } },
+      itemOutputs: { 'listing:4435713': { outputName: 'dir/First.zip' } },
+    })));
+    const items = dom.querySelectorAll('.ehD-pick-item');
+    expect(items.length).toBe(2);
+    expect(items[0].classList.contains('is-expanded')).toBe(true);
+    expect(items[0].querySelector('[data-action="toggle-listing-detail"]').getAttribute('aria-expanded')).toBe('true');
+    expect(items[1].querySelector('.ehD-queue-detail-panel')).toBeNull();
+    const detail = items[0].querySelector('.ehD-queue-detail-panel .ehD-split-detail');
+    expect(detail).not.toBeNull();
+    expect(detail.querySelector('[data-split-range]')).not.toBeNull();
+    expect(detail.querySelector('[data-action="split-apply-range"]')).not.toBeNull();
+    expect(detail.querySelectorAll('.ehD-split-page').length).toBe(15);
+    expect(detail.querySelector('[data-split-page="1"] .ehD-split-thumb-btn[data-action="open-page-viewer"]').getAttribute('data-page')).toBe('1');
+    expect(detail.querySelector('[data-split-page="2"]').className).toContain('is-excluded');
+    expect(detail.querySelector('.ehD-queue-cost').textContent).toBe('预计成本: 123');
+    expect(detail.querySelector('.ehD-queue-output').textContent).toContain('dir/First.zip');
+  });
+
+  it('renders listing split view with cover nav items and detail pane', () => {
+    const pages = [
+      { index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' },
+      { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/t/2.jpg' },
+    ];
+    const splitItem = { ...listing[0], id: 'listing:4435713', totalPages: 15, options: { range: '', excludedPages: [] } };
+    const dom = toDom(renderListingTab(baseCtx({
+      scenario: 'listing',
+      listing,
+      listingSplitMode: true,
+      listingSplitSelectedGid: '4435713',
+      splitItem,
+      splitPages: { loading: false, error: '', pages },
+      splitTotal: 15,
+      splitSelected: [1, 2],
+      itemCosts: { 'listing:4435713': { cost: 123 } },
+      itemOutputs: { 'listing:4435713': { outputName: 'dir/First.zip' } },
+    })));
+    expect(dom.querySelector('[data-action="toggle-listing-split"]').getAttribute('aria-pressed')).toBe('true');
+    expect(dom.querySelector('.ehD-split')).not.toBeNull();
+    const navItems = dom.querySelectorAll('.ehD-split-list .ehD-split-item');
+    expect(navItems.length).toBe(2);
+    expect(navItems[0].classList.contains('is-selected')).toBe(true);
+    expect(navItems[0].getAttribute('data-action')).toBe('listing-split-select');
+    expect(navItems[0].querySelector('.ehD-split-item-cover img').getAttribute('src')).toBe('https://ehgt.org/t/1.jpg');
+    expect(navItems[1].querySelector('.ehD-split-item-cover').children.length).toBe(0);
+    expect(dom.querySelector('.ehD-split-detail .ehD-split-title').textContent).toBe('First');
+    expect(dom.querySelectorAll('.ehD-split-detail .ehD-split-page').length).toBe(15);
+    expect(dom.querySelector('.ehD-split-detail .ehD-queue-cost').textContent).toBe('预计成本: 123');
+    expect(dom.querySelector('.ehD-split-detail .ehD-queue-output').textContent).toContain('dir/First.zip');
+  });
 });
 
 describe('panel-list', () => {
@@ -411,7 +479,10 @@ describe('panel-list', () => {
   });
 
   it('renders split view with compact items and page selection controls', () => {
-    const queue = [item({ options: { range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [2] } }), item({ id: 'b', gid: '4435725', token: 'a529d7c71d', title: 'Second' })];
+    const queue = [
+      item({ thumb: 'https://ehgt.org/w/cover.webp', thumbSprite: { x: 0, y: 0, w: 200, h: 280 }, options: { range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [2] } }),
+      item({ id: 'b', gid: '4435725', token: 'a529d7c71d', title: 'Second', thumb: 'https://ehgt.org/t/cover2.jpg' }),
+    ];
     const pages = Array.from({ length: 15 }, (_, i) => ({ index: i + 1, name: `${String(i + 1).padStart(3, '0')}.jpg`, thumb: `https://ehgt.org/t/${i + 1}.jpg` }));
     const dom = toDom(renderListTab(baseCtx({
       queue,
@@ -425,6 +496,14 @@ describe('panel-list', () => {
     })));
     expect(dom.querySelectorAll('.ehD-split-item').length).toBe(2);
     expect(dom.querySelector('.ehD-split-item.is-selected')).not.toBeNull();
+    const navItems = dom.querySelectorAll('.ehD-split-item');
+    const firstCover = navItems[0].querySelector('.ehD-split-item-cover');
+    expect(firstCover.className).toContain('ehD-cover--sprite');
+    expect(firstCover.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/cover.webp")');
+    expect(navItems[1].querySelector('.ehD-split-item-cover img').getAttribute('src')).toBe('https://ehgt.org/t/cover2.jpg');
+    expect(navItems[0].querySelector('.ehD-split-item-copy .ehD-split-item-title').textContent).toBe('Sample Gallery');
+    expect(dom.querySelector('[data-action="open-page-viewer"][data-page="1"]').getAttribute('aria-label')).toBe('查看第 1 页');
+    expect(dom.querySelector('[data-action="open-page-viewer"][data-page="1"] .ehD-split-thumb img').getAttribute('src')).toBe('https://ehgt.org/t/1.jpg');
     expect(dom.querySelector('.ehD-split-count').textContent).toBe('已选 14/15 页');
     expect(dom.querySelector('.ehD-split-actions')).toBeNull();
     expect(dom.querySelector('[data-action="split-select-all"]')).toBeNull();
@@ -465,8 +544,12 @@ describe('panel-list', () => {
     const second = dom.querySelector('[data-split-page="2"] .ehD-sprite-inner').getAttribute('style');
     expect(second).toContain('background-position:-200px -0px');
     expect(dom.querySelector('[data-split-page="1"] .ehD-split-page-name').textContent).toBe('pageTitle_sketch.png');
+    expect(dom.querySelector('[data-split-page="1"] .ehD-split-thumb-btn').getAttribute('data-action')).toBe('open-page-viewer');
+    expect(dom.querySelector('[data-split-page="1"] .ehD-split-thumb-btn').getAttribute('data-page')).toBe('1');
+    expect(dom.querySelector('[data-split-page="1"] .ehD-split-page-label').getAttribute('for')).toBe('ehd-split-page-1');
     const placeholder = dom.querySelector('[data-split-page="21"]');
     expect(placeholder.querySelector('.ehD-split-thumb').children.length).toBe(0);
+    expect(placeholder.querySelector('.ehD-split-thumb-btn')).toBeNull();
     expect(placeholder.querySelector('.ehD-split-page-name').textContent).toBe('#21');
   });
 

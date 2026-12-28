@@ -37,7 +37,8 @@ describe('i18n tables', () => {
 
   it('includes the v2 product keys and drops removed settings keys', () => {
     for (const key of [
-      'panel.title', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
+      'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
+      'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.hint', 'viewer.empty', 'viewer.open',
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.available', 'gallery.total', 'gallery.cost', 'gallery.quotaShort', 'quota.summary',
       'listing.detected', 'listing.detected.one', 'listing.addAllInline',

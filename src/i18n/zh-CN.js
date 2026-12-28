@@ -123,6 +123,8 @@ export default {
 
 	'panel.title': 'E-Hentai Ultimate Downloader',
 	'panel.minimize': '缩小到右下角',
+	'panel.expand': '放大面板',
+	'panel.restore': '还原面板',
 	'tab.current': '当前画廊',
 	'tab.listing': '本页画廊',
 	'tab.list': '下载清单',
@@ -258,6 +260,15 @@ export default {
 	'list.split.allExcluded': '全部图片已排除',
 	'list.split.estimated': '预估',
 	'list.split.rangeTitle': '按页码范围选择图片，多个范围用逗号分隔；! 开头表示排除；30-40/2 表示步长；70- 表示到最后一页',
+
+	'viewer.title': '图片查看器',
+	'viewer.page': '第 {n} / {total} 页',
+	'viewer.prev': '上一页',
+	'viewer.next': '下一页',
+	'viewer.close': '关闭',
+	'viewer.hint': '←/→ 或 ↑/↓ 翻页 · Esc 关闭',
+	'viewer.empty': '该页没有可显示的缩略图',
+	'viewer.open': '查看第 {n} 页',
 
 	'progress.heading': '下载进度',
 	'progress.overall': '本次下载进度',

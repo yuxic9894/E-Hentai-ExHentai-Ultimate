@@ -40,8 +40,32 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).not.toContain('.ehD-list-foot .ehD-helper');
     expect(css).toMatch(/@media \(max-width: 520px\)\s*\{\s*\.ehD-panel\s*\{[^}]*width:\s*calc\(100% - 16px\);\s*height:\s*calc\(100% - 16px\);/);
     expect(widgetSource).toContain("footer = renderListFooter(ctx)");
-    expect(widgetSource).toContain("var scrollClass = 'ehD-panel-scroll' + (ctx.tab === 'list' && ctx.splitMode ? ' ehD-panel-scroll--split' : '');");
+    expect(widgetSource).toContain("var splitScrollActive = (ctx.tab === 'list' && ctx.splitMode) || (ctx.tab === 'current' && ctx.scenario === 'listing' && ctx.listingSplitMode);");
+    expect(widgetSource).toContain("var scrollClass = 'ehD-panel-scroll' + (splitScrollActive ? ' ehD-panel-scroll--split' : '');");
     expect(widgetSource).toContain("'<div class=\"' + scrollClass + '\" id=\"ehd-tabpanel\"");
+  });
+
+  it('supports an expanded panel toggle with larger geometry and mobile full-size fallback', () => {
+    expect(css).toMatch(/\.ehD-panel--expanded\s*\{[^}]*width:\s*min\(800px,\s*calc\(100% - 32px\)\);[^}]*height:\s*min\(85vh,\s*calc\(100% - 32px\)\)/);
+    expect(css).toMatch(/\.ehD-panel--expanded \.ehD-split\s*\{[^}]*grid-template-columns:\s*180px minmax\(0,\s*1fr\)/);
+    expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-panel--expanded\s*\{[^}]*width:\s*calc\(100% - 16px\);[^}]*height:\s*calc\(100% - 16px\)/);
+    expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-panel--expanded \.ehD-split\s*\{[^}]*grid-template-columns:\s*1fr/);
+    expect(widgetSource).toContain("data-action=\"toggle-expand\"");
+    expect(widgetSource).toContain("icon(ctx.panelExpanded ? 'restore' : 'maximize')");
+  });
+
+  it('styles split nav cover thumbnails and the page viewer overlay', () => {
+    expect(css).toMatch(/\.ehD-split-item-cover\s*\{[^}]*width:\s*32px;\s*height:\s*40px/);
+    expect(css).toMatch(/\.ehD-split-item\s*\{[^}]*flex-direction:\s*row/);
+    expect(css).toMatch(/\.ehD-split-thumb-btn\s*\{[^}]*cursor:\s*zoom-in/);
+    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint']) {
+      expect(css, selector).toContain(selector);
+    }
+    expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40/);
+    expect(css).toMatch(/\.ehD-viewer-sprite\s*\{[^}]*position:\s*relative/);
+    expect(css).toMatch(/\.ehD-viewer-img\s*\{[^}]*object-fit:\s*contain/);
+    expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-viewer-hint\s*\{[^}]*display:\s*none/);
+    expect(widgetSource).toContain("renderPanelHtml(anim, ctx) + renderViewerHtml(ctx)");
   });
 
   it('gives split view fixed-height panes with independent scrolling', () => {

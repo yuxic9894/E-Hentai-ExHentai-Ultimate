@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.4
+// @version      2.0.5
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8528,6 +8528,8 @@
     "info.uploaderComment": "上传者评论：\n",
     "panel.title": "E-Hentai Ultimate Downloader",
     "panel.minimize": "缩小到右下角",
+    "panel.expand": "放大面板",
+    "panel.restore": "还原面板",
     "tab.current": "当前画廊",
     "tab.listing": "本页画廊",
     "tab.list": "下载清单",
@@ -8659,6 +8661,14 @@
     "list.split.allExcluded": "全部图片已排除",
     "list.split.estimated": "预估",
     "list.split.rangeTitle": "按页码范围选择图片，多个范围用逗号分隔；! 开头表示排除；30-40/2 表示步长；70- 表示到最后一页",
+    "viewer.title": "图片查看器",
+    "viewer.page": "第 {n} / {total} 页",
+    "viewer.prev": "上一页",
+    "viewer.next": "下一页",
+    "viewer.close": "关闭",
+    "viewer.hint": "←/→ 或 ↑/↓ 翻页 · Esc 关闭",
+    "viewer.empty": "该页没有可显示的缩略图",
+    "viewer.open": "查看第 {n} 页",
     "progress.heading": "下载进度",
     "progress.overall": "本次下载进度",
     "progress.queueKey": "当前队列",
@@ -8875,6 +8885,8 @@ Are you sure to continue downloading?`,
     "info.uploaderComment": "Uploader Comment:\n",
     "panel.title": "E-Hentai Ultimate Downloader",
     "panel.minimize": "Minimize to corner",
+    "panel.expand": "Expand panel",
+    "panel.restore": "Restore panel",
     "tab.current": "Current gallery",
     "tab.listing": "This page",
     "tab.list": "Download list",
@@ -9006,6 +9018,14 @@ Are you sure to continue downloading?`,
     "list.split.allExcluded": "All pages excluded",
     "list.split.estimated": "est.",
     "list.split.rangeTitle": "Select pages by range, separated by commas; prefix ! to exclude; 30-40/2 sets a step; 70- goes to the last page",
+    "viewer.title": "Image viewer",
+    "viewer.page": "Page {n} / {total}",
+    "viewer.prev": "Previous",
+    "viewer.next": "Next",
+    "viewer.close": "Close",
+    "viewer.hint": "←/→ or ↑/↓ to flip pages · Esc to close",
+    "viewer.empty": "No thumbnail available for this page",
+    "viewer.open": "View page {n}",
     "progress.heading": "Download progress",
     "progress.overall": "Current download progress",
     "progress.queueKey": "Current queue",
@@ -12261,7 +12281,10 @@ Are you sure to continue downloading?`,
     retry: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    chevronLeft: '<path d="m15 6-6 6 6 6"/>',
     chevronRight: '<path d="m9 6 6 6-6 6"/>',
+    maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+    restore: '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     alert: '<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17h.01"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -12642,41 +12665,7 @@ Are you sure to continue downloading?`,
     return html;
   }
 
-  // src/ui/panel-listing.js
-  function quotaSummaryText(limits) {
-    if (!limits || limits.suspended || limits.ipBanned) return "";
-    if (limits.total === null || limits.total === void 0) return "";
-    var cur = Number(limits.cur) || 0;
-    var total = Number(limits.total) || 0;
-    var available = Math.max(0, total - cur);
-    return t("quota.summary", { total: fmtNum(total), available: fmtNum(available) });
-  }
-  function renderListingTab(ctx) {
-    var listing = ctx.listing || [];
-    if (!listing.length) {
-      return '<div class="ehD-empty"><span class="ehD-empty-icon">' + icon("image") + "</span><h3>" + esc(t("gallery.notGallery")) + "</h3><p>" + esc(t("gallery.notGalleryDesc")) + "</p></div>";
-    }
-    var added = Number(ctx.listingAdded) || 0;
-    var remaining = listing.length - added;
-    var quotaText = quotaSummaryText(ctx.limits);
-    var helper = detectedText(listing.length, added) + (quotaText ? " · " + quotaText : "");
-    var costs = ctx.listingCosts || {};
-    var rows = listing.map(function(g) {
-      var item = ctx.queueByGid ? ctx.queueByGid[g.gid] : null;
-      var isAdded = !!item;
-      var label = isAdded ? t("listing.added") : t("listing.addOne");
-      var cost = costs[g.gid];
-      var meta = itemMeta(g);
-      if (cost && cost.cost !== void 0 && cost.cost !== null) {
-        meta += (meta ? " · " : "") + t("gallery.quotaShort", { cost: formatCost(cost.cost) });
-      }
-      var cover = renderCoverThumb(g.thumb, g.thumbSprite, 36, 36);
-      return '<div class="ehD-pick-row">' + cover + '<div class="ehD-pick-copy"><div class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</div><div class="ehD-pick-meta">' + esc(meta) + '</div></div><button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" aria-pressed="' + (isAdded ? "true" : "false") + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(isAdded ? "check" : "plus") + "</button></div>";
-    }).join("");
-    return '<div class="ehD-list-head"><div class="ehD-list-head-copy"><div class="ehD-section-label">' + esc(t("listing.heading")) + '</div><div class="ehD-helper">' + esc(helper) + '</div></div><button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="add-all"' + (remaining === 0 ? " disabled" : "") + ">" + icon(remaining === 0 ? "check" : "plus") + "<span>" + esc(remaining === 0 ? t("listing.addAllDone") : t("listing.addAll")) + '</span></button></div><div class="ehD-pick-list">' + rows + "</div>";
-  }
-
-  // src/ui/panel-list.js
+  // src/ui/panel-detail.js
   function pad22(n) {
     var s = String(n);
     return s.length < 2 ? "0" + s : s;
@@ -12685,41 +12674,6 @@ Are you sure to continue downloading?`,
     var cost = ctx.itemCosts && ctx.itemCosts[item.id];
     if (!cost || cost.cost === void 0 || cost.cost === null) return "";
     return formatCost(cost.cost);
-  }
-  function renderQueueItem(ctx, item) {
-    var progress = ctx.activeId === item.id ? ctx.activeProgress : null;
-    var pct = overallPercent(item, progress);
-    var active = item.status === "downloading" || item.status === "paused";
-    var expanded = !!(ctx.expandedItemId && ctx.expandedItemId === item.id);
-    var actions = "";
-    if (item.status === "downloading") {
-      actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="pause-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.pause")) + '" title="' + esc(t("list.action.pause")) + '">' + icon("pause") + "</button>";
-    } else if (item.status === "paused") {
-      actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="resume-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.resume")) + '" title="' + esc(t("list.action.resume")) + '">' + icon("play") + "</button>";
-    } else if (item.status === "queued") {
-      actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="start-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.start")) + '" title="' + esc(t("list.action.start")) + '">' + icon("play") + "</button>";
-    } else if (item.status === "failed") {
-      actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="retry-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.retry")) + '" title="' + esc(t("list.action.retry")) + '">' + icon("retry") + "</button>";
-    }
-    var expandLabel = expanded ? t("list.detail.collapse") : t("list.detail.expand");
-    actions += '<button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-item-detail" data-id="' + esc(item.id) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + "</button>";
-    actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="open-split" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.split")) + '" title="' + esc(t("list.split")) + '">' + icon("columns") + "</button>";
-    actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="remove-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.remove")) + '" title="' + esc(t("list.action.remove")) + '">' + icon("trash") + "</button>";
-    var trackClass = item.status === "paused" ? " ehD-progress-track--paused" : item.status === "failed" ? " ehD-progress-track--failed" : item.status === "done" ? " ehD-progress-track--done" : "";
-    var showTrack = active || item.status === "failed";
-    var activeCls = item.id === ctx.activeId ? " is-active" + (item.status === "paused" ? " is-paused" : "") : "";
-    var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
-    var outputLine = output && output.outputName ? '<div class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></div>" : "";
-    var costText = itemCostText(ctx, item);
-    var costLine = costText ? '<div class="ehD-queue-cost">' + esc(t("list.cost", { cost: costText })) + "</div>" : "";
-    var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + "</div>" : "";
-    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-meta">' + esc(itemMeta(item)) + "</div>" + costLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === "failed" ? " ehD-queue-detail--danger" : "") + '">' + esc(itemDetail(item, progress)) + "</span></div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + detail + "</div></article>";
-  }
-  function renderSplitItem(ctx, item) {
-    var selected = ctx.splitItem && ctx.splitItem.id === item.id;
-    var pct = overallPercent(item, ctx.activeId === item.id ? ctx.activeProgress : null);
-    var status = item.status === "downloading" ? t("list.status.downloading", { percent: pct }) : item.status === "paused" ? t("list.status.paused", { percent: pct }) : item.status === "done" ? t("list.status.done") : item.status === "failed" ? t("list.status.failed") : t("list.status.queued");
-    return '<button class="ehD-split-item' + (selected ? " is-selected" : "") + '" type="button" data-action="split-select" data-id="' + esc(item.id) + '" aria-pressed="' + (selected ? "true" : "false") + '"><span class="ehD-split-item-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span><span class="ehD-split-item-meta">' + esc(status) + "</span></button>";
   }
   function renderSplitDetail(ctx) {
     var item = ctx.splitItem;
@@ -12773,7 +12727,9 @@ Are you sure to continue downloading?`,
         } else {
           thumb = '<span class="ehD-split-thumb"></span>';
         }
-        rows += '<label class="ehD-split-page' + (isSelected ? "" : " is-excluded") + '" data-split-page="' + index + '"><input class="ehD-input-check" type="checkbox" data-action="split-toggle-page" data-page="' + index + '"' + (isSelected ? " checked" : "") + ' aria-label="' + esc(t("list.split.page", { n: index })) + '">' + thumb + '<span class="ehD-split-page-idx">#' + pad22(index) + '</span><span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + "</span></label>";
+        var checkboxId = "ehd-split-page-" + index;
+        var thumbHtml = page.thumb ? '<button class="ehD-split-thumb-btn" type="button" data-action="open-page-viewer" data-page="' + index + '" aria-label="' + esc(t("viewer.open", { n: index })) + '" title="' + esc(t("viewer.open", { n: index })) + '">' + thumb + "</button>" : thumb;
+        rows += '<div class="ehD-split-page' + (isSelected ? "" : " is-excluded") + '" data-split-page="' + index + '"><input class="ehD-input-check" id="' + checkboxId + '" type="checkbox" data-action="split-toggle-page" data-page="' + index + '"' + (isSelected ? " checked" : "") + ' aria-label="' + esc(t("list.split.page", { n: index })) + '">' + thumbHtml + '<label class="ehD-split-page-label" for="' + checkboxId + '"><span class="ehD-split-page-idx">#' + pad22(index) + '</span><span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + "</span></label></div>";
       }
       if (totalRows > visibleCount) {
         rows += '<div class="ehD-split-more"><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="split-more">' + esc(t("list.split.more", { n: fmtNum(totalRows - visibleCount) })) + "</button></div>";
@@ -12782,6 +12738,92 @@ Are you sure to continue downloading?`,
     }
     var hint = '<p class="ehD-helper" style="margin-top:5px">' + esc(t("list.split.hint")) + "</p>";
     return '<div class="ehD-split-detail">' + head + metaLine + rangeRow + rangeError + hint + body + "</div>";
+  }
+
+  // src/ui/panel-listing.js
+  function quotaSummaryText(limits) {
+    if (!limits || limits.suspended || limits.ipBanned) return "";
+    if (limits.total === null || limits.total === void 0) return "";
+    var cur = Number(limits.cur) || 0;
+    var total = Number(limits.total) || 0;
+    var available = Math.max(0, total - cur);
+    return t("quota.summary", { total: fmtNum(total), available: fmtNum(available) });
+  }
+  function renderListingSplitItem(ctx, g) {
+    var selected = !!(ctx.splitItem && String(ctx.splitItem.gid) === String(g.gid));
+    return '<button class="ehD-split-item' + (selected ? " is-selected" : "") + '" type="button" data-action="listing-split-select" data-gid="' + esc(g.gid) + '" aria-pressed="' + (selected ? "true" : "false") + '">' + renderCoverThumb(g.thumb, g.thumbSprite, 32, 40, "ehD-split-item-cover") + '<span class="ehD-split-item-copy"><span class="ehD-split-item-title" title="' + esc(g.title) + '">' + esc(g.title) + '</span><span class="ehD-split-item-meta">' + esc(itemMeta(g)) + "</span></span></button>";
+  }
+  function renderListingTab(ctx) {
+    var listing = ctx.listing || [];
+    if (!listing.length) {
+      return '<div class="ehD-empty"><span class="ehD-empty-icon">' + icon("image") + "</span><h3>" + esc(t("gallery.notGallery")) + "</h3><p>" + esc(t("gallery.notGalleryDesc")) + "</p></div>";
+    }
+    var added = Number(ctx.listingAdded) || 0;
+    var remaining = listing.length - added;
+    var quotaText = quotaSummaryText(ctx.limits);
+    var helper = detectedText(listing.length, added) + (quotaText ? " · " + quotaText : "");
+    var costs = ctx.listingCosts || {};
+    var splitToggle = '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="toggle-listing-split" aria-pressed="' + (ctx.listingSplitMode ? "true" : "false") + '" aria-label="' + esc(ctx.listingSplitMode ? t("list.split.close") : t("list.split")) + '" title="' + esc(ctx.listingSplitMode ? t("list.split.close") : t("list.split")) + '">' + icon("columns") + "</button>";
+    var head = '<div class="ehD-list-head"><div class="ehD-list-head-copy"><div class="ehD-section-label">' + esc(t("listing.heading")) + '</div><div class="ehD-helper">' + esc(helper) + "</div></div>" + splitToggle + '<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="add-all"' + (remaining === 0 ? " disabled" : "") + ">" + icon(remaining === 0 ? "check" : "plus") + "<span>" + esc(remaining === 0 ? t("listing.addAllDone") : t("listing.addAll")) + "</span></button></div>";
+    if (ctx.listingSplitMode) {
+      var splitCtx = Object.assign({}, ctx, { splitItem: ctx.splitItem || null });
+      return head + '<div class="ehD-split"><div class="ehD-split-list" role="listbox" aria-label="' + esc(t("listing.heading")) + '">' + listing.map(function(g) {
+        return renderListingSplitItem(splitCtx, g);
+      }).join("") + "</div>" + renderSplitDetail(splitCtx) + "</div>";
+    }
+    var rows = listing.map(function(g) {
+      var item = ctx.queueByGid ? ctx.queueByGid[g.gid] : null;
+      var isAdded = !!item;
+      var label = isAdded ? t("listing.added") : t("listing.addOne");
+      var cost = costs[g.gid];
+      var meta = itemMeta(g);
+      if (cost && cost.cost !== void 0 && cost.cost !== null) {
+        meta += (meta ? " · " : "") + t("gallery.quotaShort", { cost: formatCost(cost.cost) });
+      }
+      var cover = renderCoverThumb(g.thumb, g.thumbSprite, 36, 36);
+      var expanded = !!(ctx.expandedListingGid && String(ctx.expandedListingGid) === String(g.gid));
+      var expandLabel = expanded ? t("list.detail.collapse") : t("list.detail.expand");
+      var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: ctx.splitItem && String(ctx.splitItem.gid) === String(g.gid) ? ctx.splitItem : null })) + "</div>" : "";
+      return '<div class="ehD-pick-item' + (expanded ? " is-expanded" : "") + '" data-gid="' + esc(g.gid) + '"><div class="ehD-pick-row">' + cover + '<div class="ehD-pick-copy"><div class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</div><div class="ehD-pick-meta">' + esc(meta) + '</div></div><button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + '</button><button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" aria-pressed="' + (isAdded ? "true" : "false") + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(isAdded ? "check" : "plus") + "</button></div>" + detail + "</div>";
+    }).join("");
+    return head + '<div class="ehD-pick-list">' + rows + "</div>";
+  }
+
+  // src/ui/panel-list.js
+  function renderQueueItem(ctx, item) {
+    var progress = ctx.activeId === item.id ? ctx.activeProgress : null;
+    var pct = overallPercent(item, progress);
+    var active = item.status === "downloading" || item.status === "paused";
+    var expanded = !!(ctx.expandedItemId && ctx.expandedItemId === item.id);
+    var actions = "";
+    if (item.status === "downloading") {
+      actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="pause-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.pause")) + '" title="' + esc(t("list.action.pause")) + '">' + icon("pause") + "</button>";
+    } else if (item.status === "paused") {
+      actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="resume-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.resume")) + '" title="' + esc(t("list.action.resume")) + '">' + icon("play") + "</button>";
+    } else if (item.status === "queued") {
+      actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="start-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.start")) + '" title="' + esc(t("list.action.start")) + '">' + icon("play") + "</button>";
+    } else if (item.status === "failed") {
+      actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="retry-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.retry")) + '" title="' + esc(t("list.action.retry")) + '">' + icon("retry") + "</button>";
+    }
+    var expandLabel = expanded ? t("list.detail.collapse") : t("list.detail.expand");
+    actions += '<button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-item-detail" data-id="' + esc(item.id) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + "</button>";
+    actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="open-split" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.split")) + '" title="' + esc(t("list.split")) + '">' + icon("columns") + "</button>";
+    actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="remove-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.remove")) + '" title="' + esc(t("list.action.remove")) + '">' + icon("trash") + "</button>";
+    var trackClass = item.status === "paused" ? " ehD-progress-track--paused" : item.status === "failed" ? " ehD-progress-track--failed" : item.status === "done" ? " ehD-progress-track--done" : "";
+    var showTrack = active || item.status === "failed";
+    var activeCls = item.id === ctx.activeId ? " is-active" + (item.status === "paused" ? " is-paused" : "") : "";
+    var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
+    var outputLine = output && output.outputName ? '<div class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></div>" : "";
+    var costText = itemCostText(ctx, item);
+    var costLine = costText ? '<div class="ehD-queue-cost">' + esc(t("list.cost", { cost: costText })) + "</div>" : "";
+    var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + "</div>" : "";
+    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-meta">' + esc(itemMeta(item)) + "</div>" + costLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === "failed" ? " ehD-queue-detail--danger" : "") + '">' + esc(itemDetail(item, progress)) + "</span></div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + detail + "</div></article>";
+  }
+  function renderSplitItem(ctx, item) {
+    var selected = ctx.splitItem && ctx.splitItem.id === item.id;
+    var pct = overallPercent(item, ctx.activeId === item.id ? ctx.activeProgress : null);
+    var status = item.status === "downloading" ? t("list.status.downloading", { percent: pct }) : item.status === "paused" ? t("list.status.paused", { percent: pct }) : item.status === "done" ? t("list.status.done") : item.status === "failed" ? t("list.status.failed") : t("list.status.queued");
+    return '<button class="ehD-split-item' + (selected ? " is-selected" : "") + '" type="button" data-action="split-select" data-id="' + esc(item.id) + '" aria-pressed="' + (selected ? "true" : "false") + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 32, 40, "ehD-split-item-cover") + '<span class="ehD-split-item-copy"><span class="ehD-split-item-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span><span class="ehD-split-item-meta">' + esc(status) + "</span></span></button>";
   }
   function renderListTab(ctx) {
     var queue = ctx.queue || [];
@@ -13050,7 +13092,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.4 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.5 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13157,7 +13199,7 @@ Are you sure to continue downloading?`,
 .ehD-layer :where(button, input, select) { margin: 0; color: inherit; font: inherit; }
 .ehD-layer :where(button) { border: 0; background: none; padding: 0; cursor: pointer; }
 .ehD-layer a { color: inherit; }
-.ehD-panel, .ehD-launcher, .ehD-toasts { pointer-events: auto; }
+.ehD-panel, .ehD-launcher, .ehD-toasts, .ehD-viewer { pointer-events: auto; }
 
 .ehD-icon { display: inline-block; width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 .ehD-icon.is-spinning { animation: ehD-spin 1s linear infinite; }
@@ -13173,7 +13215,7 @@ Are you sure to continue downloading?`,
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);
 }
-.ehD-btn:active:not(:disabled), .ehD-icon-btn:active:not(:disabled), .ehD-add-toggle:active, .ehD-add-btn:active, .ehD-page-addall:active:not(:disabled), .ehD-launcher:active, .ehD-split-item:active { transform: scale(0.97); }
+.ehD-btn:active:not(:disabled), .ehD-icon-btn:active:not(:disabled), .ehD-add-toggle:active, .ehD-add-btn:active, .ehD-page-addall:active:not(:disabled), .ehD-launcher:active, .ehD-split-item:active, .ehD-split-thumb-btn:active { transform: scale(0.97); }
 .ehD-btn--md { height: 36px; padding: 0 14px; font-size: 12.5px; font-weight: 600; }
 .ehD-btn--sm { gap: 5px; height: 28px; padding: 0 8px; font-size: 11.5px; }
 .ehD-btn--primary { border-color: transparent; background: var(--accent-fill); color: var(--on-accent); }
@@ -13199,7 +13241,7 @@ Are you sure to continue downloading?`,
 .ehD-btn:disabled, .ehD-icon-btn:disabled { opacity: 0.42; cursor: not-allowed; }
 .ehD-btn:focus-visible, .ehD-icon-btn:focus-visible, .ehD-tab:focus-visible, .ehD-disclosure-trigger:focus-visible,
 .ehD-launcher:focus-visible, .ehD-seg button:focus-visible, .ehD-add-toggle:focus-visible, .ehD-subtab:focus-visible,
-.ehD-split-item:focus-visible, .ehD-split-page:focus-visible, .ehD-page-abort:focus-visible {
+.ehD-split-item:focus-visible, .ehD-split-page:focus-visible, .ehD-split-thumb-btn:focus-visible, .ehD-page-abort:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
 }
 .ehD-btn[aria-pressed="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent); }
@@ -13269,6 +13311,10 @@ Are you sure to continue downloading?`,
   background: var(--bg-window); color: var(--text);
   box-shadow: var(--shadow-window);
   transform-origin: bottom right;
+}
+.ehD-panel--expanded {
+  width: min(800px, calc(100% - 32px));
+  height: min(85vh, calc(100% - 32px));
 }
 .ehD-panel--enter { animation: ehD-panel-in 200ms var(--ease-out); }
 .ehD-panel--closing { opacity: 0; transform: translateY(6px) scale(.97); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); pointer-events: none; }
@@ -13519,8 +13565,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-list-head-copy { min-width: 0; flex: 1; }
 .ehD-list-head .ehD-helper { margin-top: 1px; font-variant-numeric: tabular-nums; }
 .ehD-pick-list { margin-top: 8px; }
-.ehD-pick-row { display: flex; align-items: center; gap: 9px; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); }
-.ehD-pick-row:last-child { border-bottom: 0; }
+.ehD-pick-item { border-bottom: 1px solid var(--border-subtle); }
+.ehD-pick-item:last-child { border-bottom: 0; }
+.ehD-pick-row { display: flex; align-items: center; gap: 9px; padding: 8px 0; }
+.ehD-pick-item .ehD-queue-detail-panel { margin-top: 0; padding-bottom: 8px; }
 .ehD-pick-row .ehD-cover { width: 36px; height: 36px; border-radius: 5px; }
 .ehD-pick-copy { min-width: 0; flex: 1; }
 .ehD-pick-title { color: var(--text); font-size: 11.5px; font-weight: 550; line-height: 16px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -13574,15 +13622,18 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 13px; }
 
 /* Download list split view (分栏模式) */
-.ehD-split { display: grid; grid-template-columns: 108px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; margin-top: 8px; align-items: stretch; flex: 1 1 auto; min-height: 0; }
+.ehD-split { display: grid; grid-template-columns: 132px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; margin-top: 8px; align-items: stretch; flex: 1 1 auto; min-height: 0; }
+.ehD-panel--expanded .ehD-split { grid-template-columns: 180px minmax(0, 1fr); }
 .ehD-split-list { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 0; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .ehD-split-item {
-  display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 6px 7px;
+  display: flex; flex-direction: row; align-items: center; gap: 6px; width: 100%; padding: 6px 7px;
   border: 1px solid transparent; border-radius: 6px; background: transparent; text-align: left;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 .ehD-split-item:hover { background: var(--bg-hover); }
 .ehD-split-item.is-selected { border-color: var(--accent-soft-border); background: var(--accent-soft); }
+.ehD-split-item-cover { width: 32px; height: 40px; border-radius: 4px; }
+.ehD-split-item-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .ehD-split-item-title { color: var(--text); font-size: 10.5px; font-weight: 600; line-height: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ehD-split-item-meta { color: var(--text-3); font-size: 9.5px; line-height: 13px; font-variant-numeric: tabular-nums; }
 .ehD-split-item.is-selected .ehD-split-item-meta { color: var(--accent); }
@@ -13595,17 +13646,47 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-range .ehD-text-input { flex: 1; min-width: 0; height: 26px; font-size: 10.5px; }
 .ehD-split-error { margin-top: 5px; color: var(--danger); font-size: 10px; line-height: 14px; }
 .ehD-split-pages { max-height: 360px; overflow-y: auto; margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--border-subtle); scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
-.ehD-split-page { display: flex; align-items: center; gap: 7px; padding: 5px 2px; border-bottom: 1px solid var(--border-subtle); cursor: pointer; }
+.ehD-split-page { display: flex; align-items: center; gap: 7px; padding: 5px 2px; border-bottom: 1px solid var(--border-subtle); }
 .ehD-split-page:last-child { border-bottom: 0; }
+.ehD-split-page-label { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; cursor: pointer; }
 .ehD-split-page.is-excluded .ehD-split-page-name, .ehD-split-page.is-excluded .ehD-split-page-idx { color: var(--text-3); text-decoration: line-through; opacity: 0.7; }
 .ehD-split-page.is-excluded .ehD-split-thumb { opacity: 0.45; }
-.ehD-split-thumb { position: relative; flex: none; width: 64px; height: 80px; border-radius: 5px; overflow: hidden; background: var(--thumb-bg); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); }
+.ehD-split-thumb-btn { display: block; flex: none; padding: 0; border-radius: 5px; cursor: zoom-in; transition: box-shadow 140ms ease; }
+.ehD-split-thumb-btn:hover .ehD-split-thumb { box-shadow: 0 0 0 2px var(--accent-soft-border), inset 0 0 0 1px rgba(0, 0, 0, .06); }
+.ehD-split-thumb { position: relative; display: block; flex: none; width: 64px; height: 80px; border-radius: 5px; overflow: hidden; background: var(--thumb-bg); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); }
 .ehD-split-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ehD-split-page-idx { flex: none; width: 26px; color: var(--text-3); font-size: 10px; font-variant-numeric: tabular-nums; }
 .ehD-split-page-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-family: var(--font-mono); font-size: 10px; }
 .ehD-split-note { padding: 5px 2px; color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
 .ehD-split-more { display: flex; justify-content: center; margin-top: 4px; }
 .ehD-split-empty { padding: 10px 4px; color: var(--text-3); font-size: 10.5px; line-height: 15px; text-align: center; }
+
+/* Page image viewer (lightbox) */
+.ehD-viewer { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.ehD-viewer-backdrop { position: absolute; inset: 0; background: var(--overlay); }
+.ehD-viewer-panel {
+  position: relative; display: flex; flex-direction: column;
+  width: min(860px, calc(100% - 32px)); height: min(90vh, calc(100% - 32px)); max-height: calc(100% - 32px);
+  overflow: hidden; border-radius: 12px; background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-dialog);
+}
+.ehD-viewer-head { display: flex; align-items: center; flex: none; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border-subtle); }
+.ehD-viewer-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.ehD-viewer-gallery-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.ehD-viewer-gallery { min-width: 0; overflow: hidden; color: var(--text); font-size: 11.5px; font-weight: 600; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-viewer-gallery-count { flex: none; color: var(--text-3); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; }
+.ehD-viewer-sub { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ehD-viewer-page { flex: none; color: var(--text-2); font-size: 10.5px; font-weight: 550; line-height: 14px; font-variant-numeric: tabular-nums; }
+.ehD-viewer-name { min-width: 0; overflow: hidden; color: var(--text-3); font-family: var(--font-mono); font-size: 10px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-viewer-body { display: flex; align-items: center; flex: 1 1 auto; gap: 8px; min-height: 0; padding: 10px; background: var(--bg-subtle); }
+.ehD-viewer-stage { display: flex; align-items: center; justify-content: center; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; }
+.ehD-viewer-sprite { position: relative; flex: none; overflow: hidden; border-radius: 4px; background: var(--thumb-bg); box-shadow: var(--shadow-control); }
+.ehD-viewer-img { display: block; max-width: 100%; max-height: 100%; border-radius: 4px; object-fit: contain; box-shadow: var(--shadow-control); }
+.ehD-viewer-empty { padding: 20px; color: var(--text-3); font-size: 11px; line-height: 16px; text-align: center; }
+.ehD-viewer-nav { flex: none; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); color: var(--text-2); }
+.ehD-viewer-nav:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg-hover); color: var(--text); }
+.ehD-viewer-foot { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 8px; padding: 8px 14px 10px; border-top: 1px solid var(--border-subtle); }
+.ehD-viewer-step { min-width: 84px; }
+.ehD-viewer-hint { color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
 
 /* Settings tab */
 .ehD-subtabs { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-inset); }
@@ -13665,7 +13746,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-toast { transition: opacity 200ms ease; }
   @starting-style { .ehD-toast { opacity: 0; transform: none; } }
   .ehD-toast.is-leaving { transform: none; }
-  .ehD-btn:active:not(:disabled), .ehD-icon-btn:active:not(:disabled), .ehD-add-toggle:active, .ehD-add-btn:active, .ehD-page-addall:active:not(:disabled), .ehD-launcher:active, .ehD-split-item:active { transform: none; }
+  .ehD-btn:active:not(:disabled), .ehD-icon-btn:active:not(:disabled), .ehD-add-toggle:active, .ehD-add-btn:active, .ehD-page-addall:active:not(:disabled), .ehD-launcher:active, .ehD-split-item:active, .ehD-split-thumb-btn:active { transform: none; }
   .ehD-queue-expand .ehD-icon { transition: none; }
   @media (hover: hover) and (pointer: fine) { .ehD-add-btn:hover { transform: none; } }
 }
@@ -13673,18 +13754,23 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 
 @media (max-width: 520px) {
   .ehD-panel { right: 8px; bottom: 8px; width: calc(100% - 16px); height: calc(100% - 16px); max-height: calc(100% - 16px); }
+  .ehD-panel--expanded { width: calc(100% - 16px); height: calc(100% - 16px); }
   .ehD-launcher { right: 8px; bottom: 8px; }
   .ehD-toasts { bottom: 58px; }
   .ehD-toasts--raised { bottom: 58px; }
   .ehD-split { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .ehD-panel--expanded .ehD-split { grid-template-columns: 1fr; }
   .ehD-split-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; padding-right: 0; }
-  .ehD-split-item { flex: 0 0 108px; }
+  .ehD-split-item { flex: 0 0 132px; }
+  .ehD-viewer { padding: 8px; }
+  .ehD-viewer-panel { width: 100%; height: 100%; max-height: 100%; }
+  .ehD-viewer-hint { display: none; }
 }
 
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.4";
+  var VERSION = "2.0.5";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -13704,6 +13790,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       splitMode: false,
       splitSelectedId: null,
       expandedItemId: null,
+      listingSplitMode: false,
+      listingSplitSelectedGid: null,
+      expandedListingGid: null,
+      panelExpanded: false,
+      viewer: null,
       splitRangeDraft: "",
       splitRangeError: "",
       splitPageWindow: SPLIT_PAGE_WINDOW,
@@ -13735,6 +13826,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ctx.splitMode = ui.splitMode;
       ctx.splitSelectedId = ui.splitSelectedId;
       ctx.expandedItemId = ui.expandedItemId;
+      ctx.listingSplitMode = ui.listingSplitMode;
+      ctx.listingSplitSelectedGid = ui.listingSplitSelectedGid;
+      ctx.expandedListingGid = ui.expandedListingGid;
+      ctx.panelExpanded = ui.panelExpanded;
       ctx.splitRangeDraft = ui.splitRangeDraft !== "" ? ui.splitRangeDraft : ctx.splitItem && ctx.splitItem.options && ctx.splitItem.options.range || "";
       ctx.splitRangeError = ui.splitRangeError;
       ctx.splitPageWindow = ui.splitPageWindow;
@@ -13752,6 +13847,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         action: el.dataset ? el.dataset.action : null,
         setting: el.dataset ? el.dataset.setting : null,
         value: el.dataset ? el.dataset.value : null,
+        page: el.dataset ? el.dataset.page : null,
         start: typeof el.selectionStart === "number" ? el.selectionStart : null,
         end: typeof el.selectionEnd === "number" ? el.selectionEnd : null
       };
@@ -13761,7 +13857,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var el = null;
       if (focus.id) el = shadow.getElementById(focus.id);
       if (!el && focus.setting) el = shadow.querySelector('[data-setting="' + focus.setting + '"]');
-      if (!el && focus.action) el = shadow.querySelector('[data-action="' + focus.action + '"]' + (focus.value ? '[data-value="' + focus.value + '"]' : ""));
+      if (!el && focus.action) el = shadow.querySelector('[data-action="' + focus.action + '"]' + (focus.value ? '[data-value="' + focus.value + '"]' : "") + (focus.page ? '[data-page="' + focus.page + '"]' : ""));
       if (el && typeof el.focus === "function") {
         try {
           el.focus({ preventScroll: true });
@@ -13821,12 +13917,57 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var footer = "";
       if (ctx.tab === "settings") footer = renderSettingsFooter(ctx);
       else if (ctx.tab === "list") footer = renderListFooter(ctx);
-      var scrollClass = "ehD-panel-scroll" + (ctx.tab === "list" && ctx.splitMode ? " ehD-panel-scroll--split" : "");
-      return '<section class="ehD-panel' + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '"><header class="ehD-panel-header"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-brand"><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div></div><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + '</div><div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
+      var splitScrollActive = ctx.tab === "list" && ctx.splitMode || ctx.tab === "current" && ctx.scenario === "listing" && ctx.listingSplitMode;
+      var scrollClass = "ehD-panel-scroll" + (splitScrollActive ? " ehD-panel-scroll--split" : "");
+      var expandLabel = ctx.panelExpanded ? t("panel.restore") : t("panel.expand");
+      return '<section class="ehD-panel' + (ctx.panelExpanded ? " ehD-panel--expanded" : "") + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '"><header class="ehD-panel-header"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-brand"><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div></div><button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? "restore" : "maximize") + '</button><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + '</div><div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
+    }
+    function renderViewerHtml(ctx) {
+      var viewer = ctx.viewer;
+      if (!ui.viewer || !viewer) return "";
+      var pagesState = viewer.pages || {};
+      var pages = pagesState.pages || [];
+      var total = Math.max(Number(viewer.total) || 0, pages.length);
+      var pageIndex = ui.viewer.page === null ? total || 1 : Math.max(1, Math.min(total || 1, Number(ui.viewer.page) || 1));
+      var pageByIndex = {};
+      pages.forEach(function(page2) {
+        pageByIndex[page2.index] = page2;
+      });
+      var page = pageByIndex[pageIndex] || { index: pageIndex, name: "", thumb: "" };
+      var name = page.name || "#" + (pageIndex < 10 ? "0" : "") + pageIndex;
+      var gallery = viewer.gallery || {};
+      var galleryTitle = gallery.title || "#" + (gallery.gid || "");
+      var vw = win && win.innerWidth || 1024;
+      var vh = win && win.innerHeight || 768;
+      var stageW = Math.min(720, Math.max(240, vw - 160));
+      var stageH = Math.min(720, Math.max(240, vh - 220));
+      var imageHtml;
+      if (pagesState.loading && !pages.length) {
+        imageHtml = '<div class="ehD-viewer-empty">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
+      } else if (pagesState.error) {
+        imageHtml = '<div class="ehD-viewer-empty"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + "</div></div>";
+      } else if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
+        imageHtml = '<div class="ehD-viewer-sprite" style="width:' + stageW + "px;height:" + stageH + 'px">' + spriteInnerHtml(page.thumb, page.sprite, stageW, stageH, "contain") + "</div>";
+      } else if (page.thumb) {
+        imageHtml = '<img class="ehD-viewer-img" src="' + esc(page.thumb) + '" alt="' + esc(name) + '" referrerpolicy="no-referrer">';
+      } else {
+        imageHtml = '<div class="ehD-viewer-empty">' + esc(t("viewer.empty")) + "</div>";
+      }
+      var hasPrev = pageIndex > 1 || !!viewer.prev;
+      var hasNext = total > 0 && pageIndex < total || !!viewer.next;
+      var prevDisabled = !hasPrev;
+      var nextDisabled = !hasNext;
+      var prevLabel = t("viewer.prev");
+      var nextLabel = t("viewer.next");
+      var closeLabel = t("viewer.close");
+      var galleryCount = viewer.count > 1 ? '<span class="ehD-viewer-gallery-count">' + ((Number(viewer.index) || 0) + 1) + "/" + viewer.count + "</span>" : "";
+      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><div class="ehD-viewer-info"><div class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</div><div class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></div></div><button class="ehD-icon-btn ehD-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + '</button></div><div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + '</button></div><div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
     }
     function render() {
       if (destroyed) return;
       var focus = captureFocus();
+      var hadViewer = !!shadow.querySelector(".ehD-viewer");
+      var prevViewerPage = ui.viewer ? ui.viewer.page : null;
       var oldScroll = shadow.querySelector(".ehD-panel-scroll");
       if (oldScroll && ui.lastTab) ui.scrollByTab[ui.lastTab] = oldScroll.scrollTop;
       var oldPageList = shadow.getElementById("ehd-page-list");
@@ -13847,12 +13988,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       };
       var ctx = getViewModel2();
       lastCtx = ctx;
+      if (ui.viewer && (!ctx.viewer || ctx.viewer.source !== ui.viewer.source || ctx.viewer.id !== ui.viewer.id)) {
+        ui.viewer = null;
+      }
       if (ui.resetScroll) {
         ui.scrollByTab[ctx.tab] = 0;
         ui.resetScroll = false;
       }
       var anim = ui.panelClosing ? "closing" : ui.panelAnim;
-      var html = ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx);
+      var html = ui.open ? renderPanelHtml(anim, ctx) + renderViewerHtml(ctx) : renderLauncherHtml(anim, ctx);
       widgetEl.innerHTML = html;
       if (ui.panelAnim) ui.panelAnim = "";
       var entering = widgetEl.querySelector(".ehD-panel--enter, .ehD-launcher--enter");
@@ -13884,6 +14028,23 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       toastsEl.classList.toggle("ehD-toasts--raised", !ui.open);
       restoreFocus(focus);
+      if (ui.open && ui.viewer && !hadViewer) {
+        var viewerClose = shadow.querySelector(".ehD-viewer-close");
+        if (viewerClose && typeof viewerClose.focus === "function") {
+          try {
+            viewerClose.focus({ preventScroll: true });
+          } catch (e) {
+          }
+        }
+      } else if (prevViewerPage !== null && !ui.viewer) {
+        var viewerThumb = shadow.querySelector('[data-action="open-page-viewer"][data-page="' + prevViewerPage + '"]');
+        if (viewerThumb && typeof viewerThumb.focus === "function") {
+          try {
+            viewerThumb.focus({ preventScroll: true });
+          } catch (e) {
+          }
+        }
+      }
     }
     function setPanelOpen(open) {
       if (open) {
@@ -13900,6 +14061,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return;
       }
       if (!ui.open || ui.panelClosing) return;
+      ui.viewer = null;
       ui.panelClosing = true;
       render();
       closingTimer = setTimeout(function() {
@@ -13951,6 +14113,52 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!lastCtx) return 0;
       return Number(lastCtx.splitTotal) || 0;
     }
+    function currentDetailSource() {
+      if (ui.tab === "list") return "queue";
+      if (lastCtx && lastCtx.scenario === "listing") return "listing";
+      return "queue";
+    }
+    function selectViewerGallery(target, page) {
+      if (!target) return;
+      ui.viewer = { source: target.source, id: String(target.id), page };
+      if (target.source === "listing") {
+        if (ui.listingSplitMode) ui.listingSplitSelectedGid = String(target.id);
+        else ui.expandedListingGid = String(target.id);
+      } else {
+        if (ui.splitMode) ui.splitSelectedId = target.id;
+        else ui.expandedItemId = target.id;
+      }
+      ui.splitRangeDraft = "";
+      ui.splitRangeError = "";
+      if (typeof deps.onSplitRequest === "function") deps.onSplitRequest(target.detailKey || target.id);
+      render();
+    }
+    function stepViewer(delta) {
+      if (!ui.viewer || !lastCtx || !lastCtx.viewer) return;
+      var viewer = lastCtx.viewer;
+      var pages = viewer.pages && viewer.pages.pages ? viewer.pages.pages : [];
+      var total = Math.max(Number(viewer.total) || 0, pages.length);
+      var current2 = ui.viewer.page === null ? total || 1 : Math.max(1, Math.min(total || 1, Number(ui.viewer.page) || 1));
+      if (delta > 0) {
+        if (total > 0 && current2 < total) {
+          ui.viewer = { source: ui.viewer.source, id: ui.viewer.id, page: current2 + 1 };
+          render();
+          return;
+        }
+        if (viewer.next) selectViewerGallery(viewer.next, 1);
+        return;
+      }
+      if (total > 0 && current2 > 1) {
+        ui.viewer = { source: ui.viewer.source, id: ui.viewer.id, page: current2 - 1 };
+        render();
+        return;
+      }
+      if (viewer.prev) selectViewerGallery(viewer.prev, null);
+    }
+    function closeViewer() {
+      ui.viewer = null;
+      render();
+    }
     function currentSplitOptions() {
       var item = currentSplitItem();
       return item && item.options ? item.options : { range: "", excludedPages: [] };
@@ -13970,9 +14178,36 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         setPanelOpen(true);
         return true;
       }
+      if (action === "toggle-expand") {
+        ui.panelExpanded = !ui.panelExpanded;
+        render();
+        return true;
+      }
+      if (action === "open-page-viewer") {
+        var viewerPage = Number(el.dataset.page) || 0;
+        if (!viewerPage || !lastCtx || !lastCtx.splitItem) return true;
+        var viewerSource = currentDetailSource();
+        var viewerId = viewerSource === "listing" ? String(lastCtx.splitItem.gid) : lastCtx.splitItem.id;
+        ui.viewer = { source: viewerSource, id: viewerId, page: viewerPage };
+        render();
+        return true;
+      }
+      if (action === "close-viewer") {
+        closeViewer();
+        return true;
+      }
+      if (action === "viewer-prev") {
+        stepViewer(-1);
+        return true;
+      }
+      if (action === "viewer-next") {
+        stepViewer(1);
+        return true;
+      }
       if (action === "tab") {
         ui.tab = el.dataset.tab || "current";
         ui.confirmClearAll = false;
+        ui.viewer = null;
         render();
         return true;
       }
@@ -14026,6 +14261,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "toggle-split") {
         ui.splitMode = !ui.splitMode;
         ui.expandedItemId = null;
+        ui.viewer = null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         ui.resetScroll = true;
@@ -14049,11 +14285,52 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "open-split") {
         ui.splitMode = true;
         ui.expandedItemId = null;
+        ui.viewer = null;
         ui.splitSelectedId = el.dataset.id || null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         ui.resetScroll = true;
         if (ui.splitSelectedId && typeof deps.onSplitRequest === "function") deps.onSplitRequest(ui.splitSelectedId);
+        render();
+        return true;
+      }
+      if (action === "toggle-listing-split") {
+        ui.listingSplitMode = !ui.listingSplitMode;
+        ui.expandedListingGid = null;
+        ui.viewer = null;
+        ui.splitRangeDraft = "";
+        ui.splitRangeError = "";
+        ui.resetScroll = true;
+        if (ui.listingSplitMode) {
+          var listing = lastCtx && lastCtx.listing || [];
+          var listingTarget = listing[0] || null;
+          ui.listingSplitSelectedGid = listingTarget ? String(listingTarget.gid) : null;
+          if (listingTarget && typeof deps.onSplitRequest === "function") deps.onSplitRequest("listing:" + listingTarget.gid);
+        }
+        render();
+        return true;
+      }
+      if (action === "listing-split-select") {
+        ui.listingSplitSelectedGid = el.dataset.gid || null;
+        ui.viewer = null;
+        ui.splitRangeDraft = "";
+        ui.splitRangeError = "";
+        if (ui.listingSplitSelectedGid && typeof deps.onSplitRequest === "function") deps.onSplitRequest("listing:" + ui.listingSplitSelectedGid);
+        render();
+        return true;
+      }
+      if (action === "toggle-listing-detail") {
+        var listingDetailGid = el.dataset.gid || null;
+        if (!listingDetailGid) return true;
+        if (String(ui.expandedListingGid) === String(listingDetailGid)) {
+          ui.expandedListingGid = null;
+        } else {
+          ui.expandedListingGid = listingDetailGid;
+          if (typeof deps.onSplitRequest === "function") deps.onSplitRequest("listing:" + listingDetailGid);
+        }
+        ui.viewer = null;
+        ui.splitRangeDraft = "";
+        ui.splitRangeError = "";
         render();
         return true;
       }
@@ -14066,6 +14343,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           ui.expandedItemId = detailId;
           if (typeof deps.onSplitRequest === "function") deps.onSplitRequest(detailId);
         }
+        ui.viewer = null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         render();
@@ -14073,6 +14351,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (action === "split-select") {
         ui.splitSelectedId = el.dataset.id || null;
+        ui.viewer = null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         if (ui.splitSelectedId && typeof deps.onSplitRequest === "function") deps.onSplitRequest(ui.splitSelectedId);
@@ -14121,6 +14400,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         ui.confirmClearAll = false;
         ui.expandedItemId = null;
+        ui.viewer = null;
         if (confirmTimer !== null) {
           clearTimeout(confirmTimer);
           confirmTimer = null;
@@ -14139,7 +14419,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var action = el.dataset.action;
       if (action === "split-toggle-page") return;
       if (handleUiAction(action, el)) {
-        if (action === "noop") event.preventDefault();
+        if (action === "noop" || action === "open-page-viewer") event.preventDefault();
         return;
       }
       var payload = {
@@ -14149,6 +14429,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         tab: el.dataset.tab || null
       };
       if (action === "remove-item" && payload.id && ui.expandedItemId === payload.id) ui.expandedItemId = null;
+      if (action === "remove-item" && payload.id && ui.viewer && ui.viewer.source === "queue" && ui.viewer.id === payload.id) ui.viewer = null;
       if (typeof deps.onAction === "function") deps.onAction(action, payload, event);
       render();
     }
@@ -14203,6 +14484,24 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
     }
     function onKeydown(event) {
+      if (event.defaultPrevented) return;
+      if (ui.viewer) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeViewer();
+          return;
+        }
+        if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+          event.preventDefault();
+          stepViewer(-1);
+          return;
+        }
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+          event.preventDefault();
+          stepViewer(1);
+          return;
+        }
+      }
       if (event.key === "Escape" && ui.open) {
         event.preventDefault();
         setPanelOpen(false);
@@ -14247,6 +14546,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       },
       setTab: function(tab) {
         ui.tab = tab;
+        ui.viewer = null;
         render();
       },
       toast: toast2,
@@ -14540,6 +14840,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   var widget = null;
   var listingButtons = null;
   var listingRefs = [];
+  var listingDetails = {};
+  var listingDraftOptions = {};
   var currentContext = null;
   var currentDraftOptions = { range: "", numberImages: null, fileName: "", dirName: "" };
   var pageListCache = /* @__PURE__ */ new Map();
@@ -14575,6 +14877,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   function refreshListingRefs() {
     listingRefs = parseListingRows(document, location.href);
+    listingRefs.forEach(function(ref) {
+      var extra = listingDetails[ref.gid];
+      if (extra) Object.assign(ref, extra);
+    });
   }
   function refreshWidget() {
     if (refreshTimer !== null) {
@@ -15911,6 +16217,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   function addGalleryFromRef(ref, options) {
     if (!ref) return null;
+    var draft = listingDraftOptions[ref.gid];
     var result = downloadList.add({
       gid: ref.gid,
       token: ref.token,
@@ -15925,12 +16232,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       thumbSprite: ref.thumbSprite || null,
       sizeKB: ref.sizeKB,
       posted: ref.posted,
-      options: options || void 0
+      options: options || draft || void 0
     });
     if (!result.ok) {
       if (result.reason === "limit") toast(t("list.limitToast", { max: DOWNLOAD_LIST_MAX_ITEMS }));
       return null;
     }
+    var listingKey = "listing:" + ref.gid;
+    if (pageListCache.has(listingKey) && !pageListCache.has(result.item.id)) {
+      pageListCache.set(result.item.id, pageListCache.get(listingKey));
+    }
+    if (draft) delete listingDraftOptions[ref.gid];
     return result.item;
   }
   function toggleGallery(gid) {
@@ -15975,22 +16287,41 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var added = 0;
     listingRefs.forEach(function(ref) {
       if (downloadList.findByGid(ref.gid)) return;
-      var result = downloadList.add(ref);
-      if (result.ok) added++;
+      if (addGalleryFromRef(ref)) added++;
     });
     if (added > 0) toast(tp("listing.addAllToast", added, { n: fmtNum(added) }));
     else toast(t("listing.addAllInlineDone"));
   }
   function requestSplitPages(itemId, opts) {
-    var item = downloadList.getItem(itemId);
-    if (!item) return;
-    var cached = pageListCache.get(itemId);
+    var key = String(itemId || "");
+    if (!key) return;
+    var isListing = key.indexOf("listing:") === 0;
+    var gid = isListing ? key.slice(8) : null;
+    var item = isListing ? null : downloadList.getItem(key);
+    var ref = null;
+    if (isListing) {
+      for (var i = 0; i < listingRefs.length; i++) {
+        if (listingRefs[i].gid === gid) {
+          ref = listingRefs[i];
+          break;
+        }
+      }
+      if (!ref) return;
+      var queued = downloadList.findByGid(gid);
+      if (queued) {
+        key = queued.id;
+        item = queued;
+        isListing = false;
+      }
+    } else if (!item) return;
+    var cached = pageListCache.get(key);
     if (cached && cached.pages && cached.pages.length && !(opts && opts.force)) return;
     if (cached && cached.loading && !(opts && opts.force)) return;
-    pageListCache.set(itemId, { loading: true, error: "", pages: cached ? cached.pages : [] });
+    pageListCache.set(key, { loading: true, error: "", pages: cached ? cached.pages : [] });
     refreshWidget();
-    loadGalleryContext({ gid: item.gid, token: item.token, url: item.url, host: item.host }).then(function(ctx) {
-      pageListCache.set(itemId, { loading: false, error: "", pages: ctx.pageList || [] });
+    var target = item ? { gid: item.gid, token: item.token, url: item.url, host: item.host } : { gid: ref.gid, token: ref.token, url: ref.url, host: ref.host };
+    loadGalleryContext(target).then(function(ctx) {
+      pageListCache.set(key, { loading: false, error: "", pages: ctx.pageList || [] });
       var patch = {};
       if (ctx.title) patch.title = ctx.title;
       if (ctx.subtitle) patch.subtitle = ctx.subtitle;
@@ -16006,16 +16337,42 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
       if (ctx.posted) patch.posted = ctx.posted;
-      if (Object.keys(patch).length) downloadList.update(itemId, patch);
+      if (item) {
+        if (Object.keys(patch).length) downloadList.update(item.id, patch);
+      } else {
+        listingDetails[gid] = Object.assign({}, listingDetails[gid] || {}, patch);
+        for (var j = 0; j < listingRefs.length; j++) {
+          if (listingRefs[j].gid === gid) {
+            Object.assign(listingRefs[j], patch);
+            break;
+          }
+        }
+        var queuedAfter = downloadList.findByGid(gid);
+        if (queuedAfter) {
+          pageListCache.set(queuedAfter.id, pageListCache.get(key));
+          if (Object.keys(patch).length) downloadList.update(queuedAfter.id, patch);
+        }
+      }
       refreshAll();
     }, function(error) {
-      pageListCache.set(itemId, { loading: false, error: error && error.message || "network", pages: [] });
+      pageListCache.set(key, { loading: false, error: error && error.message || "network", pages: [] });
+      if (isListing) {
+        var queuedError = downloadList.findByGid(gid);
+        if (queuedError) pageListCache.set(queuedError.id, pageListCache.get(key));
+      }
       refreshWidget();
     });
   }
   function onSplitSelectionChange(itemId, patch) {
     if (!itemId || !patch) return;
-    downloadList.update(itemId, { options: patch });
+    var key = String(itemId);
+    if (key.indexOf("listing:") === 0) {
+      var gid = key.slice(8);
+      listingDraftOptions[gid] = Object.assign({ range: "", excludedPages: [] }, listingDraftOptions[gid] || {}, patch);
+      refreshAll();
+      return;
+    }
+    downloadList.update(key, { options: patch });
     refreshAll();
   }
   function onOptionChange(key, value) {
@@ -16253,7 +16610,43 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var splitPages = null;
     var splitTotal = 0;
     var splitSelected = [];
-    if ((ui.splitMode || ui.expandedItemId) && queue.length) {
+    var listingDetailActive = scenario === "listing" && ui.tab !== "list" && (ui.listingSplitMode || ui.expandedListingGid);
+    if (listingDetailActive) {
+      var detailGid = ui.listingSplitMode ? ui.listingSplitSelectedGid : ui.expandedListingGid;
+      var detailRef = null;
+      for (var di = 0; di < listingRefs.length; di++) {
+        if (String(listingRefs[di].gid) === String(detailGid)) {
+          detailRef = listingRefs[di];
+          break;
+        }
+      }
+      if (!detailRef && ui.listingSplitMode) detailRef = listingRefs[0] || null;
+      if (detailRef) {
+        var detailQueueItem = downloadList.findByGid(detailRef.gid);
+        var detailKey = detailQueueItem ? detailQueueItem.id : "listing:" + detailRef.gid;
+        var detailOptions = detailQueueItem ? detailQueueItem.options : listingDraftOptions[detailRef.gid] || { range: "", excludedPages: [] };
+        splitItem = Object.assign({}, detailRef, {
+          id: detailKey,
+          gid: detailRef.gid,
+          token: detailRef.token,
+          url: detailRef.url,
+          host: detailRef.host,
+          pages: detailRef.pages,
+          totalPages: detailRef.pages,
+          options: detailOptions,
+          listing: true,
+          listingGid: detailRef.gid
+        });
+        var detailCached = pageListCache.get(detailKey);
+        splitPages = detailCached || { loading: false, error: "", pages: [] };
+        splitTotal = Number(detailRef.pages) || (splitPages.pages ? splitPages.pages.length : 0);
+        splitSelected = resolveSelectedPages(detailOptions, splitTotal);
+        if (!detailQueueItem) {
+          itemCosts[detailKey] = getListingCost(detailRef);
+          itemOutputs[detailKey] = computeOutputName(splitItem, detailOptions, setting);
+        }
+      }
+    } else if ((ui.splitMode || ui.expandedItemId) && queue.length) {
       var detailItemId = ui.splitMode ? ui.splitSelectedId : ui.expandedItemId;
       splitItem = detailItemId ? downloadList.getItem(detailItemId) : null;
       if (!splitItem && ui.splitMode) splitItem = activeItem || queue[0];
@@ -16262,6 +16655,50 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         splitPages = cached || { loading: false, error: "", pages: [] };
         splitTotal = Number(splitItem.totalPages || splitItem.pages) || (splitPages.pages ? splitPages.pages.length : 0);
         splitSelected = resolveSelectedPages(splitItem.options, splitTotal);
+      }
+    }
+    var viewer = null;
+    if (ui.viewer && ui.viewer.source) {
+      var viewerSource = ui.viewer.source === "listing" ? "listing" : "queue";
+      var viewerList = viewerSource === "listing" ? listingRefs : queue;
+      var viewerIndex = -1;
+      for (var vi = 0; vi < viewerList.length; vi++) {
+        var viewerEntryId = viewerSource === "listing" ? String(viewerList[vi].gid) : viewerList[vi].id;
+        if (viewerEntryId === String(ui.viewer.id)) {
+          viewerIndex = vi;
+          break;
+        }
+      }
+      if (viewerIndex >= 0) {
+        var viewerEntry = viewerList[viewerIndex];
+        var viewerQueueItem = viewerSource === "listing" ? downloadList.findByGid(viewerEntry.gid) : viewerEntry;
+        var viewerDetailKey = viewerSource === "listing" ? viewerQueueItem ? viewerQueueItem.id : "listing:" + viewerEntry.gid : viewerEntry.id;
+        var viewerOptions = viewerSource === "listing" ? viewerQueueItem ? viewerQueueItem.options : listingDraftOptions[viewerEntry.gid] || { range: "", excludedPages: [] } : viewerEntry.options;
+        var viewerCached = pageListCache.get(viewerDetailKey);
+        var viewerPages = viewerCached || { loading: false, error: "", pages: [] };
+        var viewerTotal = viewerSource === "listing" ? Number(viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0) : Number(viewerEntry.totalPages || viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0);
+        var viewerGallery = viewerSource === "listing" ? Object.assign({}, viewerEntry, { id: viewerDetailKey, totalPages: viewerEntry.pages, options: viewerOptions }) : viewerEntry;
+        var makeViewerTarget = function(entry) {
+          if (!entry) return null;
+          if (viewerSource === "listing") {
+            var q = downloadList.findByGid(entry.gid);
+            return { source: "listing", id: String(entry.gid), detailKey: q ? q.id : "listing:" + entry.gid, title: entry.title || "" };
+          }
+          return { source: "queue", id: entry.id, detailKey: entry.id, title: entry.title || "" };
+        };
+        viewer = {
+          source: viewerSource,
+          id: viewerSource === "listing" ? String(viewerEntry.gid) : viewerEntry.id,
+          detailKey: viewerDetailKey,
+          gallery: viewerGallery,
+          pages: viewerPages,
+          total: viewerTotal,
+          selected: resolveSelectedPages(viewerOptions, viewerTotal),
+          index: viewerIndex,
+          count: viewerList.length,
+          prev: makeViewerTarget(viewerIndex > 0 ? viewerList[viewerIndex - 1] : null),
+          next: makeViewerTarget(viewerIndex < viewerList.length - 1 ? viewerList[viewerIndex + 1] : null)
+        };
       }
     }
     var currentStatusLabel = currentItem ? currentItem.status === "downloading" ? t("list.status.downloading", { percent: currentItem.progress || 0 }) : currentItem.status === "paused" ? t("list.status.paused", { percent: currentItem.progress || 0 }) : currentItem.status === "done" ? t("list.status.done") : currentItem.status === "failed" ? t("list.status.failed") : t("list.status.queued") : "";
@@ -16299,6 +16736,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       splitPages,
       splitTotal,
       splitSelected,
+      viewer,
       isFileSystemAccessSupported: isFileSystemAccessSupported(),
       launcher: launcherInfo(queueState, activeProgress)
     };

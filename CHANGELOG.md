@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.5] - 2026-12-28
+
+- **悬浮面板放大切换（用户反馈）**：面板头部新增放大 / 还原按钮（`toggle-expand`，`maximize` / `restore` 图标，`aria-pressed`）；放大状态 `.ehD-panel--expanded` 为 `width: min(800px, calc(100% - 32px))` × `height: min(85vh, calc(100% - 32px))`，仍锚定右下角；再次点击还原为 `480px × min(680px, calc(100% - 32px))`；移动端（≤ 520px）放大状态仍保持全屏 `calc(100% - 16px)`；放大时分栏左栏宽度 132px → 180px；新增 i18n `panel.expand` / `panel.restore`。
+- **分栏导航封面缩略图（用户反馈）**：`renderSplitItem` 与新增的 `renderListingSplitItem` 在左侧导航项显示 32×40 封面缩略图（`renderCoverThumb(item.thumb, item.thumbSprite, 32, 40, 'ehD-split-item-cover')`，支持 CSS sprite 封面、普通图片与空占位），标题 / 状态包在 `.ehD-split-item-copy`；分栏左栏宽度 108px → 132px（放大 180px，移动端横向项 132px）；`.ehD-split-item` 改为横向布局。
+- **页面图片查看器 / Lightbox（用户反馈）**：分栏详情与列表内联详情的逐页缩略图改为可点击按钮（`open-page-viewer`，`aria-label="查看第 N 页"`，占位页无按钮）；点击后打开全屏 `.ehD-viewer` 覆盖层（`role="dialog" aria-modal="true"`），头部显示画廊标题 + 画廊序号（多画廊时）+ 页码 `第 n / total 页` + 页面名，主体放大显示该页缩略图（sprite 页复用 `spriteInnerHtml(..., 'contain')` 放大裁剪，普通图片页复用同一 `thumb` URL，不额外请求网络），底部提供「上一页 / 下一页」按钮与快捷键提示，两侧提供箭头按钮；支持 `←/→` 与 `↑/↓` 翻页、`Esc` 关闭、点击遮罩 / 关闭按钮关闭；首尾页按钮禁用；加载 / 失败 / 无缩略图状态；打开时焦点移到关闭按钮，关闭后焦点回到对应缩略图；最小化面板 / 切换标签 / 切换详情项时关闭查看器；新增 i18n `viewer.*` 键。
+- **查看器跨画廊翻页（用户反馈）**：在最后一页点击下一页 / `→` / `↓` 时跳到当前列表顺序（下载清单或本页画廊）的下一个画廊第 1 页；在第一页点击上一页 / `←` / `↑` 时跳到上一个画廊最后一页；跨画廊时同步更新当前详情选中项（分栏选中项 / 内联展开项）并懒加载目标画廊页面；首画廊首页 / 末画廊末页禁用对应按钮；查看器头部显示当前画廊标题与页码。
+- **本页画廊支持内联详情与分栏视图（用户反馈）**：`renderListingTab` 每行新增折叠按钮（`toggle-listing-detail`，`chevronDown`，`aria-expanded`），展开后内联渲染与下载清单相同的 `renderSplitDetail`（页码范围输入 + 应用、逐页缩略图 / 复选框、成本、输出文件名）；头部新增分栏切换按钮（`toggle-listing-split`），分栏视图复用 `.ehD-split` 固定高度双栏独立滚动布局，左侧为带封面缩略图的画廊导航（`listing-split-select`），右侧为详情；未加入下载清单的画廊选择结果保存在 `listingDraftOptions`，加入清单时自动带入并迁移页面缓存；`main.js` 新增 `listingDetails` 合并（刷新列表不丢失已加载的标题 / 页数 / 缩略图 / 大小 / 发布时间）与 `listing:` 详情键支持；`renderSplitDetail` 抽到新模块 `src/ui/panel-detail.js` 供 `panel-list.js` 与 `panel-listing.js` 共用（`panel-list.js` 继续 re-export）。
+- **工程与测试**：版本 2.0.5（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；新增 `src/ui/panel-detail.js`；更新 `tests/{styles,panels,widget,i18n,userscript-smoke,image-fetch-smoke}.test.js`；全量 45 个测试文件 / 649 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 99/99 项通过（截图见 `renders/EHEN-22/`）。
+- 版本 2.0.4 → 2.0.5。
+
 ## [2.0.4] - 2026-12-28
 
 - **分栏视图改为固定高度双栏独立滚动（用户反馈）**：`.ehD-panel-scroll--split` 改为 `display:flex; flex-direction:column; overflow:hidden`，`.ehD-split` 使用 `grid-template-rows: minmax(0, 1fr); align-items: stretch; flex: 1 1 auto; min-height: 0` 填满剩余面板高度；`.ehD-split-list` 与 `.ehD-split-detail` 各自 `overflow-y: auto` 独立滚动，分栏模式下 `.ehD-split-pages` 取消内部滚动由详情面板统一滚动；点击左侧底部条目时详情面板回到顶部并保持左侧列表滚动位置（`render()` 保存 / 恢复 `.ehD-split-list` / `.ehD-split-detail` / `.ehD-split-pages` 的 `scrollTop`），分栏视图不再滚动整个面板；移动端（≤ 520px）改为上下布局（列表横向滚动 + 详情填充剩余高度）。
