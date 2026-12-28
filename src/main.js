@@ -26,8 +26,9 @@ import { createDownloadHelpers } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
 import { state, resetDownloadState } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
-import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS } from './core/constants.js';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES } from './core/constants.js';
 import { createPageListCache } from './core/page-list-cache.js';
+import { createViewerImageCache, loadViewerFullImage, revokeViewerImageEntry } from './core/viewer-image.js';
 import { createProgressTable, updateProgress } from './ui/progress-table.js';
 import { createVisibilityHandler } from './ui/visibility.js';
 import { createDownloadList, resolveSelectedPages } from './core/download-list.js';
@@ -117,6 +118,13 @@ var currentContext = null;
 var currentDraftOptions = { range: '', numberImages: null, fileName: '', dirName: '' };
 var pageListCache = createPageListCache(PAGE_LIST_CACHE_MAX_ENTRIES);
 var pageListRequestSeq = 0;
+var viewerImageCache = createViewerImageCache(VIEWER_IMAGE_CACHE_MAX_ENTRIES);
+var viewerImagePending = new Map();
+var viewerImageErrors = new Map();
+var viewerImageGeneration = 0;
+var viewerImageGalleryKey = '';
+var viewerImageModeState = 'sprite';
+var lastViewerContext = null;
 var refreshTimer = null;
 var limitsTimer = null;
 var mq = null;
@@ -1924,6 +1932,109 @@ function applySettingToUi() {
 	state.needNumberImages = !!setting['number-images'];
 }
 
+function viewerFullImageKey(detailKey, page) {
+	return String(detailKey || '') + ':' + String(page && page.index || 0) + ':' + String(page && page.url || '');
+}
+
+function resetViewerImageState() {
+	viewerImageGeneration++;
+	viewerImagePending.forEach(function (pending) {
+		if (pending && pending.handle && typeof pending.handle.abort === 'function') {
+			try { pending.handle.abort(); } catch (e) {}
+		}
+	});
+	viewerImagePending.clear();
+	viewerImageErrors.clear();
+	viewerImageCache.clear();
+}
+
+function viewerFullImageErrorReason(error) {
+	var kind = error && error.kind;
+	if (kind === 'quota') return t('viewer.full.error.quota');
+	if (kind === 'forbidden') return t('viewer.full.error.forbidden');
+	if (kind === 'timeout') return t('viewer.full.error.timeout');
+	if (kind === 'parse') return t('viewer.full.error.parse');
+	if (kind === 'http') return t('viewer.full.error.http', { status: error.status || '' });
+	if (kind === 'mime' || kind === 'empty') return t('viewer.full.error.mime');
+	if (kind === 'ip-banned' || kind === 'suspended' || kind === 'unknown') return t('viewer.full.error.unknown');
+	return t('viewer.full.error.network');
+}
+
+function findViewerPage(viewer, pageIndex) {
+	var pages = viewer && viewer.pages && viewer.pages.pages ? viewer.pages.pages : [];
+	for (var i = 0; i < pages.length; i++) {
+		if (Number(pages[i].index) === Number(pageIndex)) return pages[i];
+	}
+	return pages[Number(pageIndex) - 1] || null;
+}
+
+function scheduleViewerFullImageLoad(viewer, page, key) {
+	if (!viewer || !page || !page.url || viewerImagePending.has(key)) return;
+	var generation = viewerImageGeneration;
+	var pending = { generation: generation, handle: null };
+	viewerImagePending.set(key, pending);
+	setTimeout(function () {
+		if (generation !== viewerImageGeneration || !viewerImagePending.has(key)) return;
+		var handle;
+		try {
+			handle = loadViewerFullImage(page, {
+				transport: transportFor(page.url),
+				timeout: 30000,
+				maxRetries: 1,
+				isLoggedIn: readGalleryMeta().loggedIn,
+				isActive: function () { return generation === viewerImageGeneration; }
+			});
+		}
+		catch (error) {
+			viewerImagePending.delete(key);
+			viewerImageErrors.set(key, viewerFullImageErrorReason(error));
+			refreshWidget();
+			return;
+		}
+		pending.handle = handle;
+		handle.promise.then(function (entry) {
+			if (generation !== viewerImageGeneration) {
+				revokeViewerImageEntry(entry);
+				return;
+			}
+			viewerImagePending.delete(key);
+			viewerImageErrors.delete(key);
+			viewerImageCache.set(key, entry);
+			refreshWidget();
+		}, function (error) {
+			if (generation !== viewerImageGeneration) return;
+			viewerImagePending.delete(key);
+			if (isAbortError(error)) return;
+			viewerImageErrors.set(key, viewerFullImageErrorReason(error));
+			refreshWidget();
+		});
+	}, 0);
+}
+
+function getViewerFullImageState(viewer, page) {
+	if (!page || !page.url) return { loading: false, error: '', src: '', unavailable: true };
+	var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
+	var cached = viewerImageCache.get(key);
+	if (cached) return { loading: false, error: '', src: cached.src, imageURL: cached.imageURL, key: key };
+	if (viewerImagePending.has(key)) return { loading: true, error: '', src: '', key: key };
+	if (viewerImageErrors.has(key)) return { loading: false, error: viewerImageErrors.get(key), src: '', key: key };
+	scheduleViewerFullImageLoad(viewer, page, key);
+	return { loading: true, error: '', src: '', key: key };
+}
+
+function retryViewerFullImage(pageIndex) {
+	var viewer = lastViewerContext;
+	if (!viewer) return;
+	var index = Number(pageIndex) || 1;
+	var page = findViewerPage(viewer, index);
+	if (!page || !page.url) return;
+	var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
+	viewerImageErrors.delete(key);
+	if (viewerImagePending.has(key)) return;
+	scheduleViewerFullImageLoad(viewer, page, key);
+	refreshWidget();
+}
+
 function getViewModel(ui) {
 	var scenario = detectScenario();
 	var gallery = scenario === 'gallery' ? getCurrentGalleryContext() : null;
@@ -2130,6 +2241,26 @@ function getViewModel(ui) {
 			}
 		}
 	}
+	var viewerImageMode = setting['viewer-image'] === 'full' ? 'full' : 'sprite';
+	var nextViewerGalleryKey = viewer ? (viewer.source + ':' + viewer.id) : '';
+	if (viewerImageMode !== viewerImageModeState || nextViewerGalleryKey !== viewerImageGalleryKey) {
+		resetViewerImageState();
+		viewerImageModeState = viewerImageMode;
+		viewerImageGalleryKey = nextViewerGalleryKey;
+	}
+	if (viewer) {
+		viewer.imageMode = viewerImageMode;
+		if (viewerImageMode === 'full') {
+			var viewerPageTotal = Math.max(Number(viewer.total) || 0, viewer.pages && viewer.pages.pages ? viewer.pages.pages.length : 0);
+			var viewerPageIndex = ui.viewer.page === null ? (viewerPageTotal || 1) : Math.max(1, Math.min(viewerPageTotal || 1, Number(ui.viewer.page) || 1));
+			var viewerPage = findViewerPage(viewer, viewerPageIndex);
+			viewer.fullImage = getViewerFullImageState(viewer, viewerPage);
+		}
+		else {
+			viewer.fullImage = null;
+		}
+	}
+	lastViewerContext = viewer;
 	var currentStatusLabel = currentItem ? (currentItem.status === 'downloading' ? t('list.status.downloading', { percent: currentItem.progress || 0 }) : (currentItem.status === 'paused' ? t('list.status.paused', { percent: currentItem.progress || 0 }) : (currentItem.status === 'done' ? t('list.status.done') : (currentItem.status === 'failed' ? t('list.status.failed') : t('list.status.queued'))))) : '';
 	return {
 		scenario: scenario,
@@ -2230,6 +2361,7 @@ function setupWidget() {
 		onPreviewLanguage: onPreviewLanguage,
 		onSplitRequest: requestSplitPages,
 		onCurrentPagesRequest: requestCurrentPages,
+		onViewerFullImageRetry: retryViewerFullImage,
 		onSplitSelectionChange: onSplitSelectionChange,
 		onOpenChange: function (open) {
 			if (open) {

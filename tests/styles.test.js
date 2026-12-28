@@ -7,6 +7,7 @@ const listingCss = readFileSync(resolve(process.cwd(), 'src/ui/listing-style.css
 const widgetSource = readFileSync(resolve(process.cwd(), 'src/ui/widget.js'), 'utf8');
 const mainSource = readFileSync(resolve(process.cwd(), 'src/main.js'), 'utf8');
 const listingButtonsSource = readFileSync(resolve(process.cwd(), 'src/ui/listing-buttons.js'), 'utf8');
+const panelSettingsSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-settings.js'), 'utf8');
 
 describe('styles.css (v2 Shadow DOM widget)', () => {
   it('is imported as text by widget.js and injected into the shadow root', () => {
@@ -59,7 +60,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-split-item-cover\s*\{[^}]*width:\s*32px;\s*height:\s*40px/);
     expect(css).toMatch(/\.ehD-split-item\s*\{[^}]*flex-direction:\s*row/);
     expect(css).toMatch(/\.ehD-split-thumb-btn\s*\{[^}]*cursor:\s*zoom-in/);
-    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-add', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading', '.ehD-viewer-strip-empty--error']) {
+    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-add', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading', '.ehD-viewer-strip-empty--error', '.ehD-viewer-full-img', '.ehD-viewer-full-status', '.ehD-viewer-full-pill', '.ehD-viewer-full-status--error']) {
       expect(css, selector).toContain(selector);
     }
     expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40/);
@@ -85,7 +86,19 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain('viewerPagesLoading');
     expect(widgetSource).toContain('blockViewerGallerySwitch');
     expect(widgetSource).toContain('data-action="viewer-pages-retry"');
+    expect(widgetSource).toContain('data-action="viewer-full-retry"');
+    expect(panelSettingsSource).toContain("action: 'set-viewer-image'");
+    expect(panelSettingsSource).toContain("key: 'viewer-image'");
     expect(widgetSource).toContain("t('viewer.loadingSwitch')");
+    expect(widgetSource).toContain("t('viewer.full.loading')");
+    expect(widgetSource).toContain("t('viewer.full.error'");
+    expect(mainSource).toContain('createViewerImageCache');
+    expect(mainSource).toContain('loadViewerFullImage');
+    expect(mainSource).toContain('onViewerFullImageRetry');
+    expect(mainSource).toContain('viewerImageCache');
+    expect(css).toMatch(/\.ehD-viewer-stage\s*\{[^}]*position:\s*relative/);
+    expect(css).toMatch(/\.ehD-viewer-full-status\s*\{[^}]*position:\s*absolute/);
+    expect(css).toMatch(/\.ehD-viewer-full-status--error \.ehD-viewer-full-pill\s*\{[^}]*flex-direction:\s*column/);
     expect(css).toMatch(/\.ehD-split-thumb--empty\s*\{[^}]*display:\s*grid/);
     expect(css).toMatch(/\.ehD-viewer-strip-empty--error\s*\{[^}]*display:\s*inline-flex/);
     expect(css).toMatch(/\[data-sprite-url\]\.is-loaded \.ehD-viewer-strip-thumb-loading\s*\{[^}]*display:\s*none/);

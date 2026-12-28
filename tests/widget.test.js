@@ -43,6 +43,8 @@ function createHarness(overrides = {}) {
     settings: normalizeSetting(overrides.settings || {}),
     splitPages: overrides.splitPages || { loading: false, error: '', pages: Array.from({ length: 15 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: '' })) },
     currentPages: overrides.currentPages || { loading: false, error: '', pages: [] },
+    viewerImageMode: overrides.viewerImageMode || 'sprite',
+    viewerFullImage: overrides.viewerFullImage || null,
     pagesByKey: overrides.pagesByKey || {},
     splitTotal: overrides.splitTotal || 15,
     splitItemId: null,
@@ -72,6 +74,7 @@ function createHarness(overrides = {}) {
   const splitRequests = [];
   const currentPageRequests = [];
   const splitSelections = [];
+  const fullImageRetries = [];
   const savedSettings = [];
   const previewThemes = [];
   const previewLanguages = [];
@@ -135,6 +138,8 @@ function createHarness(overrides = {}) {
               count: 1,
               prev: null,
               next: null,
+              imageMode: state.viewerImageMode,
+              fullImage: state.viewerFullImage,
             };
           }
         }
@@ -160,6 +165,8 @@ function createHarness(overrides = {}) {
               count: list.length,
               prev: target(index > 0 ? list[index - 1] : null),
               next: target(index < list.length - 1 ? list[index + 1] : null),
+              imageMode: state.viewerImageMode,
+              fullImage: state.viewerFullImage,
             };
           }
         }
@@ -210,6 +217,7 @@ function createHarness(overrides = {}) {
     onPreviewLanguage: (lang) => previewLanguages.push(lang),
     onSplitRequest: (id, opts) => splitRequests.push({ id, opts }),
     onCurrentPagesRequest: (force) => currentPageRequests.push({ force }),
+    onViewerFullImageRetry: (page) => fullImageRetries.push(page),
     onSplitSelectionChange: (id, patch) => {
       splitSelections.push({ id, patch });
       if (String(id).startsWith('listing:')) {
@@ -231,6 +239,7 @@ function createHarness(overrides = {}) {
     splitRequests,
     currentPageRequests,
     splitSelections,
+    fullImageRetries,
     savedSettings,
     previewThemes,
     previewLanguages,
@@ -300,7 +309,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.15');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.16');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -495,6 +504,23 @@ describe('settings tab', () => {
     expect(shadow.querySelector('[data-setting="timeout"]').value).toBe('300');
     expect(previewThemes[previewThemes.length - 1]).toBe('dark');
     widget.refresh();
+  });
+
+  it('renders the viewer image source segment and saves full-resolution mode', () => {
+    const { shadow, savedSettings } = createHarness();
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    const row = shadow.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
+    expect(row.textContent).toContain('查看器图片');
+    expect(row.querySelector('[data-value="sprite"]').textContent).toBe('雪碧图');
+    expect(row.querySelector('[data-value="full"]').textContent).toBe('分辨率图');
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
+    click(shadow, '[data-action="set-viewer-image"][data-value="full"]');
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
+    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
+    click(shadow, '[data-action="settings-save"]');
+    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
   });
 
   it('saves an empty numbering separator as no separator', () => {
@@ -1771,5 +1797,68 @@ describe('viewer lazy sprite loading and gallery switch gate', () => {
     expect(currentHarness.shadow.querySelector('.ehD-viewer-strip-empty--error')).not.toBeNull();
     click(currentHarness.shadow, '.ehD-viewer-empty [data-action="viewer-pages-retry"]');
     expect(currentHarness.currentPageRequests[currentHarness.currentPageRequests.length - 1]).toEqual({ force: true });
+  });
+});
+
+
+describe('viewer full-resolution image mode', () => {
+  const pages = [
+    { index: 1, name: '001.jpg', thumb: 'https://zurswtyclg.hath.network/c2/key0/4433088-0.webp', sprite: { x: 0, y: 0, w: 200, h: 283 }, url: 'https://e-hentai.org/s/a/4433088-1' },
+    { index: 2, name: '002.jpg', thumb: 'https://zurswtyclg.hath.network/c2/key0/4433088-0.webp', sprite: { x: 200, y: 0, w: 200, h: 283 }, url: 'https://e-hentai.org/s/b/4433088-2' },
+  ];
+  const queue = [makeItem(1, { totalPages: 2, pages: 2 })];
+  function fullHarness(fullImage) {
+    return createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+      splitTotal: 2,
+      viewerImageMode: 'full',
+      viewerFullImage: fullImage,
+    });
+  }
+
+  it('shows the sprite placeholder and loading overlay while the full image loads', () => {
+    const { shadow, widget } = fullHarness({ loading: true, error: '', src: '' });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
+    const loading = shadow.querySelector('.ehD-viewer-full-status--loading');
+    expect(loading).not.toBeNull();
+    expect(loading.textContent).toContain('正在加载分辨率图…');
+    expect(shadow.querySelectorAll('.ehD-viewer-strip-thumb[data-sprite-url]').length).toBe(2);
+  });
+
+  it('renders the loaded full-resolution image while the filmstrip stays sprite thumbnails', () => {
+    const { shadow, widget } = fullHarness({ loading: false, error: '', src: 'blob:full-1' });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    const img = shadow.querySelector('.ehD-viewer-full-img');
+    expect(img).not.toBeNull();
+    expect(img.getAttribute('src')).toBe('blob:full-1');
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-full-status')).toBeNull();
+    expect(shadow.querySelectorAll('.ehD-viewer-strip-thumb[data-sprite-url]').length).toBe(2);
+  });
+
+  it('shows the error and retry button while keeping the sprite fallback', () => {
+    const { shadow, widget, fullImageRetries } = fullHarness({ loading: false, error: '网络错误', src: '' });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
+    const status = shadow.querySelector('.ehD-viewer-full-status--error');
+    expect(status).not.toBeNull();
+    expect(status.textContent).toContain('分辨率图加载失败：网络错误');
+    const retry = status.querySelector('[data-action="viewer-full-retry"]');
+    expect(retry).not.toBeNull();
+    expect(retry.getAttribute('data-page')).toBe('1');
+    click(shadow, '.ehD-viewer-full-status--error [data-action="viewer-full-retry"]');
+    expect(fullImageRetries).toEqual([1]);
+  });
+
+  it('falls back to the sprite without an overlay when the page has no full-image URL', () => {
+    const { shadow, widget } = fullHarness({ loading: false, error: '', src: '', unavailable: true });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-full-status')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
   });
 });

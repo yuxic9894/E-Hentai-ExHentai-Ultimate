@@ -1,0 +1,250 @@
+import { fetchPageWithRetry } from './net/fetch-page.js';
+import { parseImagePage } from './parse/image-page.js';
+import { classifyImageResponse } from './parse/response.js';
+import { gmRequest } from './net/gm-request.js';
+
+function createViewerImageError(kind, message, extra) {
+	var error = new Error(message || 'Viewer image error');
+	error.name = 'ViewerImageError';
+	error.kind = kind || 'unknown';
+	if (extra) {
+		Object.keys(extra).forEach(function (key) {
+			error[key] = extra[key];
+		});
+	}
+	return error;
+}
+
+function revokeViewerImageEntry(entry) {
+	if (!entry || !entry.objectUrl) return;
+	var revoke = entry.revokeObjectURL || (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function' ? URL.revokeObjectURL.bind(URL) : null);
+	if (!revoke) return;
+	try {
+		revoke(entry.objectUrl);
+	}
+	catch (e) {}
+}
+
+function createViewerImageCache(maxEntries) {
+	var limit = maxEntries === undefined || maxEntries === null ? 4 : Math.max(1, Number(maxEntries) || 1);
+	var entries = new Map();
+	function get(key) {
+		if (!entries.has(key)) return null;
+		var entry = entries.get(key);
+		entries.delete(key);
+		entries.set(key, entry);
+		return entry;
+	}
+	function set(key, entry) {
+		if (entries.has(key)) {
+			var previous = entries.get(key);
+			entries.delete(key);
+			if (previous !== entry) revokeViewerImageEntry(previous);
+		}
+		entries.set(key, entry);
+		while (entries.size > limit) {
+			var oldestKey = entries.keys().next().value;
+			var oldest = entries.get(oldestKey);
+			entries.delete(oldestKey);
+			revokeViewerImageEntry(oldest);
+		}
+		return entry;
+	}
+	function remove(key) {
+		if (!entries.has(key)) return false;
+		var entry = entries.get(key);
+		entries.delete(key);
+		revokeViewerImageEntry(entry);
+		return true;
+	}
+	function clear() {
+		entries.forEach(function (entry) {
+			revokeViewerImageEntry(entry);
+		});
+		entries.clear();
+	}
+	return {
+		get: get,
+		set: set,
+		delete: remove,
+		clear: clear,
+		has: function (key) { return entries.has(key); },
+		size: function () { return entries.size; },
+		maxEntries: limit
+	};
+}
+
+function inferMimeFromUrl(url) {
+	var path = String(url || '').split(/[?#]/)[0];
+	var match = path.match(/\.([a-z0-9]+)$/i);
+	var ext = match ? match[1].toLowerCase() : '';
+	if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+	if (ext === 'png') return 'image/png';
+	if (ext === 'gif') return 'image/gif';
+	if (ext === 'webp') return 'image/webp';
+	if (ext === 'bmp') return 'image/bmp';
+	if (ext === 'avif') return 'image/avif';
+	if (ext === 'tif' || ext === 'tiff') return 'image/tiff';
+	if (ext === 'apng') return 'image/apng';
+	return '';
+}
+
+function decodeResponseText(response, mimeParts) {
+	if (!response || !mimeParts || mimeParts[0] !== 'text') return '';
+	try {
+		if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(response);
+	}
+	catch (e) {}
+	return '';
+}
+
+function handlePromise(handle) {
+	if (handle && handle.promise && typeof handle.promise.then === 'function') return handle.promise;
+	return handle;
+}
+
+function loadViewerFullImage(page, options) {
+	options = options || {};
+	if (!page || !page.url) {
+		return {
+			promise: Promise.reject(createViewerImageError('missing-page', 'Missing page URL')),
+			abort: function () {}
+		};
+	}
+	var fetchPageFn = options.fetchPage || fetchPageWithRetry;
+	var parseFn = options.parseImagePage || parseImagePage;
+	var requestFn = options.gmRequest || gmRequest;
+	var classifyFn = options.classifyImageResponse || classifyImageResponse;
+	var createObjectURL = options.createObjectURL || (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' ? URL.createObjectURL.bind(URL) : null);
+	var revokeObjectURL = options.revokeObjectURL || (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function' ? URL.revokeObjectURL.bind(URL) : null);
+	var timeout = options.timeout === undefined ? 30000 : Number(options.timeout);
+	var aborted = false;
+	var pageHandle = null;
+	var imageHandle = null;
+	var promise = new Promise(function (resolve, reject) {
+		function rejectAbort() {
+			reject(createViewerImageError('abort', 'Aborted'));
+		}
+		try {
+			pageHandle = fetchPageFn(page.url, {
+				transport: options.transport || 'gm',
+				timeout: timeout,
+				maxRetries: options.maxRetries === undefined ? 1 : options.maxRetries,
+				isActive: options.isActive
+			});
+		}
+		catch (error) {
+			reject(error);
+			return;
+		}
+		handlePromise(pageHandle).then(function (res) {
+			if (aborted) {
+				rejectAbort();
+				return;
+			}
+			var parsed;
+			try {
+				parsed = parseFn(res && res.responseText, {
+					isLoggedIn: !!options.isLoggedIn,
+					forceAsLogin: false,
+					forceResized: false,
+					neverSendNL: false,
+					prevNextNL: null
+				});
+			}
+			catch (error) {
+				reject(createViewerImageError('parse', 'Failed to parse image page', { cause: error }));
+				return;
+			}
+			if (!parsed || !parsed.imageURL) {
+				reject(createViewerImageError('parse', 'Failed to parse image page'));
+				return;
+			}
+			var imageURL = parsed.imageURL;
+			try {
+				imageHandle = requestFn({
+					method: 'GET',
+					url: imageURL,
+					responseType: 'arraybuffer',
+					timeout: timeout,
+					headers: {
+						Referer: page.url,
+						'X-Alt-Referer': page.url
+					}
+				});
+			}
+			catch (error) {
+				reject(error);
+				return;
+			}
+			handlePromise(imageHandle).then(function (imageRes) {
+				if (aborted) {
+					rejectAbort();
+					return;
+				}
+				try {
+					if (!imageRes || imageRes.status !== 200) {
+						throw createViewerImageError('http', 'HTTP ' + (imageRes && imageRes.status), { status: imageRes && imageRes.status });
+					}
+					var response = imageRes.response;
+					if (!response) throw createViewerImageError('empty', 'Empty image response');
+					var headerMatch = String(imageRes.responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
+					var mimeText = headerMatch ? headerMatch[1].trim() : inferMimeFromUrl(imageURL);
+					var mimeParts = mimeText ? mimeText.split('/') : ['image', ''];
+					var responseText = decodeResponseText(response, mimeParts);
+					var classification = classifyFn(imageRes, responseText, mimeParts);
+					if (classification && classification.kind && classification.kind !== 'ok') {
+						var kind = classification.kind === 'bad-status' ? 'http' : (classification.kind === 'bad-mime' ? 'mime' : classification.kind);
+						throw createViewerImageError(kind, 'Image request failed: ' + classification.kind, {
+							status: imageRes.status,
+							classification: classification
+						});
+					}
+					var blob = new Blob([response], { type: mimeText || 'image/jpeg' });
+					var objectUrl = '';
+					if (createObjectURL) {
+						try {
+							objectUrl = createObjectURL(blob);
+						}
+						catch (e) {
+							objectUrl = '';
+						}
+					}
+					resolve({
+						src: objectUrl || imageURL,
+						imageURL: imageURL,
+						objectUrl: objectUrl,
+						revokeObjectURL: revokeObjectURL,
+						pageURL: page.url
+					});
+				}
+				catch (error) {
+					reject(error);
+				}
+			}, function (error) {
+				reject(error);
+			});
+		}, function (error) {
+			reject(error);
+		});
+	});
+	function abort() {
+		if (aborted) return;
+		aborted = true;
+		if (pageHandle && typeof pageHandle.abort === 'function') {
+			try { pageHandle.abort(); } catch (e) {}
+		}
+		if (imageHandle && typeof imageHandle.abort === 'function') {
+			try { imageHandle.abort(); } catch (e) {}
+		}
+	}
+	return { promise: promise, abort: abort };
+}
+
+export {
+	createViewerImageError,
+	revokeViewerImageEntry,
+	createViewerImageCache,
+	inferMimeFromUrl,
+	loadViewerFullImage
+};

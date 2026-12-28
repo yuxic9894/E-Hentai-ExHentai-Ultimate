@@ -14,7 +14,7 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION, BUILTIN_SETTINGS } from '../src/cor
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('v2 settings schema', () => {
-  it('keeps only the 13 KEEP keys in DEFAULT_SETTINGS', () => {
+  it('keeps only the 14 KEEP keys in DEFAULT_SETTINGS', () => {
     expect(SETTINGS_VERSION).toBe(2);
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
       'compression-level',
@@ -31,6 +31,7 @@ describe('v2 settings schema', () => {
       'theme',
       'thread-count',
       'timeout',
+      'viewer-image',
     ].sort());
     expect(KEEP_KEYS.sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
   });
@@ -63,6 +64,14 @@ describe('normalizeSetting', () => {
     expect(d['store-in-fs']).toBe(false);
     expect(d['theme']).toBe('auto');
     expect(d['language']).toBe('zh-CN');
+    expect(d['viewer-image']).toBe('sprite');
+  });
+
+  it('normalizes viewer-image to sprite or full', () => {
+    expect(normalizeSetting({ 'viewer-image': 'full' })['viewer-image']).toBe('full');
+    expect(normalizeSetting({ 'viewer-image': 'sprite' })['viewer-image']).toBe('sprite');
+    expect(normalizeSetting({ 'viewer-image': 'bad' })['viewer-image']).toBe('sprite');
+    expect(normalizeSetting({ 'viewer-image': null })['viewer-image']).toBe('sprite');
   });
 
   it('clamps numeric settings', () => {

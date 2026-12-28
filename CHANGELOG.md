@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.16] - 2026-12-28
+
+- **设置新增查看器图片源（用户反馈：在设置添加可以设置查看器查看的是雪碧图还是加载过的分辨率图）**：`src/core/constants.js` 新增 `DEFAULT_SETTINGS['viewer-image'] = 'sprite'`、`VIEWER_IMAGE_MODES = ['sprite', 'full']` 与 `VIEWER_IMAGE_CACHE_MAX_ENTRIES = 4`；`src/core/settings.js` 的 `normalizeSetting` 将非法值回退为 `'sprite'`；`src/ui/panel-settings.js` 在设置页基础分组首行新增「查看器图片」分段选择（`viewer-image`：雪碧图 / 分辨率图，zh-CN / en 文案 `s.viewer-image` / `s.viewer-image.sprite` / `s.viewer-image.full`），支持草稿、保存与脏标记。
+- **查看器分辨率图加载**：新增 `src/core/viewer-image.js`（`createViewerImageCache` 有界 LRU 缓存，默认 4 项，淘汰 / 删除 / 清空时释放 Blob URL；`loadViewerFullImage` 通过 `fetchPageWithRetry` 抓取页面 HTML、`parseImagePage` 解析真实图片地址、`gmRequest` 携带 `Referer` / `X-Alt-Referer` 请求图片二进制并用 `classifyImageResponse` 校验，生成 Blob URL，支持 `abort()` 与依赖注入）；`src/main.js` 在查看器图片模式为 `full` 时按页加载并缓存分辨率图，切换画廊 / 关闭查看器 / 切换模式时清空缓存与进行中的请求，LRU 上限 4 页；加载中显示雪碧图占位与「正在加载分辨率图…」提示，失败显示「分辨率图加载失败：<原因>」与「重试」按钮（`viewer-full-retry`）并保留雪碧图回退；胶片条仍使用雪碧图缩略图。
+- **样式与 i18n**：`src/ui/styles.css` 新增 `.ehD-viewer-full-img`、`.ehD-viewer-full-status`（加载 / 错误覆盖层）、`.ehD-viewer-full-pill` 等样式；`src/i18n/zh-CN.js` 与 `src/i18n/en.js` 新增 `viewer.full.loading`、`viewer.full.error` 及 `viewer.full.error.{network,timeout,quota,forbidden,parse,mime,http,unknown}`、`s.viewer-image*` 文案。
+- **工程与测试**：版本 2.0.16（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；新增 `tests/viewer-image.test.js`；更新 `tests/{settings,settings-panel,widget,styles,i18n,userscript-smoke,image-fetch-smoke}.test.js`；全量 48 个测试文件 / 725 项测试通过；Playwright 真实浏览器验证 195/195 项通过（含设置切换、加载 / 缓存命中 / 失败重试与切换画廊清空缓存；截图见 `renders/EHEN-22/`，新增 `viewer-full-image.png`、`viewer-full-image-error.png`）。
+- 版本 2.0.15 → 2.0.16。
+
 ## [2.0.15] - 2026-12-28
 
 - **真实 gt200 多格 sprite 缩略图裁剪（用户反馈：漫画页未裁剪就被放进缩略图，一张缩略图里有多张漫画页，后面的都不加载）**：`src/core/gallery-context.js` 将背景样式解析拆为 `parseBackgroundStyle` / `parseStyledThumb`，合并容器与所有带 `style` 子元素的 URL、宽高与 `background-position`，优先采用完整 sprite 元数据而不是 `<img>` 回退，并优先读取带 `title="Page N: ..."` 的样式元素名称；真实 108 页 / 6 张 4000×300 sprite 表（每页 20 格、偏移 `-0px`..`-3800px`、尺寸 200×283/284）解析与分页合并全部保留 sprite 元数据。

@@ -39,7 +39,7 @@ describe('i18n tables', () => {
     for (const key of [
       'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
-      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch',
+      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.full.loading', 'viewer.full.error', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.full',
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.cost', 'gallery.quotaShort', 'gallery.large.note', 'gallery.large.batchNote',
       'cost.gp', 'cost.gp.title',
@@ -120,6 +120,23 @@ describe('i18n tables', () => {
     expect(enText).toContain('1-500');
     expect(enText).toContain('501-1000');
     expect(enText).toContain('batches');
+  });
+
+  it('labels the viewer image source setting and full-image states in both languages', () => {
+    setLanguage('zh-CN');
+    expect(t('s.viewer-image')).toBe('查看器图片');
+    expect(t('s.viewer-image.sprite')).toBe('雪碧图');
+    expect(t('s.viewer-image.full')).toBe('分辨率图');
+    expect(t('viewer.full.loading')).toBe('正在加载分辨率图…');
+    expect(t('viewer.full.error', { reason: '网络错误' })).toBe('分辨率图加载失败：网络错误');
+    expect(t('viewer.full.error.http', { status: 403 })).toBe('HTTP 403');
+    setLanguage('en');
+    expect(t('s.viewer-image')).toBe('Viewer image');
+    expect(t('s.viewer-image.sprite')).toBe('Sprite thumbnail');
+    expect(t('s.viewer-image.full')).toBe('Full-resolution image');
+    expect(t('viewer.full.loading')).toBe('Loading full-resolution image…');
+    expect(t('viewer.full.error', { reason: 'Network error' })).toBe('Failed to load full-resolution image: Network error');
+    expect(t('viewer.full.error.http', { status: 403 })).toBe('HTTP 403');
   });
 
   it('documents viewer keyboard hints in both languages', () => {

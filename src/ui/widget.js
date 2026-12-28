@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.15';
+var VERSION = '2.0.16';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -414,6 +414,8 @@ function mountWidget(deps) {
 		var vh = (win && win.innerHeight) || 768;
 		var stageW = Math.min(720, Math.max(240, vw - 160));
 		var stageH = Math.min(720, Math.max(240, vh - 300));
+		var imageMode = viewer.imageMode === 'full' ? 'full' : 'sprite';
+		var fullImage = viewer.fullImage || null;
 		var imageHtml;
 		if (pagesState.loading && !pages.length) {
 			imageHtml = '<div class="ehD-viewer-empty">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</div>';
@@ -421,17 +423,33 @@ function mountWidget(deps) {
 		else if (pagesState.error) {
 			imageHtml = '<div class="ehD-viewer-empty"><div class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-pages-retry">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div>';
 		}
-		else if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
-			imageHtml = '<div class="ehD-viewer-sprite" style="width:' + stageW + 'px;height:' + stageH + 'px">' + spriteInnerHtml(page.thumb, page.sprite, stageW, stageH, 'contain') + '</div>';
-		}
-		else if (page.thumb && !isSheetThumb(page, sharedThumbs)) {
-			imageHtml = '<img class="ehD-viewer-img" src="' + esc(page.thumb) + '" alt="' + esc(name) + '" referrerpolicy="no-referrer">';
-		}
-		else if (page.thumb) {
-			imageHtml = '<div class="ehD-viewer-empty">#' + pageIndex + '</div>';
-		}
 		else {
-			imageHtml = '<div class="ehD-viewer-empty">' + esc(t('viewer.empty')) + '</div>';
+			var baseImageHtml;
+			if (imageMode === 'full' && fullImage && fullImage.src) {
+				baseImageHtml = '<img class="ehD-viewer-img ehD-viewer-full-img" src="' + esc(fullImage.src) + '" alt="' + esc(name) + '" referrerpolicy="no-referrer">';
+			}
+			else if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
+				baseImageHtml = '<div class="ehD-viewer-sprite" style="width:' + stageW + 'px;height:' + stageH + 'px">' + spriteInnerHtml(page.thumb, page.sprite, stageW, stageH, 'contain') + '</div>';
+			}
+			else if (page.thumb && !isSheetThumb(page, sharedThumbs)) {
+				baseImageHtml = '<img class="ehD-viewer-img" src="' + esc(page.thumb) + '" alt="' + esc(name) + '" referrerpolicy="no-referrer">';
+			}
+			else if (page.thumb) {
+				baseImageHtml = '<div class="ehD-viewer-empty">#' + pageIndex + '</div>';
+			}
+			else {
+				baseImageHtml = '<div class="ehD-viewer-empty">' + esc(t('viewer.empty')) + '</div>';
+			}
+			var fullOverlayHtml = '';
+			if (imageMode === 'full' && fullImage && !fullImage.src) {
+				if (fullImage.error) {
+					fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--error"><div class="ehD-viewer-full-pill"><div class="ehD-split-error">' + esc(t('viewer.full.error', { reason: fullImage.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-full-retry" data-page="' + pageIndex + '">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div></div>';
+				}
+				else if (fullImage.loading) {
+					fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--loading"><span class="ehD-viewer-full-pill">' + icon('loader', 'is-spinning') + '<span>' + esc(t('viewer.full.loading')) + '</span></span></div>';
+				}
+			}
+			imageHtml = baseImageHtml + fullOverlayHtml;
 		}
 		var hasPrev = pageIndex > 1 || !!viewer.prev;
 		var hasNext = (total > 0 && pageIndex < total) || !!viewer.next;
@@ -876,6 +894,12 @@ function mountWidget(deps) {
 			render();
 			return true;
 		}
+		if (action === 'viewer-full-retry') {
+			var fullRetryPage = Number(el.dataset.page) || (ui.viewer && ui.viewer.page) || 1;
+			if (typeof deps.onViewerFullImageRetry === 'function') deps.onViewerFullImageRetry(fullRetryPage);
+			render();
+			return true;
+		}
 		if (action === 'viewer-pages-retry') {
 			if (!ui.viewer || !lastCtx || !lastCtx.viewer) return true;
 			var retryViewerCtx = lastCtx.viewer;
@@ -922,6 +946,11 @@ function mountWidget(deps) {
 		if (action === 'set-lang') {
 			ui.settingsDraft.language = el.dataset.value;
 			if (typeof deps.onPreviewLanguage === 'function') deps.onPreviewLanguage(ui.settingsDraft.language);
+			render();
+			return true;
+		}
+		if (action === 'set-viewer-image') {
+			ui.settingsDraft['viewer-image'] = el.dataset.value === 'full' ? 'full' : 'sprite';
 			render();
 			return true;
 		}

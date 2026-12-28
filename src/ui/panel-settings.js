@@ -4,6 +4,14 @@ import { esc } from './format.js';
 
 var SETTINGS_SCHEMA = [
 	{
+		key: 'viewer-image',
+		type: 'segment',
+		group: 'basic',
+		default: 'sprite',
+		action: 'set-viewer-image',
+		options: [['sprite', 's.viewer-image.sprite'], ['full', 's.viewer-image.full']]
+	},
+	{
 		key: 'thread-count',
 		type: 'number',
 		group: 'basic',
@@ -144,6 +152,10 @@ function renderTemplateList() {
 
 function renderSettingRow(entry, ctx, noteNumbers) {
 	var setting = ctx.settingsDraft || {};
+	if (entry.type === 'segment') {
+		var options = (entry.options || []).map(function (option) { return [option[0], t(option[1])]; });
+		return renderSegment(t('s.' + entry.key), entry.action, options, setting[entry.key] || entry.default);
+	}
 	var label = t('s.' + entry.key);
 	var sup = entry.noteKey ? '<sup>(' + noteNumbers[entry.noteKey] + ')</sup>' : '';
 	var disabled = typeof entry.disabled === 'function' && entry.disabled(ctx);
@@ -239,6 +251,13 @@ function renderSettingsFooter(ctx) {
 function fillSettingsPanel(panel, setting) {
 	if (!panel || !setting) return;
 	SETTINGS_SCHEMA.forEach(function (entry) {
+		if (entry.type === 'segment') {
+			(entry.options || []).forEach(function (option) {
+				var btn = panel.querySelector('[data-action="' + entry.action + '"][data-value="' + option[0] + '"]');
+				if (btn) btn.setAttribute('aria-checked', setting[entry.key] === option[0] ? 'true' : 'false');
+			});
+			return;
+		}
 		var control = panel.querySelector('[data-setting="' + entry.key + '"]');
 		if (!control) return;
 		if (entry.type === 'checkbox') {
@@ -271,6 +290,11 @@ function fillSettingsPanel(panel, setting) {
 function readSettingsPanel(panel) {
 	var result = {};
 	SETTINGS_SCHEMA.forEach(function (entry) {
+		if (entry.type === 'segment') {
+			var selected = panel.querySelector('[data-action="' + entry.action + '"][aria-checked="true"]');
+			if (selected) result[entry.key] = selected.getAttribute('data-value');
+			return;
+		}
 		var control = panel.querySelector('[data-setting="' + entry.key + '"]');
 		if (control) {
 			if (entry.type === 'checkbox') {

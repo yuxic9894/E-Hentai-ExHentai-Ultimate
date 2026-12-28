@@ -33,8 +33,9 @@ function control(panel, key) {
 }
 
 describe('v2 settings schema', () => {
-  it('contains only the KEEP keys (9 rows + theme/language segments)', () => {
+  it('contains only the KEEP keys (9 rows + viewer-image/theme/language segments)', () => {
     expect(SETTINGS_SCHEMA.map((entry) => entry.key)).toEqual([
+      'viewer-image',
       'thread-count',
       'timeout',
       'speed-detect',
@@ -67,12 +68,30 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelectorAll('.ehD-subtab').length).toBe(2);
     expect(panel.querySelector('[data-action="set-theme"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="zh-CN"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
     for (const key of ['thread-count', 'timeout', 'speed-detect', 'speed-expired', 'speed-min', 'retry-count', 'number-images', 'number-separator', 'dir-name', 'file-name']) {
       expect(control(panel, key), key).not.toBeNull();
     }
     expect(control(panel, 'thread-count').getAttribute('min')).toBe('1');
     expect(control(panel, 'thread-count').value).toBe('5');
     expect(control(panel, 'compression-level')).toBeNull();
+  });
+
+  it('renders the viewer image source segment with zh-CN and en labels', () => {
+    setLanguage('zh-CN');
+    const panel = renderTab();
+    const row = panel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
+    expect(row.textContent).toContain('查看器图片');
+    expect(row.querySelector('[data-value="sprite"]').textContent).toBe('雪碧图');
+    expect(row.querySelector('[data-value="full"]').textContent).toBe('分辨率图');
+    setLanguage('en');
+    const enPanel = renderTab();
+    const enRow = enPanel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
+    expect(enRow.textContent).toContain('Viewer image');
+    expect(enRow.querySelector('[data-value="sprite"]').textContent).toBe('Sprite thumbnail');
+    expect(enRow.querySelector('[data-value="full"]').textContent).toBe('Full-resolution image');
+    setLanguage('zh-CN');
   });
 
   it('uses the simplified number-images label with an inline separator input', () => {
@@ -156,6 +175,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     'file-name': 'file-{title}',
     theme: 'dark',
     language: 'en',
+    'viewer-image': 'full',
   });
 
   it('fills every control from a setting object', () => {
@@ -173,6 +193,8 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(control(panel, 'file-name').value).toBe('file-{title}');
     expect(panel.querySelector('[data-action="set-theme"][data-value="dark"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="en"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
   });
 
   it('reads back the same normalized setting', () => {

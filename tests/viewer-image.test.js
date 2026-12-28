@@ -1,0 +1,203 @@
+import { describe, it, expect, vi } from 'vitest';
+import {
+  createViewerImageCache,
+  loadViewerFullImage,
+  revokeViewerImageEntry,
+  inferMimeFromUrl,
+} from '../src/core/viewer-image.js';
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+describe('createViewerImageCache', () => {
+  it('keeps a bounded LRU and revokes evicted object URLs', () => {
+    const revoke = vi.fn();
+    const cache = createViewerImageCache(4);
+    const entry = (name) => ({ src: `blob:${name}`, objectUrl: `blob:${name}`, revokeObjectURL: revoke });
+    cache.set('a', entry('a'));
+    cache.set('b', entry('b'));
+    cache.set('c', entry('c'));
+    cache.set('d', entry('d'));
+    expect(cache.size()).toBe(4);
+    expect(cache.get('a')).toMatchObject({ src: 'blob:a' });
+    cache.set('e', entry('e'));
+    expect(cache.size()).toBe(4);
+    expect(cache.has('b')).toBe(false);
+    expect(revoke).toHaveBeenCalledWith('blob:b');
+    expect(cache.get('a')).toMatchObject({ src: 'blob:a' });
+    expect(cache.get('e')).toMatchObject({ src: 'blob:e' });
+    expect(cache.delete('c')).toBe(true);
+    expect(revoke).toHaveBeenCalledWith('blob:c');
+    cache.clear();
+    expect(cache.size()).toBe(0);
+    expect(revoke).toHaveBeenCalledWith('blob:a');
+    expect(revoke).toHaveBeenCalledWith('blob:d');
+    expect(revoke).toHaveBeenCalledWith('blob:e');
+  });
+
+  it('clamps invalid max entries and ignores entries without object URLs', () => {
+    const cache = createViewerImageCache(0);
+    expect(cache.maxEntries).toBe(1);
+    cache.set('a', { src: 'https://ehgt.org/a.jpg' });
+    cache.set('b', { src: 'https://ehgt.org/b.jpg' });
+    expect(cache.size()).toBe(1);
+    expect(cache.has('a')).toBe(false);
+    expect(() => revokeViewerImageEntry({ src: 'x' })).not.toThrow();
+  });
+});
+
+describe('loadViewerFullImage', () => {
+  const page = { index: 1, url: 'https://e-hentai.org/s/abc/4436003-1' };
+
+  it('fetches the page HTML, parses the image URL, fetches the binary and returns a blob URL', async () => {
+    const fetchPage = vi.fn(() => ({
+      promise: Promise.resolve({ status: 200, responseText: '<html>page</html>', url: page.url }),
+      abort: vi.fn(),
+    }));
+    const parseImagePage = vi.fn(() => ({ imageURL: 'https://ehgt.org/full/1.jpg', fileName: '1.jpg', nextNL: null }));
+    const gmRequest = vi.fn(() => ({
+      promise: Promise.resolve({
+        status: 200,
+        response: new Uint8Array([1, 2, 3]).buffer,
+        responseHeaders: 'content-type: image/jpeg',
+        finalUrl: 'https://ehgt.org/full/1.jpg',
+      }),
+      abort: vi.fn(),
+    }));
+    const createObjectURL = vi.fn(() => 'blob:full-1');
+    const revokeObjectURL = vi.fn();
+    const isActive = vi.fn(() => true);
+    const handle = loadViewerFullImage(page, {
+      fetchPage,
+      parseImagePage,
+      gmRequest,
+      createObjectURL,
+      revokeObjectURL,
+      transport: 'xhr',
+      timeout: 1234,
+      maxRetries: 2,
+      isLoggedIn: true,
+      isActive,
+    });
+    const entry = await handle.promise;
+    expect(fetchPage).toHaveBeenCalledWith(page.url, expect.objectContaining({
+      transport: 'xhr',
+      timeout: 1234,
+      maxRetries: 2,
+      isActive,
+    }));
+    expect(parseImagePage).toHaveBeenCalledWith('<html>page</html>', expect.objectContaining({
+      isLoggedIn: true,
+      forceAsLogin: false,
+      forceResized: false,
+      neverSendNL: false,
+      prevNextNL: null,
+    }));
+    expect(gmRequest).toHaveBeenCalledWith(expect.objectContaining({
+      method: 'GET',
+      url: 'https://ehgt.org/full/1.jpg',
+      responseType: 'arraybuffer',
+      timeout: 1234,
+      headers: { Referer: page.url, 'X-Alt-Referer': page.url },
+    }));
+    expect(entry).toMatchObject({
+      src: 'blob:full-1',
+      imageURL: 'https://ehgt.org/full/1.jpg',
+      objectUrl: 'blob:full-1',
+      pageURL: page.url,
+    });
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(createObjectURL.mock.calls[0][0].type).toBe('image/jpeg');
+  });
+
+  it('rejects with a parse error when the page image URL cannot be parsed', async () => {
+    const fetchPage = vi.fn(() => ({ promise: Promise.resolve({ status: 200, responseText: '<html></html>' }), abort: vi.fn() }));
+    const gmRequest = vi.fn();
+    const handle = loadViewerFullImage(page, { fetchPage, parseImagePage: () => null, gmRequest });
+    await expect(handle.promise).rejects.toMatchObject({ kind: 'parse' });
+    expect(gmRequest).not.toHaveBeenCalled();
+
+    const throwing = loadViewerFullImage(page, {
+      fetchPage,
+      parseImagePage: () => { throw new Error('bad html'); },
+      gmRequest,
+    });
+    await expect(throwing.promise).rejects.toMatchObject({ kind: 'parse' });
+  });
+
+  it('rejects with HTTP and classification errors from the image request', async () => {
+    const fetchPage = () => ({ promise: Promise.resolve({ status: 200, responseText: '<html></html>' }), abort: vi.fn() });
+    const parseImagePage = () => ({ imageURL: 'https://ehgt.org/full/1.jpg' });
+    const httpHandle = loadViewerFullImage(page, {
+      fetchPage,
+      parseImagePage,
+      gmRequest: () => ({ promise: Promise.resolve({ status: 403, response: new ArrayBuffer(1) }), abort: vi.fn() }),
+    });
+    await expect(httpHandle.promise).rejects.toMatchObject({ kind: 'http', status: 403 });
+
+    const quotaHandle = loadViewerFullImage(page, {
+      fetchPage,
+      parseImagePage,
+      gmRequest: () => ({ promise: Promise.resolve({ status: 200, response: new ArrayBuffer(1), responseHeaders: 'content-type: text/html' }), abort: vi.fn() }),
+      classifyImageResponse: () => ({ kind: 'quota' }),
+    });
+    await expect(quotaHandle.promise).rejects.toMatchObject({ kind: 'quota' });
+
+    const mimeHandle = loadViewerFullImage(page, {
+      fetchPage,
+      parseImagePage,
+      gmRequest: () => ({ promise: Promise.resolve({ status: 200, response: new ArrayBuffer(1), responseHeaders: 'content-type: text/html' }), abort: vi.fn() }),
+      classifyImageResponse: () => ({ kind: 'bad-mime' }),
+    });
+    await expect(mimeHandle.promise).rejects.toMatchObject({ kind: 'mime' });
+  });
+
+  it('aborts the active page or image request', async () => {
+    const pageDeferred = deferred();
+    const pageAbort = vi.fn(() => pageDeferred.reject(Object.assign(new Error('aborted'), { kind: 'abort' })));
+    const handle = loadViewerFullImage(page, {
+      fetchPage: () => ({ promise: pageDeferred.promise, abort: pageAbort }),
+      parseImagePage: () => ({ imageURL: 'https://ehgt.org/full/1.jpg' }),
+      gmRequest: vi.fn(),
+    });
+    handle.abort();
+    expect(pageAbort).toHaveBeenCalledTimes(1);
+    await expect(handle.promise).rejects.toMatchObject({ kind: 'abort' });
+
+    const imageDeferred = deferred();
+    const imageAbort = vi.fn(() => imageDeferred.reject(Object.assign(new Error('aborted'), { kind: 'abort' })));
+    const imageHandle = loadViewerFullImage(page, {
+      fetchPage: () => ({ promise: Promise.resolve({ status: 200, responseText: '<html></html>' }), abort: vi.fn() }),
+      parseImagePage: () => ({ imageURL: 'https://ehgt.org/full/1.jpg' }),
+      gmRequest: () => ({ promise: imageDeferred.promise, abort: imageAbort }),
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    imageHandle.abort();
+    expect(imageAbort).toHaveBeenCalledTimes(1);
+    await expect(imageHandle.promise).rejects.toMatchObject({ kind: 'abort' });
+  });
+
+  it('rejects immediately when the page URL is missing', async () => {
+    const handle = loadViewerFullImage({ index: 1, url: '' });
+    await expect(handle.promise).rejects.toMatchObject({ kind: 'missing-page' });
+  });
+});
+
+describe('inferMimeFromUrl', () => {
+  it('maps common image extensions and ignores query strings', () => {
+    expect(inferMimeFromUrl('https://ehgt.org/a.jpg?x=1')).toBe('image/jpeg');
+    expect(inferMimeFromUrl('https://ehgt.org/a.jpeg')).toBe('image/jpeg');
+    expect(inferMimeFromUrl('https://ehgt.org/a.png')).toBe('image/png');
+    expect(inferMimeFromUrl('https://ehgt.org/a.webp')).toBe('image/webp');
+    expect(inferMimeFromUrl('https://ehgt.org/a.gif')).toBe('image/gif');
+    expect(inferMimeFromUrl('https://ehgt.org/a')).toBe('');
+  });
+});
