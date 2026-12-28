@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.10] - 2026-12-28
+
+- **列表页新增眼睛查看器按钮（用户反馈）**：`src/ui/listing-buttons.js` 在每个画廊的 `+` 按钮旁新增圆形眼睛按钮（`data-ehd-view="<gid>"`，`src/ui/icons.js` 新增 `eye` 图标，`listing-style.css` 新增 `.ehD-view-btn` 与细分隔线），视觉为 `+ | 👁️`；支持缩略图 / 扩展 / 紧凑 / 精简四种列表视图及无限滚动重挂载；点击后通过 `deps.onView` → `widget.openViewer({ source: 'listing', id: gid, page: 1, detailKey })` 打开面板并切到「本页画廊」，加载该画廊页面并打开查看器第 1 页，支持跨本页画廊上一页 / 下一页。
+- **查看器头部新增加入清单按钮（用户反馈）**：`src/ui/widget.js` 的 `renderViewerHtml` 在关闭按钮旁新增 `+` / `✓` 切换按钮（`data-action="toggle-gallery"`、`data-gid`、`aria-pressed`，`aria-label` / `title` 使用 `listing.addOne` / `listing.added`），适用于 listing / current / queue 三种查看器来源；点击走 `main.js` 的 `toggle-gallery` → `toggleGallery`，添加 / 移除后查看器保持当前页；`main.js` 在移除已加入画廊时把页面缓存回迁到 `listing:<gid>`，保证从本页画廊打开的查看器在移除后仍能显示页面；焦点恢复限定在查看器内。
+- **面板最小化 / 放大状态跨页面持久化（用户反馈）**：`src/ui/widget.js` 通过 `localStorage` 持久化 `ehd-panel-open`（默认打开）与 `ehd-panel-expanded`（默认关闭）；点击 `−` 最小化后下一页面显示启动器胶囊，点击启动器重新打开后状态保持；放大 / 还原状态同样跨页面保持；`openViewer` 打开面板时同步写入打开状态。
+- **工程与测试**：版本 2.0.10（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；新增 `tests/listing-buttons.test.js`；更新 `tests/{widget,userscript-smoke,styles,image-fetch-smoke}.test.js`；全量 46 个测试文件 / 673 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 127/127 项通过（截图见 `renders/EHEN-22/`，新增 `listing-buttons.png`、`viewer-add-button.png`）。
+- 版本 2.0.9 → 2.0.10。
+
 ## [2.0.9] - 2026-12-28
 
 - **移除剩余额度显示（用户反馈）**：`src/ui/panel-listing.js` 的 `renderListingTab` 不再在「本页画廊」摘要行追加 `总额度 · 可用额度`；`src/ui/panel-list.js` 的 `renderListTab` 不再在「下载清单」摘要行追加额度；删除 `quotaSummaryText` 及其导出；界面额度显示仅保留 `预计成本`（`gallery.cost` / `gallery.quotaShort` / `list.cost`）与 `高峰时段`，停用 / 封禁仍以警告条提示。

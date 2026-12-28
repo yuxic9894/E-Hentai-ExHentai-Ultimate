@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.9';
+var VERSION = '2.0.10';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -19,8 +19,23 @@ function mountWidget(deps) {
 	if (!doc) throw new Error('mountWidget requires a document');
 	var win = deps.window || (typeof window !== 'undefined' ? window : null);
 	var initialSettings = normalizeSetting(deps.getSettings ? deps.getSettings() : {});
+	function readStoredBool(key, fallback) {
+		try {
+			var raw = win && win.localStorage ? win.localStorage.getItem(key) : null;
+			if (raw === '1' || raw === 'true') return true;
+			if (raw === '0' || raw === 'false') return false;
+		}
+		catch (e) {}
+		return fallback;
+	}
+	function writeStoredBool(key, value) {
+		try {
+			if (win && win.localStorage) win.localStorage.setItem(key, value ? '1' : '0');
+		}
+		catch (e) {}
+	}
 	var ui = {
-		open: true,
+		open: readStoredBool('ehd-panel-open', true),
 		tab: 'current',
 		settingsTab: 'basic',
 		notesOpen: false,
@@ -35,7 +50,7 @@ function mountWidget(deps) {
 		listingSplitMode: false,
 		listingSplitSelectedGid: null,
 		expandedListingGid: null,
-		panelExpanded: false,
+		panelExpanded: readStoredBool('ehd-panel-expanded', false),
 		viewer: null,
 		splitRangeDraft: '',
 		splitRangeError: '',
@@ -95,6 +110,8 @@ function mountWidget(deps) {
 			setting: el.dataset ? el.dataset.setting : null,
 			value: el.dataset ? el.dataset.value : null,
 			page: el.dataset ? el.dataset.page : null,
+			gid: el.dataset ? el.dataset.gid : null,
+			inViewer: !!(el.closest && el.closest('.ehD-viewer')),
 			start: typeof el.selectionStart === 'number' ? el.selectionStart : null,
 			end: typeof el.selectionEnd === 'number' ? el.selectionEnd : null
 		};
@@ -105,7 +122,10 @@ function mountWidget(deps) {
 		var el = null;
 		if (focus.id) el = shadow.getElementById(focus.id);
 		if (!el && focus.setting) el = shadow.querySelector('[data-setting="' + focus.setting + '"]');
-		if (!el && focus.action) el = shadow.querySelector('[data-action="' + focus.action + '"]' + (focus.value ? '[data-value="' + focus.value + '"]' : '') + (focus.page ? '[data-page="' + focus.page + '"]' : ''));
+		if (!el && focus.action) {
+			var scope = focus.inViewer ? shadow.querySelector('.ehD-viewer') : shadow;
+			el = (scope || shadow).querySelector('[data-action="' + focus.action + '"]' + (focus.value ? '[data-value="' + focus.value + '"]' : '') + (focus.page ? '[data-page="' + focus.page + '"]' : '') + (focus.gid ? '[data-gid="' + focus.gid + '"]' : ''));
+		}
 		if (el && typeof el.focus === 'function') {
 			try {
 				el.focus({ preventScroll: true });
@@ -225,6 +245,12 @@ function mountWidget(deps) {
 		var prevLabel = t('viewer.prev');
 		var nextLabel = t('viewer.next');
 		var closeLabel = t('viewer.close');
+		var viewerGid = gallery.gid || (viewer.source === 'listing' ? viewer.id : '');
+		var viewerAdded = !!(viewerGid && ctx.queueByGid && ctx.queueByGid[viewerGid]);
+		var viewerAddLabel = viewerAdded ? t('listing.added') : t('listing.addOne');
+		var viewerAddButton = viewerGid
+			? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" aria-pressed="' + (viewerAdded ? 'true' : 'false') + '" aria-label="' + esc(viewerAddLabel) + '" title="' + esc(viewerAddLabel) + '">' + icon(viewerAdded ? 'check' : 'plus') + '</button>'
+			: '';
 		var galleryCount = viewer.count > 1 ? '<span class="ehD-viewer-gallery-count">' + ((Number(viewer.index) || 0) + 1) + '/' + viewer.count + '</span>' : '';
 		return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t('viewer.title')) + '">' +
 			'<div class="ehD-viewer-backdrop" data-action="close-viewer"></div>' +
@@ -237,7 +263,9 @@ function mountWidget(deps) {
 							'<span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
 						'</div>' +
 					'</div>' +
-					'<button class="ehD-icon-btn ehD-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon('x') + '</button>' +
+					'<div class="ehD-viewer-actions">' + viewerAddButton +
+						'<button class="ehD-icon-btn ehD-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon('x') + '</button>' +
+					'</div>' +
 				'</div>' +
 				'<div class="ehD-viewer-body">' +
 					'<button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? ' disabled' : '') + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon('chevronLeft') + '</button>' +
@@ -343,6 +371,7 @@ function mountWidget(deps) {
 			ui.panelClosing = false;
 			ui.open = true;
 			ui.panelAnim = 'enter';
+			writeStoredBool('ehd-panel-open', true);
 			if (typeof deps.onOpenChange === 'function') deps.onOpenChange(true);
 			render();
 			return;
@@ -350,6 +379,7 @@ function mountWidget(deps) {
 		if (!ui.open || ui.panelClosing) return;
 		ui.viewer = null;
 		ui.panelClosing = true;
+		writeStoredBool('ehd-panel-open', false);
 		render();
 		closingTimer = setTimeout(function () {
 			closingTimer = null;
@@ -429,6 +459,38 @@ function mountWidget(deps) {
 		render();
 	}
 
+	function openViewer(target) {
+		if (!target || !target.source || target.id === undefined || target.id === null) return;
+		var source = target.source === 'listing' ? 'listing' : (target.source === 'current' ? 'current' : 'queue');
+		var id = String(target.id);
+		var page = Number(target.page) || 1;
+		ui.tab = source === 'queue' ? 'list' : 'current';
+		ui.viewer = { source: source, id: id, page: page };
+		if (source === 'listing') {
+			if (ui.listingSplitMode) ui.listingSplitSelectedGid = id;
+			else ui.expandedListingGid = id;
+		}
+		else if (source === 'queue') {
+			if (ui.splitMode) ui.splitSelectedId = id;
+			else ui.expandedItemId = id;
+		}
+		ui.splitRangeDraft = '';
+		ui.splitRangeError = '';
+		if (!ui.open || ui.panelClosing) {
+			if (closingTimer !== null) {
+				clearTimeout(closingTimer);
+				closingTimer = null;
+			}
+			ui.panelClosing = false;
+			ui.open = true;
+			ui.panelAnim = 'enter';
+			writeStoredBool('ehd-panel-open', true);
+			if (typeof deps.onOpenChange === 'function') deps.onOpenChange(true);
+		}
+		if (typeof deps.onSplitRequest === 'function') deps.onSplitRequest(target.detailKey || id);
+		render();
+	}
+
 	function stepViewer(delta) {
 		if (!ui.viewer || !lastCtx || !lastCtx.viewer) return;
 		var viewer = lastCtx.viewer;
@@ -480,6 +542,7 @@ function mountWidget(deps) {
 		}
 		if (action === 'toggle-expand') {
 			ui.panelExpanded = !ui.panelExpanded;
+			writeStoredBool('ehd-panel-expanded', ui.panelExpanded);
 			render();
 			return true;
 		}
@@ -867,6 +930,7 @@ function mountWidget(deps) {
 			render();
 		},
 		toast: toast,
+		openViewer: openViewer,
 		refresh: render,
 		destroy: destroy,
 		getHost: function () { return host; },

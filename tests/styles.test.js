@@ -6,6 +6,7 @@ const css = readFileSync(resolve(process.cwd(), 'src/ui/styles.css'), 'utf8');
 const listingCss = readFileSync(resolve(process.cwd(), 'src/ui/listing-style.css'), 'utf8');
 const widgetSource = readFileSync(resolve(process.cwd(), 'src/ui/widget.js'), 'utf8');
 const mainSource = readFileSync(resolve(process.cwd(), 'src/main.js'), 'utf8');
+const listingButtonsSource = readFileSync(resolve(process.cwd(), 'src/ui/listing-buttons.js'), 'utf8');
 
 describe('styles.css (v2 Shadow DOM widget)', () => {
   it('is imported as text by widget.js and injected into the shadow root', () => {
@@ -58,11 +59,14 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-split-item-cover\s*\{[^}]*width:\s*32px;\s*height:\s*40px/);
     expect(css).toMatch(/\.ehD-split-item\s*\{[^}]*flex-direction:\s*row/);
     expect(css).toMatch(/\.ehD-split-thumb-btn\s*\{[^}]*cursor:\s*zoom-in/);
-    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint']) {
+    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-add', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint']) {
       expect(css, selector).toContain(selector);
     }
     expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40/);
     expect(css).toMatch(/\.ehD-viewer-sprite\s*\{[^}]*position:\s*relative/);
+    expect(css).toMatch(/\.ehD-viewer-add\[aria-pressed="true"\]\s*\{[^}]*background:\s*var\(--accent-fill\)/);
+    expect(widgetSource).toContain('data-action="toggle-gallery" data-gid=');
+    expect(widgetSource).toContain('openViewer: openViewer');
     expect(css).toMatch(/\.ehD-viewer-img\s*\{[^}]*object-fit:\s*contain/);
     expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-viewer-hint\s*\{[^}]*display:\s*none/);
     expect(widgetSource).toContain("renderPanelHtml(anim, ctx) + renderViewerHtml(ctx)");
@@ -121,6 +125,13 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
   it('scopes listing-page styles to .ehD-page-scope in a separate stylesheet', () => {
     expect(listingCss).toContain('.ehD-page-scope');
     expect(listingCss).toContain('.ehD-add-btn');
+    expect(listingCss).toContain('.ehD-view-btn');
+    expect(listingCss).toContain('.ehD-view-btn::before');
+    expect(listingCss).toContain('.ehD-thumb-host > .ehD-view-btn');
+    expect(listingCss).toContain('left: 36px');
+    expect(listingButtonsSource).toContain("icon('eye')");
+    expect(listingButtonsSource).toContain('data-ehd-view');
+    expect(listingButtonsSource).toContain('onView');
     expect(listingCss).toContain('.ehD-page-addall');
     expect(listingCss).toContain('.ehD-listing-bar');
     expect(listingCss).toContain('.ehD-thumb-host');

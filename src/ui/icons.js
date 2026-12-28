@@ -3,6 +3,7 @@ var ICONS = {
 	minus: '<path d="M5 12h14"/>',
 	plus: '<path d="M12 5v14M5 12h14"/>',
 	check: '<path d="m5 12 5 5L20 7"/>',
+	eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
 	list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
 	play: '<path d="m8 5 11 7-11 7V5Z"/>',
 	pause: '<path d="M9 5v14M15 5v14"/>',

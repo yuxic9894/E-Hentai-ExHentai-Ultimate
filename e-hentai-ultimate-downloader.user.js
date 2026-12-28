@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.9
+// @version      2.0.10
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -12338,6 +12338,7 @@ Are you sure to continue downloading?`,
     minus: '<path d="M5 12h14"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     check: '<path d="m5 12 5 5L20 7"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
     play: '<path d="m8 5 11 7-11 7V5Z"/>',
     pause: '<path d="M9 5v14M15 5v14"/>',
@@ -13207,7 +13208,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.9 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.10 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13789,6 +13790,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   overflow: hidden; border-radius: 12px; background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-dialog);
 }
 .ehD-viewer-head { display: flex; align-items: center; flex: none; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border-subtle); }
+.ehD-viewer-actions { display: flex; align-items: center; flex: none; gap: 4px; }
+.ehD-viewer-add { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); }
+.ehD-viewer-add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.ehD-viewer-add[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
+.ehD-viewer-add[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); color: var(--on-accent); }
 .ehD-viewer-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
 .ehD-viewer-gallery-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .ehD-viewer-gallery { min-width: 0; overflow: hidden; color: var(--text); font-size: 11.5px; font-weight: 600; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
@@ -13889,15 +13895,30 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.9";
+  var VERSION = "2.0.10";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
     if (!doc) throw new Error("mountWidget requires a document");
     var win = deps.window || (typeof window !== "undefined" ? window : null);
     var initialSettings = normalizeSetting(deps.getSettings ? deps.getSettings() : {});
+    function readStoredBool(key, fallback) {
+      try {
+        var raw = win && win.localStorage ? win.localStorage.getItem(key) : null;
+        if (raw === "1" || raw === "true") return true;
+        if (raw === "0" || raw === "false") return false;
+      } catch (e) {
+      }
+      return fallback;
+    }
+    function writeStoredBool(key, value) {
+      try {
+        if (win && win.localStorage) win.localStorage.setItem(key, value ? "1" : "0");
+      } catch (e) {
+      }
+    }
     var ui = {
-      open: true,
+      open: readStoredBool("ehd-panel-open", true),
       tab: "current",
       settingsTab: "basic",
       notesOpen: false,
@@ -13912,7 +13933,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       listingSplitMode: false,
       listingSplitSelectedGid: null,
       expandedListingGid: null,
-      panelExpanded: false,
+      panelExpanded: readStoredBool("ehd-panel-expanded", false),
       viewer: null,
       splitRangeDraft: "",
       splitRangeError: "",
@@ -13969,6 +13990,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         setting: el.dataset ? el.dataset.setting : null,
         value: el.dataset ? el.dataset.value : null,
         page: el.dataset ? el.dataset.page : null,
+        gid: el.dataset ? el.dataset.gid : null,
+        inViewer: !!(el.closest && el.closest(".ehD-viewer")),
         start: typeof el.selectionStart === "number" ? el.selectionStart : null,
         end: typeof el.selectionEnd === "number" ? el.selectionEnd : null
       };
@@ -13978,7 +14001,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var el = null;
       if (focus.id) el = shadow.getElementById(focus.id);
       if (!el && focus.setting) el = shadow.querySelector('[data-setting="' + focus.setting + '"]');
-      if (!el && focus.action) el = shadow.querySelector('[data-action="' + focus.action + '"]' + (focus.value ? '[data-value="' + focus.value + '"]' : "") + (focus.page ? '[data-page="' + focus.page + '"]' : ""));
+      if (!el && focus.action) {
+        var scope = focus.inViewer ? shadow.querySelector(".ehD-viewer") : shadow;
+        el = (scope || shadow).querySelector('[data-action="' + focus.action + '"]' + (focus.value ? '[data-value="' + focus.value + '"]' : "") + (focus.page ? '[data-page="' + focus.page + '"]' : "") + (focus.gid ? '[data-gid="' + focus.gid + '"]' : ""));
+      }
       if (el && typeof el.focus === "function") {
         try {
           el.focus({ preventScroll: true });
@@ -14081,8 +14107,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var prevLabel = t("viewer.prev");
       var nextLabel = t("viewer.next");
       var closeLabel = t("viewer.close");
+      var viewerGid = gallery.gid || (viewer.source === "listing" ? viewer.id : "");
+      var viewerAdded = !!(viewerGid && ctx.queueByGid && ctx.queueByGid[viewerGid]);
+      var viewerAddLabel = viewerAdded ? t("listing.added") : t("listing.addOne");
+      var viewerAddButton = viewerGid ? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" aria-pressed="' + (viewerAdded ? "true" : "false") + '" aria-label="' + esc(viewerAddLabel) + '" title="' + esc(viewerAddLabel) + '">' + icon(viewerAdded ? "check" : "plus") + "</button>" : "";
       var galleryCount = viewer.count > 1 ? '<span class="ehD-viewer-gallery-count">' + ((Number(viewer.index) || 0) + 1) + "/" + viewer.count + "</span>" : "";
-      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><div class="ehD-viewer-info"><div class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</div><div class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></div></div><button class="ehD-icon-btn ehD-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + '</button></div><div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + '</button></div><div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
+      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><div class="ehD-viewer-info"><div class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</div><div class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></div></div><div class="ehD-viewer-actions">' + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + '</button></div></div><div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + '</button></div><div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
     }
     function render() {
       if (destroyed) return;
@@ -14177,6 +14207,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         ui.panelClosing = false;
         ui.open = true;
         ui.panelAnim = "enter";
+        writeStoredBool("ehd-panel-open", true);
         if (typeof deps.onOpenChange === "function") deps.onOpenChange(true);
         render();
         return;
@@ -14184,6 +14215,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!ui.open || ui.panelClosing) return;
       ui.viewer = null;
       ui.panelClosing = true;
+      writeStoredBool("ehd-panel-open", false);
       render();
       closingTimer = setTimeout(function() {
         closingTimer = null;
@@ -14254,6 +14286,36 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (typeof deps.onSplitRequest === "function") deps.onSplitRequest(target.detailKey || target.id);
       render();
     }
+    function openViewer(target) {
+      if (!target || !target.source || target.id === void 0 || target.id === null) return;
+      var source = target.source === "listing" ? "listing" : target.source === "current" ? "current" : "queue";
+      var id = String(target.id);
+      var page = Number(target.page) || 1;
+      ui.tab = source === "queue" ? "list" : "current";
+      ui.viewer = { source, id, page };
+      if (source === "listing") {
+        if (ui.listingSplitMode) ui.listingSplitSelectedGid = id;
+        else ui.expandedListingGid = id;
+      } else if (source === "queue") {
+        if (ui.splitMode) ui.splitSelectedId = id;
+        else ui.expandedItemId = id;
+      }
+      ui.splitRangeDraft = "";
+      ui.splitRangeError = "";
+      if (!ui.open || ui.panelClosing) {
+        if (closingTimer !== null) {
+          clearTimeout(closingTimer);
+          closingTimer = null;
+        }
+        ui.panelClosing = false;
+        ui.open = true;
+        ui.panelAnim = "enter";
+        writeStoredBool("ehd-panel-open", true);
+        if (typeof deps.onOpenChange === "function") deps.onOpenChange(true);
+      }
+      if (typeof deps.onSplitRequest === "function") deps.onSplitRequest(target.detailKey || id);
+      render();
+    }
     function stepViewer(delta) {
       if (!ui.viewer || !lastCtx || !lastCtx.viewer) return;
       var viewer = lastCtx.viewer;
@@ -14301,6 +14363,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (action === "toggle-expand") {
         ui.panelExpanded = !ui.panelExpanded;
+        writeStoredBool("ehd-panel-expanded", ui.panelExpanded);
         render();
         return true;
       }
@@ -14683,6 +14746,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         render();
       },
       toast: toast2,
+      openViewer,
       refresh: render,
       destroy,
       getHost: function() {
@@ -14706,7 +14770,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/listing-style.css
-  var listing_style_default = '.ehD-page-scope {\n  color-scheme: light;\n  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans", "Helvetica Neue", sans-serif;\n  --bg-window: #ffffff;\n  --bg-subtle: #f5f5f7;\n  --bg-hover: #e9e9ed;\n  --bg-active: #dfdfe5;\n  --border: #d2d2d7;\n  --border-strong: #aeaeb5;\n  --text: #1d1d1f;\n  --text-2: #515154;\n  --text-3: #6e6e73;\n  --accent: #0a66d8;\n  --accent-fill: #0a66d8;\n  --on-accent: #ffffff;\n  --accent-soft: #e8f2ff;\n  --focus: #0a66d8;\n  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.14);\n  font-family: var(--font-sans);\n}\nhtml[data-ehd-theme="dark"] .ehD-page-scope {\n  color-scheme: dark;\n  --bg-window: #1c1c1e;\n  --bg-subtle: #242426;\n  --bg-hover: #2c2c2f;\n  --bg-active: #343438;\n  --border: #3a3a3d;\n  --border-strong: #5c5c61;\n  --text: #f5f5f7;\n  --text-2: #c7c7cc;\n  --text-3: #98989f;\n  --accent: #6baeff;\n  --accent-fill: #1769d2;\n  --on-accent: #ffffff;\n  --accent-soft: #142b46;\n  --focus: #6baeff;\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n}\n@media (prefers-color-scheme: dark) {\n  html:not([data-ehd-theme="light"]) .ehD-page-scope {\n    color-scheme: dark;\n    --bg-window: #1c1c1e;\n    --bg-subtle: #242426;\n    --bg-hover: #2c2c2f;\n    --bg-active: #343438;\n    --border: #3a3a3d;\n    --border-strong: #5c5c61;\n    --text: #f5f5f7;\n    --text-2: #c7c7cc;\n    --text-3: #98989f;\n    --accent: #6baeff;\n    --accent-fill: #1769d2;\n    --on-accent: #ffffff;\n    --accent-soft: #142b46;\n    --focus: #6baeff;\n    --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n  }\n}\n.ehD-page-scope *, .ehD-page-scope *::before, .ehD-page-scope *::after { box-sizing: border-box; }\n.ehD-listing-bar { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 4px 0 6px; }\n.ehD-page-scope .ehD-page-addall {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex; align-items: center; gap: 5px;\n  height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px;\n  background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-control);\n  font-family: var(--font-sans); font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n.ehD-page-scope .ehD-page-addall:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--accent); color: var(--accent); }\n.ehD-page-scope .ehD-page-addall:disabled { opacity: .6; cursor: default; }\n.ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: scale(0.97); }\n.ehD-page-scope .ehD-page-addall .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-grid; place-items: center; flex: none;\n  float: left; width: 24px; height: 24px; margin: 1px 6px 0 0; border: 1px solid transparent; border-radius: 50%;\n  background: var(--bg-window); color: var(--text-2);\n  box-shadow: var(--shadow-control);\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n@media (hover: hover) and (pointer: fine) {\n  .ehD-add-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: scale(1.06); }\n}\n.ehD-add-btn[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }\n.ehD-add-btn:active { transform: scale(0.97); }\n.ehD-add-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }\n.ehD-thumb-host { position: relative; }\n.ehD-thumb-host > .ehD-add-btn { position: absolute; top: 6px; left: 6px; float: none; margin: 0; z-index: 2; }\n@media (prefers-reduced-motion: reduce) {\n  .ehD-add-btn:active, .ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: none; }\n  @media (hover: hover) and (pointer: fine) { .ehD-add-btn:hover { transform: none; } }\n}\n';
+  var listing_style_default = '.ehD-page-scope {\n  color-scheme: light;\n  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans", "Helvetica Neue", sans-serif;\n  --bg-window: #ffffff;\n  --bg-subtle: #f5f5f7;\n  --bg-hover: #e9e9ed;\n  --bg-active: #dfdfe5;\n  --border: #d2d2d7;\n  --border-strong: #aeaeb5;\n  --text: #1d1d1f;\n  --text-2: #515154;\n  --text-3: #6e6e73;\n  --accent: #0a66d8;\n  --accent-fill: #0a66d8;\n  --on-accent: #ffffff;\n  --accent-soft: #e8f2ff;\n  --focus: #0a66d8;\n  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.14);\n  font-family: var(--font-sans);\n}\nhtml[data-ehd-theme="dark"] .ehD-page-scope {\n  color-scheme: dark;\n  --bg-window: #1c1c1e;\n  --bg-subtle: #242426;\n  --bg-hover: #2c2c2f;\n  --bg-active: #343438;\n  --border: #3a3a3d;\n  --border-strong: #5c5c61;\n  --text: #f5f5f7;\n  --text-2: #c7c7cc;\n  --text-3: #98989f;\n  --accent: #6baeff;\n  --accent-fill: #1769d2;\n  --on-accent: #ffffff;\n  --accent-soft: #142b46;\n  --focus: #6baeff;\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n}\n@media (prefers-color-scheme: dark) {\n  html:not([data-ehd-theme="light"]) .ehD-page-scope {\n    color-scheme: dark;\n    --bg-window: #1c1c1e;\n    --bg-subtle: #242426;\n    --bg-hover: #2c2c2f;\n    --bg-active: #343438;\n    --border: #3a3a3d;\n    --border-strong: #5c5c61;\n    --text: #f5f5f7;\n    --text-2: #c7c7cc;\n    --text-3: #98989f;\n    --accent: #6baeff;\n    --accent-fill: #1769d2;\n    --on-accent: #ffffff;\n    --accent-soft: #142b46;\n    --focus: #6baeff;\n    --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n  }\n}\n.ehD-page-scope *, .ehD-page-scope *::before, .ehD-page-scope *::after { box-sizing: border-box; }\n.ehD-listing-bar { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 4px 0 6px; }\n.ehD-page-scope .ehD-page-addall {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex; align-items: center; gap: 5px;\n  height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px;\n  background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-control);\n  font-family: var(--font-sans); font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n.ehD-page-scope .ehD-page-addall:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--accent); color: var(--accent); }\n.ehD-page-scope .ehD-page-addall:disabled { opacity: .6; cursor: default; }\n.ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: scale(0.97); }\n.ehD-page-scope .ehD-page-addall .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn,\n.ehD-view-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-grid; place-items: center; flex: none;\n  float: left; width: 24px; height: 24px; margin: 1px 6px 0 0; border: 1px solid transparent; border-radius: 50%;\n  background: var(--bg-window); color: var(--text-2);\n  box-shadow: var(--shadow-control);\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n.ehD-view-btn { position: relative; margin-left: 0; }\n.ehD-view-btn::before {\n  content: ""; position: absolute; left: -4px; top: 50%; width: 1px; height: 14px; margin-top: -7px;\n  background: var(--border-strong); opacity: .65; pointer-events: none;\n}\n@media (hover: hover) and (pointer: fine) {\n  .ehD-add-btn:hover, .ehD-view-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: scale(1.06); }\n}\n.ehD-add-btn[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }\n.ehD-add-btn:active, .ehD-view-btn:active { transform: scale(0.97); }\n.ehD-add-btn .ehD-icon, .ehD-view-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn:focus-visible, .ehD-view-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }\n.ehD-thumb-host { position: relative; }\n.ehD-thumb-host > .ehD-add-btn, .ehD-thumb-host > .ehD-view-btn { position: absolute; top: 6px; float: none; margin: 0; z-index: 2; }\n.ehD-thumb-host > .ehD-add-btn { left: 6px; }\n.ehD-thumb-host > .ehD-view-btn { left: 36px; }\n@media (prefers-reduced-motion: reduce) {\n  .ehD-add-btn:active, .ehD-view-btn:active, .ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: none; }\n  @media (hover: hover) and (pointer: fine) { .ehD-add-btn:hover, .ehD-view-btn:hover { transform: none; } }\n}\n';
 
   // src/ui/listing-buttons.js
   function mountListingButtons(deps) {
@@ -14720,6 +14784,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return false;
     };
     var onToggle = deps.onToggle || function() {
+    };
+    var onView = deps.onView || function() {
     };
     var onAddAll = deps.onAddAll || function() {
     };
@@ -14743,6 +14809,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       btn.setAttribute("data-ehd-add", gid);
       btn.setAttribute("aria-pressed", "false");
       btn.innerHTML = icon("plus");
+      return btn;
+    }
+    function createViewButton(gid) {
+      var btn = doc.createElement("button");
+      btn.type = "button";
+      btn.className = "ehD-page-scope ehD-view-btn";
+      btn.setAttribute("data-ehd-view", gid);
+      var label = t("viewer.title");
+      btn.setAttribute("aria-label", label);
+      btn.setAttribute("title", label);
+      btn.innerHTML = icon("eye");
       return btn;
     }
     function syncButton(btn, gid) {
@@ -14841,14 +14918,26 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         if (!refByGid[gid]) continue;
         var host = findButtonHost(item, link);
         if (!host) continue;
-        var existing = host.querySelector("[data-ehd-add]");
-        if (existing) {
-          syncButton(existing, gid);
+        var existingAdd = host.querySelector("[data-ehd-add]");
+        var existingView = host.querySelector("[data-ehd-view]");
+        if (existingAdd) {
+          syncButton(existingAdd, gid);
+          if (!existingView) {
+            existingView = createViewButton(gid);
+            host.insertBefore(existingView, existingAdd.nextSibling);
+          } else if (existingAdd.nextSibling !== existingView) {
+            host.insertBefore(existingView, existingAdd.nextSibling);
+          }
           continue;
         }
         var btn = createAddButton(gid);
         syncButton(btn, gid);
         host.insertBefore(btn, host.firstChild);
+        if (existingView) {
+          if (existingView.previousSibling !== btn) host.insertBefore(existingView, btn.nextSibling);
+        } else {
+          host.insertBefore(createViewButton(gid), btn.nextSibling);
+        }
       }
       syncBar();
       if (typeof deps.onMount === "function") deps.onMount();
@@ -14870,6 +14959,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         onToggle(addBtn.getAttribute("data-ehd-add"));
         return;
       }
+      var viewBtn = target.closest("[data-ehd-view]");
+      if (viewBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        onView(viewBtn.getAttribute("data-ehd-view"));
+        return;
+      }
       var addAll = target.closest("[data-ehd-addall]");
       if (addAll) {
         event.preventDefault();
@@ -14883,6 +14979,14 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       for (var i = 0; i < buttons.length; i++) {
         syncButton(buttons[i], buttons[i].getAttribute("data-ehd-add"));
       }
+      var viewLabel = t("viewer.title");
+      var viewButtons = doc.querySelectorAll("[data-ehd-view]");
+      for (var j = 0; j < viewButtons.length; j++) {
+        if (viewButtons[j].getAttribute("aria-label") !== viewLabel) {
+          viewButtons[j].setAttribute("aria-label", viewLabel);
+          viewButtons[j].setAttribute("title", viewLabel);
+        }
+      }
       syncBar();
     }
     function destroy() {
@@ -14890,7 +14994,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (throttleTimer !== null) clearTimeout(throttleTimer);
       if (observer) observer.disconnect();
       doc.removeEventListener("click", onClick, true);
-      var buttons = doc.querySelectorAll("[data-ehd-add]");
+      var buttons = doc.querySelectorAll("[data-ehd-add], [data-ehd-view]");
       for (var i = 0; i < buttons.length; i++) {
         if (buttons[i].parentNode) buttons[i].parentNode.removeChild(buttons[i]);
       }
@@ -16385,6 +16489,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         toast(t("list.activeCannotRemove"));
         return;
       }
+      var listingKey = "listing:" + item.gid;
+      if (pageListCache.has(item.id) && !pageListCache.has(listingKey)) pageListCache.set(listingKey, pageListCache.get(item.id));
       runner.removeItem(item.id);
       return;
     }
@@ -17009,6 +17115,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return !!downloadList.findByGid(gid);
       },
       onToggle: toggleGallery,
+      onView: function(gid) {
+        if (!widget) return;
+        var queued = downloadList.findByGid(gid);
+        var detailKey = queued ? queued.id : "listing:" + gid;
+        widget.openViewer({ source: "listing", id: String(gid), page: 1, detailKey });
+      },
       onAddAll: addAllOnPage,
       onMount: function() {
         refreshListingRefs();

@@ -83,7 +83,9 @@ function createHarness(overrides = {}) {
       const pagesFor = (key) => state.pagesByKey[key] || state.splitPages;
       const itemCosts = {};
       const itemOutputs = {};
+      const queueByGid = {};
       queue.forEach((item) => {
+        queueByGid[item.gid] = item;
         itemCosts[item.id] = state.itemCosts[item.id] || { cost: 12, estimated: true };
         itemOutputs[item.id] = { outputName: `dir/${item.title}.zip`, dirName: 'dir', fileName: item.title };
       });
@@ -183,7 +185,7 @@ function createHarness(overrides = {}) {
         listingAdded: 0,
         listingCosts: state.listingCosts,
         queue,
-        queueByGid: {},
+        queueByGid,
         activeId: state.activeId,
         queuePaused: state.queuePaused,
         activeProgress: null,
@@ -260,9 +262,37 @@ afterEach(() => {
   vi.useRealTimers();
   document.body.innerHTML = '';
   document.documentElement.removeAttribute('data-ehd-theme');
+  window.localStorage.removeItem('ehd-panel-open');
+  window.localStorage.removeItem('ehd-panel-expanded');
 });
 
 describe('widget shell', () => {
+  it('persists minimized and expanded panel state across mounts', () => {
+    const first = createHarness();
+    expect(first.ui.open).toBe(true);
+    expect(first.ui.panelExpanded).toBe(false);
+    click(first.shadow, '[data-action="toggle-expand"]');
+    expect(first.ui.panelExpanded).toBe(true);
+    expect(window.localStorage.getItem('ehd-panel-expanded')).toBe('1');
+    click(first.shadow, '[data-action="minimize"]');
+    vi.advanceTimersByTime(200);
+    expect(first.ui.open).toBe(false);
+    expect(window.localStorage.getItem('ehd-panel-open')).toBe('0');
+    first.widget.destroy();
+
+    const second = createHarness();
+    expect(second.ui.open).toBe(false);
+    expect(second.ui.panelExpanded).toBe(true);
+    expect(second.shadow.querySelector('.ehD-panel')).toBeNull();
+    expect(second.shadow.querySelector('.ehD-launcher')).not.toBeNull();
+    click(second.shadow, '[data-action="open-panel"]');
+    expect(second.ui.open).toBe(true);
+    expect(second.ui.panelExpanded).toBe(true);
+    expect(window.localStorage.getItem('ehd-panel-open')).toBe('1');
+    expect(second.shadow.querySelector('.ehD-panel--expanded')).not.toBeNull();
+    second.widget.destroy();
+  });
+
   it('mounts a shadow DOM host with style, panel, tabs and a persistent toast container', () => {
     const { shadow, widget } = createHarness();
     const host = widget.getHost();
@@ -270,7 +300,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.9');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.10');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -758,6 +788,105 @@ describe('page image viewer', () => {
     click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
     expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 3 });
     expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(true);
+  });
+
+  it('opens the panel on the listing tab and requests pages via openViewer', () => {
+    const listing = [
+      { gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 2, category: 'Doujinshi', uploader: 'u', thumb: 'https://ehgt.org/t/1.jpg' },
+      { gid: '4435725', token: 'a529d7c71d', url: 'https://exhentai.org/g/4435725/a529d7c71d/', host: 'exhentai.org', title: 'Second', pages: 3, category: 'Misc', uploader: 'v', thumb: '' },
+    ];
+    const pagesByKey = {
+      'listing:4435713': { loading: false, error: '', pages: [{ index: 1, name: 'a1.jpg', thumb: 'https://ehgt.org/a1.jpg' }, { index: 2, name: 'a2.jpg', thumb: 'https://ehgt.org/a2.jpg' }] },
+      'listing:4435725': { loading: false, error: '', pages: [{ index: 1, name: 'b1.jpg', thumb: 'https://ehgt.org/b1.jpg' }, { index: 2, name: 'b2.jpg', thumb: 'https://ehgt.org/b2.jpg' }, { index: 3, name: 'b3.jpg', thumb: 'https://ehgt.org/b3.jpg' }] },
+    };
+    const { shadow, ui, widget, splitRequests } = createHarness({ scenario: 'listing', listing, pagesByKey });
+    widget.close();
+    vi.advanceTimersByTime(200);
+    expect(ui.open).toBe(false);
+    widget.openViewer({ source: 'listing', id: '4435713', page: 1, detailKey: 'listing:4435713' });
+    expect(ui.open).toBe(true);
+    expect(ui.tab).toBe('current');
+    expect(ui.viewer).toEqual({ source: 'listing', id: '4435713', page: 1 });
+    expect(ui.expandedListingGid).toBe('4435713');
+    expect(splitRequests[splitRequests.length - 1].id).toBe('listing:4435713');
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('First');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
+    expect(shadow.querySelector('.ehD-viewer-nav--prev').disabled).toBe(true);
+    expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(false);
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer).toEqual({ source: 'listing', id: '4435713', page: 2 });
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 2 页');
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer).toEqual({ source: 'listing', id: '4435725', page: 1 });
+    expect(ui.expandedListingGid).toBe('4435725');
+    expect(splitRequests[splitRequests.length - 1].id).toBe('listing:4435725');
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Second');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 3 页');
+    click(shadow, '.ehD-viewer-close');
+    expect(ui.viewer).toBeNull();
+    expect(ui.tab).toBe('current');
+    expect(shadow.querySelector('.ehD-pick-item[data-gid="4435725"]').classList.contains('is-expanded')).toBe(true);
+  });
+
+  it('shows a viewer header add toggle for queue, listing and current sources', () => {
+    const queue = [makeItem(1)];
+    const queuePages = { loading: false, error: '', pages: [{ index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' }] };
+    const queueHarness = createHarness({ queue, splitPages: queuePages, splitTotal: 1 });
+    click(queueHarness.shadow, '[data-action="tab"][data-tab="list"]');
+    click(queueHarness.shadow, '[data-action="toggle-split"]');
+    click(queueHarness.shadow, '[data-action="open-page-viewer"][data-page="1"]');
+    const queueAdd = queueHarness.shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4001"]');
+    expect(queueAdd).not.toBeNull();
+    expect(queueAdd.getAttribute('aria-pressed')).toBe('true');
+    expect(queueAdd.getAttribute('aria-label')).toBe('已加入清单');
+    expect(queueAdd.getAttribute('title')).toBe('已加入清单');
+    expect(queueAdd.querySelector('.ehD-icon')).not.toBeNull();
+    queueAdd.focus();
+    click(queueHarness.shadow, '.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4001"]');
+    expect(queueHarness.actions[queueHarness.actions.length - 1]).toEqual({ action: 'toggle-gallery', payload: { id: null, gid: '4001', page: null, tab: null } });
+    expect(queueHarness.shadow.activeElement).toBe(queueHarness.shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4001"]'));
+
+    const listing = [{ gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 2, category: 'Doujinshi', uploader: 'u', thumb: '' }];
+    const listingPages = { 'listing:4435713': { loading: false, error: '', pages: [{ index: 1, name: 'a1.jpg', thumb: 'https://ehgt.org/a1.jpg' }] } };
+    const listingHarness = createHarness({ scenario: 'listing', listing, pagesByKey: listingPages });
+    listingHarness.widget.openViewer({ source: 'listing', id: '4435713', page: 1, detailKey: 'listing:4435713' });
+    const listingAdd = listingHarness.shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+    expect(listingAdd).not.toBeNull();
+    expect(listingAdd.getAttribute('aria-pressed')).toBe('false');
+    expect(listingAdd.getAttribute('aria-label')).toBe('加入清单');
+    click(listingHarness.shadow, '.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+    expect(listingHarness.actions[listingHarness.actions.length - 1]).toEqual({ action: 'toggle-gallery', payload: { id: null, gid: '4435713', page: null, tab: null } });
+
+    const addedListingHarness = createHarness({
+      scenario: 'listing',
+      listing,
+      queue: [makeItem(1, { gid: '4435713', token: '394ebf9d8b', id: '4435713_394ebf9d8b' })],
+      pagesByKey: listingPages,
+    });
+    addedListingHarness.widget.openViewer({ source: 'listing', id: '4435713', page: 1, detailKey: '4435713_394ebf9d8b' });
+    const addedListingAdd = addedListingHarness.shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+    expect(addedListingAdd.getAttribute('aria-pressed')).toBe('true');
+    expect(addedListingAdd.getAttribute('aria-label')).toBe('已加入清单');
+
+    const currentPages = { loading: false, error: '', pages: [{ index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' }] };
+    const currentHarness = createHarness({ currentPages });
+    click(currentHarness.shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    const currentAdd = currentHarness.shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="12345"]');
+    expect(currentAdd).not.toBeNull();
+    expect(currentAdd.getAttribute('aria-pressed')).toBe('false');
+    expect(currentAdd.getAttribute('aria-label')).toBe('加入清单');
+    click(currentHarness.shadow, '.ehD-viewer-head [data-action="toggle-gallery"][data-gid="12345"]');
+    expect(currentHarness.actions[currentHarness.actions.length - 1]).toEqual({ action: 'toggle-gallery', payload: { id: null, gid: '12345', page: null, tab: null } });
+
+    const addedCurrentHarness = createHarness({
+      currentPages,
+      queue: [makeItem(1, { gid: '12345', token: 'abcdef0123', id: '12345_abcdef0123' })],
+    });
+    click(addedCurrentHarness.shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    const addedCurrentAdd = addedCurrentHarness.shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="12345"]');
+    expect(addedCurrentAdd.getAttribute('aria-pressed')).toBe('true');
+    expect(addedCurrentAdd.getAttribute('aria-label')).toBe('已加入清单');
   });
 });
 

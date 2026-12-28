@@ -1568,6 +1568,8 @@ function toggleGallery(gid) {
 			toast(t('list.activeCannotRemove'));
 			return;
 		}
+		var listingKey = 'listing:' + item.gid;
+		if (pageListCache.has(item.id) && !pageListCache.has(listingKey)) pageListCache.set(listingKey, pageListCache.get(item.id));
 		runner.removeItem(item.id);
 		return;
 	}
@@ -2211,6 +2213,12 @@ function setupListing() {
 		getRefs: getListingRefs,
 		isInList: function (gid) { return !!downloadList.findByGid(gid); },
 		onToggle: toggleGallery,
+		onView: function (gid) {
+			if (!widget) return;
+			var queued = downloadList.findByGid(gid);
+			var detailKey = queued ? queued.id : ('listing:' + gid);
+			widget.openViewer({ source: 'listing', id: String(gid), page: 1, detailKey: detailKey });
+		},
 		onAddAll: addAllOnPage,
 		onMount: function () {
 			refreshListingRefs();

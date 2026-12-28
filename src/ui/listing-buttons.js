@@ -10,6 +10,7 @@ function mountListingButtons(deps) {
 	var getRefs = deps.getRefs || function () { return []; };
 	var isInList = deps.isInList || function () { return false; };
 	var onToggle = deps.onToggle || function () {};
+	var onView = deps.onView || function () {};
 	var onAddAll = deps.onAddAll || function () {};
 	var observer = null;
 	var throttleTimer = null;
@@ -34,6 +35,18 @@ function mountListingButtons(deps) {
 		btn.setAttribute('data-ehd-add', gid);
 		btn.setAttribute('aria-pressed', 'false');
 		btn.innerHTML = icon('plus');
+		return btn;
+	}
+
+	function createViewButton(gid) {
+		var btn = doc.createElement('button');
+		btn.type = 'button';
+		btn.className = 'ehD-page-scope ehD-view-btn';
+		btn.setAttribute('data-ehd-view', gid);
+		var label = t('viewer.title');
+		btn.setAttribute('aria-label', label);
+		btn.setAttribute('title', label);
+		btn.innerHTML = icon('eye');
 		return btn;
 	}
 
@@ -145,14 +158,28 @@ function mountListingButtons(deps) {
 			if (!refByGid[gid]) continue;
 			var host = findButtonHost(item, link);
 			if (!host) continue;
-			var existing = host.querySelector('[data-ehd-add]');
-			if (existing) {
-				syncButton(existing, gid);
+			var existingAdd = host.querySelector('[data-ehd-add]');
+			var existingView = host.querySelector('[data-ehd-view]');
+			if (existingAdd) {
+				syncButton(existingAdd, gid);
+				if (!existingView) {
+					existingView = createViewButton(gid);
+					host.insertBefore(existingView, existingAdd.nextSibling);
+				}
+				else if (existingAdd.nextSibling !== existingView) {
+					host.insertBefore(existingView, existingAdd.nextSibling);
+				}
 				continue;
 			}
 			var btn = createAddButton(gid);
 			syncButton(btn, gid);
 			host.insertBefore(btn, host.firstChild);
+			if (existingView) {
+				if (existingView.previousSibling !== btn) host.insertBefore(existingView, btn.nextSibling);
+			}
+			else {
+				host.insertBefore(createViewButton(gid), btn.nextSibling);
+			}
 		}
 		syncBar();
 		if (typeof deps.onMount === 'function') deps.onMount();
@@ -176,6 +203,13 @@ function mountListingButtons(deps) {
 			onToggle(addBtn.getAttribute('data-ehd-add'));
 			return;
 		}
+		var viewBtn = target.closest('[data-ehd-view]');
+		if (viewBtn) {
+			event.preventDefault();
+			event.stopPropagation();
+			onView(viewBtn.getAttribute('data-ehd-view'));
+			return;
+		}
 		var addAll = target.closest('[data-ehd-addall]');
 		if (addAll) {
 			event.preventDefault();
@@ -190,6 +224,14 @@ function mountListingButtons(deps) {
 		for (var i = 0; i < buttons.length; i++) {
 			syncButton(buttons[i], buttons[i].getAttribute('data-ehd-add'));
 		}
+		var viewLabel = t('viewer.title');
+		var viewButtons = doc.querySelectorAll('[data-ehd-view]');
+		for (var j = 0; j < viewButtons.length; j++) {
+			if (viewButtons[j].getAttribute('aria-label') !== viewLabel) {
+				viewButtons[j].setAttribute('aria-label', viewLabel);
+				viewButtons[j].setAttribute('title', viewLabel);
+			}
+		}
 		syncBar();
 	}
 
@@ -198,7 +240,7 @@ function mountListingButtons(deps) {
 		if (throttleTimer !== null) clearTimeout(throttleTimer);
 		if (observer) observer.disconnect();
 		doc.removeEventListener('click', onClick, true);
-		var buttons = doc.querySelectorAll('[data-ehd-add]');
+		var buttons = doc.querySelectorAll('[data-ehd-add], [data-ehd-view]');
 		for (var i = 0; i < buttons.length; i++) {
 			if (buttons[i].parentNode) buttons[i].parentNode.removeChild(buttons[i]);
 		}
