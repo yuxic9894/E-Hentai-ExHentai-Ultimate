@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.14] - 2026-12-28
+
+- **胶片条覆盖完整页列表（用户反馈：80+ 页只显示 20 多页）**：`src/core/constants.js` 新增 `VIEWER_STRIP_ALL_LIMIT = 300`；`src/ui/widget.js` 的 `renderViewerHtml` 在总页数 ≤ 300 时渲染全部页面缩略图（80+ / 191 页画廊可完整滚动），超过 300 页（如 2000+ 页）仍只渲染当前页 ±20 页窗口，并在胶片条滚动到左右边缘时按 20 页增量扩展（`onViewerStripScroll` / `expandViewerStrip`，保持滚动位置并补充 sprite 预加载），兼顾完整覆盖与大画廊性能；`centerViewerStrip` 继续在当前页变化时居中高亮。
+- **快速切换画廊的加载竞态修复（用户反馈：未加载完就切下一个导致缩略图混乱 / 半张）**：`src/main.js` 新增 `pageListRequestSeq` 请求序号，`requestSplitPages` / `requestCurrentPages` 在缓存条目中记录 `requestId`，响应（成功 / 失败）仅在仍为当前请求时写入缓存与刷新；`src/core/gallery-context.js` 将 `isActive` 传入初始页与分页抓取，过期请求会被中止 / 忽略；`getViewModel` 在查看器尚无页面缓存时默认 `loading: true`；`renderViewerHtml` 在页面加载中且无页面时显示胶片条加载状态（`.ehD-viewer-strip-empty--loading`）与错误状态，不再显示旧 / 混合缩略图；`startGalleryDownload` 不再用仅含首页的上下文覆盖正在加载或更完整的页面缓存。
+- **sprite 缩略图预加载占位**：`src/ui/widget.js` 为胶片条 sprite 页面缩略图与 sprite 封面添加 `data-sprite-url` 与 `.ehD-viewer-strip-thumb-loading` 占位层，`hydrateViewerStripSprites` 通过 `Image` 预加载 sprite 图片，加载完成后给对应节点加 `.is-loaded` 隐藏占位；`src/ui/styles.css` 新增 `.ehD-viewer-strip-thumb-loading`、`.ehD-viewer-strip-cover-sprite`、`.ehD-viewer-strip-empty--loading` 与 `[data-sprite-url].is-loaded` 规则。
+- **工程与测试**：版本 2.0.14（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{widget,styles,userscript-smoke,image-fetch-smoke}.test.js`；全量 47 个测试文件 / 694 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 159/159 项通过（截图见 `renders/EHEN-22/`，新增 `viewer-filmstrip-long.png`，更新 `page-viewer.png` / `viewer-filmstrip.png`）。
+- 版本 2.0.13 → 2.0.14。
+
 ## [2.0.13] - 2026-12-28
 
 - **查看器方向键切换漫画（用户反馈）**：`src/ui/widget.js` 的查看器键盘处理改为 `←/→` 翻页（首页 / 末页仍切换上一个 / 下一个画廊），`↑/↓` 直接切换到上一个 / 下一个漫画（画廊），无论当前在第几页；新增 `stepViewerGallery(delta)` 处理 `↑/↓` 直接切换，边界没有上一个 / 下一个画廊时不动作。

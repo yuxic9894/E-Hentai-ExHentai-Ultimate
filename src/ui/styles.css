@@ -1,4 +1,4 @@
-/* E-Hentai Ultimate Downloader v2.0.13 — floating widget styles (Shadow DOM) */
+/* E-Hentai Ultimate Downloader v2.0.14 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -607,13 +607,18 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-strip-page, .ehD-viewer-strip-cover { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; padding: 0; border: 0; background: transparent; color: var(--text-3); }
 .ehD-viewer-strip-thumb { position: relative; display: block; width: 40px; height: 52px; border-radius: 4px; overflow: hidden; background: var(--thumb-bg); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); }
 .ehD-viewer-strip-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ehD-viewer-strip-thumb-loading { position: absolute; inset: 0; display: block; border-radius: inherit; background: var(--thumb-bg); pointer-events: none; }
+[data-sprite-url].is-loaded .ehD-viewer-strip-thumb-loading { display: none; }
 .ehD-viewer-strip-thumb--empty { display: grid; place-items: center; color: var(--text-3); font-size: 9px; font-variant-numeric: tabular-nums; }
 .ehD-viewer-strip-page:hover .ehD-viewer-strip-thumb, .ehD-viewer-strip-cover:hover .ehD-cover { box-shadow: 0 0 0 2px var(--accent-soft-border), inset 0 0 0 1px rgba(0, 0, 0, .06); }
 .ehD-viewer-strip-page.is-current .ehD-viewer-strip-thumb { box-shadow: 0 0 0 2px var(--accent), inset 0 0 0 1px rgba(0, 0, 0, .06); }
 .ehD-viewer-strip-num { color: var(--text-3); font-size: 9px; line-height: 11px; font-variant-numeric: tabular-nums; }
 .ehD-viewer-strip-page.is-current .ehD-viewer-strip-num { color: var(--accent); font-weight: 650; }
 .ehD-viewer-strip-cover .ehD-cover { width: 40px; height: 52px; border-radius: 4px; }
+.ehD-viewer-strip-cover-sprite { position: relative; display: block; width: 40px; height: 52px; border-radius: 4px; overflow: hidden; }
+.ehD-viewer-strip-cover-sprite .ehD-cover { width: 100%; height: 100%; }
 .ehD-viewer-strip-empty { padding: 18px 8px; color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
+.ehD-viewer-strip-empty--loading { display: inline-flex; align-items: center; gap: 5px; }
 
 /* Settings tab */
 .ehD-subtabs { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-inset); }

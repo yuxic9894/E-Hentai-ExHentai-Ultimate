@@ -8,10 +8,10 @@ import { renderSettingsTab, renderSettingsFooter, settingsDirty } from './panel-
 import { spriteInnerHtml, renderCoverThumb } from './thumb.js';
 import { normalizeSetting } from '../core/settings.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.13';
+var VERSION = '2.0.14';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -62,6 +62,8 @@ function mountWidget(deps) {
 		pageListScroll: { firstActive: null, scrollTop: 0 }
 	};
 	var lastCtx = null;
+	var loadedSpriteUrls = new Set();
+	var pendingSpriteUrls = new Set();
 	var confirmTimer = null;
 	var closingTimer = null;
 	var destroyed = false;
@@ -205,6 +207,112 @@ function mountWidget(deps) {
 		'</section>';
 	}
 
+	function stripPageThumbHtml(page, index) {
+		if (page && page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
+			return '<span class="ehD-viewer-strip-thumb" data-sprite-url="' + esc(page.thumb) + '">' + spriteInnerHtml(page.thumb, page.sprite, 40, 52, 'contain') + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
+		}
+		if (page && page.thumb) {
+			return '<span class="ehD-viewer-strip-thumb"><img src="' + esc(page.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
+		}
+		return '<span class="ehD-viewer-strip-thumb ehD-viewer-strip-thumb--empty">' + index + '</span>';
+	}
+
+	function stripPageButtonHtml(index, page, current) {
+		var label = esc(t('viewer.open', { n: index }));
+		return '<button class="ehD-viewer-strip-page' + (current ? ' is-current' : '') + '" type="button" data-action="viewer-page" data-page="' + index + '" aria-label="' + label + '" title="' + label + '"' + (current ? ' aria-current="page"' : '') + '>' +
+			stripPageThumbHtml(page, index) +
+			'<span class="ehD-viewer-strip-num">' + index + '</span>' +
+		'</button>';
+	}
+
+	function stripCoverThumbHtml(target) {
+		var thumb = renderCoverThumb(target.thumb, target.thumbSprite, 40, 52, 'ehD-viewer-strip-cover-thumb');
+		if (target.thumb && target.thumbSprite && Number(target.thumbSprite.w) > 0 && Number(target.thumbSprite.h) > 0) {
+			thumb = '<span class="ehD-viewer-strip-cover-sprite" data-sprite-url="' + esc(target.thumb) + '">' + thumb + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
+		}
+		return thumb;
+	}
+
+	function markStripSpritesLoaded(url) {
+		var nodes = shadow.querySelectorAll('[data-sprite-url]');
+		for (var i = 0; i < nodes.length; i++) {
+			if (nodes[i].getAttribute('data-sprite-url') === url) nodes[i].classList.add('is-loaded');
+		}
+	}
+
+	function preloadStripSprite(url) {
+		if (!url || loadedSpriteUrls.has(url) || pendingSpriteUrls.has(url)) return;
+		if (!win || typeof win.Image !== 'function') {
+			loadedSpriteUrls.add(url);
+			markStripSpritesLoaded(url);
+			return;
+		}
+		pendingSpriteUrls.add(url);
+		var img = new win.Image();
+		img.onload = function () {
+			pendingSpriteUrls.delete(url);
+			loadedSpriteUrls.add(url);
+			markStripSpritesLoaded(url);
+		};
+		img.onerror = function () {
+			pendingSpriteUrls.delete(url);
+			loadedSpriteUrls.add(url);
+			markStripSpritesLoaded(url);
+		};
+		img.src = url;
+	}
+
+	function hydrateViewerStripSprites() {
+		var nodes = shadow.querySelectorAll('[data-sprite-url]');
+		for (var i = 0; i < nodes.length; i++) {
+			var url = nodes[i].getAttribute('data-sprite-url');
+			if (!url) continue;
+			if (loadedSpriteUrls.has(url)) nodes[i].classList.add('is-loaded');
+			else preloadStripSprite(url);
+		}
+	}
+
+	function expandViewerStrip(track, from, to, prepend) {
+		if (!track || !lastCtx || !lastCtx.viewer) return;
+		var pages = lastCtx.viewer.pages && lastCtx.viewer.pages.pages ? lastCtx.viewer.pages.pages : [];
+		var pageByIndex = {};
+		for (var i = 0; i < pages.length; i++) pageByIndex[pages[i].index] = pages[i];
+		var html = '';
+		for (var index = from; index <= to; index++) html += stripPageButtonHtml(index, pageByIndex[index], false);
+		if (!html) return;
+		var oldScrollWidth = track.scrollWidth;
+		var oldScrollLeft = track.scrollLeft;
+		if (prepend) track.insertAdjacentHTML('afterbegin', html);
+		else track.insertAdjacentHTML('beforeend', html);
+		var currentStart = Number(track.getAttribute('data-strip-start')) || 0;
+		var currentEnd = Number(track.getAttribute('data-strip-end')) || 0;
+		track.setAttribute('data-strip-start', String(prepend ? from : currentStart));
+		track.setAttribute('data-strip-end', String(prepend ? currentEnd : to));
+		if (prepend) {
+			var addedWidth = track.scrollWidth - oldScrollWidth;
+			track.scrollLeft = oldScrollLeft + addedWidth;
+		}
+		hydrateViewerStripSprites();
+	}
+
+	function onViewerStripScroll(event) {
+		var track = event.currentTarget;
+		if (!track || !lastCtx || !lastCtx.viewer) return;
+		if (track.getAttribute('data-strip-all') === '1') return;
+		var total = Number(track.getAttribute('data-strip-total')) || 0;
+		if (total <= VIEWER_STRIP_ALL_LIMIT) return;
+		var start = Number(track.getAttribute('data-strip-start')) || 0;
+		var end = Number(track.getAttribute('data-strip-end')) || 0;
+		if (!start || !end) return;
+		var threshold = 80;
+		if (track.scrollLeft <= threshold && start > 1) {
+			expandViewerStrip(track, Math.max(1, start - VIEWER_STRIP_WINDOW), start - 1, true);
+		}
+		else if (track.scrollLeft + track.clientWidth >= track.scrollWidth - threshold && end < total) {
+			expandViewerStrip(track, end + 1, Math.min(total, end + VIEWER_STRIP_WINDOW), false);
+		}
+	}
+
 	function renderViewerHtml(ctx) {
 		var viewer = ctx.viewer;
 		if (!ui.viewer || !viewer) return '';
@@ -254,45 +362,41 @@ function mountWidget(deps) {
 			? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" aria-pressed="' + (viewerAdded ? 'true' : 'false') + '" aria-label="' + esc(viewerAddLabel) + '" title="' + esc(viewerAddLabel) + '">' + icon(viewerAdded ? 'check' : 'plus') + '</button>'
 			: '';
 		var galleryCount = viewer.count > 1 ? '<span class="ehD-viewer-gallery-count">' + ((Number(viewer.index) || 0) + 1) + '/' + viewer.count + '</span>' : '';
-		var stripStart = Math.max(1, pageIndex - VIEWER_STRIP_WINDOW);
-		var stripEnd = Math.min(total || pageIndex, pageIndex + VIEWER_STRIP_WINDOW);
+		var stripAll = total > 0 && total <= VIEWER_STRIP_ALL_LIMIT;
+		var stripStart = stripAll ? 1 : Math.max(1, pageIndex - VIEWER_STRIP_WINDOW);
+		var stripEnd = stripAll ? total : Math.min(total || pageIndex, pageIndex + VIEWER_STRIP_WINDOW);
 		var stripPagesHtml = '';
-		if (total > 0) {
+		var stripRenderedStart = 0;
+		var stripRenderedEnd = 0;
+		if (pagesState.loading && !pages.length) {
+			stripPagesHtml = '<span class="ehD-viewer-strip-empty ehD-viewer-strip-empty--loading">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</span>';
+		}
+		else if (pagesState.error && !pages.length) {
+			stripPagesHtml = '<span class="ehD-viewer-strip-empty">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</span>';
+		}
+		else if (total > 0) {
+			stripRenderedStart = stripStart;
+			stripRenderedEnd = stripEnd;
 			for (var stripIndex = stripStart; stripIndex <= stripEnd; stripIndex++) {
-				var stripPage = pageByIndex[stripIndex];
-				var stripThumb;
-				if (stripPage && stripPage.thumb && stripPage.sprite && Number(stripPage.sprite.w) > 0 && Number(stripPage.sprite.h) > 0) {
-					stripThumb = '<span class="ehD-viewer-strip-thumb">' + spriteInnerHtml(stripPage.thumb, stripPage.sprite, 40, 52, 'contain') + '</span>';
-				}
-				else if (stripPage && stripPage.thumb) {
-					stripThumb = '<span class="ehD-viewer-strip-thumb"><img src="' + esc(stripPage.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
-				}
-				else {
-					stripThumb = '<span class="ehD-viewer-strip-thumb ehD-viewer-strip-thumb--empty">' + stripIndex + '</span>';
-				}
-				var stripCurrent = stripIndex === pageIndex;
-				stripPagesHtml += '<button class="ehD-viewer-strip-page' + (stripCurrent ? ' is-current' : '') + '" type="button" data-action="viewer-page" data-page="' + stripIndex + '" aria-label="' + esc(t('viewer.open', { n: stripIndex })) + '" title="' + esc(t('viewer.open', { n: stripIndex })) + '"' + (stripCurrent ? ' aria-current="page"' : '') + '>' +
-					stripThumb +
-					'<span class="ehD-viewer-strip-num">' + stripIndex + '</span>' +
-				'</button>';
+				stripPagesHtml += stripPageButtonHtml(stripIndex, pageByIndex[stripIndex], stripIndex === pageIndex);
 			}
 		}
 		else {
-			stripPagesHtml = '<span class="ehD-viewer-strip-empty">' + esc(pagesState.loading ? t('list.split.loading') : t('viewer.empty')) + '</span>';
+			stripPagesHtml = '<span class="ehD-viewer-strip-empty">' + esc(t('viewer.empty')) + '</span>';
 		}
 		var prevCoverHtml = '';
 		if (viewer.prev) {
 			var prevCoverLabel = t('viewer.prevGalleryLabel');
-			prevCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-prev" aria-label="' + esc(prevCoverLabel) + '" title="' + esc(prevCoverLabel) + '">' + renderCoverThumb(viewer.prev.thumb, viewer.prev.thumbSprite, 40, 52, 'ehD-viewer-strip-cover-thumb') + '</button>';
+			prevCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-prev" aria-label="' + esc(prevCoverLabel) + '" title="' + esc(prevCoverLabel) + '">' + stripCoverThumbHtml(viewer.prev) + '</button>';
 		}
 		var nextCoverHtml = '';
 		if (viewer.next) {
 			var nextCoverLabel = t('viewer.nextGalleryLabel');
-			nextCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-next" aria-label="' + esc(nextCoverLabel) + '" title="' + esc(nextCoverLabel) + '">' + renderCoverThumb(viewer.next.thumb, viewer.next.thumbSprite, 40, 52, 'ehD-viewer-strip-cover-thumb') + '</button>';
+			nextCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-next" aria-label="' + esc(nextCoverLabel) + '" title="' + esc(nextCoverLabel) + '">' + stripCoverThumbHtml(viewer.next) + '</button>';
 		}
 		var stripHtml = '<div class="ehD-viewer-strip" role="region" aria-label="' + esc(t('viewer.strip')) + '">' +
 			prevCoverHtml +
-			'<div class="ehD-viewer-strip-track">' + stripPagesHtml + '</div>' +
+			'<div class="ehD-viewer-strip-track" data-strip-start="' + stripRenderedStart + '" data-strip-end="' + stripRenderedEnd + '" data-strip-total="' + total + '" data-strip-all="' + (stripAll ? '1' : '0') + '">' + stripPagesHtml + '</div>' +
 			nextCoverHtml +
 		'</div>';
 		return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t('viewer.title')) + '">' +
@@ -371,6 +475,8 @@ function mountWidget(deps) {
 		var anim = ui.panelClosing ? 'closing' : ui.panelAnim;
 		var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx);
 		widgetEl.innerHTML = html;
+		var stripTrack = shadow.querySelector('.ehD-viewer-strip-track');
+		if (stripTrack) stripTrack.addEventListener('scroll', onViewerStripScroll, { passive: true });
 		if (ui.panelAnim) ui.panelAnim = '';
 		var entering = widgetEl.querySelector('.ehD-panel--enter, .ehD-launcher--enter');
 		if (entering) {
@@ -403,7 +509,10 @@ function mountWidget(deps) {
 		toastsEl.classList.toggle('ehD-toasts--raised', !ui.open);
 		toastsEl.classList.toggle('ehD-toasts--viewer', !!ui.viewer);
 		restoreFocus(focus);
-		if (ui.viewer) centerViewerStrip();
+		if (ui.viewer) {
+			centerViewerStrip();
+			hydrateViewerStripSprites();
+		}
 		if (ui.viewer && !hadViewer) {
 			var viewerClose = shadow.querySelector('.ehD-viewer-close');
 			if (viewerClose && typeof viewerClose.focus === 'function') {

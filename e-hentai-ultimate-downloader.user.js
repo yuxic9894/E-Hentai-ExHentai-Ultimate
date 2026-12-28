@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.13
+// @version      2.0.14
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8295,6 +8295,7 @@
   var PAGE_LIST_WINDOW_ROWS = 40;
   var SPLIT_PAGE_WINDOW = 150;
   var VIEWER_STRIP_WINDOW = 20;
+  var VIEWER_STRIP_ALL_LIMIT = 300;
   var FS_STREAM_THRESHOLD_MB = 200;
   var LARGE_GALLERY_WARN_MB = 300;
   var LARGE_GALLERY_WARN_PAGES = 500;
@@ -12375,7 +12376,8 @@ Are you sure to continue downloading?`,
     var handle = fetchPage2(ref.url, {
       transport,
       timeout: 3e4,
-      maxRetries: deps.maxRetries === void 0 ? 1 : deps.maxRetries
+      maxRetries: deps.maxRetries === void 0 ? 1 : deps.maxRetries,
+      isActive: deps.isActive
     });
     return handle.promise.then(function(res) {
       var parsedDoc = parseGalleryPageDoc(res && res.responseText);
@@ -13266,7 +13268,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.13 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.14 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13875,13 +13877,18 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-strip-page, .ehD-viewer-strip-cover { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; padding: 0; border: 0; background: transparent; color: var(--text-3); }
 .ehD-viewer-strip-thumb { position: relative; display: block; width: 40px; height: 52px; border-radius: 4px; overflow: hidden; background: var(--thumb-bg); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); }
 .ehD-viewer-strip-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ehD-viewer-strip-thumb-loading { position: absolute; inset: 0; display: block; border-radius: inherit; background: var(--thumb-bg); pointer-events: none; }
+[data-sprite-url].is-loaded .ehD-viewer-strip-thumb-loading { display: none; }
 .ehD-viewer-strip-thumb--empty { display: grid; place-items: center; color: var(--text-3); font-size: 9px; font-variant-numeric: tabular-nums; }
 .ehD-viewer-strip-page:hover .ehD-viewer-strip-thumb, .ehD-viewer-strip-cover:hover .ehD-cover { box-shadow: 0 0 0 2px var(--accent-soft-border), inset 0 0 0 1px rgba(0, 0, 0, .06); }
 .ehD-viewer-strip-page.is-current .ehD-viewer-strip-thumb { box-shadow: 0 0 0 2px var(--accent), inset 0 0 0 1px rgba(0, 0, 0, .06); }
 .ehD-viewer-strip-num { color: var(--text-3); font-size: 9px; line-height: 11px; font-variant-numeric: tabular-nums; }
 .ehD-viewer-strip-page.is-current .ehD-viewer-strip-num { color: var(--accent); font-weight: 650; }
 .ehD-viewer-strip-cover .ehD-cover { width: 40px; height: 52px; border-radius: 4px; }
+.ehD-viewer-strip-cover-sprite { position: relative; display: block; width: 40px; height: 52px; border-radius: 4px; overflow: hidden; }
+.ehD-viewer-strip-cover-sprite .ehD-cover { width: 100%; height: 100%; }
 .ehD-viewer-strip-empty { padding: 18px 8px; color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
+.ehD-viewer-strip-empty--loading { display: inline-flex; align-items: center; gap: 5px; }
 
 /* Settings tab */
 .ehD-subtabs { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-inset); }
@@ -13968,7 +13975,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.13";
+  var VERSION = "2.0.14";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -14018,6 +14025,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       pageListScroll: { firstActive: null, scrollTop: 0 }
     };
     var lastCtx = null;
+    var loadedSpriteUrls = /* @__PURE__ */ new Set();
+    var pendingSpriteUrls = /* @__PURE__ */ new Set();
     var confirmTimer = null;
     var closingTimer = null;
     var destroyed = false;
@@ -14142,6 +14151,100 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var expandLabel = ctx.panelExpanded ? t("panel.restore") : t("panel.expand");
       return '<section class="ehD-panel' + (ctx.panelExpanded ? " ehD-panel--expanded" : "") + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '"><header class="ehD-panel-header"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-brand"><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div></div><button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? "restore" : "maximize") + '</button><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + '</div><div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
     }
+    function stripPageThumbHtml(page, index) {
+      if (page && page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
+        return '<span class="ehD-viewer-strip-thumb" data-sprite-url="' + esc(page.thumb) + '">' + spriteInnerHtml(page.thumb, page.sprite, 40, 52, "contain") + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
+      }
+      if (page && page.thumb) {
+        return '<span class="ehD-viewer-strip-thumb"><img src="' + esc(page.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
+      }
+      return '<span class="ehD-viewer-strip-thumb ehD-viewer-strip-thumb--empty">' + index + "</span>";
+    }
+    function stripPageButtonHtml(index, page, current2) {
+      var label = esc(t("viewer.open", { n: index }));
+      return '<button class="ehD-viewer-strip-page' + (current2 ? " is-current" : "") + '" type="button" data-action="viewer-page" data-page="' + index + '" aria-label="' + label + '" title="' + label + '"' + (current2 ? ' aria-current="page"' : "") + ">" + stripPageThumbHtml(page, index) + '<span class="ehD-viewer-strip-num">' + index + "</span></button>";
+    }
+    function stripCoverThumbHtml(target) {
+      var thumb = renderCoverThumb(target.thumb, target.thumbSprite, 40, 52, "ehD-viewer-strip-cover-thumb");
+      if (target.thumb && target.thumbSprite && Number(target.thumbSprite.w) > 0 && Number(target.thumbSprite.h) > 0) {
+        thumb = '<span class="ehD-viewer-strip-cover-sprite" data-sprite-url="' + esc(target.thumb) + '">' + thumb + '<span class="ehD-viewer-strip-thumb-loading" aria-hidden="true"></span></span>';
+      }
+      return thumb;
+    }
+    function markStripSpritesLoaded(url) {
+      var nodes = shadow.querySelectorAll("[data-sprite-url]");
+      for (var i = 0; i < nodes.length; i++) {
+        if (nodes[i].getAttribute("data-sprite-url") === url) nodes[i].classList.add("is-loaded");
+      }
+    }
+    function preloadStripSprite(url) {
+      if (!url || loadedSpriteUrls.has(url) || pendingSpriteUrls.has(url)) return;
+      if (!win || typeof win.Image !== "function") {
+        loadedSpriteUrls.add(url);
+        markStripSpritesLoaded(url);
+        return;
+      }
+      pendingSpriteUrls.add(url);
+      var img = new win.Image();
+      img.onload = function() {
+        pendingSpriteUrls.delete(url);
+        loadedSpriteUrls.add(url);
+        markStripSpritesLoaded(url);
+      };
+      img.onerror = function() {
+        pendingSpriteUrls.delete(url);
+        loadedSpriteUrls.add(url);
+        markStripSpritesLoaded(url);
+      };
+      img.src = url;
+    }
+    function hydrateViewerStripSprites() {
+      var nodes = shadow.querySelectorAll("[data-sprite-url]");
+      for (var i = 0; i < nodes.length; i++) {
+        var url = nodes[i].getAttribute("data-sprite-url");
+        if (!url) continue;
+        if (loadedSpriteUrls.has(url)) nodes[i].classList.add("is-loaded");
+        else preloadStripSprite(url);
+      }
+    }
+    function expandViewerStrip(track, from, to, prepend) {
+      if (!track || !lastCtx || !lastCtx.viewer) return;
+      var pages = lastCtx.viewer.pages && lastCtx.viewer.pages.pages ? lastCtx.viewer.pages.pages : [];
+      var pageByIndex = {};
+      for (var i = 0; i < pages.length; i++) pageByIndex[pages[i].index] = pages[i];
+      var html = "";
+      for (var index = from; index <= to; index++) html += stripPageButtonHtml(index, pageByIndex[index], false);
+      if (!html) return;
+      var oldScrollWidth = track.scrollWidth;
+      var oldScrollLeft = track.scrollLeft;
+      if (prepend) track.insertAdjacentHTML("afterbegin", html);
+      else track.insertAdjacentHTML("beforeend", html);
+      var currentStart = Number(track.getAttribute("data-strip-start")) || 0;
+      var currentEnd = Number(track.getAttribute("data-strip-end")) || 0;
+      track.setAttribute("data-strip-start", String(prepend ? from : currentStart));
+      track.setAttribute("data-strip-end", String(prepend ? currentEnd : to));
+      if (prepend) {
+        var addedWidth = track.scrollWidth - oldScrollWidth;
+        track.scrollLeft = oldScrollLeft + addedWidth;
+      }
+      hydrateViewerStripSprites();
+    }
+    function onViewerStripScroll(event) {
+      var track = event.currentTarget;
+      if (!track || !lastCtx || !lastCtx.viewer) return;
+      if (track.getAttribute("data-strip-all") === "1") return;
+      var total = Number(track.getAttribute("data-strip-total")) || 0;
+      if (total <= VIEWER_STRIP_ALL_LIMIT) return;
+      var start = Number(track.getAttribute("data-strip-start")) || 0;
+      var end = Number(track.getAttribute("data-strip-end")) || 0;
+      if (!start || !end) return;
+      var threshold = 80;
+      if (track.scrollLeft <= threshold && start > 1) {
+        expandViewerStrip(track, Math.max(1, start - VIEWER_STRIP_WINDOW), start - 1, true);
+      } else if (track.scrollLeft + track.clientWidth >= track.scrollWidth - threshold && end < total) {
+        expandViewerStrip(track, end + 1, Math.min(total, end + VIEWER_STRIP_WINDOW), false);
+      }
+    }
     function renderViewerHtml(ctx) {
       var viewer = ctx.viewer;
       if (!ui.viewer || !viewer) return "";
@@ -14187,37 +14290,36 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var viewerAddLabel = viewerAdded ? t("listing.added") : t("listing.addOne");
       var viewerAddButton = viewerGid ? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" aria-pressed="' + (viewerAdded ? "true" : "false") + '" aria-label="' + esc(viewerAddLabel) + '" title="' + esc(viewerAddLabel) + '">' + icon(viewerAdded ? "check" : "plus") + "</button>" : "";
       var galleryCount = viewer.count > 1 ? '<span class="ehD-viewer-gallery-count">' + ((Number(viewer.index) || 0) + 1) + "/" + viewer.count + "</span>" : "";
-      var stripStart = Math.max(1, pageIndex - VIEWER_STRIP_WINDOW);
-      var stripEnd = Math.min(total || pageIndex, pageIndex + VIEWER_STRIP_WINDOW);
+      var stripAll = total > 0 && total <= VIEWER_STRIP_ALL_LIMIT;
+      var stripStart = stripAll ? 1 : Math.max(1, pageIndex - VIEWER_STRIP_WINDOW);
+      var stripEnd = stripAll ? total : Math.min(total || pageIndex, pageIndex + VIEWER_STRIP_WINDOW);
       var stripPagesHtml = "";
-      if (total > 0) {
+      var stripRenderedStart = 0;
+      var stripRenderedEnd = 0;
+      if (pagesState.loading && !pages.length) {
+        stripPagesHtml = '<span class="ehD-viewer-strip-empty ehD-viewer-strip-empty--loading">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</span>";
+      } else if (pagesState.error && !pages.length) {
+        stripPagesHtml = '<span class="ehD-viewer-strip-empty">' + esc(t("list.split.failed", { reason: pagesState.error })) + "</span>";
+      } else if (total > 0) {
+        stripRenderedStart = stripStart;
+        stripRenderedEnd = stripEnd;
         for (var stripIndex = stripStart; stripIndex <= stripEnd; stripIndex++) {
-          var stripPage = pageByIndex[stripIndex];
-          var stripThumb;
-          if (stripPage && stripPage.thumb && stripPage.sprite && Number(stripPage.sprite.w) > 0 && Number(stripPage.sprite.h) > 0) {
-            stripThumb = '<span class="ehD-viewer-strip-thumb">' + spriteInnerHtml(stripPage.thumb, stripPage.sprite, 40, 52, "contain") + "</span>";
-          } else if (stripPage && stripPage.thumb) {
-            stripThumb = '<span class="ehD-viewer-strip-thumb"><img src="' + esc(stripPage.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
-          } else {
-            stripThumb = '<span class="ehD-viewer-strip-thumb ehD-viewer-strip-thumb--empty">' + stripIndex + "</span>";
-          }
-          var stripCurrent = stripIndex === pageIndex;
-          stripPagesHtml += '<button class="ehD-viewer-strip-page' + (stripCurrent ? " is-current" : "") + '" type="button" data-action="viewer-page" data-page="' + stripIndex + '" aria-label="' + esc(t("viewer.open", { n: stripIndex })) + '" title="' + esc(t("viewer.open", { n: stripIndex })) + '"' + (stripCurrent ? ' aria-current="page"' : "") + ">" + stripThumb + '<span class="ehD-viewer-strip-num">' + stripIndex + "</span></button>";
+          stripPagesHtml += stripPageButtonHtml(stripIndex, pageByIndex[stripIndex], stripIndex === pageIndex);
         }
       } else {
-        stripPagesHtml = '<span class="ehD-viewer-strip-empty">' + esc(pagesState.loading ? t("list.split.loading") : t("viewer.empty")) + "</span>";
+        stripPagesHtml = '<span class="ehD-viewer-strip-empty">' + esc(t("viewer.empty")) + "</span>";
       }
       var prevCoverHtml = "";
       if (viewer.prev) {
         var prevCoverLabel = t("viewer.prevGalleryLabel");
-        prevCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-prev" aria-label="' + esc(prevCoverLabel) + '" title="' + esc(prevCoverLabel) + '">' + renderCoverThumb(viewer.prev.thumb, viewer.prev.thumbSprite, 40, 52, "ehD-viewer-strip-cover-thumb") + "</button>";
+        prevCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-prev" aria-label="' + esc(prevCoverLabel) + '" title="' + esc(prevCoverLabel) + '">' + stripCoverThumbHtml(viewer.prev) + "</button>";
       }
       var nextCoverHtml = "";
       if (viewer.next) {
         var nextCoverLabel = t("viewer.nextGalleryLabel");
-        nextCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-next" aria-label="' + esc(nextCoverLabel) + '" title="' + esc(nextCoverLabel) + '">' + renderCoverThumb(viewer.next.thumb, viewer.next.thumbSprite, 40, 52, "ehD-viewer-strip-cover-thumb") + "</button>";
+        nextCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-next" aria-label="' + esc(nextCoverLabel) + '" title="' + esc(nextCoverLabel) + '">' + stripCoverThumbHtml(viewer.next) + "</button>";
       }
-      var stripHtml = '<div class="ehD-viewer-strip" role="region" aria-label="' + esc(t("viewer.strip")) + '">' + prevCoverHtml + '<div class="ehD-viewer-strip-track">' + stripPagesHtml + "</div>" + nextCoverHtml + "</div>";
+      var stripHtml = '<div class="ehD-viewer-strip" role="region" aria-label="' + esc(t("viewer.strip")) + '">' + prevCoverHtml + '<div class="ehD-viewer-strip-track" data-strip-start="' + stripRenderedStart + '" data-strip-end="' + stripRenderedEnd + '" data-strip-total="' + total + '" data-strip-all="' + (stripAll ? "1" : "0") + '">' + stripPagesHtml + "</div>" + nextCoverHtml + "</div>";
       return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><div class="ehD-viewer-info"><div class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</div><div class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></div></div><div class="ehD-viewer-actions">' + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + '</button></div></div><div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + "</button></div>" + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
     }
     function centerViewerStrip() {
@@ -14265,6 +14367,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var anim = ui.panelClosing ? "closing" : ui.panelAnim;
       var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx);
       widgetEl.innerHTML = html;
+      var stripTrack = shadow.querySelector(".ehD-viewer-strip-track");
+      if (stripTrack) stripTrack.addEventListener("scroll", onViewerStripScroll, { passive: true });
       if (ui.panelAnim) ui.panelAnim = "";
       var entering = widgetEl.querySelector(".ehD-panel--enter, .ehD-launcher--enter");
       if (entering) {
@@ -14296,7 +14400,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       toastsEl.classList.toggle("ehD-toasts--raised", !ui.open);
       toastsEl.classList.toggle("ehD-toasts--viewer", !!ui.viewer);
       restoreFocus(focus);
-      if (ui.viewer) centerViewerStrip();
+      if (ui.viewer) {
+        centerViewerStrip();
+        hydrateViewerStripSprites();
+      }
       if (ui.viewer && !hadViewer) {
         var viewerClose = shadow.querySelector(".ehD-viewer-close");
         if (viewerClose && typeof viewerClose.focus === "function") {
@@ -15237,6 +15344,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   var currentContext = null;
   var currentDraftOptions = { range: "", numberImages: null, fileName: "", dirName: "" };
   var pageListCache = createPageListCache(PAGE_LIST_CACHE_MAX_ENTRIES);
+  var pageListRequestSeq = 0;
   var refreshTimer = null;
   var limitsTimer = null;
   var mq = null;
@@ -16534,7 +16642,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
       if (ctx.posted) patch.posted = ctx.posted;
       if (Object.keys(patch).length) downloadList.update(item.id, patch);
-      pageListCache.set(item.id, { loading: false, error: "", pages: ctx.pageList || [], complete: false });
+      var existingPages = pageListCache.get(item.id);
+      var loadedPages = ctx.pageList || [];
+      if (!existingPages || !existingPages.loading && !(existingPages.pages && existingPages.pages.length >= loadedPages.length)) {
+        pageListCache.set(item.id, { loading: false, error: "", pages: loadedPages, complete: existingPages && existingPages.complete === true ? true : false });
+      }
       var freshItem = downloadList.getItem(item.id) || item;
       var effective = resolveEffectiveOptions(freshItem);
       var totalPages = ctx.pages || ctx.pageList && ctx.pageList.length || freshItem.pages || 0;
@@ -16695,12 +16807,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       pageListCache.set(key, { loading: false, error: "", pages: [], complete: true });
       return;
     }
-    pageListCache.set(key, { loading: true, error: "", pages: cached && cached.pages && cached.pages.length ? cached.pages : basePages, complete: false });
+    var requestId = ++pageListRequestSeq;
+    pageListCache.set(key, { loading: true, error: "", pages: cached && cached.pages && cached.pages.length ? cached.pages : basePages, complete: false, requestId });
     refreshWidget();
-    loadGalleryContext(ref, { allPages: true, doc: document, location }).then(function(ctx) {
-      pageListCache.set(key, { loading: false, error: "", pages: ctx.pageList || [], complete: true });
+    var isActive2 = function() {
+      var current2 = pageListCache.get(key);
+      return !!(current2 && current2.requestId === requestId);
+    };
+    loadGalleryContext(ref, { allPages: true, doc: document, location, isActive: isActive2 }).then(function(ctx) {
+      var current2 = pageListCache.get(key);
+      if (!current2 || current2.requestId !== requestId) return;
+      pageListCache.set(key, { loading: false, error: "", pages: ctx.pageList || [], complete: true, requestId });
       refreshAll();
     }, function(error) {
+      var current2 = pageListCache.get(key);
+      if (!current2 || current2.requestId !== requestId) return;
       pageListCache.set(key, { loading: false, error: error && error.message || "network", pages: cached ? cached.pages : [], complete: false });
       refreshWidget();
     });
@@ -16732,11 +16853,18 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var cachedComplete = cached && (cached.complete === true || totalPages > 0 && cached.pages && cached.pages.length >= totalPages);
     if (cached && cached.pages && cached.pages.length && cachedComplete && !(opts && opts.force)) return;
     if (cached && cached.loading && !(opts && opts.force)) return;
-    pageListCache.set(key, { loading: true, error: "", pages: cached ? cached.pages : [], complete: false });
+    var requestId = ++pageListRequestSeq;
+    pageListCache.set(key, { loading: true, error: "", pages: cached ? cached.pages : [], complete: false, requestId });
     refreshWidget();
+    var isActive2 = function() {
+      var current2 = pageListCache.get(key);
+      return !!(current2 && current2.requestId === requestId);
+    };
     var target = item ? { gid: item.gid, token: item.token, url: item.url, host: item.host } : { gid: ref.gid, token: ref.token, url: ref.url, host: ref.host };
-    loadGalleryContext(target, { allPages: true }).then(function(ctx) {
-      pageListCache.set(key, { loading: false, error: "", pages: ctx.pageList || [], complete: true });
+    loadGalleryContext(target, { allPages: true, isActive: isActive2 }).then(function(ctx) {
+      var current2 = pageListCache.get(key);
+      if (!current2 || current2.requestId !== requestId) return;
+      pageListCache.set(key, { loading: false, error: "", pages: ctx.pageList || [], complete: true, requestId });
       var patch = {};
       if (ctx.title) patch.title = ctx.title;
       if (ctx.subtitle) patch.subtitle = ctx.subtitle;
@@ -16770,6 +16898,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       refreshAll();
     }, function(error) {
+      var current2 = pageListCache.get(key);
+      if (!current2 || current2.requestId !== requestId) return;
       pageListCache.set(key, { loading: false, error: error && error.message || "network", pages: [], complete: false });
       if (isListing) {
         var queuedError = downloadList.findByGid(gid);
@@ -17128,7 +17258,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           var viewerDetailKey = viewerSource === "listing" ? viewerQueueItem ? viewerQueueItem.id : "listing:" + viewerEntry.gid : viewerEntry.id;
           var viewerOptions = viewerSource === "listing" ? viewerQueueItem ? viewerQueueItem.options : listingDraftOptions[viewerEntry.gid] || { range: "", excludedPages: [] } : viewerEntry.options;
           var viewerCached = pageListCache.get(viewerDetailKey);
-          var viewerPages = viewerCached || { loading: false, error: "", pages: [] };
+          var viewerPages = viewerCached || { loading: true, error: "", pages: [] };
           var viewerTotal = viewerSource === "listing" ? Number(viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0) : Number(viewerEntry.totalPages || viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0);
           var viewerGallery = viewerSource === "listing" ? Object.assign({}, viewerEntry, { id: viewerDetailKey, totalPages: viewerEntry.pages, options: viewerOptions }) : viewerEntry;
           var makeViewerTarget = function(entry) {

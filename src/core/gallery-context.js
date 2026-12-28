@@ -343,7 +343,8 @@ function loadGalleryContext(ref, deps) {
 	var handle = fetchPage(ref.url, {
 		transport: transport,
 		timeout: 30000,
-		maxRetries: deps.maxRetries === undefined ? 1 : deps.maxRetries
+		maxRetries: deps.maxRetries === undefined ? 1 : deps.maxRetries,
+		isActive: deps.isActive
 	});
 	return handle.promise.then(function (res) {
 		var parsedDoc = parseGalleryPageDoc(res && res.responseText);

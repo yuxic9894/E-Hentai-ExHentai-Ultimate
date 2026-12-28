@@ -116,6 +116,7 @@ var listingDraftOptions = {};
 var currentContext = null;
 var currentDraftOptions = { range: '', numberImages: null, fileName: '', dirName: '' };
 var pageListCache = createPageListCache(PAGE_LIST_CACHE_MAX_ENTRIES);
+var pageListRequestSeq = 0;
 var refreshTimer = null;
 var limitsTimer = null;
 var mq = null;
@@ -1450,7 +1451,11 @@ function startGalleryDownload(item, opts) {
 		if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
 		if (ctx.posted) patch.posted = ctx.posted;
 		if (Object.keys(patch).length) downloadList.update(item.id, patch);
-		pageListCache.set(item.id, { loading: false, error: '', pages: ctx.pageList || [], complete: false });
+		var existingPages = pageListCache.get(item.id);
+		var loadedPages = ctx.pageList || [];
+		if (!existingPages || (!existingPages.loading && !(existingPages.pages && existingPages.pages.length >= loadedPages.length))) {
+			pageListCache.set(item.id, { loading: false, error: '', pages: loadedPages, complete: existingPages && existingPages.complete === true ? true : false });
+		}
 		var freshItem = downloadList.getItem(item.id) || item;
 		var effective = resolveEffectiveOptions(freshItem);
 		var totalPages = ctx.pages || (ctx.pageList && ctx.pageList.length) || freshItem.pages || 0;
@@ -1620,12 +1625,21 @@ function requestCurrentPages(force) {
 		pageListCache.set(key, { loading: false, error: '', pages: [], complete: true });
 		return;
 	}
-	pageListCache.set(key, { loading: true, error: '', pages: cached && cached.pages && cached.pages.length ? cached.pages : basePages, complete: false });
+	var requestId = ++pageListRequestSeq;
+	pageListCache.set(key, { loading: true, error: '', pages: cached && cached.pages && cached.pages.length ? cached.pages : basePages, complete: false, requestId: requestId });
 	refreshWidget();
-	loadGalleryContext(ref, { allPages: true, doc: document, location: location }).then(function (ctx) {
-		pageListCache.set(key, { loading: false, error: '', pages: ctx.pageList || [], complete: true });
+	var isActive = function () {
+		var current = pageListCache.get(key);
+		return !!(current && current.requestId === requestId);
+	};
+	loadGalleryContext(ref, { allPages: true, doc: document, location: location, isActive: isActive }).then(function (ctx) {
+		var current = pageListCache.get(key);
+		if (!current || current.requestId !== requestId) return;
+		pageListCache.set(key, { loading: false, error: '', pages: ctx.pageList || [], complete: true, requestId: requestId });
 		refreshAll();
 	}, function (error) {
+		var current = pageListCache.get(key);
+		if (!current || current.requestId !== requestId) return;
 		pageListCache.set(key, { loading: false, error: (error && error.message) || 'network', pages: cached ? cached.pages : [], complete: false });
 		refreshWidget();
 	});
@@ -1659,11 +1673,18 @@ function requestSplitPages(itemId, opts) {
 	var cachedComplete = cached && (cached.complete === true || (totalPages > 0 && cached.pages && cached.pages.length >= totalPages));
 	if (cached && cached.pages && cached.pages.length && cachedComplete && !(opts && opts.force)) return;
 	if (cached && cached.loading && !(opts && opts.force)) return;
-	pageListCache.set(key, { loading: true, error: '', pages: cached ? cached.pages : [], complete: false });
+	var requestId = ++pageListRequestSeq;
+	pageListCache.set(key, { loading: true, error: '', pages: cached ? cached.pages : [], complete: false, requestId: requestId });
 	refreshWidget();
+	var isActive = function () {
+		var current = pageListCache.get(key);
+		return !!(current && current.requestId === requestId);
+	};
 	var target = item ? { gid: item.gid, token: item.token, url: item.url, host: item.host } : { gid: ref.gid, token: ref.token, url: ref.url, host: ref.host };
-	loadGalleryContext(target, { allPages: true }).then(function (ctx) {
-		pageListCache.set(key, { loading: false, error: '', pages: ctx.pageList || [], complete: true });
+	loadGalleryContext(target, { allPages: true, isActive: isActive }).then(function (ctx) {
+		var current = pageListCache.get(key);
+		if (!current || current.requestId !== requestId) return;
+		pageListCache.set(key, { loading: false, error: '', pages: ctx.pageList || [], complete: true, requestId: requestId });
 		var patch = {};
 		if (ctx.title) patch.title = ctx.title;
 		if (ctx.subtitle) patch.subtitle = ctx.subtitle;
@@ -1698,6 +1719,8 @@ function requestSplitPages(itemId, opts) {
 		}
 		refreshAll();
 	}, function (error) {
+		var current = pageListCache.get(key);
+		if (!current || current.requestId !== requestId) return;
 		pageListCache.set(key, { loading: false, error: (error && error.message) || 'network', pages: [], complete: false });
 		if (isListing) {
 			var queuedError = downloadList.findByGid(gid);
@@ -2069,7 +2092,7 @@ function getViewModel(ui) {
 				var viewerDetailKey = viewerSource === 'listing' ? (viewerQueueItem ? viewerQueueItem.id : ('listing:' + viewerEntry.gid)) : viewerEntry.id;
 				var viewerOptions = viewerSource === 'listing' ? (viewerQueueItem ? viewerQueueItem.options : (listingDraftOptions[viewerEntry.gid] || { range: '', excludedPages: [] })) : viewerEntry.options;
 				var viewerCached = pageListCache.get(viewerDetailKey);
-				var viewerPages = viewerCached || { loading: false, error: '', pages: [] };
+				var viewerPages = viewerCached || { loading: true, error: '', pages: [] };
 				var viewerTotal = viewerSource === 'listing'
 					? (Number(viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0))
 					: (Number(viewerEntry.totalPages || viewerEntry.pages) || (viewerPages.pages ? viewerPages.pages.length : 0));
