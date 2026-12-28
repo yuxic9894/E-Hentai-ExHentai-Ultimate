@@ -98,6 +98,15 @@ function getShadow(w) {
   return host ? host.shadowRoot : null;
 }
 
+async function waitFor(predicate, timeout = 3000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    if (predicate()) return;
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 5));
+  }
+  throw new Error('waitFor timed out');
+}
+
 describe('built userscript smoke test', () => {
   it('loads in jsdom, mounts the shadow widget, exposes JSZip/getzip, and applies the TM patch', async () => {
     const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
@@ -452,26 +461,35 @@ describe('built userscript smoke test', () => {
 
     try {
       w.eval(script);
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 80));
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        return !!(shadow && shadow.querySelectorAll('.ehD-current-page').length === 25 && shadow.querySelector('[data-current-page="21"] [data-action="open-page-viewer"]'));
+      });
       const shadow = getShadow(w);
       expect(shadow.querySelectorAll('.ehD-current-page').length).toBe(25);
       const page21 = shadow.querySelector('[data-current-page="21"]');
       expect(page21.querySelector('[data-action="open-page-viewer"]').getAttribute('data-page')).toBe('21');
       expect(page21.querySelector('.ehD-split-page-name').textContent).toBe('021.jpg');
       page21.querySelector('[data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 20));
+      await waitFor(() => {
+        const current = getShadow(w);
+        return !!(current && current.querySelector('.ehD-viewer-page') && current.querySelector('.ehD-viewer-page').textContent === '第 21 / 25 页');
+      });
       expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 21 / 25 页');
       expect(shadow.querySelector('.ehD-viewer-name').textContent).toBe('021.jpg');
       shadow.querySelector('.ehD-viewer').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 20));
+      await waitFor(() => !getShadow(w).querySelector('.ehD-viewer'));
       expect(shadow.querySelector('.ehD-viewer')).toBeNull();
 
       shadow.querySelector('[data-action="collect-current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
+      await waitFor(() => !!getShadow(w).querySelector('[data-action="tab"][data-tab="list"]'));
       shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 20));
+      await waitFor(() => !!getShadow(w).querySelector('[data-action="toggle-item-detail"]'));
       shadow.querySelector('[data-action="toggle-item-detail"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 80));
+      await waitFor(() => {
+        const current = getShadow(w);
+        return !!(current && current.querySelectorAll('.ehD-queue-detail-panel .ehD-split-page').length === 25 && current.querySelector('[data-split-page="21"] [data-action="open-page-viewer"]'));
+      });
       const detail = shadow.querySelector('.ehD-queue-detail-panel .ehD-split-detail');
       expect(detail).not.toBeNull();
       expect(detail.querySelectorAll('.ehD-split-page').length).toBe(25);
