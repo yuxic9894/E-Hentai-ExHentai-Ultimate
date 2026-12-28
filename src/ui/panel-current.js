@@ -2,7 +2,7 @@ import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, fmtNum, formatSize, tp, galleryMetaText, formatDuration, formatCost, formatCostTitle } from './format.js';
 import { renderCoverThumb, spriteInnerHtml, sharedThumbUrls, isSheetThumb, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
-import { PAGE_LIST_WINDOW, PAGE_LIST_WINDOW_ROWS, SPLIT_PAGE_WINDOW } from '../core/constants.js';
+import { PAGE_LIST_WINDOW_ROWS, SPLIT_PAGE_WINDOW } from '../core/constants.js';
 
 function pad2(n) {
 	var s = String(n);
@@ -133,14 +133,15 @@ function pageStatusText(p, retryMax) {
 	return t('progress.page.waiting');
 }
 
-function renderPageList(ctx) {
-	var progress = ctx.currentProgress || {};
-	var all = progress.pageStates || [];
+function renderPageRows(progress, options) {
+	options = options || {};
+	var all = (progress && progress.pageStates) || [];
 	var total = all.length;
 	if (!total) return '';
+	var windowRows = Number(options.windowRows) || PAGE_LIST_WINDOW_ROWS;
 	var start = 0;
 	var end = total;
-	if (total > PAGE_LIST_WINDOW) {
+	if (total > windowRows) {
 		var firstActive = 0;
 		for (var k = 0; k < total; k++) {
 			if (all[k].state !== 'done') {
@@ -149,16 +150,17 @@ function renderPageList(ctx) {
 			}
 		}
 		start = Math.max(0, firstActive - 3);
-		end = Math.min(total, start + PAGE_LIST_WINDOW_ROWS);
-		if (end - start < PAGE_LIST_WINDOW_ROWS) start = Math.max(0, end - PAGE_LIST_WINDOW_ROWS);
+		end = Math.min(total, start + windowRows);
+		if (end - start < windowRows) start = Math.max(0, end - windowRows);
 	}
-	var retryMax = ctx.retryCount || 3;
+	var retryMax = options.retryCount || 3;
 	var rows = '';
 	if (start > 0) rows += '<div class="ehD-page-list-note">' + esc(t('progress.page.moreBefore', { n: fmtNum(start) })) + '</div>';
 	for (var i = start; i < end; i++) {
 		var p = all[i] || {};
 		var state = p.state || 'waiting';
 		var pct = Math.round((state === 'done' ? 1 : (Number(p.progress) || 0)) * 100);
+		var barPct = state === 'failed' ? 100 : pct;
 		var canAbort = state !== 'done' && state !== 'waiting';
 		var realIndex = p.realIndex || (i + 1);
 		var name = p.name || ('#' + pad2(realIndex));
@@ -170,11 +172,23 @@ function renderPageList(ctx) {
 				'<span class="ehD-page-status">' + esc(pageStatusText({ state: state, retry: p.retry, error: p.error }, retryMax)) + '</span>' +
 				(canAbort ? '<button class="ehD-page-abort" type="button" data-action="abort-page" data-page="' + i + '">' + esc(t('progress.page.abort')) + '</button>' : '') +
 			'</div>' +
-			'<div class="ehD-page-track"><i style="width:' + pct + '%"></i></div>' +
+			'<div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state === 'failed' ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : '') + '</div>' +
 		'</div>';
 	}
 	if (end < total) rows += '<div class="ehD-page-list-note">' + esc(t('progress.page.moreAfter', { n: fmtNum(total - end) })) + '</div>';
+	return rows;
+}
+
+function renderPageList(ctx) {
+	var rows = renderPageRows(ctx.currentProgress || {}, { retryCount: ctx.retryCount, windowRows: PAGE_LIST_WINDOW_ROWS });
+	if (!rows) return '';
 	return '<div class="ehD-page-list" id="ehd-page-list" aria-label="' + esc(t('progress.heading')) + '">' + rows + '</div>';
+}
+
+function renderQueuePageList(progress, options) {
+	var rows = renderPageRows(progress, options || {});
+	if (!rows) return '';
+	return '<div class="ehD-page-list ehD-page-list--queue" aria-label="' + esc(t('progress.heading')) + '">' + rows + '</div>';
 }
 
 function activityText(progress) {
@@ -332,6 +346,8 @@ export {
 	renderTaskWell,
 	renderResultWell,
 	renderPageList,
+	renderPageRows,
+	renderQueuePageList,
 	renderOptions,
 	renderCurrentPages,
 	renderChips,

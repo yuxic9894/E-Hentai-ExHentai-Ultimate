@@ -83,13 +83,13 @@ describe('renderSettingsTab', () => {
     const panel = renderTab();
     const row = panel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(row.textContent).toContain('查看器图片');
-    expect(row.querySelector('[data-value="sprite"]').textContent).toBe('雪碧图');
+    expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
     expect(row.querySelector('[data-value="full"]').textContent).toBe('分辨率图');
     setLanguage('en');
     const enPanel = renderTab();
     const enRow = enPanel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(enRow.textContent).toContain('Viewer image');
-    expect(enRow.querySelector('[data-value="sprite"]').textContent).toBe('Sprite thumbnail');
+    expect(enRow.querySelector('[data-value="sprite"]').textContent).toBe('Thumbnail');
     expect(enRow.querySelector('[data-value="full"]').textContent).toBe('Full-resolution image');
     setLanguage('zh-CN');
   });

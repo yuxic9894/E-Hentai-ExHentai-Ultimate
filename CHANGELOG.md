@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.19] - 2026-12-28
+
+- **下载时面板标签栏闪烁 / 点击丢失修复（用户反馈：下载时鼠标指向标签栏一闪一闪无法点击）**：根因是进度更新每 120ms 触发 `render()` 整块替换 `widgetEl.innerHTML`，标签栏 / 按钮 / 输入框 / 查看器 / 状态条被反复重建。`src/ui/widget.js` 新增 `patchWidgetHtml` / `morphNode` / `morphChildren` / `morphAttributes` / `syncFormState`，以稳定外壳 + DOM diff 局部更新替代整块替换：保留面板、标签栏、账号状态条、滚动区、逐页行、队列项、查看器与胶片条节点，保留焦点 / 输入值 / 选区 / 滚动位置 / 悬停状态 / 下拉 / 状态条 5 秒自动收起计时器；`captureFocus` / `restoreFocus` 直接复用原节点；事件监听（面板悬停、胶片条滚动、状态条焦点、入场动画）按节点去重绑定；查看器仅在画廊 / 页变化时重新居中胶片条并重建 IntersectionObserver；日志打开时自动滚动到最新条目。
+- **查看器原图超出框并被胶片条遮挡修复（用户反馈）**：`src/ui/widget.js` 的 `renderViewerHtml` 为 `.ehD-viewer-stage` 输出固定宽高（`stageW` / `stageH`，随视口计算并受面板尺寸约束），`src/ui/styles.css` 将 `.ehD-viewer-body` 设为 `overflow: hidden`、`.ehD-viewer-stage` 设为 `flex: none; max-width: 100%; max-height: 100%; overflow: hidden`，`.ehD-viewer-full-img` 限制 `width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain`，原图始终完整显示在胶片条上方。
+- **下载清单排序（用户反馈：已完成的下载排到等待中 / 下载中后面）**：`src/ui/panel-list.js` 新增 `sortQueueForDisplay`，将 `done` 项稳定排到 `queued` / `downloading` / `paused` / `failed` 之后，组内保持原顺序；列表视图与分栏视图共用同一排序结果，队列实际启动顺序不变。
+- **下载日志（用户反馈：要日志功能看下载到哪、失败 / 卡住 / 重连）**：新增 `src/core/download-log.js`（环形缓冲 200 条，带时间戳、事件键、参数与级别）；`src/main.js` 记录开始 / 重试 / 暂停 / 继续 / 完成 / 失败 / 取消、每页开始 / 完成 / 失败 / 重试 / 超时 / 卡住、额度 / GP、IP 封禁、账号暂停、网络错误与 Zip 生成 / 保存 / 失败事件；`src/ui/panel-list.js` 在下载清单顶部新增可折叠「日志」区（`data-action="toggle-log"`，显示条数、级别配色、时间 `HH:MM:SS`、清空按钮 `data-action="clear-logs"`），打开时自动滚动到最新条目；`src/ui/format.js` 新增 `formatClock`；`src/i18n/zh-CN.js` / `src/i18n/en.js` 新增 `log.*` 文案。
+- **下载清单逐页进度条（用户反馈：每个图片下方加小进度条，正常绿色 / 重连黄色 / 失败红色 + 小红色感叹号）**：`src/ui/panel-current.js` 抽出 `renderPageRows` / `renderQueuePageList`，`src/ui/panel-list.js` 在活动队列项（列表视图）与展开详情、`src/ui/panel-detail.js` 在分栏详情中渲染逐页进度条；`src/ui/styles.css` 将下载中 / 完成进度条设为绿色（`--success`）、重连为黄色（`--warning`）、失败为红色（`--danger`）并在失败进度条头显示红色感叹号 `.ehD-page-fail-mark`。
+- **工程与测试**：版本 2.0.19（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；新增 `tests/download-log.test.js`；更新 `tests/{widget,panels,styles,i18n,download-helpers,image-fetcher,scheduler,settings-panel,userscript-smoke,image-fetch-smoke}.test.js`；全量 49 个测试文件 / 770 项测试通过；Playwright 真实浏览器验证 229/229 项通过（含进度更新期间标签栏 / 焦点 / 滚动 / 悬停稳定、点击切换标签、原图 1200×1800 完整显示在胶片条上方、已完成项排序、日志与逐页进度条；截图见 `renders/EHEN-23/`）。
+- 版本 2.0.18 → 2.0.19。
+
 ## [2.0.18] - 2026-12-28
 
 - **适配 E-Hentai 2024-08-26 后的 home.php 图片配额格式（用户反馈：状态条显示 图片配额 — · IP 状态 未知 · 未更新）**：`src/core/regex.js` 的 `imageLimits` 支持可选 `<strong>` 与「towards your account limit of」/「towards a limit of」；`src/core/parse/limits.js` 的 `parseImageLimits` 在数字格式时返回 `mode: 'account'`（新账号格式缺少 Donations 行时仍视为 `complete: true`），否则解析 homebox 文本：包含「No restrictions」→ `mode: 'ip', restricted: false`，包含 restricted / high-resolution / 1280 → `mode: 'ip', restricted: true`；保留 suspended / ipBanned 检测与封禁剩余时间解析；新增 `parseDonatorPower`。

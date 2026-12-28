@@ -66,6 +66,16 @@ function formatTime(value) {
 	return hh + ':' + mm;
 }
 
+function formatClock(value) {
+	if (!value) return '--:--:--';
+	var date = new Date(Number(value));
+	if (isNaN(date.getTime())) return '--:--:--';
+	var hh = String(date.getHours()).padStart(2, '0');
+	var mm = String(date.getMinutes()).padStart(2, '0');
+	var ss = String(date.getSeconds()).padStart(2, '0');
+	return hh + ':' + mm + ':' + ss;
+}
+
 function formatDuration(ms) {
 	var total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
 	if (total < 60) return total + 's';
@@ -196,6 +206,7 @@ export {
 	itemMeta,
 	detectedText,
 	formatTime,
+	formatClock,
 	formatDuration,
 	overallPercent,
 	statusLabel,

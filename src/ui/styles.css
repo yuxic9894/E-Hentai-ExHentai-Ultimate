@@ -1,4 +1,4 @@
-/* E-Hentai Ultimate Downloader v2.0.18 — floating widget styles (Shadow DOM) */
+/* E-Hentai Ultimate Downloader v2.0.19 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -324,7 +324,7 @@
   scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
 }
 .ehD-panel-scroll--split { display: flex; flex-direction: column; overflow: hidden; }
-.ehD-panel-scroll--split > .ehD-list-head, .ehD-panel-scroll--split > .ehD-chips { flex: none; }
+.ehD-panel-scroll--split > .ehD-list-head, .ehD-panel-scroll--split > .ehD-chips, .ehD-panel-scroll--split > .ehD-log { flex: none; }
 .ehD-panel-scroll::-webkit-scrollbar, .ehD-page-list::-webkit-scrollbar, .ehD-pick-list::-webkit-scrollbar, .ehD-split-list::-webkit-scrollbar, .ehD-split-detail::-webkit-scrollbar, .ehD-split-pages::-webkit-scrollbar { width: 8px; height: 8px; }
 .ehD-panel-scroll::-webkit-scrollbar-thumb, .ehD-page-list::-webkit-scrollbar-thumb, .ehD-pick-list::-webkit-scrollbar-thumb, .ehD-split-list::-webkit-scrollbar-thumb, .ehD-split-detail::-webkit-scrollbar-thumb, .ehD-split-pages::-webkit-scrollbar-thumb {
   border: 2px solid transparent; border-radius: 8px; background: var(--scroll-thumb); background-clip: content-box;
@@ -475,14 +475,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-page-pct { flex: none; width: 30px; text-align: right; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .ehD-page-status { flex: none; min-width: 62px; text-align: right; color: var(--text-3); white-space: nowrap; }
 .ehD-page-row--done .ehD-page-status { color: var(--success); }
-.ehD-page-row--downloading .ehD-page-status { color: var(--accent); }
+.ehD-page-row--downloading .ehD-page-status { color: var(--success); }
 .ehD-page-row--retrying .ehD-page-status { color: var(--warning); }
 .ehD-page-row--failed .ehD-page-status { color: var(--danger); }
-.ehD-page-track { height: 3px; margin-top: 4px; overflow: hidden; border-radius: 999px; background: var(--bg-inset); }
-.ehD-page-track i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.ehD-page-track { position: relative; height: 3px; margin-top: 4px; overflow: visible; border-radius: 999px; background: var(--bg-inset); }
+.ehD-page-track i { display: block; height: 100%; border-radius: inherit; background: var(--success); }
 .ehD-page-row--done .ehD-page-track i { background: var(--success); }
 .ehD-page-row--retrying .ehD-page-track i { background: var(--warning); }
+.ehD-page-row--failed .ehD-page-track { background: var(--danger-bg); }
 .ehD-page-row--failed .ehD-page-track i { background: var(--danger); }
+.ehD-page-fail-mark {
+  position: absolute; left: 0; top: 50%; z-index: 1; transform: translateY(-50%);
+  display: inline-grid; place-items: center; width: 12px; height: 12px;
+  border-radius: 50%; background: var(--danger); color: #fff;
+  font-size: 9px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 1px var(--bg-window);
+}
 .ehD-page-abort {
   position: absolute; right: 0; top: 50%; transform: translateY(-50%);
   height: 18px; padding: 0 6px; border-radius: 4px;
@@ -579,6 +586,27 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-queue-detail { color: var(--text-3); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ehD-queue-detail--danger { color: var(--danger); }
 .ehD-queue-item .ehD-progress-track { margin-top: 5px; }
+.ehD-queue-pages { margin-top: 6px; }
+.ehD-page-list--queue { max-height: 160px; margin-top: 0; padding-top: 2px; }
+.ehD-split-progress { margin-top: 6px; }
+.ehD-split-progress .ehD-page-list--queue { max-height: 150px; }
+.ehD-log { margin-top: 8px; }
+.ehD-log-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ehD-log-toggle { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; border-radius: 6px; background: transparent; color: var(--text-2); font-size: 11px; font-weight: 550; }
+.ehD-log-toggle:hover { background: var(--bg-hover); color: var(--text); }
+.ehD-log-chevron { width: 13px; height: 13px; transition: transform 150ms ease; }
+.ehD-log.is-open .ehD-log-chevron { transform: rotate(180deg); }
+.ehD-log-count { display: inline-grid; place-items: center; min-width: 18px; height: 16px; padding: 0 5px; border-radius: 999px; background: var(--bg-inset); color: var(--text-3); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+.ehD-log-clear { height: 24px; padding: 0 6px; font-size: 10.5px; }
+.ehD-log-clear .ehD-icon { width: 12px; height: 12px; }
+.ehD-log-body { max-height: 160px; overflow-y: auto; margin-top: 5px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); font-family: var(--font-mono); font-size: 10px; line-height: 15px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+.ehD-log-row { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; }
+.ehD-log-time { flex: none; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ehD-log-text { min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.ehD-log-row--success .ehD-log-text { color: var(--success); }
+.ehD-log-row--warn .ehD-log-text { color: var(--warning); }
+.ehD-log-row--error .ehD-log-text { color: var(--danger); }
+.ehD-log-empty { padding: 8px 4px; color: var(--text-3); text-align: center; }
 .ehD-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 26px 12px 18px; text-align: center; }
 .ehD-empty-icon { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 11px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-subtle); color: var(--text-3); }
 .ehD-empty-icon .ehD-icon { width: 21px; height: 21px; }
@@ -641,6 +669,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 }
 .ehD-viewer-head { display: flex; align-items: center; flex: none; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border-subtle); }
 .ehD-viewer-actions { display: flex; align-items: center; flex: none; gap: 4px; }
+.ehD-viewer-mode { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); }
+.ehD-viewer-mode:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.ehD-viewer-mode[data-mode="full"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-add { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); }
 .ehD-viewer-add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-add[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
@@ -652,11 +683,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-sub { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .ehD-viewer-page { flex: none; color: var(--text-2); font-size: 10.5px; font-weight: 550; line-height: 14px; font-variant-numeric: tabular-nums; }
 .ehD-viewer-name { min-width: 0; overflow: hidden; color: var(--text-3); font-family: var(--font-mono); font-size: 10px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
-.ehD-viewer-body { display: flex; align-items: center; flex: 1 1 auto; gap: 8px; min-height: 0; padding: 10px; background: var(--bg-subtle); }
-.ehD-viewer-stage { position: relative; display: flex; align-items: center; justify-content: center; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; }
+.ehD-viewer-body { display: flex; align-items: center; flex: 1 1 auto; gap: 8px; min-height: 0; overflow: hidden; padding: 10px; background: var(--bg-subtle); }
+.ehD-viewer-stage { position: relative; display: flex; align-items: center; justify-content: center; flex: 1 1 auto; align-self: stretch; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
 .ehD-viewer-sprite { position: relative; flex: none; overflow: hidden; border-radius: 4px; background: var(--thumb-bg); box-shadow: var(--shadow-control); }
 .ehD-viewer-img { display: block; max-width: 100%; max-height: 100%; border-radius: 4px; object-fit: contain; box-shadow: var(--shadow-control); }
-.ehD-viewer-full-img { display: block; max-width: 100%; max-height: 100%; border-radius: 4px; object-fit: contain; box-shadow: var(--shadow-control); }
+.ehD-viewer-full-img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 4px; object-fit: contain; box-shadow: var(--shadow-control); }
 .ehD-viewer-full-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }
 .ehD-viewer-full-status > * { pointer-events: auto; }
 .ehD-viewer-full-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 999px; background: var(--bg-window); color: var(--text-2); box-shadow: var(--shadow-control); font-size: 11px; line-height: 16px; }

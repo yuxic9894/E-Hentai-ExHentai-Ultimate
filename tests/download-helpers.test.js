@@ -23,13 +23,15 @@ function createHelpers(overrides = {}) {
   const setting = overrides.setting || { 'retry-count': 3 };
   const retryCount = overrides.retryCount || [0];
   const setPauseActions = overrides.setPauseActions || vi.fn();
+  const log = overrides.log || vi.fn();
   const helpers = createDownloadHelpers({
     getImageList: () => imageList,
     getSetting: () => setting,
     getRetryCount: () => retryCount,
     setPauseActions,
+    log,
   });
-  return { helpers, imageList, setting, retryCount, setPauseActions };
+  return { helpers, imageList, setting, retryCount, setPauseActions, log };
 }
 
 describe('updateProgress', () => {
@@ -82,6 +84,20 @@ describe('download helpers', () => {
     const nodeList = createNodeList();
     helpers.markFailed(nodeList, '失败！(MIME 错误)');
     expect(nodeList.current.className).toBe('ehD-page-row ehD-pt-warning');
+  });
+
+  it('logs page failures, successes and retries with the real page index', () => {
+    const { helpers, log } = createHelpers();
+    const nodeList = createNodeList();
+    nodeList.index = 0;
+    helpers.markFailed(nodeList, '失败！(网络错误)', 'ehD-pt-warning');
+    expect(log).toHaveBeenLastCalledWith('log.page.failed', { page: 3, reason: '失败！(网络错误)' }, 'error');
+    helpers.markSucceeded(nodeList, 0);
+    expect(log).toHaveBeenLastCalledWith('log.page.done', { page: 3, name: '003.jpg' }, 'success');
+    helpers.markSucceeded(nodeList, 0);
+    expect(log.mock.calls.filter((call) => call[0] === 'log.page.done').length).toBe(1);
+    helpers.retryPageFetch(nodeList, 0);
+    expect(log).toHaveBeenLastCalledWith('log.page.retry', { page: 3, current: 1, max: 3 }, 'warn');
   });
 
   it('markSucceeded sets the image name, success status and full progress', () => {

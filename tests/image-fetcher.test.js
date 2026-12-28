@@ -75,6 +75,7 @@ function createHarness(overrides = {}) {
     getSafeName: vi.fn((name) => name),
     getSha1Checksum: vi.fn(async () => 'abcdef0123456789abcdef0123456789abcdef01'),
     hasCrypto: vi.fn(() => true),
+    log: vi.fn(),
     ...(overrides.deps || {}),
   };
   const handlers = createImageResponseHandlers(deps);
@@ -162,6 +163,7 @@ describe('image response handlers', () => {
       'https://request.example/001.jpg'
     );
     expect(harness.deps.markFailed).toHaveBeenCalledWith(harness.nodeList, '失败！(额度/GP 不足)', 'ehD-pt-failed');
+    expect(harness.deps.log).toHaveBeenCalledWith('log.quota', {}, 'warn');
     expect(harness.deps.releaseResponse).toHaveBeenCalledWith(res);
     expect(harness.state.failedCount).toBe(1);
     expect(harness.state.fetchCount).toBe(0);
@@ -213,6 +215,7 @@ describe('image response handlers', () => {
 
     expect(harness.deps.logImage).toHaveBeenCalledWith(0, 'IP address banned', res, 'https://request.example/001.jpg');
     expect(harness.deps.markFailed).toHaveBeenCalledWith(harness.nodeList, '失败！(IP 被封)', 'ehD-pt-failed');
+    expect(harness.deps.log).toHaveBeenCalledWith('log.ipBanned', {}, 'error');
     expect(harness.state.failedCount).toBe(1);
     expect(harness.state.fetchCount).toBe(0);
     expect(harness.state.isPausing).toBe(true);
@@ -244,6 +247,7 @@ describe('image response handlers', () => {
 
     expect(harness.deps.logImage).toHaveBeenCalledWith(0, 'Account Suspended', res, 'https://request.example/001.jpg');
     expect(harness.deps.markFailed).toHaveBeenCalledWith(harness.nodeList, '失败！(账号已停用)', 'ehD-pt-failed');
+    expect(harness.deps.log).toHaveBeenCalledWith('log.suspended', {}, 'error');
     expect(harness.deps.releaseResponse).toHaveBeenCalledWith(res);
     expect(harness.deps.confirm).not.toHaveBeenCalled();
     expect(harness.deps.getPageData).not.toHaveBeenCalled();

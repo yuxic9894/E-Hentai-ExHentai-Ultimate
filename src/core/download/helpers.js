@@ -8,6 +8,7 @@ function createDownloadHelpers(deps) {
 	var getSetting = deps.getSetting || function () { return {}; };
 	var getRetryCount = deps.getRetryCount || function () { return []; };
 	var setPauseActions = deps.setPauseActions || function () {};
+	var log = deps.log || function () {};
 
 	function logImage(index, tag, res, requestURL) {
 		var item = getImageList()[index] || {};
@@ -16,6 +17,9 @@ function createDownloadHelpers(deps) {
 	}
 
 	function markFailed(nodeList, text, cls) {
+		var index = nodeList && nodeList.index !== undefined ? nodeList.index : -1;
+		var item = index >= 0 ? (getImageList()[index] || {}) : {};
+		log('log.page.failed', { page: item.realIndex || (index >= 0 ? index + 1 : '?'), reason: text }, 'error');
 		updateProgress(nodeList, {
 			status: text,
 			progress: '0',
@@ -28,6 +32,8 @@ function createDownloadHelpers(deps) {
 
 	function markSucceeded(nodeList, index) {
 		var item = getImageList()[index] || {};
+		var alreadyDone = !!(nodeList && nodeList.current && nodeList.current.className && nodeList.current.className.indexOf('ehD-pt-succeed') >= 0);
+		if (!alreadyDone) log('log.page.done', { page: item.realIndex || (index + 1), name: item.imageName || '' }, 'success');
 		updateProgress(nodeList, {
 			name: '#' + item['realIndex'] + ': ' + item['imageName'],
 			status: t('progress.success'),
@@ -48,6 +54,8 @@ function createDownloadHelpers(deps) {
 	function retryPageFetch(nodeList, index) {
 		var counts = getRetryCount();
 		counts[index]++;
+		var item = getImageList()[index] || {};
+		log('log.page.retry', { page: item.realIndex || (index + 1), current: counts[index], max: getSetting()['retry-count'] }, 'warn');
 		updateProgress(nodeList, {
 			status: t('progress.retryingPage', { current: counts[index], max: getSetting()['retry-count'] }),
 			progress: '',

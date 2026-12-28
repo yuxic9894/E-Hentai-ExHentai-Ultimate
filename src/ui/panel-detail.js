@@ -2,6 +2,7 @@ import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, fmtNum, formatCost, formatCostTitle } from './format.js';
 import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
+import { renderQueuePageList } from './panel-current.js';
 
 function pad2(n) {
 	var s = String(n);
@@ -50,6 +51,10 @@ function renderSplitDetail(ctx) {
 		'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-apply-range">' + esc(t('list.split.rangeApply')) + '</button>' +
 	'</div>';
 	var rangeError = ctx.splitRangeError ? '<div class="ehD-split-error">' + esc(ctx.splitRangeError) + '</div>' : '';
+	var pageProgress = '';
+	if (ctx.activeId === item.id && ctx.activeProgress && ctx.activeProgress.pageStates && ctx.activeProgress.pageStates.length) {
+		pageProgress = '<div class="ehD-split-progress">' + renderQueuePageList(ctx.activeProgress, { retryCount: ctx.retryCount }) + '</div>';
+	}
 	var body = '';
 	if (pagesState.loading) {
 		body = '<div class="ehD-split-empty">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</div>';
@@ -106,7 +111,7 @@ function renderSplitDetail(ctx) {
 		body = '<div class="ehD-split-pages">' + rows + '</div>';
 	}
 	var hint = '<p class="ehD-helper" style="margin-top:5px">' + esc(t('list.split.hint')) + '</p>';
-	return '<div class="ehD-split-detail">' + head + metaLine + rangeRow + rangeError + hint + body + '</div>';
+	return '<div class="ehD-split-detail">' + head + metaLine + rangeRow + rangeError + pageProgress + hint + body + '</div>';
 }
 
 export { pad2, itemCostText, itemCostTitle, renderSplitDetail };

@@ -33,6 +33,7 @@ function createScheduler(deps) {
 	var pushDialog = deps.pushDialog || function () {};
 	var initProgressTable = deps.initProgressTable || function () {};
 	var getProgressRow = deps.getProgressRow || function () { return null; };
+	var log = deps.log || function () {};
 
 	function requeueFront(entry) {
 		if (entry.mode === 'image') {
@@ -81,6 +82,7 @@ function createScheduler(deps) {
 			}
 			state.inFlight.delete(index);
 			requeueFront({ index: index, mode: 'page' });
+			log('log.page.retry', { page: (state.imageList[index] || {}).realIndex || (index + 1), current: retryCount + 1, max: setting['retry-count'] }, 'warn');
 			requestDownload();
 			return;
 		}

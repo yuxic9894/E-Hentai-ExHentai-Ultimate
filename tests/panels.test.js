@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { renderCurrentTab, renderPageList, renderOptions, renderCurrentPages, renderChips } from '../src/ui/panel-current.js';
 import { renderListingTab } from '../src/ui/panel-listing.js';
-import { renderListTab, renderListFooter, renderSplitDetail } from '../src/ui/panel-list.js';
+import { renderListTab, renderListFooter, renderSplitDetail, renderLogSection } from '../src/ui/panel-list.js';
 import { setLanguage } from '../src/i18n/index.js';
 
 function toDom(html) {
@@ -484,11 +484,145 @@ describe('panel-list', () => {
     expect(items[0].querySelector('[data-action="open-split"]')).not.toBeNull();
     expect(items[0].querySelector('.ehD-state-pill').textContent).toBe('下载中 66%');
     expect(items[0].querySelector('.ehD-queue-detail').textContent).toBe('9/15 页 · 1.8 MB/s');
-    expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('已完成');
-    expect(items[1].querySelector('.ehD-queue-detail').textContent).toContain('86.2 MB');
-    expect(items[2].querySelector('.ehD-queue-detail').textContent).toBe('网络错误 · 已下载 6/84 页');
-    expect(items[2].querySelector('.ehD-queue-detail--danger')).not.toBeNull();
+    expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('失败');
+    expect(items[1].querySelector('.ehD-queue-detail').textContent).toBe('网络错误 · 已下载 6/84 页');
+    expect(items[1].querySelector('.ehD-queue-detail--danger')).not.toBeNull();
+    expect(items[2].querySelector('.ehD-state-pill').textContent).toBe('已完成');
+    expect(items[2].querySelector('.ehD-queue-detail').textContent).toContain('86.2 MB');
     expect(dom.querySelector('[data-action="pause-all"]')).not.toBeNull();
+  });
+
+  it('sorts done items after non-done items stably in list and split views', () => {
+    const queue = [
+      item({ id: 'done-1', gid: '4435701', token: 'aaaaaaaaa1', title: 'Done 1', status: 'done' }),
+      item({ id: 'queued-1', gid: '4435702', token: 'aaaaaaaaa2', title: 'Queued 1', status: 'queued' }),
+      item({ id: 'done-2', gid: '4435703', token: 'aaaaaaaaa3', title: 'Done 2', status: 'done' }),
+      item({ id: 'downloading-1', gid: '4435704', token: 'aaaaaaaaa4', title: 'Downloading 1', status: 'downloading' }),
+      item({ id: 'failed-1', gid: '4435705', token: 'aaaaaaaaa5', title: 'Failed 1', status: 'failed' }),
+      item({ id: 'paused-1', gid: '4435706', token: 'aaaaaaaaa6', title: 'Paused 1', status: 'paused' }),
+    ];
+    const originalOrder = queue.map((entry) => entry.id);
+    const expected = ['queued-1', 'downloading-1', 'failed-1', 'paused-1', 'done-1', 'done-2'];
+    const list = toDom(renderListTab(baseCtx({ queue, activeId: 'downloading-1' })));
+    expect(Array.from(list.querySelectorAll('.ehD-queue-item')).map((el) => el.getAttribute('data-item-id'))).toEqual(expected);
+    const split = toDom(renderListTab(baseCtx({ queue, splitMode: true, splitItem: queue[1] })));
+    expect(Array.from(split.querySelectorAll('.ehD-split-item')).map((el) => el.getAttribute('data-id'))).toEqual(expected);
+    expect(queue.map((entry) => entry.id)).toEqual(originalOrder);
+  });
+
+  it('renders per-image progress bars for the active queue item with state colors and failed mark', () => {
+    const queue = [item({ status: 'downloading', progress: 40, downloaded: 2, failed: 1, totalPages: 5 })];
+    const pageStates = [
+      { state: 'done', progress: 1, name: '001.jpg', realIndex: 1 },
+      { state: 'downloading', progress: 0.5, name: '002.jpg', realIndex: 2 },
+      { state: 'retrying', progress: 0.3, name: '003.jpg', realIndex: 3, retry: 1 },
+      { state: 'failed', progress: 0, name: '004.jpg', realIndex: 4, error: '失败！(网络错误)' },
+      { state: 'waiting', progress: 0, name: '005.jpg', realIndex: 5 },
+    ];
+    const dom = toDom(renderListTab(baseCtx({
+      queue,
+      activeId: queue[0].id,
+      activeProgress: { done: 1, failed: 1, total: 5, percent: 40, pageStates },
+    })));
+    const pages = dom.querySelector('.ehD-queue-pages .ehD-page-list--queue');
+    expect(pages).not.toBeNull();
+    const rows = Array.from(pages.querySelectorAll('.ehD-page-row'));
+    expect(rows.length).toBe(5);
+    expect(rows.map((row) => row.className)).toEqual([
+      'ehD-page-row ehD-page-row--done',
+      'ehD-page-row ehD-page-row--downloading',
+      'ehD-page-row ehD-page-row--retrying',
+      'ehD-page-row ehD-page-row--failed',
+      'ehD-page-row ehD-page-row--waiting',
+    ]);
+    expect(rows[0].querySelector('.ehD-page-track i').getAttribute('style')).toBe('width:100%');
+    expect(rows[1].querySelector('.ehD-page-track i').getAttribute('style')).toBe('width:50%');
+    expect(rows[2].querySelector('.ehD-page-track i').getAttribute('style')).toBe('width:30%');
+    expect(rows[3].querySelector('.ehD-page-track i').getAttribute('style')).toBe('width:100%');
+    expect(rows[3].querySelector('.ehD-page-fail-mark').textContent).toBe('!');
+    expect(rows[3].querySelector('.ehD-page-pct').textContent).toBe('0%');
+    expect(rows[0].querySelector('.ehD-page-fail-mark')).toBeNull();
+    expect(rows[2].querySelector('.ehD-page-fail-mark')).toBeNull();
+  });
+
+  it('renders per-image progress in expanded detail and split detail for the active item', () => {
+    const queue = [item({ status: 'downloading', progress: 40, downloaded: 2, failed: 1, totalPages: 3 })];
+    const pageStates = [
+      { state: 'done', progress: 1, name: '001.jpg', realIndex: 1 },
+      { state: 'downloading', progress: 0.5, name: '002.jpg', realIndex: 2 },
+      { state: 'failed', progress: 0, name: '003.jpg', realIndex: 3, error: '失败！(网络错误)' },
+    ];
+    const activeProgress = { done: 1, failed: 1, total: 3, percent: 40, pageStates };
+    const expanded = toDom(renderListTab(baseCtx({
+      queue,
+      activeId: queue[0].id,
+      expandedItemId: queue[0].id,
+      splitItem: queue[0],
+      splitPages: { loading: false, error: '', pages: [] },
+      splitTotal: 3,
+      activeProgress,
+    })));
+    expect(expanded.querySelector('.ehD-queue-pages')).toBeNull();
+    const expandedPages = expanded.querySelector('.ehD-queue-detail-panel .ehD-split-progress .ehD-page-list--queue');
+    expect(expandedPages).not.toBeNull();
+    expect(expandedPages.querySelectorAll('.ehD-page-row').length).toBe(3);
+    expect(expandedPages.querySelector('.ehD-page-row--failed .ehD-page-fail-mark').textContent).toBe('!');
+
+    const split = toDom(renderListTab(baseCtx({
+      queue,
+      activeId: queue[0].id,
+      splitMode: true,
+      splitItem: queue[0],
+      splitPages: { loading: false, error: '', pages: [] },
+      splitTotal: 3,
+      activeProgress,
+    })));
+    const splitPages = split.querySelector('.ehD-split-detail .ehD-split-progress .ehD-page-list--queue');
+    expect(splitPages).not.toBeNull();
+    expect(splitPages.querySelectorAll('.ehD-page-row').length).toBe(3);
+  });
+
+  it('renders a collapsible timestamped log section with count, levels and clear button', () => {
+    const logs = [
+      { id: 1, timestamp: new Date(2026, 11, 28, 9, 5, 7).getTime(), key: 'log.gallery.start', params: { title: 'Sample' }, level: 'info' },
+      { id: 2, timestamp: new Date(2026, 11, 28, 9, 5, 8).getTime(), key: 'log.page.failed', params: { page: 2, reason: '网络错误' }, level: 'error' },
+      { id: 3, timestamp: new Date(2026, 11, 28, 9, 5, 9).getTime(), key: 'log.page.retry', params: { page: 2, current: 1, max: 3 }, level: 'warn' },
+    ];
+    const collapsed = toDom(renderLogSection(baseCtx({ logs })));
+    expect(collapsed.querySelector('.ehD-log-toggle').textContent).toContain('日志');
+    expect(collapsed.querySelector('.ehD-log-count').textContent).toBe('3');
+    expect(collapsed.querySelector('.ehD-log-toggle').getAttribute('aria-expanded')).toBe('false');
+    expect(collapsed.querySelector('.ehD-log-body')).toBeNull();
+    expect(collapsed.querySelector('[data-action="clear-logs"]').disabled).toBe(false);
+
+    const open = toDom(renderLogSection(baseCtx({ logs, logOpen: true })));
+    const body = open.querySelector('.ehD-log-body');
+    expect(body).not.toBeNull();
+    expect(body.getAttribute('role')).toBe('log');
+    const rows = Array.from(body.querySelectorAll('.ehD-log-row'));
+    expect(rows.length).toBe(3);
+    expect(rows[0].querySelector('.ehD-log-time').textContent).toBe('09:05:07');
+    expect(rows[0].querySelector('.ehD-log-text').textContent).toBe('开始下载：Sample');
+    expect(rows[1].className).toContain('ehD-log-row--error');
+    expect(rows[1].querySelector('.ehD-log-text').textContent).toBe('第 2 页：网络错误');
+    expect(rows[2].className).toContain('ehD-log-row--warn');
+    expect(rows[2].querySelector('.ehD-log-text').textContent).toBe('第 2 页重连中（第 1/3 次）');
+
+    const empty = toDom(renderLogSection(baseCtx({ logs: [], logOpen: true })));
+    expect(empty.querySelector('.ehD-log-empty').textContent).toBe('暂无日志');
+    expect(empty.querySelector('[data-action="clear-logs"]').disabled).toBe(true);
+  });
+
+  it('includes the log section in the list tab empty state and with queue items', () => {
+    const logs = [{ id: 1, timestamp: 1000, key: 'log.gallery.start', params: { title: 'Sample' }, level: 'info' }];
+    const empty = toDom(renderListTab(baseCtx({ scenario: 'gallery', logs })));
+    expect(empty.querySelector('.ehD-empty')).not.toBeNull();
+    expect(empty.querySelector('.ehD-log')).not.toBeNull();
+    expect(empty.querySelector('.ehD-log-count').textContent).toBe('1');
+    const queue = [item()];
+    const list = toDom(renderListTab(baseCtx({ queue, logs })));
+    expect(list.querySelector('.ehD-log')).not.toBeNull();
+    expect(list.querySelector('.ehD-queue-list')).not.toBeNull();
   });
 
   it('clarifies GP cost on queue items and split detail with tooltip', () => {

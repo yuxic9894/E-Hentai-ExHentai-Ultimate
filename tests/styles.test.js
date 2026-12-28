@@ -8,6 +8,7 @@ const widgetSource = readFileSync(resolve(process.cwd(), 'src/ui/widget.js'), 'u
 const mainSource = readFileSync(resolve(process.cwd(), 'src/main.js'), 'utf8');
 const listingButtonsSource = readFileSync(resolve(process.cwd(), 'src/ui/listing-buttons.js'), 'utf8');
 const panelSettingsSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-settings.js'), 'utf8');
+const panelListSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-list.js'), 'utf8');
 
 describe('styles.css (v2 Shadow DOM widget)', () => {
   it('is imported as text by widget.js and injected into the shadow root', () => {
@@ -60,7 +61,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-split-item-cover\s*\{[^}]*width:\s*32px;\s*height:\s*40px/);
     expect(css).toMatch(/\.ehD-split-item\s*\{[^}]*flex-direction:\s*row/);
     expect(css).toMatch(/\.ehD-split-thumb-btn\s*\{[^}]*cursor:\s*zoom-in/);
-    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-add', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading', '.ehD-viewer-strip-empty--error', '.ehD-viewer-full-img', '.ehD-viewer-full-status', '.ehD-viewer-full-pill', '.ehD-viewer-full-status--error']) {
+    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-mode', '.ehD-viewer-add', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading', '.ehD-viewer-strip-empty--error', '.ehD-viewer-full-img', '.ehD-viewer-full-status', '.ehD-viewer-full-pill', '.ehD-viewer-full-status--error']) {
       expect(css, selector).toContain(selector);
     }
     expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40/);
@@ -97,6 +98,10 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(mainSource).toContain('onViewerFullImageRetry');
     expect(mainSource).toContain('viewerImageCache');
     expect(css).toMatch(/\.ehD-viewer-stage\s*\{[^}]*position:\s*relative/);
+    expect(css).toMatch(/\.ehD-viewer-stage\s*\{[^}]*align-self:\s*stretch;[^}]*height:\s*100%/);
+    expect(css).toMatch(/\.ehD-viewer-full-img\s*\{[^}]*max-width:\s*100%;[^}]*max-height:\s*100%/);
+    expect(widgetSource).toContain('data-action="toggle-viewer-image"');
+    expect(widgetSource).toContain("t('viewer.imageMode'");
     expect(css).toMatch(/\.ehD-viewer-full-status\s*\{[^}]*position:\s*absolute/);
     expect(css).toMatch(/\.ehD-viewer-full-status--error \.ehD-viewer-full-pill\s*\{[^}]*flex-direction:\s*column/);
     expect(css).toMatch(/\.ehD-split-thumb--empty\s*\{[^}]*display:\s*grid/);
@@ -177,6 +182,27 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
       '-webkit-scrollbar-thumb',
       '-webkit-tap-highlight-color',
     ]);
+  });
+
+  it('styles per-image progress bars, failed marks and the download log section', () => {
+    for (const selector of ['.ehD-queue-pages', '.ehD-page-list--queue', '.ehD-split-progress', '.ehD-page-fail-mark', '.ehD-log', '.ehD-log-head', '.ehD-log-toggle', '.ehD-log-count', '.ehD-log-clear', '.ehD-log-body', '.ehD-log-row', '.ehD-log-time', '.ehD-log-text', '.ehD-log-empty']) {
+      expect(css, selector).toContain(selector);
+    }
+    expect(css).toMatch(/\.ehD-page-track i\s*\{[^}]*background:\s*var\(--success\)/);
+    expect(css).toMatch(/\.ehD-page-row--done \.ehD-page-track i\s*\{[^}]*background:\s*var\(--success\)/);
+    expect(css).toMatch(/\.ehD-page-row--retrying \.ehD-page-track i\s*\{[^}]*background:\s*var\(--warning\)/);
+    expect(css).toMatch(/\.ehD-page-row--failed \.ehD-page-track\s*\{[^}]*background:\s*var\(--danger-bg\)/);
+    expect(css).toMatch(/\.ehD-page-row--failed \.ehD-page-track i\s*\{[^}]*background:\s*var\(--danger\)/);
+    expect(css).toMatch(/\.ehD-page-fail-mark\s*\{[^}]*background:\s*var\(--danger\)/);
+    expect(css).toMatch(/\.ehD-log-body\s*\{[^}]*max-height:\s*160px;[^}]*overflow-y:\s*auto/);
+    expect(css).toMatch(/\.ehD-log-row--success \.ehD-log-text\s*\{[^}]*color:\s*var\(--success\)/);
+    expect(css).toMatch(/\.ehD-log-row--warn \.ehD-log-text\s*\{[^}]*color:\s*var\(--warning\)/);
+    expect(css).toMatch(/\.ehD-log-row--error \.ehD-log-text\s*\{[^}]*color:\s*var\(--danger\)/);
+    expect(panelListSource).toContain('data-action="toggle-log"');
+    expect(panelListSource).toContain('data-action="clear-logs"');
+    expect(panelListSource).toContain('ehd-log-body');
+    expect(widgetSource).toContain("action === 'toggle-log'");
+    expect(widgetSource).toContain('ehd-log-body');
   });
 
   it('includes the split view, token list, sprite thumbnail and quota styles', () => {

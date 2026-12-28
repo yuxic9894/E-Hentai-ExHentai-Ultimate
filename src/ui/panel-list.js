@@ -1,8 +1,9 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, summaryText, itemMeta, overallPercent, statusLabel, statusPillClass, itemDetail } from './format.js';
+import { esc, fmtNum, formatClock, summaryText, itemMeta, overallPercent, statusLabel, statusPillClass, itemDetail } from './format.js';
 import { renderCoverThumb } from './thumb.js';
 import { renderSplitDetail, itemCostText, itemCostTitle } from './panel-detail.js';
+import { renderQueuePageList } from './panel-current.js';
 
 function renderQueueItem(ctx, item) {
 	var progress = ctx.activeId === item.id ? ctx.activeProgress : null;
@@ -41,6 +42,9 @@ function renderQueueItem(ctx, item) {
 	var detail = expanded
 		? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + '</div>'
 		: '';
+	var pageProgress = active && !expanded && progress && progress.pageStates && progress.pageStates.length
+		? '<div class="ehD-queue-pages">' + renderQueuePageList(progress, { retryCount: ctx.retryCount }) + '</div>'
+		: '';
 	return '<article class="ehD-queue-item' + activeCls + (expanded ? ' is-expanded' : '') + '" data-item-id="' + esc(item.id) + '">' +
 		renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) +
 		'<div class="ehD-queue-body">' +
@@ -53,6 +57,7 @@ function renderQueueItem(ctx, item) {
 			costLine +
 			'<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === 'failed' ? ' ehD-queue-detail--danger' : '') + '">' + esc(itemDetail(item, progress)) + '</span></div>' +
 			(showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : '') +
+			pageProgress +
 			detail +
 		'</div>' +
 	'</article>';
@@ -71,8 +76,47 @@ function renderSplitItem(ctx, item) {
 	'</button>';
 }
 
+function sortQueueForDisplay(queue) {
+	var pending = [];
+	var done = [];
+	for (var i = 0; i < queue.length; i++) {
+		if (queue[i].status === 'done') done.push(queue[i]);
+		else pending.push(queue[i]);
+	}
+	return pending.concat(done);
+}
+
+function renderLogSection(ctx) {
+	var logs = Array.isArray(ctx.logs) ? ctx.logs : [];
+	var open = !!ctx.logOpen;
+	var rows = '';
+	if (open) {
+		if (!logs.length) {
+			rows = '<div class="ehD-log-empty">' + esc(t('log.empty')) + '</div>';
+		}
+		else {
+			rows = logs.map(function (entry) {
+				var text = entry.key ? t(entry.key, entry.params || {}) : (entry.message || '');
+				var level = entry.level || 'info';
+				return '<div class="ehD-log-row ehD-log-row--' + esc(level) + '" data-log-id="' + esc(entry.id) + '">' +
+					'<span class="ehD-log-time">' + esc(formatClock(entry.timestamp)) + '</span>' +
+					'<span class="ehD-log-text">' + esc(text) + '</span>' +
+				'</div>';
+			}).join('');
+		}
+	}
+	return '<section class="ehD-log' + (open ? ' is-open' : '') + '" aria-label="' + esc(t('log.title')) + '">' +
+		'<div class="ehD-log-head">' +
+			'<button class="ehD-log-toggle" type="button" data-action="toggle-log" aria-expanded="' + (open ? 'true' : 'false') + '">' + icon('chevronDown', 'ehD-log-chevron') + '<span>' + esc(t('log.title')) + '</span><span class="ehD-log-count">' + fmtNum(logs.length) + '</span></button>' +
+			'<button class="ehD-btn ehD-btn--ghost ehD-btn--sm ehD-log-clear" type="button" data-action="clear-logs"' + (logs.length ? '' : ' disabled') + '>' + icon('trash') + '<span>' + esc(t('log.clear')) + '</span></button>' +
+		'</div>' +
+		(open ? '<div class="ehD-log-body" id="ehd-log-body" role="log" aria-live="polite">' + rows + '</div>' : '') +
+	'</section>';
+}
+
 function renderListTab(ctx) {
-	var queue = ctx.queue || [];
+	var queue = sortQueueForDisplay(ctx.queue || []);
+	var logSection = renderLogSection(ctx);
 	if (!queue.length) {
 		var isListing = ctx.scenario === 'listing';
 		return '<div class="ehD-empty">' +
@@ -84,7 +128,7 @@ function renderListTab(ctx) {
 					? '<button class="ehD-btn ehD-btn--primary ehD-btn--md" type="button" data-action="add-all">' + icon('plus') + '<span>' + esc(t('list.empty.action')) + '</span></button>'
 					: '<button class="ehD-btn ehD-btn--primary ehD-btn--md" type="button" data-action="start-current">' + icon('download') + '<span>' + esc(t('list.empty.actionGallery')) + '</span></button>') +
 			'</div>' +
-		'</div>';
+		'</div>' + logSection;
 	}
 	var active = null;
 	for (var i = 0; i < queue.length; i++) {
@@ -129,13 +173,13 @@ function renderListTab(ctx) {
 	if (ctx.splitMode) {
 		var splitItem = ctx.splitItem || queue[0];
 		var splitCtx = Object.assign({}, ctx, { splitItem: splitItem });
-		return head +
+		return head + logSection +
 			'<div class="ehD-split">' +
 				'<div class="ehD-split-list" role="listbox" aria-label="' + esc(t('list.heading')) + '">' + queue.map(function (item) { return renderSplitItem(splitCtx, item); }).join('') + '</div>' +
 				renderSplitDetail(splitCtx) +
 			'</div>';
 	}
-	return head + '<div class="ehD-queue-list">' + queue.map(function (item) { return renderQueueItem(ctx, item); }).join('') + '</div>';
+	return head + logSection + '<div class="ehD-queue-list">' + queue.map(function (item) { return renderQueueItem(ctx, item); }).join('') + '</div>';
 }
 
 function renderListFooter(ctx) {
@@ -148,4 +192,4 @@ function renderListFooter(ctx) {
 	'</footer>';
 }
 
-export { renderListTab, renderListFooter, renderQueueItem, renderSplitDetail };
+export { renderListTab, renderListFooter, renderQueueItem, renderSplitDetail, renderLogSection, sortQueueForDisplay };

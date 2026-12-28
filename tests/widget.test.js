@@ -65,6 +65,8 @@ function createHarness(overrides = {}) {
     currentItem: overrides.currentItem || null,
     currentProgress: overrides.currentProgress || null,
     currentResult: overrides.currentResult || null,
+    activeProgress: overrides.activeProgress || null,
+    logs: overrides.logs || [],
     warnings: overrides.warnings || [],
     limits: overrides.limits || { cur: 1200, total: 5000, available: 3800, suspended: false, ipBanned: false, loading: false },
     cost: overrides.cost || { cost: 12, normalCost: 12, leastCost: 15, gp: 3, isUsingGP: false, isUsingOriginal: true },
@@ -196,7 +198,7 @@ function createHarness(overrides = {}) {
         queueByGid,
         activeId: state.activeId,
         queuePaused: state.queuePaused,
-        activeProgress: null,
+        activeProgress: state.activeProgress,
         itemCosts,
         itemOutputs,
         splitItem,
@@ -204,6 +206,7 @@ function createHarness(overrides = {}) {
         splitTotal,
         splitSelected,
         viewer,
+        logs: state.logs,
         isFileSystemAccessSupported: true,
         launcher: { text: '', tone: '' },
       };
@@ -213,6 +216,7 @@ function createHarness(overrides = {}) {
     onSaveSettings: (next) => {
       savedSettings.push(next);
       state.settings = normalizeSetting(next);
+      state.viewerImageMode = state.settings['viewer-image'];
     },
     onPreviewTheme: (theme) => previewThemes.push(theme),
     onPreviewLanguage: (lang) => previewLanguages.push(lang),
@@ -312,7 +316,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.18');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.19');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -588,15 +592,19 @@ describe('widget shell', () => {
     expect(shadow.querySelectorAll('.ehD-toast').length).toBe(0);
   });
 
-  it('restores focus across re-renders', () => {
+  it('preserves focus, input node and value across re-renders', () => {
     const { widget, shadow } = createHarness();
     const range = shadow.getElementById('ehd-range');
     range.focus();
     range.value = '1-5';
+    range.setSelectionRange(1, 3);
     widget.refresh();
     const next = shadow.getElementById('ehd-range');
-    expect(next).not.toBe(range);
-    expect(shadow.activeElement).toBe(next);
+    expect(next).toBe(range);
+    expect(shadow.activeElement).toBe(range);
+    expect(range.value).toBe('1-5');
+    expect(range.selectionStart).toBe(1);
+    expect(range.selectionEnd).toBe(3);
   });
 
   it('applies the resolved theme to the shadow host', () => {
@@ -688,6 +696,294 @@ describe('scroll preservation and fixed footer', () => {
   });
 });
 
+describe('stable DOM across download progress updates', () => {
+  function progressHarness(overrides = {}) {
+    const pageStates = Array.from({ length: 15 }, (_, i) => ({
+      state: i === 0 ? 'downloading' : 'waiting',
+      progress: i === 0 ? 0.2 : 0,
+      name: `p${i + 1}.jpg`,
+      realIndex: i + 1,
+    }));
+    const currentItem = makeItem(1, { status: 'downloading', progress: 10, totalPages: 15 });
+    const state = {
+      currentItem,
+      currentProgress: {
+        done: 0,
+        failed: 0,
+        total: 15,
+        percent: 10,
+        speed: '100 KB/s',
+        sizeMB: 1,
+        pageStates,
+        activity: { kind: 'downloading' },
+      },
+      ...overrides,
+    };
+    const harness = createHarness({
+      queue: [currentItem],
+      activeId: currentItem.id,
+      currentItem: state.currentItem,
+      currentProgress: state.currentProgress,
+      ...overrides,
+    });
+    return { ...harness, pageStates };
+  }
+
+  it('keeps panel shell, tab buttons, inputs and scroll positions across progress refreshes', () => {
+    const harness = progressHarness();
+    const { widget, shadow, ui, pageStates } = harness;
+    const panel = shadow.getElementById('ehd-panel');
+    const header = shadow.querySelector('.ehD-panel-header');
+    const tabsRow = shadow.querySelector('.ehD-tabs-row');
+    const tabs = Array.from(shadow.querySelectorAll('.ehD-tab'));
+    const strip = shadow.getElementById('ehd-account-strip');
+    const scroll = shadow.querySelector('.ehD-panel-scroll');
+    const range = shadow.getElementById('ehd-range');
+    const pageList = shadow.getElementById('ehd-page-list');
+    const firstRow = shadow.querySelector('.ehD-page-row');
+    const secondRow = shadow.querySelectorAll('.ehD-page-row')[1];
+    scroll.scrollTop = 120;
+    pageList.scrollTop = 40;
+    range.focus();
+    range.value = '1-5';
+    range.setSelectionRange(1, 3);
+
+    pageStates[0].progress = 0.8;
+    harness.state.currentProgress = {
+      ...harness.state.currentProgress,
+      percent: 40,
+      speed: '200 KB/s',
+      sizeMB: 2,
+    };
+    widget.refresh();
+
+    expect(shadow.getElementById('ehd-panel')).toBe(panel);
+    expect(shadow.querySelector('.ehD-panel-header')).toBe(header);
+    expect(shadow.querySelector('.ehD-tabs-row')).toBe(tabsRow);
+    expect(shadow.getElementById('ehd-account-strip')).toBe(strip);
+    expect(shadow.querySelector('.ehD-panel-scroll')).toBe(scroll);
+    expect(shadow.getElementById('ehd-range')).toBe(range);
+    expect(shadow.getElementById('ehd-page-list')).toBe(pageList);
+    expect(shadow.querySelector('.ehD-page-row')).toBe(firstRow);
+    expect(shadow.querySelectorAll('.ehD-page-row')[1]).toBe(secondRow);
+    expect(Array.from(shadow.querySelectorAll('.ehD-tab'))).toEqual(tabs);
+    expect(shadow.querySelector('.ehD-progress-head strong').textContent).toBe('40%');
+    expect(shadow.querySelector('.ehD-progress-fill').getAttribute('style')).toBe('width:40%');
+    expect(firstRow.querySelector('.ehD-page-pct').textContent).toBe('80%');
+    expect(firstRow.querySelector('.ehD-page-track i').getAttribute('style')).toBe('width:80%');
+    expect(shadow.activeElement).toBe(range);
+    expect(range.value).toBe('1-5');
+    expect(range.selectionStart).toBe(1);
+    expect(range.selectionEnd).toBe(3);
+    expect(scroll.scrollTop).toBe(120);
+    expect(pageList.scrollTop).toBe(40);
+
+    tabs[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(ui.tab).toBe('list');
+    expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).toBe(tabs[1]);
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(shadow.getElementById('ehd-panel')).toBe(panel);
+    expect(shadow.querySelector('.ehD-panel-header')).toBe(header);
+    expect(shadow.querySelector('.ehD-tabs-row')).toBe(tabsRow);
+    expect(shadow.getElementById('ehd-account-strip')).toBe(strip);
+
+    tabs[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(ui.tab).toBe('current');
+    expect(shadow.querySelector('.ehD-tab[data-tab="current"]')).toBe(tabs[0]);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('keeps queue item progress nodes stable across progress refreshes', () => {
+    const currentItem = makeItem(1, { status: 'downloading', progress: 10, totalPages: 10 });
+    const queued = makeItem(2, { status: 'queued', totalPages: 10 });
+    const { widget, shadow, state } = createHarness({
+      queue: [currentItem, queued],
+      activeId: currentItem.id,
+      currentItem,
+      activeProgress: { done: 1, failed: 0, total: 10, percent: 10, speed: '50 KB/s', sizeMB: 0.5, pageStates: [], activity: { kind: 'downloading' } },
+    });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    const item = shadow.querySelector(`.ehD-queue-item[data-item-id="${currentItem.id}"]`);
+    const fill = item.querySelector('.ehD-progress-fill');
+    const status = item.querySelector('.ehD-queue-detail');
+    const panel = shadow.getElementById('ehd-panel');
+    currentItem.downloaded = 5;
+    state.activeProgress = { ...state.activeProgress, done: 5, percent: 50, speed: '80 KB/s', sizeMB: 2.5 };
+    widget.refresh();
+    expect(shadow.querySelector(`.ehD-queue-item[data-item-id="${currentItem.id}"]`)).toBe(item);
+    expect(item.querySelector('.ehD-progress-fill')).toBe(fill);
+    expect(item.querySelector('.ehD-queue-detail')).toBe(status);
+    expect(fill.getAttribute('style')).toBe('width:50%');
+    expect(status.textContent).toBe('5/10 页 · 80 KB/s');
+    expect(shadow.getElementById('ehd-panel')).toBe(panel);
+  });
+
+  it('keeps per-image progress rows stable while updating their bars in the list tab', () => {
+    const currentItem = makeItem(1, { status: 'downloading', progress: 20, totalPages: 3 });
+    const pageStates = [
+      { state: 'downloading', progress: 0.2, name: '001.jpg', realIndex: 1 },
+      { state: 'retrying', progress: 0.4, name: '002.jpg', realIndex: 2, retry: 1 },
+      { state: 'failed', progress: 0, name: '003.jpg', realIndex: 3, error: '失败！(网络错误)' },
+    ];
+    const { widget, shadow, state } = createHarness({
+      queue: [currentItem],
+      activeId: currentItem.id,
+      currentItem,
+      activeProgress: { done: 0, failed: 1, total: 3, percent: 20, pageStates },
+    });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    const pages = shadow.querySelector('.ehD-queue-pages .ehD-page-list--queue');
+    const rows = Array.from(pages.querySelectorAll('.ehD-page-row'));
+    const firstFill = rows[0].querySelector('.ehD-page-track i');
+    const failedMark = rows[2].querySelector('.ehD-page-fail-mark');
+    expect(rows.length).toBe(3);
+    expect(failedMark.textContent).toBe('!');
+    pageStates[0].progress = 0.7;
+    pageStates[1].state = 'downloading';
+    pageStates[1].progress = 0.6;
+    state.activeProgress = { ...state.activeProgress, percent: 50, pageStates };
+    widget.refresh();
+    expect(shadow.querySelector('.ehD-queue-pages .ehD-page-list--queue')).toBe(pages);
+    expect(Array.from(pages.querySelectorAll('.ehD-page-row'))).toEqual(rows);
+    expect(rows[0].querySelector('.ehD-page-track i')).toBe(firstFill);
+    expect(firstFill.getAttribute('style')).toBe('width:70%');
+    expect(rows[1].className).toContain('ehD-page-row--downloading');
+    expect(rows[2].querySelector('.ehD-page-fail-mark')).toBe(failedMark);
+  });
+
+  it('keeps account strip hover pause and auto-hide timer across progress refreshes', () => {
+    const { widget, shadow } = progressHarness();
+    const panel = shadow.querySelector('.ehD-panel');
+    const strip = shadow.getElementById('ehd-account-strip');
+    expect(strip.classList.contains('is-collapsed')).toBe(false);
+    vi.advanceTimersByTime(3000);
+    widget.refresh();
+    vi.advanceTimersByTime(2000);
+    expect(shadow.getElementById('ehd-account-strip')).toBe(strip);
+    expect(strip.classList.contains('is-collapsed')).toBe(true);
+
+    click(shadow, '[data-action="toggle-account-strip"]');
+    expect(shadow.getElementById('ehd-account-strip')).toBe(strip);
+    expect(strip.classList.contains('is-collapsed')).toBe(false);
+    panel.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+    vi.advanceTimersByTime(6000);
+    widget.refresh();
+    vi.advanceTimersByTime(6000);
+    expect(strip.classList.contains('is-collapsed')).toBe(false);
+    panel.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
+    vi.advanceTimersByTime(5000);
+    expect(strip.classList.contains('is-collapsed')).toBe(true);
+  });
+
+  it('preserves settings and split range inputs across progress refreshes', () => {
+    const { widget, shadow } = progressHarness();
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    const panel = shadow.getElementById('ehd-panel');
+    const header = shadow.querySelector('.ehD-panel-header');
+    const tabsRow = shadow.querySelector('.ehD-tabs-row');
+    const threadCount = shadow.querySelector('[data-setting="thread-count"]');
+    threadCount.focus();
+    threadCount.value = '9';
+    threadCount.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
+    widget.refresh();
+    expect(shadow.querySelector('[data-setting="thread-count"]')).toBe(threadCount);
+    expect(threadCount.value).toBe('9');
+    expect(shadow.activeElement).toBe(threadCount);
+    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
+    expect(shadow.getElementById('ehd-panel')).toBe(panel);
+    expect(shadow.querySelector('.ehD-panel-header')).toBe(header);
+    expect(shadow.querySelector('.ehD-tabs-row')).toBe(tabsRow);
+
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    const splitList = shadow.querySelector('.ehD-split-list');
+    const splitDetail = shadow.querySelector('.ehD-split-detail');
+    const splitRange = shadow.querySelector('[data-split-range]');
+    splitList.scrollTop = 120;
+    splitDetail.scrollTop = 80;
+    splitRange.focus();
+    splitRange.value = '2-4';
+    splitRange.dispatchEvent(new Event('input', { bubbles: true }));
+    widget.refresh();
+    expect(shadow.querySelector('.ehD-split-list')).toBe(splitList);
+    expect(shadow.querySelector('.ehD-split-detail')).toBe(splitDetail);
+    expect(shadow.querySelector('[data-split-range]')).toBe(splitRange);
+    expect(splitRange.value).toBe('2-4');
+    expect(shadow.activeElement).toBe(splitRange);
+    expect(splitList.scrollTop).toBe(120);
+    expect(splitDetail.scrollTop).toBe(80);
+  });
+
+  it('toggles the log section, renders localized entries, and forwards clear-logs', () => {
+    const logs = [
+      { id: 1, timestamp: new Date(2026, 11, 28, 9, 5, 7).getTime(), key: 'log.gallery.start', params: { title: 'Sample' }, level: 'info' },
+      { id: 2, timestamp: new Date(2026, 11, 28, 9, 5, 8).getTime(), key: 'log.page.failed', params: { page: 2, reason: '网络错误' }, level: 'error' },
+    ];
+    const { widget, shadow, state, actions } = createHarness({ logs });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    expect(shadow.querySelector('.ehD-log-body')).toBeNull();
+    expect(shadow.querySelector('.ehD-log-count').textContent).toBe('2');
+    click(shadow, '[data-action="toggle-log"]');
+    expect(widget.getUi().logOpen).toBe(true);
+    const body = shadow.getElementById('ehd-log-body');
+    expect(body).not.toBeNull();
+    expect(Array.from(body.querySelectorAll('.ehD-log-row')).length).toBe(2);
+    expect(body.querySelector('.ehD-log-text').textContent).toBe('开始下载：Sample');
+    expect(body.querySelector('.ehD-log-row--error .ehD-log-text').textContent).toBe('第 2 页：网络错误');
+    click(shadow, '[data-action="clear-logs"]');
+    expect(actions[actions.length - 1].action).toBe('clear-logs');
+    state.logs = [];
+    widget.refresh();
+    expect(shadow.querySelector('.ehD-log-empty').textContent).toBe('暂无日志');
+    expect(shadow.querySelector('[data-action="clear-logs"]').disabled).toBe(true);
+    click(shadow, '[data-action="toggle-log"]');
+    expect(widget.getUi().logOpen).toBe(false);
+    expect(shadow.querySelector('.ehD-log-body')).toBeNull();
+  });
+
+  it('auto-scrolls the open log body to the newest entry', () => {
+    const logs = [{ id: 1, timestamp: 1000, key: 'log.gallery.start', params: { title: 'Sample' }, level: 'info' }];
+    const { widget, shadow, state } = createHarness({ logs });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-log"]');
+    const body = shadow.getElementById('ehd-log-body');
+    Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 480 });
+    body.scrollTop = 0;
+    state.logs = logs.concat([{ id: 2, timestamp: 2000, key: 'log.page.done', params: { page: 1, name: '001.jpg' }, level: 'success' }]);
+    widget.refresh();
+    expect(shadow.getElementById('ehd-log-body')).toBe(body);
+    expect(body.scrollTop).toBe(480);
+    expect(body.querySelectorAll('.ehD-log-row').length).toBe(2);
+  });
+
+  it('preserves the viewer and filmstrip scroll across progress refreshes', () => {
+    const pages = Array.from({ length: 5 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: `https://ehgt.org/${i + 1}.jpg` }));
+    const currentItem = makeItem(1, { status: 'downloading', progress: 10, totalPages: 5 });
+    const { widget, shadow, state } = createHarness({
+      queue: [currentItem],
+      activeId: currentItem.id,
+      currentItem,
+      currentProgress: { done: 0, failed: 0, total: 5, percent: 10, speed: '100 KB/s', sizeMB: 1, pageStates: [], activity: { kind: 'downloading' } },
+      pagesByKey: { [currentItem.id]: { loading: false, error: '', pages } },
+      splitTotal: 5,
+    });
+    widget.openViewer({ source: 'queue', id: currentItem.id, page: 1, detailKey: currentItem.id });
+    const viewer = shadow.querySelector('.ehD-viewer');
+    const track = shadow.querySelector('.ehD-viewer-strip-track');
+    const current = shadow.querySelector('.ehD-viewer-strip-page.is-current');
+    track.getBoundingClientRect = () => ({ left: 0, width: 300, right: 300, top: 0, bottom: 0, height: 0 });
+    current.getBoundingClientRect = () => ({ left: 100, width: 40, right: 140, top: 0, bottom: 0, height: 0 });
+    track.scrollLeft = 120;
+    state.currentProgress = { ...state.currentProgress, percent: 40, speed: '200 KB/s' };
+    widget.refresh();
+    expect(shadow.querySelector('.ehD-viewer')).toBe(viewer);
+    expect(shadow.querySelector('.ehD-viewer-strip-track')).toBe(track);
+    expect(shadow.querySelector('.ehD-viewer-strip-page.is-current')).toBe(current);
+    expect(track.scrollLeft).toBe(120);
+  });
+});
+
 describe('settings tab', () => {
   it('tracks dirty state, saves normalized settings, and cancels back to saved values', () => {
     const { shadow, savedSettings, previewThemes, previewLanguages, widget } = createHarness();
@@ -727,7 +1023,7 @@ describe('settings tab', () => {
     click(shadow, '[data-action="tab"][data-tab="settings"]');
     const row = shadow.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(row.textContent).toContain('查看器图片');
-    expect(row.querySelector('[data-value="sprite"]').textContent).toBe('雪碧图');
+    expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
     expect(row.querySelector('[data-value="full"]').textContent).toBe('分辨率图');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
@@ -1720,9 +2016,10 @@ describe('tabs and actions', () => {
     expect(items[0].querySelector('.ehD-queue-cost').textContent).toContain('预计成本: 12');
     expect(items[0].textContent.match(/预计成本/g).length).toBe(1);
     expect(items[0].querySelector('.ehD-state-pill').textContent).toBe('下载中 66%');
-    expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('已完成');
-    expect(items[1].querySelector('.ehD-queue-detail').textContent).toContain('86.2 MB');
-    expect(items[2].querySelector('.ehD-queue-detail').textContent).toContain('网络错误');
+    expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('失败');
+    expect(items[1].querySelector('.ehD-queue-detail').textContent).toContain('网络错误');
+    expect(items[2].querySelector('.ehD-state-pill').textContent).toBe('已完成');
+    expect(items[2].querySelector('.ehD-queue-detail').textContent).toContain('86.2 MB');
     const helper = shadow.querySelector('.ehD-list-head .ehD-helper').textContent;
     expect(helper).toBe('3 个画廊 · 共 114 页');
     expect(helper).not.toContain('总额度');
@@ -2016,6 +2313,69 @@ describe('viewer lazy sprite loading and gallery switch gate', () => {
   });
 });
 
+
+describe('viewer image mode quick toggle', () => {
+  const sheet = 'https://zurswtyclg.hath.network/c2/key0/4433088-0.webp';
+  const pages = [
+    { index: 1, name: '001.jpg', thumb: sheet, sprite: { x: 0, y: 0, w: 200, h: 283 } },
+    { index: 2, name: '002.jpg', thumb: sheet, sprite: { x: 200, y: 0, w: 200, h: 283 } },
+  ];
+  const queue = [makeItem(1, { totalPages: 2, pages: 2 })];
+
+  it('toggles between thumbnail and full-resolution modes from the viewer header and persists the setting', () => {
+    const harness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+      splitTotal: 2,
+      viewerImageMode: 'sprite',
+      viewerFullImage: { loading: false, error: '', src: 'blob:full-1' },
+    });
+    const { widget, shadow, savedSettings, ui } = harness;
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    const button = shadow.querySelector('.ehD-viewer-mode');
+    expect(button).not.toBeNull();
+    expect(button.getAttribute('data-mode')).toBe('sprite');
+    expect(button.getAttribute('aria-label')).toBe('查看器图片：缩略图（点击切换为分辨率图）');
+    expect(button.getAttribute('title')).toBe('查看器图片：缩略图（点击切换为分辨率图）');
+    expect(shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
+
+    click(shadow, '.ehD-viewer-mode');
+    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
+    expect(ui.settingsSaved['viewer-image']).toBe('full');
+    expect(ui.settingsDraft['viewer-image']).toBe('full');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('查看器图片：分辨率图（点击切换为缩略图）');
+    expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+
+    click(shadow, '.ehD-viewer-mode');
+    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('sprite');
+    expect(ui.settingsSaved['viewer-image']).toBe('sprite');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('sprite');
+    expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
+  });
+
+  it('persists only the viewer image mode without saving unrelated settings drafts', () => {
+    const { widget, shadow, savedSettings, ui } = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+      splitTotal: 2,
+    });
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    const threadCount = shadow.querySelector('[data-setting="thread-count"]');
+    threadCount.value = '9';
+    threadCount.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    click(shadow, '.ehD-viewer-mode');
+    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
+    expect(savedSettings[savedSettings.length - 1]['thread-count']).toBe(5);
+    expect(ui.settingsDraft['thread-count']).toBe(9);
+    expect(ui.settingsSaved['thread-count']).toBe(5);
+  });
+});
 
 describe('viewer full-resolution image mode', () => {
   const pages = [

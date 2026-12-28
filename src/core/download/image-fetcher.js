@@ -32,6 +32,7 @@ function createImageResponseHandlers(deps) {
 	var getSha1Checksum = deps.getSha1Checksum || defaultGetSha1Checksum;
 	var hasCrypto = deps.hasCrypto || function () { return typeof crypto !== 'undefined'; };
 	var getDownloadId = deps.getDownloadId || function () { return 0; };
+	var log = deps.log || function () {};
 
 	function handleEmpty(ctx) {
 		var res = ctx.res;
@@ -56,6 +57,7 @@ function createImageResponseHandlers(deps) {
 		var nodeList = ctx.nodeList;
 		var myId = ctx.downloadId !== undefined ? ctx.downloadId : getDownloadId();
 		logImage(index, 'Exceed Image Viewing Limits / 509 Bandwidth Exceeded', res, ctx.requestURL);
+		log('log.quota', {}, 'warn');
 		markFailed(nodeList, t('progress.failed.quota'), 'ehD-pt-failed');
 		releaseResponse(res);
 
@@ -99,6 +101,7 @@ function createImageResponseHandlers(deps) {
 		var nodeList = ctx.nodeList;
 		var myId = ctx.downloadId !== undefined ? ctx.downloadId : getDownloadId();
 		logImage(index, 'IP address banned', res, ctx.requestURL);
+		log('log.ipBanned', {}, 'error');
 		markFailed(nodeList, t('progress.failed.ipBanned'), 'ehD-pt-failed');
 		releaseResponse(res);
 
@@ -143,6 +146,7 @@ function createImageResponseHandlers(deps) {
 		var index = ctx.index;
 		var nodeList = ctx.nodeList;
 		logImage(index, 'Account Suspended', res, ctx.requestURL);
+		log('log.suspended', {}, 'error');
 		markFailed(nodeList, t('progress.failed.suspended'), 'ehD-pt-failed');
 		releaseResponse(res);
 

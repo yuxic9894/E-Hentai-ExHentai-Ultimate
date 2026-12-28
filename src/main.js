@@ -32,6 +32,7 @@ import { createViewerImageCache, loadViewerFullImage, revokeViewerImageEntry } f
 import { createProgressTable, updateProgress } from './ui/progress-table.js';
 import { createVisibilityHandler } from './ui/visibility.js';
 import { createDownloadList, resolveSelectedPages } from './core/download-list.js';
+import { createDownloadLog } from './core/download-log.js';
 import { createQueueRunner } from './core/queue-runner.js';
 import { parseListingRows, parseGalleryRefFromUrl, isGalleryUrl, isListingDoc } from './core/parse/listing.js';
 import { createGalleryContext, loadGalleryContext } from './core/gallery-context.js';
@@ -118,6 +119,12 @@ var currentContext = null;
 var currentDraftOptions = { range: '', numberImages: null, fileName: '', dirName: '' };
 var pageListCache = createPageListCache(PAGE_LIST_CACHE_MAX_ENTRIES);
 var pageListRequestSeq = 0;
+var downloadLog = createDownloadLog({ limit: 200 });
+
+function logEvent(key, params, level) {
+	downloadLog.add(key, params, level);
+	scheduleWidgetRefresh();
+}
 var viewerImageCache = createViewerImageCache(VIEWER_IMAGE_CACHE_MAX_ENTRIES);
 var viewerImagePending = new Map();
 var viewerImageErrors = new Map();
@@ -533,6 +540,10 @@ function finishDownload() {
 		? { kind: 'failed', reason: t('list.error.cancelled') }
 		: (failedCount > 0 ? { kind: 'failed', reason: t('list.error.network') } : { kind: 'done' });
 	var item = itemId && downloadList ? downloadList.getItem(itemId) : null;
+	var logTitle = item ? (item.title || item.gid || '') : '';
+	if (cancelled) logEvent('log.gallery.cancelled', { title: logTitle }, 'warn');
+	else if (failedCount > 0) logEvent('log.gallery.failed', { title: logTitle, reason: failedCount === 1 ? t('list.error.partial.one') : t('list.error.partial', { n: failedCount }) }, 'error');
+	else logEvent('log.gallery.done', { title: logTitle }, 'success');
 	if (item && runner) {
 		if (cancelled) runner.reportFailed('cancelled', { failed: failedCount, done: done, total: total });
 		else if (failedCount > 0) runner.reportFailed('partial', { failed: failedCount, done: done, total: total });
@@ -545,6 +556,7 @@ function generateZip(isRetry, forced) {
 	state.isSaving = true;
 	var myId = state.downloadId;
 	state.activity = { kind: 'generating' };
+	logEvent('log.zip.start', {}, 'info');
 	scheduleWidgetRefresh();
 
 	var saveToBlob = function (blob) {
@@ -552,6 +564,7 @@ function generateZip(isRetry, forced) {
 		scheduleWidgetRefresh();
 		clearZip();
 		downloadBlob(blob, state.fileName + '.zip');
+		logEvent('log.zip.done', { name: state.fileName + '.zip' }, 'success');
 		setTimeout(function () {
 			blob = null;
 		}, 10e3);
@@ -569,6 +582,7 @@ function generateZip(isRetry, forced) {
 	var errorHandler = function (error) {
 		if (myId !== state.downloadId) return;
 		console.error('[EHD] An error occurred when generating Zip file as Blob.', error);
+		logEvent('log.zip.failed', { reason: (error && error.message) || t('dialog.unknownError') }, 'error');
 		state.isSaving = false;
 		if (!forced) {
 			state.isDownloading = false;
@@ -593,6 +607,7 @@ function generateZip(isRetry, forced) {
 		saveWithFileSystemAccess(stream, fileHandle).then(function () {
 			if (myId !== state.downloadId) return;
 			clearZip();
+			logEvent('log.zip.done', { name: state.fileName + '.zip' }, 'success');
 			if (!forced) {
 				if (state.emptyAudio) state.emptyAudio.pause();
 				state.isSaving = false;
@@ -817,6 +832,8 @@ function cancelDownload() {
 
 function pauseCurrentDownload() {
 	if (!state.isDownloading || state.isPausing) return;
+	var pauseItem = state.currentItemId && downloadList ? downloadList.getItem(state.currentItemId) : null;
+	logEvent('log.gallery.pause', { title: pauseItem ? (pauseItem.title || pauseItem.gid || '') : '' }, 'warn');
 	state.isPausing = true;
 	state.activity = { kind: 'paused' };
 	if (state.emptyAudio) state.emptyAudio.pause();
@@ -826,6 +843,8 @@ function pauseCurrentDownload() {
 
 function resumeCurrentDownload() {
 	if (!state.isPausing) return;
+	var resumeItem = state.currentItemId && downloadList ? downloadList.getItem(state.currentItemId) : null;
+	logEvent('log.gallery.resume', { title: resumeItem ? (resumeItem.title || resumeItem.gid || '') : '' }, 'info');
 	state.isPausing = false;
 	state.activity = { kind: 'downloading' };
 	checkFailed();
@@ -851,7 +870,8 @@ var scheduler = createScheduler({
 	pushDialog: pushDialogText,
 	confirm: function (message) { return confirm(message); },
 	initProgressTable: initProgressTable,
-	getProgressRow: function (index) { return progressTableController.getCachedRow(index); }
+	getProgressRow: function (index) { return progressTableController.getCachedRow(index); },
+	log: logEvent
 });
 var requestDownload = scheduler.requestDownload;
 var checkFailed = scheduler.checkFailed;
@@ -864,7 +884,8 @@ var downloadHelpers = createDownloadHelpers({
 	setPauseActions: function (actions) {
 		state.pauseActions = actions;
 		refreshWidget();
-	}
+	},
+	log: logEvent
 });
 var logImage = downloadHelpers.logImage;
 var markFailed = downloadHelpers.markFailed;
@@ -910,7 +931,8 @@ var imageResponseHandlers = createImageResponseHandlers({
 	openWindow: function (url) { return window.open(url); },
 	getSafeName: getSafeName,
 	getSha1Checksum: getSha1Checksum,
-	hasCrypto: function () { return typeof crypto !== 'undefined'; }
+	hasCrypto: function () { return typeof crypto !== 'undefined'; },
+	log: logEvent
 });
 
 function fetchOriginalImage(index, nodeList) {
@@ -935,6 +957,8 @@ function fetchOriginalImage(index, nodeList) {
 			return;
 		}
 		if (!state.isDownloading) return;
+		var stuckItem = state.imageList[index] || {};
+		logEvent('log.page.stuck', { page: stuckItem.realIndex || (index + 1), name: stuckItem.imageName || '' }, 'warn');
 		updateProgress(nodeList, { progressText: '0 KB/s' });
 		if (setting['speed-detect'] && res.lengthComputable && speedInfo.expiredDetect === null) {
 			speedInfo.expiredDetect = setTimeout(expiredSpeedHandler, setting['speed-expired'] * 1000, res);
@@ -1067,6 +1091,7 @@ function fetchOriginalImage(index, nodeList) {
 			removeTimerHandler();
 			if (!state.isDownloading || state.results.has(index)) return;
 			logImage(index, 'Network Error', res, requestURL);
+			logEvent('log.network', { reason: t('progress.failed.network') }, 'error');
 			markFailed(nodeList, t('progress.failed.network'), 'ehD-pt-warning');
 			updateFinalURL(index, res);
 			releaseResponse(res);
@@ -1080,6 +1105,8 @@ function fetchOriginalImage(index, nodeList) {
 			removeTimerHandler();
 			if (!state.isDownloading || state.results.has(index)) return;
 			logImage(index, 'Timed Out', res, requestURL);
+			var timeoutItem = state.imageList[index] || {};
+			logEvent('log.page.timeout', { page: timeoutItem.realIndex || (index + 1), name: timeoutItem.imageName || '' }, 'warn');
 			markFailed(nodeList, t('progress.failed.timeout'), 'ehD-pt-warning');
 			updateFinalURL(index, res);
 			releaseResponse(res);
@@ -1133,6 +1160,7 @@ function handlePagesFetchFailure(error) {
 	var isParse = !!(error && error.kind === 'parse');
 	var failMessage = isParse ? t('dialog.parsePagesFailed') : t('dialog.fetchPagesFailed');
 	pushDialogText(t('dialog.failedPrefix', { failMessage: failMessage }));
+	logEvent('log.network', { reason: failMessage }, 'error');
 	state.isDownloading = false;
 	state.cancelRequested = false;
 	state.activity = { kind: 'failed', reason: failMessage };
@@ -1377,6 +1405,9 @@ function getPageData(index) {
 	var myId = state.downloadId;
 	var realIndex = state.pagesRange.length ? state.pagesRange[index] : index + 1;
 	var nodeList = progressTableController.getRow(index, '#' + realIndex);
+	var pageStateBefore = state.pageStates[index];
+	var pageName = (state.imageList[index] && state.imageList[index].imageName) || (pageStateBefore && pageStateBefore.name) || ('#' + realIndex);
+	if (!pageStateBefore || pageStateBefore.state === 'waiting') logEvent('log.page.start', { page: realIndex, name: pageName }, 'info');
 	updateProgress(nodeList, { state: 'downloading', status: t('progress.downloading'), progress: 0, progressText: '', class: '' });
 	if (state.retryCount[index] === undefined) state.retryCount[index] = 0;
 	var pageData = state.imageList[index];
@@ -1450,6 +1481,7 @@ function getPageData(index) {
 		if (myId !== state.downloadId) return;
 		if (!isActive()) return;
 		if (isAbortError(error)) return;
+		logEvent('log.network', { reason: (error && error.message) || t('list.error.network') }, 'error');
 		state.failedCount++;
 		state.failed.add(index);
 		state.inFlight.delete(index);
@@ -1470,6 +1502,9 @@ function getPageData(index) {
 
 function startGalleryDownload(item, opts) {
 	opts = opts || {};
+	var logTitle = item ? (item.title || item.gid || '') : '';
+	if (opts.retryFailed) logEvent('log.gallery.retry', { title: logTitle }, 'info');
+	else logEvent('log.gallery.start', { title: logTitle }, 'info');
 	if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0) {
 		state.isDownloading = true;
 		state.isPausing = false;
@@ -1806,6 +1841,11 @@ function onOptionChange(key, value) {
 
 function handleAction(action, payload) {
 	payload = payload || {};
+	if (action === 'clear-logs') {
+		downloadLog.clear();
+		refreshWidget();
+		return;
+	}
 	var currentItem = currentContext ? downloadList.findByGid(currentContext.gid) : null;
 	if (action === 'collect-current') {
 		if (!currentContext) return;
@@ -2338,6 +2378,7 @@ function getViewModel(ui) {
 		splitSelected: splitSelected,
 		viewer: viewer,
 		isFileSystemAccessSupported: isFileSystemAccessSupported(),
+		logs: downloadLog.list(),
 		launcher: launcherInfo(queueState, activeProgress)
 	};
 }

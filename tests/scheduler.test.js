@@ -22,8 +22,10 @@ function createHarness(overrides = {}) {
     'number-separator': '：',
     ...(overrides.setting || {}),
   };
+  const log = overrides.log || vi.fn();
   const deps = {
     getSetting: () => setting,
+    log,
     getPageData: vi.fn(),
     fetchOriginalImage: vi.fn(),
     generateZip: vi.fn(),
@@ -37,7 +39,7 @@ function createHarness(overrides = {}) {
     ...(overrides.deps || {}),
   };
   const scheduler = createScheduler(deps);
-  return { scheduler, deps, setting };
+  return { scheduler, deps, setting, log };
 }
 
 function startDownload(totalCount, queue) {
@@ -109,7 +111,7 @@ describe('queue scheduler', () => {
   });
 
   it('retries failed images by re-fetching the page for a fresh image URL', () => {
-    const { scheduler, deps } = createHarness({ setting: { 'thread-count': 1, 'retry-count': 2 } });
+    const { scheduler, deps, log } = createHarness({ setting: { 'thread-count': 1, 'retry-count': 2 } });
     startDownload(1, []);
     state.inFlight.add(0);
     state.retryCount[0] = 0;
@@ -128,6 +130,7 @@ describe('queue scheduler', () => {
     expect(deps.fetchOriginalImage).not.toHaveBeenCalled();
     expect(state.pendingQueue).toEqual([]);
     expect(state.inFlight.has(0)).toBe(true);
+    expect(log).toHaveBeenCalledWith('log.page.retry', { page: 1, current: 1, max: 2 }, 'warn');
   });
 
   it('stops page re-fetch retries once retry-count is exhausted', () => {
