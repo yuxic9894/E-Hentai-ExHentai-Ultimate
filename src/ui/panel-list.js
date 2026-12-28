@@ -19,6 +19,7 @@ function renderQueueItem(ctx, item) {
 	var progress = ctx.activeId === item.id ? ctx.activeProgress : null;
 	var pct = overallPercent(item, progress);
 	var active = item.status === 'downloading' || item.status === 'paused';
+	var expanded = !!(ctx.expandedItemId && ctx.expandedItemId === item.id);
 	var actions = '';
 	if (item.status === 'downloading') {
 		actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="pause-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t('list.action.pause')) + '" title="' + esc(t('list.action.pause')) + '">' + icon('pause') + '</button>';
@@ -32,6 +33,8 @@ function renderQueueItem(ctx, item) {
 	else if (item.status === 'failed') {
 		actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="retry-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t('list.action.retry')) + '" title="' + esc(t('list.action.retry')) + '">' + icon('retry') + '</button>';
 	}
+	var expandLabel = expanded ? t('list.detail.collapse') : t('list.detail.expand');
+	actions += '<button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-item-detail" data-id="' + esc(item.id) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon('chevronDown') + '</button>';
 	actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="open-split" data-id="' + esc(item.id) + '" aria-label="' + esc(t('list.split')) + '" title="' + esc(t('list.split')) + '">' + icon('columns') + '</button>';
 	actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="remove-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t('list.action.remove')) + '" title="' + esc(t('list.action.remove')) + '">' + icon('trash') + '</button>';
 	var trackClass = item.status === 'paused' ? ' ehD-progress-track--paused' : (item.status === 'failed' ? ' ehD-progress-track--failed' : (item.status === 'done' ? ' ehD-progress-track--done' : ''));
@@ -45,7 +48,10 @@ function renderQueueItem(ctx, item) {
 	var costLine = costText
 		? '<div class="ehD-queue-cost">' + esc(t('list.cost', { cost: costText })) + '</div>'
 		: '';
-	return '<article class="ehD-queue-item' + activeCls + '" data-item-id="' + esc(item.id) + '">' +
+	var detail = expanded
+		? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + '</div>'
+		: '';
+	return '<article class="ehD-queue-item' + activeCls + (expanded ? ' is-expanded' : '') + '" data-item-id="' + esc(item.id) + '">' +
 		renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) +
 		'<div class="ehD-queue-body">' +
 			'<div class="ehD-queue-top">' +
@@ -57,6 +63,7 @@ function renderQueueItem(ctx, item) {
 			costLine +
 			'<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === 'failed' ? ' ehD-queue-detail--danger' : '') + '">' + esc(itemDetail(item, progress)) + '</span></div>' +
 			(showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : '') +
+			detail +
 		'</div>' +
 	'</article>';
 }

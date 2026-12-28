@@ -211,6 +211,8 @@ export default {
 	'list.detail.queued.one': '1 页 · 等待开始',
 	'list.detail.done': '{size} · {time}',
 	'list.detail.failed': '{error} · 已下载 {done}/{total} 页',
+	'list.detail.expand': '展开详情',
+	'list.detail.collapse': '收起详情',
 	'list.error.network': '网络错误',
 	'list.error.partial': '{n} 页失败',
 	'list.error.partial.one': '1 页失败',

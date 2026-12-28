@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.4] - 2026-12-28
+
+- **分栏视图改为固定高度双栏独立滚动（用户反馈）**：`.ehD-panel-scroll--split` 改为 `display:flex; flex-direction:column; overflow:hidden`，`.ehD-split` 使用 `grid-template-rows: minmax(0, 1fr); align-items: stretch; flex: 1 1 auto; min-height: 0` 填满剩余面板高度；`.ehD-split-list` 与 `.ehD-split-detail` 各自 `overflow-y: auto` 独立滚动，分栏模式下 `.ehD-split-pages` 取消内部滚动由详情面板统一滚动；点击左侧底部条目时详情面板回到顶部并保持左侧列表滚动位置（`render()` 保存 / 恢复 `.ehD-split-list` / `.ehD-split-detail` / `.ehD-split-pages` 的 `scrollTop`），分栏视图不再滚动整个面板；移动端（≤ 520px）改为上下布局（列表横向滚动 + 详情填充剩余高度）。
+- **下载清单列表视图支持逐项展开详情（用户反馈）**：`renderQueueItem` 新增 `toggle-item-detail` 折叠按钮（`chevronDown`，`aria-expanded`，展开时旋转 180°），展开后在条目下方内联渲染 `renderSplitDetail`（页码范围输入 + 应用、逐页复选框 / 缩略图、成本、输出文件名）；`widget.js` 新增 `expandedItemId` 状态与 `toggle-item-detail` 处理（展开时调用 `onSplitRequest` 加载页面列表，再次点击收起，展开另一项自动切换）；`main.js` 的 `getViewModel` 在 `ui.expandedItemId` 时填充 `splitItem` / `splitPages` / `splitTotal` / `splitSelected`；保留原有 `open-split` 分栏按钮；新增 i18n `list.detail.expand` / `list.detail.collapse`。
+- **工程与测试**：版本 2.0.4（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{styles,panels,widget,userscript-smoke,image-fetch-smoke}.test.js`；全量 45 个测试文件 / 637 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 69/69 项通过（截图见 `renders/EHEN-22/`）。
+- 版本 2.0.3 → 2.0.4。
+
 ## [2.0.3] - 2026-12-28
 
 - **下载清单底部说明移除（用户反馈）**：`src/ui/panel-list.js` 的 `renderListFooter` 不再渲染「清单保存在本地，刷新或切换页面不会丢失」提示，为清单内容腾出空间；移除 `list.footNote` i18n 键（zh-CN / en）与 `.ehD-list-foot .ehD-helper` 样式。

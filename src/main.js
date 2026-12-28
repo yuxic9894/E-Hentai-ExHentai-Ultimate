@@ -1880,9 +1880,10 @@ function getViewModel(ui) {
 	var splitPages = null;
 	var splitTotal = 0;
 	var splitSelected = [];
-	if (ui.splitMode && queue.length) {
-		splitItem = ui.splitSelectedId ? downloadList.getItem(ui.splitSelectedId) : null;
-		if (!splitItem) splitItem = activeItem || queue[0];
+	if ((ui.splitMode || ui.expandedItemId) && queue.length) {
+		var detailItemId = ui.splitMode ? ui.splitSelectedId : ui.expandedItemId;
+		splitItem = detailItemId ? downloadList.getItem(detailItemId) : null;
+		if (!splitItem && ui.splitMode) splitItem = activeItem || queue[0];
 		if (splitItem) {
 			var cached = pageListCache.get(splitItem.id);
 			splitPages = cached || { loading: false, error: '', pages: [] };

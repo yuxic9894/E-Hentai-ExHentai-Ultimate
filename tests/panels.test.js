@@ -51,6 +51,7 @@ function baseCtx(overrides = {}) {
     splitPages: null,
     splitTotal: 0,
     splitSelected: [],
+    expandedItemId: null,
     splitRangeDraft: '',
     splitRangeError: '',
     splitPageWindow: 150,
@@ -335,6 +336,8 @@ describe('panel-list', () => {
     expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 15 页');
     expect(items[0].querySelector('.ehD-queue-cost').textContent).toBe('预计成本: 123');
     expect(items[0].textContent.match(/预计成本/g).length).toBe(1);
+    expect(items[0].querySelector('[data-action="toggle-item-detail"]').getAttribute('aria-expanded')).toBe('false');
+    expect(items[0].querySelector('[data-action="open-split"]')).not.toBeNull();
     expect(items[0].querySelector('.ehD-state-pill').textContent).toBe('下载中 66%');
     expect(items[0].querySelector('.ehD-queue-detail').textContent).toBe('9/15 页 · 1.8 MB/s');
     expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('已完成');
@@ -377,6 +380,34 @@ describe('panel-list', () => {
     expect(confirm.querySelector('[data-action="clear-all"]').textContent).toContain('确认清空？');
     const noneDone = toDom(renderListFooter(baseCtx({ queue: [item()] })));
     expect(noneDone.querySelector('[data-action="clear-done"]').disabled).toBe(true);
+  });
+
+  it('renders inline detail for the expanded queue item', () => {
+    const queue = [item(), item({ id: 'b', gid: '4435725', token: 'a529d7c71d', title: 'Second' })];
+    const pages = Array.from({ length: 15 }, (_, i) => ({ index: i + 1, name: `${String(i + 1).padStart(3, '0')}.jpg`, thumb: `https://ehgt.org/t/${i + 1}.jpg` }));
+    const dom = toDom(renderListTab(baseCtx({
+      queue,
+      expandedItemId: queue[0].id,
+      splitItem: queue[0],
+      splitPages: { loading: false, error: '', pages },
+      splitTotal: 15,
+      splitSelected: [1, 3],
+      itemCosts: { [queue[0].id]: { cost: 123 } },
+      itemOutputs: { [queue[0].id]: { outputName: 'dir/Sample Gallery.zip' } },
+    })));
+    const items = dom.querySelectorAll('.ehD-queue-item');
+    expect(items[0].classList.contains('is-expanded')).toBe(true);
+    expect(items[0].querySelector('[data-action="toggle-item-detail"]').getAttribute('aria-expanded')).toBe('true');
+    expect(items[0].querySelector('.ehD-queue-detail-panel .ehD-split-detail')).not.toBeNull();
+    expect(items[0].querySelector('.ehD-queue-detail-panel [data-split-range]')).not.toBeNull();
+    expect(items[0].querySelector('.ehD-queue-detail-panel [data-action="split-apply-range"]').textContent).toContain('应用');
+    expect(items[0].querySelectorAll('.ehD-queue-detail-panel .ehD-split-page').length).toBe(15);
+    expect(items[0].querySelector('.ehD-queue-detail-panel .ehD-queue-cost').textContent).toContain('预计成本: 123');
+    expect(items[0].querySelector('.ehD-queue-detail-panel .ehD-queue-output').textContent).toContain('dir/Sample Gallery.zip');
+    expect(items[0].querySelector('.ehD-queue-detail-panel [data-split-page="2"]').className).toContain('is-excluded');
+    expect(items[1].classList.contains('is-expanded')).toBe(false);
+    expect(items[1].querySelector('.ehD-queue-detail-panel')).toBeNull();
+    expect(items[1].querySelector('[data-action="toggle-item-detail"]').getAttribute('aria-expanded')).toBe('false');
   });
 
   it('renders split view with compact items and page selection controls', () => {

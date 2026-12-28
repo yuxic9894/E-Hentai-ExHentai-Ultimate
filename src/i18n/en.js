@@ -211,6 +211,8 @@ export default {
 	'list.detail.queued.one': '1 page · waiting',
 	'list.detail.done': '{size} · {time}',
 	'list.detail.failed': '{error} · {done}/{total} pages downloaded',
+	'list.detail.expand': 'Show details',
+	'list.detail.collapse': 'Hide details',
 	'list.error.network': 'Network error',
 	'list.error.partial': '{n} pages failed',
 	'list.error.partial.one': '1 page failed',

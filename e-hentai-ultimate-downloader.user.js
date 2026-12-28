@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.3
+// @version      2.0.4
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8612,6 +8612,8 @@
     "list.detail.queued.one": "1 页 · 等待开始",
     "list.detail.done": "{size} · {time}",
     "list.detail.failed": "{error} · 已下载 {done}/{total} 页",
+    "list.detail.expand": "展开详情",
+    "list.detail.collapse": "收起详情",
     "list.error.network": "网络错误",
     "list.error.partial": "{n} 页失败",
     "list.error.partial.one": "1 页失败",
@@ -8957,6 +8959,8 @@ Are you sure to continue downloading?`,
     "list.detail.queued.one": "1 page · waiting",
     "list.detail.done": "{size} · {time}",
     "list.detail.failed": "{error} · {done}/{total} pages downloaded",
+    "list.detail.expand": "Show details",
+    "list.detail.collapse": "Hide details",
     "list.error.network": "Network error",
     "list.error.partial": "{n} pages failed",
     "list.error.partial.one": "1 page failed",
@@ -12686,6 +12690,7 @@ Are you sure to continue downloading?`,
     var progress = ctx.activeId === item.id ? ctx.activeProgress : null;
     var pct = overallPercent(item, progress);
     var active = item.status === "downloading" || item.status === "paused";
+    var expanded = !!(ctx.expandedItemId && ctx.expandedItemId === item.id);
     var actions = "";
     if (item.status === "downloading") {
       actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="pause-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.pause")) + '" title="' + esc(t("list.action.pause")) + '">' + icon("pause") + "</button>";
@@ -12696,6 +12701,8 @@ Are you sure to continue downloading?`,
     } else if (item.status === "failed") {
       actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="retry-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.retry")) + '" title="' + esc(t("list.action.retry")) + '">' + icon("retry") + "</button>";
     }
+    var expandLabel = expanded ? t("list.detail.collapse") : t("list.detail.expand");
+    actions += '<button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-item-detail" data-id="' + esc(item.id) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + "</button>";
     actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="open-split" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.split")) + '" title="' + esc(t("list.split")) + '">' + icon("columns") + "</button>";
     actions += '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="remove-item" data-id="' + esc(item.id) + '" aria-label="' + esc(t("list.action.remove")) + '" title="' + esc(t("list.action.remove")) + '">' + icon("trash") + "</button>";
     var trackClass = item.status === "paused" ? " ehD-progress-track--paused" : item.status === "failed" ? " ehD-progress-track--failed" : item.status === "done" ? " ehD-progress-track--done" : "";
@@ -12705,7 +12712,8 @@ Are you sure to continue downloading?`,
     var outputLine = output && output.outputName ? '<div class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></div>" : "";
     var costText = itemCostText(ctx, item);
     var costLine = costText ? '<div class="ehD-queue-cost">' + esc(t("list.cost", { cost: costText })) + "</div>" : "";
-    return '<article class="ehD-queue-item' + activeCls + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-meta">' + esc(itemMeta(item)) + "</div>" + costLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === "failed" ? " ehD-queue-detail--danger" : "") + '">' + esc(itemDetail(item, progress)) + "</span></div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + "</div></article>";
+    var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + "</div>" : "";
+    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-meta">' + esc(itemMeta(item)) + "</div>" + costLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === "failed" ? " ehD-queue-detail--danger" : "") + '">' + esc(itemDetail(item, progress)) + "</span></div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + detail + "</div></article>";
   }
   function renderSplitItem(ctx, item) {
     var selected = ctx.splitItem && ctx.splitItem.id === item.id;
@@ -13042,7 +13050,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.3 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.4 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13304,8 +13312,10 @@ Are you sure to continue downloading?`,
   overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
 }
-.ehD-panel-scroll::-webkit-scrollbar, .ehD-page-list::-webkit-scrollbar, .ehD-pick-list::-webkit-scrollbar, .ehD-split-pages::-webkit-scrollbar { width: 8px; height: 8px; }
-.ehD-panel-scroll::-webkit-scrollbar-thumb, .ehD-page-list::-webkit-scrollbar-thumb, .ehD-pick-list::-webkit-scrollbar-thumb, .ehD-split-pages::-webkit-scrollbar-thumb {
+.ehD-panel-scroll--split { display: flex; flex-direction: column; overflow: hidden; }
+.ehD-panel-scroll--split > .ehD-list-head, .ehD-panel-scroll--split > .ehD-chips { flex: none; }
+.ehD-panel-scroll::-webkit-scrollbar, .ehD-page-list::-webkit-scrollbar, .ehD-pick-list::-webkit-scrollbar, .ehD-split-list::-webkit-scrollbar, .ehD-split-detail::-webkit-scrollbar, .ehD-split-pages::-webkit-scrollbar { width: 8px; height: 8px; }
+.ehD-panel-scroll::-webkit-scrollbar-thumb, .ehD-page-list::-webkit-scrollbar-thumb, .ehD-pick-list::-webkit-scrollbar-thumb, .ehD-split-list::-webkit-scrollbar-thumb, .ehD-split-detail::-webkit-scrollbar-thumb, .ehD-split-pages::-webkit-scrollbar-thumb {
   border: 2px solid transparent; border-radius: 8px; background: var(--scroll-thumb); background-clip: content-box;
 }
 .ehD-panel-footer {
@@ -13543,6 +13553,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-queue-top { display: flex; align-items: flex-start; gap: 6px; }
 .ehD-queue-title { min-width: 0; flex: 1; color: var(--text); font-size: 11.5px; font-weight: 600; line-height: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ehD-queue-actions { display: flex; flex: none; gap: 1px; margin: -4px -4px 0 0; }
+.ehD-queue-expand .ehD-icon { transition: transform 150ms ease; }
+.ehD-queue-expand[aria-expanded="true"] .ehD-icon { transform: rotate(180deg); }
+.ehD-queue-detail-panel { margin-top: 6px; }
+.ehD-queue-detail-panel .ehD-split-detail { background: var(--bg-window); }
 .ehD-queue-meta { margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ehD-queue-output { display: flex; align-items: center; gap: 4px; margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 14px; min-width: 0; }
 .ehD-queue-output .ehD-icon { width: 11px; height: 11px; flex: none; }
@@ -13560,8 +13574,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 13px; }
 
 /* Download list split view (分栏模式) */
-.ehD-split { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 8px; margin-top: 8px; align-items: start; }
-.ehD-split-list { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ehD-split { display: grid; grid-template-columns: 108px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; margin-top: 8px; align-items: stretch; flex: 1 1 auto; min-height: 0; }
+.ehD-split-list { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 0; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .ehD-split-item {
   display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 6px 7px;
   border: 1px solid transparent; border-radius: 6px; background: transparent; text-align: left;
@@ -13572,7 +13586,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-item-title { color: var(--text); font-size: 10.5px; font-weight: 600; line-height: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ehD-split-item-meta { color: var(--text-3); font-size: 9.5px; line-height: 13px; font-variant-numeric: tabular-nums; }
 .ehD-split-item.is-selected .ehD-split-item-meta { color: var(--accent); }
-.ehD-split-detail { min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); }
+.ehD-split-detail { min-width: 0; min-height: 0; overflow-y: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+.ehD-panel-scroll--split .ehD-split-pages { max-height: none; overflow-y: visible; }
 .ehD-split-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .ehD-split-title { min-width: 0; color: var(--text); font-size: 11px; font-weight: 600; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ehD-split-count { flex: none; color: var(--text-3); font-size: 10px; font-variant-numeric: tabular-nums; }
@@ -13651,6 +13666,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   @starting-style { .ehD-toast { opacity: 0; transform: none; } }
   .ehD-toast.is-leaving { transform: none; }
   .ehD-btn:active:not(:disabled), .ehD-icon-btn:active:not(:disabled), .ehD-add-toggle:active, .ehD-add-btn:active, .ehD-page-addall:active:not(:disabled), .ehD-launcher:active, .ehD-split-item:active { transform: none; }
+  .ehD-queue-expand .ehD-icon { transition: none; }
   @media (hover: hover) and (pointer: fine) { .ehD-add-btn:hover { transform: none; } }
 }
 @keyframes ehD-fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -13660,15 +13676,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-launcher { right: 8px; bottom: 8px; }
   .ehD-toasts { bottom: 58px; }
   .ehD-toasts--raised { bottom: 58px; }
-  .ehD-split { grid-template-columns: 1fr; }
-  .ehD-split-list { flex-direction: row; overflow-x: auto; padding-bottom: 2px; }
+  .ehD-split { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .ehD-split-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; padding-right: 0; }
   .ehD-split-item { flex: 0 0 108px; }
 }
 
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.3";
+  var VERSION = "2.0.4";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -13687,6 +13703,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       settingsSaved: normalizeSetting(initialSettings),
       splitMode: false,
       splitSelectedId: null,
+      expandedItemId: null,
       splitRangeDraft: "",
       splitRangeError: "",
       splitPageWindow: SPLIT_PAGE_WINDOW,
@@ -13717,6 +13734,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ctx.confirmClearAll = ui.confirmClearAll;
       ctx.splitMode = ui.splitMode;
       ctx.splitSelectedId = ui.splitSelectedId;
+      ctx.expandedItemId = ui.expandedItemId;
       ctx.splitRangeDraft = ui.splitRangeDraft !== "" ? ui.splitRangeDraft : ctx.splitItem && ctx.splitItem.options && ctx.splitItem.options.range || "";
       ctx.splitRangeError = ui.splitRangeError;
       ctx.splitPageWindow = ui.splitPageWindow;
@@ -13803,7 +13821,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var footer = "";
       if (ctx.tab === "settings") footer = renderSettingsFooter(ctx);
       else if (ctx.tab === "list") footer = renderListFooter(ctx);
-      return '<section class="ehD-panel' + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '"><header class="ehD-panel-header"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-brand"><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div></div><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + '</div><div class="ehD-panel-scroll" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
+      var scrollClass = "ehD-panel-scroll" + (ctx.tab === "list" && ctx.splitMode ? " ehD-panel-scroll--split" : "");
+      return '<section class="ehD-panel' + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '"><header class="ehD-panel-header"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-brand"><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div></div><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + '</div><div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
     }
     function render() {
       if (destroyed) return;
@@ -13817,6 +13836,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           scrollTop: oldPageList.scrollTop
         };
       }
+      var oldSplitList = shadow.querySelector(".ehD-split-list");
+      var oldSplitDetail = shadow.querySelector(".ehD-split-detail");
+      var oldSplitPages = shadow.querySelector(".ehD-split-pages");
+      var splitScroll = {
+        itemId: lastCtx && lastCtx.splitItem ? lastCtx.splitItem.id : null,
+        listTop: oldSplitList ? oldSplitList.scrollTop : 0,
+        detailTop: oldSplitDetail ? oldSplitDetail.scrollTop : 0,
+        pagesTop: oldSplitPages ? oldSplitPages.scrollTop : 0
+      };
       var ctx = getViewModel2();
       lastCtx = ctx;
       if (ui.resetScroll) {
@@ -13846,6 +13874,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
             newPageList.scrollTop = ui.pageListScroll.scrollTop || 0;
           }
         }
+        var newSplitList = shadow.querySelector(".ehD-split-list");
+        if (newSplitList) newSplitList.scrollTop = splitScroll.listTop;
+        var newSplitDetail = shadow.querySelector(".ehD-split-detail");
+        var newSplitPages = shadow.querySelector(".ehD-split-pages");
+        var newSplitItemId = ctx.splitItem ? ctx.splitItem.id : null;
+        if (newSplitDetail && newSplitItemId && newSplitItemId === splitScroll.itemId) newSplitDetail.scrollTop = splitScroll.detailTop;
+        if (newSplitPages && newSplitItemId && newSplitItemId === splitScroll.itemId) newSplitPages.scrollTop = splitScroll.pagesTop;
       }
       toastsEl.classList.toggle("ehD-toasts--raised", !ui.open);
       restoreFocus(focus);
@@ -13990,6 +14025,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (action === "toggle-split") {
         ui.splitMode = !ui.splitMode;
+        ui.expandedItemId = null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         ui.resetScroll = true;
@@ -14012,11 +14048,26 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (action === "open-split") {
         ui.splitMode = true;
+        ui.expandedItemId = null;
         ui.splitSelectedId = el.dataset.id || null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         ui.resetScroll = true;
         if (ui.splitSelectedId && typeof deps.onSplitRequest === "function") deps.onSplitRequest(ui.splitSelectedId);
+        render();
+        return true;
+      }
+      if (action === "toggle-item-detail") {
+        var detailId = el.dataset.id || null;
+        if (!detailId) return true;
+        if (ui.expandedItemId === detailId) {
+          ui.expandedItemId = null;
+        } else {
+          ui.expandedItemId = detailId;
+          if (typeof deps.onSplitRequest === "function") deps.onSplitRequest(detailId);
+        }
+        ui.splitRangeDraft = "";
+        ui.splitRangeError = "";
         render();
         return true;
       }
@@ -14069,6 +14120,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           return true;
         }
         ui.confirmClearAll = false;
+        ui.expandedItemId = null;
         if (confirmTimer !== null) {
           clearTimeout(confirmTimer);
           confirmTimer = null;
@@ -14096,6 +14148,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         page: el.dataset.page !== void 0 ? Number(el.dataset.page) : null,
         tab: el.dataset.tab || null
       };
+      if (action === "remove-item" && payload.id && ui.expandedItemId === payload.id) ui.expandedItemId = null;
       if (typeof deps.onAction === "function") deps.onAction(action, payload, event);
       render();
     }
@@ -16200,9 +16253,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var splitPages = null;
     var splitTotal = 0;
     var splitSelected = [];
-    if (ui.splitMode && queue.length) {
-      splitItem = ui.splitSelectedId ? downloadList.getItem(ui.splitSelectedId) : null;
-      if (!splitItem) splitItem = activeItem || queue[0];
+    if ((ui.splitMode || ui.expandedItemId) && queue.length) {
+      var detailItemId = ui.splitMode ? ui.splitSelectedId : ui.expandedItemId;
+      splitItem = detailItemId ? downloadList.getItem(detailItemId) : null;
+      if (!splitItem && ui.splitMode) splitItem = activeItem || queue[0];
       if (splitItem) {
         var cached = pageListCache.get(splitItem.id);
         splitPages = cached || { loading: false, error: "", pages: [] };

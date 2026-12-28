@@ -40,7 +40,19 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).not.toContain('.ehD-list-foot .ehD-helper');
     expect(css).toMatch(/@media \(max-width: 520px\)\s*\{\s*\.ehD-panel\s*\{[^}]*width:\s*calc\(100% - 16px\);\s*height:\s*calc\(100% - 16px\);/);
     expect(widgetSource).toContain("footer = renderListFooter(ctx)");
-    expect(widgetSource).toContain("'<div class=\"ehD-panel-scroll\" id=\"ehd-tabpanel\"");
+    expect(widgetSource).toContain("var scrollClass = 'ehD-panel-scroll' + (ctx.tab === 'list' && ctx.splitMode ? ' ehD-panel-scroll--split' : '');");
+    expect(widgetSource).toContain("'<div class=\"' + scrollClass + '\" id=\"ehd-tabpanel\"");
+  });
+
+  it('gives split view fixed-height panes with independent scrolling', () => {
+    expect(css).toMatch(/\.ehD-panel-scroll--split\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow:\s*hidden/);
+    expect(css).toMatch(/\.ehD-split\s*\{[^}]*grid-template-rows:\s*minmax\(0,\s*1fr\);[^}]*align-items:\s*stretch;[^}]*min-height:\s*0/);
+    expect(css).toMatch(/\.ehD-split-list\s*\{[^}]*overflow-y:\s*auto/);
+    expect(css).toMatch(/\.ehD-split-detail\s*\{[^}]*overflow-y:\s*auto/);
+    expect(css).toMatch(/\.ehD-panel-scroll--split \.ehD-split-pages\s*\{[^}]*max-height:\s*none/);
+    expect(css).toMatch(/\.ehD-queue-expand\[aria-expanded="true"\] \.ehD-icon\s*\{[^}]*transform:\s*rotate\(180deg\)/);
+    expect(css).toContain('.ehD-queue-detail-panel');
+    expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-split\s*\{[^}]*grid-template-rows:\s*auto minmax\(0,\s*1fr\)/);
   });
 
   it('avoids banned motion patterns and keeps reduced-motion + hover gates', () => {

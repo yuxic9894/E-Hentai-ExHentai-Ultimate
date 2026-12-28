@@ -76,8 +76,9 @@ function createHarness(overrides = {}) {
     getViewModel: (ui) => {
       const queue = state.queue;
       let splitItem = null;
-      if (ui.splitMode && queue.length) {
-        splitItem = queue.find((item) => item.id === ui.splitSelectedId) || queue[0];
+      if ((ui.splitMode || ui.expandedItemId) && queue.length) {
+        if (ui.splitMode) splitItem = queue.find((item) => item.id === ui.splitSelectedId) || queue[0];
+        else splitItem = queue.find((item) => item.id === ui.expandedItemId) || null;
         state.splitItemId = splitItem ? splitItem.id : null;
       }
       const splitTotal = splitItem ? (splitItem.totalPages || splitItem.pages || 0) : 0;
@@ -184,7 +185,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.3');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.4');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -414,6 +415,53 @@ describe('download list split view', () => {
 
     click(shadow, `[data-action="split-select"][data-id="${queue[1].id}"]`);
     expect(splitRequests[splitRequests.length - 1].id).toBe(queue[1].id);
+  });
+
+  it('keeps split list scroll and resets detail scroll when selecting another item', () => {
+    const queue = [makeItem(1), makeItem(2)];
+    const { shadow } = createHarness({ queue });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    expect(shadow.querySelector('.ehD-panel-scroll').className).toContain('ehD-panel-scroll--split');
+    shadow.querySelector('.ehD-split-list').scrollTop = 120;
+    shadow.querySelector('.ehD-split-detail').scrollTop = 80;
+    click(shadow, `[data-action="split-select"][data-id="${queue[1].id}"]`);
+    expect(shadow.querySelector('.ehD-split-list').scrollTop).toBe(120);
+    expect(shadow.querySelector('.ehD-split-detail').scrollTop).toBe(0);
+  });
+
+  it('expands and collapses per-item detail inline in list view', () => {
+    const queue = [makeItem(1), makeItem(2)];
+    const { shadow, splitRequests, splitSelections, ui } = createHarness({ queue });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    expect(shadow.querySelector('.ehD-queue-detail-panel')).toBeNull();
+    expect(shadow.querySelector(`[data-action="toggle-item-detail"][data-id="${queue[0].id}"]`).getAttribute('aria-expanded')).toBe('false');
+    click(shadow, `[data-action="toggle-item-detail"][data-id="${queue[0].id}"]`);
+    expect(ui.expandedItemId).toBe(queue[0].id);
+    expect(splitRequests[splitRequests.length - 1].id).toBe(queue[0].id);
+    const item = () => shadow.querySelector(`.ehD-queue-item[data-item-id="${queue[0].id}"]`);
+    expect(item().classList.contains('is-expanded')).toBe(true);
+    expect(item().querySelector('[data-action="toggle-item-detail"]').getAttribute('aria-expanded')).toBe('true');
+    expect(item().querySelector('.ehD-queue-detail-panel .ehD-split-detail')).not.toBeNull();
+    expect(item().querySelector('.ehD-queue-detail-panel [data-split-range]')).not.toBeNull();
+    expect(item().querySelector('.ehD-queue-detail-panel [data-action="split-apply-range"]')).not.toBeNull();
+    expect(item().querySelectorAll('.ehD-queue-detail-panel [data-action="split-toggle-page"]').length).toBe(15);
+    expect(item().querySelector('.ehD-queue-detail-panel .ehD-queue-cost').textContent).toContain('预计成本: 12');
+    expect(item().querySelector('.ehD-queue-detail-panel .ehD-queue-output').textContent).toContain('dir/Gallery 1.zip');
+    const other = shadow.querySelector(`.ehD-queue-item[data-item-id="${queue[1].id}"]`);
+    expect(other.querySelector('.ehD-queue-detail-panel')).toBeNull();
+    expect(other.querySelector('[data-action="toggle-item-detail"]').getAttribute('aria-expanded')).toBe('false');
+
+    const checkbox = item().querySelector('[data-action="split-toggle-page"][data-page="2"]');
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(splitSelections[splitSelections.length - 1].patch).toEqual({ range: '', excludedPages: [2] });
+    expect(item().querySelector('[data-split-page="2"]').className).toContain('is-excluded');
+
+    click(shadow, `[data-action="toggle-item-detail"][data-id="${queue[0].id}"]`);
+    expect(ui.expandedItemId).toBeNull();
+    expect(shadow.querySelector('.ehD-queue-detail-panel')).toBeNull();
+    expect(shadow.querySelector(`[data-action="toggle-item-detail"][data-id="${queue[0].id}"]`).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('toggles individual pages and applies a page range', () => {

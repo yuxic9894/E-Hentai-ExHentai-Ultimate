@@ -10,7 +10,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.3';
+var VERSION = '2.0.4';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -30,6 +30,7 @@ function mountWidget(deps) {
 		settingsSaved: normalizeSetting(initialSettings),
 		splitMode: false,
 		splitSelectedId: null,
+		expandedItemId: null,
 		splitRangeDraft: '',
 		splitRangeError: '',
 		splitPageWindow: SPLIT_PAGE_WINDOW,
@@ -62,6 +63,7 @@ function mountWidget(deps) {
 		ctx.confirmClearAll = ui.confirmClearAll;
 		ctx.splitMode = ui.splitMode;
 		ctx.splitSelectedId = ui.splitSelectedId;
+		ctx.expandedItemId = ui.expandedItemId;
 		ctx.splitRangeDraft = ui.splitRangeDraft !== '' ? ui.splitRangeDraft : ((ctx.splitItem && ctx.splitItem.options && ctx.splitItem.options.range) || '');
 		ctx.splitRangeError = ui.splitRangeError;
 		ctx.splitPageWindow = ui.splitPageWindow;
@@ -154,6 +156,7 @@ function mountWidget(deps) {
 		var footer = '';
 		if (ctx.tab === 'settings') footer = renderSettingsFooter(ctx);
 		else if (ctx.tab === 'list') footer = renderListFooter(ctx);
+		var scrollClass = 'ehD-panel-scroll' + (ctx.tab === 'list' && ctx.splitMode ? ' ehD-panel-scroll--split' : '');
 		return '<section class="ehD-panel' + (anim === 'enter' ? ' ehD-panel--enter' : (anim === 'closing' ? ' ehD-panel--closing' : '')) + '" id="ehd-panel" role="dialog" aria-label="' + esc(t('panel.title')) + '">' +
 			'<header class="ehD-panel-header">' +
 				'<span class="ehD-brand-mark" aria-hidden="true">' + icon('download') + '</span>' +
@@ -161,7 +164,7 @@ function mountWidget(deps) {
 				'<button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t('panel.minimize')) + '" title="' + esc(t('panel.minimize')) + '">' + icon('minus') + '</button>' +
 			'</header>' +
 			'<div class="ehD-tabs" role="tablist" aria-label="' + esc(t('panel.title')) + '">' + tabHtml + '</div>' +
-			'<div class="ehD-panel-scroll" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + '</div>' +
+			'<div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + '</div>' +
 			footer +
 		'</section>';
 	}
@@ -178,6 +181,15 @@ function mountWidget(deps) {
 				scrollTop: oldPageList.scrollTop
 			};
 		}
+		var oldSplitList = shadow.querySelector('.ehD-split-list');
+		var oldSplitDetail = shadow.querySelector('.ehD-split-detail');
+		var oldSplitPages = shadow.querySelector('.ehD-split-pages');
+		var splitScroll = {
+			itemId: lastCtx && lastCtx.splitItem ? lastCtx.splitItem.id : null,
+			listTop: oldSplitList ? oldSplitList.scrollTop : 0,
+			detailTop: oldSplitDetail ? oldSplitDetail.scrollTop : 0,
+			pagesTop: oldSplitPages ? oldSplitPages.scrollTop : 0
+		};
 		var ctx = getViewModel();
 		lastCtx = ctx;
 		if (ui.resetScroll) {
@@ -208,6 +220,13 @@ function mountWidget(deps) {
 					newPageList.scrollTop = ui.pageListScroll.scrollTop || 0;
 				}
 			}
+			var newSplitList = shadow.querySelector('.ehD-split-list');
+			if (newSplitList) newSplitList.scrollTop = splitScroll.listTop;
+			var newSplitDetail = shadow.querySelector('.ehD-split-detail');
+			var newSplitPages = shadow.querySelector('.ehD-split-pages');
+			var newSplitItemId = ctx.splitItem ? ctx.splitItem.id : null;
+			if (newSplitDetail && newSplitItemId && newSplitItemId === splitScroll.itemId) newSplitDetail.scrollTop = splitScroll.detailTop;
+			if (newSplitPages && newSplitItemId && newSplitItemId === splitScroll.itemId) newSplitPages.scrollTop = splitScroll.pagesTop;
 		}
 		toastsEl.classList.toggle('ehD-toasts--raised', !ui.open);
 		restoreFocus(focus);
@@ -358,6 +377,7 @@ function mountWidget(deps) {
 		}
 		if (action === 'toggle-split') {
 			ui.splitMode = !ui.splitMode;
+			ui.expandedItemId = null;
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
 			ui.resetScroll = true;
@@ -380,11 +400,27 @@ function mountWidget(deps) {
 		}
 		if (action === 'open-split') {
 			ui.splitMode = true;
+			ui.expandedItemId = null;
 			ui.splitSelectedId = el.dataset.id || null;
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
 			ui.resetScroll = true;
 			if (ui.splitSelectedId && typeof deps.onSplitRequest === 'function') deps.onSplitRequest(ui.splitSelectedId);
+			render();
+			return true;
+		}
+		if (action === 'toggle-item-detail') {
+			var detailId = el.dataset.id || null;
+			if (!detailId) return true;
+			if (ui.expandedItemId === detailId) {
+				ui.expandedItemId = null;
+			}
+			else {
+				ui.expandedItemId = detailId;
+				if (typeof deps.onSplitRequest === 'function') deps.onSplitRequest(detailId);
+			}
+			ui.splitRangeDraft = '';
+			ui.splitRangeError = '';
 			render();
 			return true;
 		}
@@ -437,6 +473,7 @@ function mountWidget(deps) {
 				return true;
 			}
 			ui.confirmClearAll = false;
+			ui.expandedItemId = null;
 			if (confirmTimer !== null) {
 				clearTimeout(confirmTimer);
 				confirmTimer = null;
@@ -465,6 +502,7 @@ function mountWidget(deps) {
 			page: el.dataset.page !== undefined ? Number(el.dataset.page) : null,
 			tab: el.dataset.tab || null
 		};
+		if (action === 'remove-item' && payload.id && ui.expandedItemId === payload.id) ui.expandedItemId = null;
 		if (typeof deps.onAction === 'function') deps.onAction(action, payload, event);
 		render();
 	}
