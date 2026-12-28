@@ -76,10 +76,10 @@ describe('panel-current', () => {
     expect(dom.querySelector('.ehD-empty p').textContent).toContain('打开画廊页或列表页');
   });
 
-  it('renders quota chips: limit, available, total, estimated cost and peak', () => {
+  it('renders estimated cost and peak chips without quota chips', () => {
     const dom = toDom(renderChips(baseCtx({ isPeak: true })));
     const chips = Array.from(dom.querySelectorAll('.ehD-chip')).map((chip) => chip.textContent);
-    expect(chips).toEqual(['额度 1,200/5,000', '可用额度 3,800', '总额度 5,000', '预计成本: 12', '高峰时段']);
+    expect(chips).toEqual(['预计成本: 12', '高峰时段']);
     expect(dom.querySelector('.ehD-chip--warn')).not.toBeNull();
   });
 
@@ -94,10 +94,13 @@ describe('panel-current', () => {
     expect(plainChip.getAttribute('title')).toContain('若浏览额度不足，则消耗 15 Image Limits + 3 GP');
   });
 
-  it('renders suspended / banned / loading limit chips', () => {
-    expect(toDom(renderChips(baseCtx({ limits: { suspended: true } }))).textContent).toContain('账号已停用');
-    expect(toDom(renderChips(baseCtx({ limits: { ipBanned: true } }))).textContent).toContain('IP 已被封禁');
-    expect(toDom(renderChips(baseCtx({ limits: { loading: true } }))).textContent).toContain('额度 …/…');
+  it('omits quota chips for suspended, banned and loading limits', () => {
+    for (const limits of [{ suspended: true }, { ipBanned: true }, { loading: true }]) {
+      const dom = toDom(renderChips(baseCtx({ limits })));
+      expect(dom.textContent).not.toContain('额度');
+      expect(dom.textContent).toContain('预计成本: 12');
+      expect(dom.querySelector('.ehD-chip--danger')).toBeNull();
+    }
   });
 
   it('omits missing category/uploader fields without dangling separators', () => {

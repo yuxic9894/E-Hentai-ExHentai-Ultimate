@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.8] - 2026-12-28
+
+- **当前画廊移除额度 chips（用户反馈）**：`src/ui/panel-current.js` 的 `renderChips` 不再渲染 `额度 {cur}/{total}`、`可用额度 {available}`、`总额度 {total}` 以及账号停用 / IP 封禁 / 加载中的额度 chip；保留 `预计成本` chip 与 `高峰时段` chip；停用 / 封禁提示仍由 `renderWarnings` 的警告条显示；「本页画廊」与「下载清单」摘要行的 `总额度 · 可用额度`（`quota.summary`）保持不变。
+- **清理未使用 i18n 键**：移除 `gallery.limit`、`gallery.available`、`gallery.total`、`gallery.limit.title`、`gallery.available.title`、`box.limit.suspended`、`box.limit.ipBanned`（zh-CN / en）。
+- **工程与测试**：版本 2.0.8（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{panels,widget,i18n,userscript-smoke,image-fetch-smoke}.test.js`；全量 45 个测试文件 / 664 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 111/111 项通过（截图见 `renders/EHEN-22/`）。
+- 版本 2.0.7 → 2.0.8。
+
 ## [2.0.7] - 2026-12-28
 
 - **GP 成本文案改用官方术语 Image Limits（用户反馈）**：`cost.gp` 在 zh-CN 与 en 均改为 `{leastCost} Image Limits + {gp} GP`（如 `35 Image Limits + 243 GP`），与 E-Hentai 官方 `Image Limits` / `GP`（Gallery Points）术语一致；tooltip `cost.gp.title` 更新为 `预计成本：{leastCost} Image Limits（图片浏览额度）+ {gp} GP（Gallery Points，下载原图所需）` / `Estimated cost: {leastCost} Image Limits (image viewing quota) + {gp} GP (Gallery Points, for original images)`；`box.cost.tooltip.extra` 同步改为 `Image Limits + GP`；普通数字成本保持 `预计成本: 496` 不变。

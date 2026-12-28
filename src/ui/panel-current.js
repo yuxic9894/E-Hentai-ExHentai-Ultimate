@@ -11,24 +11,6 @@ function pad2(n) {
 
 function renderChips(ctx) {
 	var chips = [];
-	var limits = ctx.limits;
-	if (limits && !limits.suspended && !limits.ipBanned && limits.total !== null && limits.total !== undefined) {
-		var cur = Number(limits.cur) || 0;
-		var total = Number(limits.total) || 0;
-		var available = Math.max(0, total - cur);
-		chips.push('<a class="ehD-chip" href="https://e-hentai.org/home.php" target="_blank" rel="noopener noreferrer" title="' + esc(t('gallery.limit.title')) + '">' + esc(t('gallery.limit', { cur: fmtNum(cur), total: fmtNum(total) })) + '</a>');
-		chips.push('<span class="ehD-chip" title="' + esc(t('gallery.available.title')) + '">' + esc(t('gallery.available', { available: fmtNum(available) })) + '</span>');
-		chips.push('<span class="ehD-chip" title="' + esc(t('gallery.limit.title')) + '">' + esc(t('gallery.total', { total: fmtNum(total) })) + '</span>');
-	}
-	else if (limits && limits.suspended) {
-		chips.push('<span class="ehD-chip ehD-chip--danger">' + esc(t('box.limit.suspended')) + '</span>');
-	}
-	else if (limits && limits.ipBanned) {
-		chips.push('<span class="ehD-chip ehD-chip--danger">' + esc(t('box.limit.ipBanned')) + '</span>');
-	}
-	else if (limits && limits.loading) {
-		chips.push('<span class="ehD-chip">' + esc(t('gallery.limit', { cur: '…', total: '…' })) + '</span>');
-	}
 	if (ctx.cost) {
 		var costText = formatCost(ctx.cost.cost);
 		var gpTitle = formatCostTitle(ctx.cost.cost);

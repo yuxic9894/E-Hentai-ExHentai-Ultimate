@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.7
+// @version      2.0.8
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8427,8 +8427,6 @@
     "box.fileName": "文件名",
     "box.dirName": "文件夹名",
     "box.limit": "图片额度：",
-    "box.limit.suspended": "！账号已停用！",
-    "box.limit.ipBanned": "！IP 已被封禁！",
     "box.cost": "预估消耗：",
     "box.cost.tooltip.extra": "……若浏览额度不足，则消耗 {leastCost} Image Limits + {gp} GP。&#10;",
     "box.cost.tooltip": "自 2019 年 8 月起，每 0.1 MB 消耗 1 点额度，不足 0.1 MB 也按 0.1 MB 计算。&#10;高峰时段下载原图会消耗 GP。&#10;自 2023 年 7 月起，下载上传超过 1 年的画廊原图会消耗 GP。&#10;消耗的 GP 与重置浏览额度相同。&#10;预估 GP 消耗比使用官方归档下载略高，因为逐张图片大小之和可能大于打包后的体积。",
@@ -8541,17 +8539,12 @@
     "launcher.paused": "已暂停 {percent}%",
     "launcher.queued": "队列 {n}",
     "launcher.failed": "失败 {n}",
-    "gallery.limit": "额度 {cur}/{total}",
-    "gallery.available": "可用额度 {available}",
-    "gallery.total": "总额度 {total}",
     "gallery.cost": "预计成本: {cost}",
     "gallery.quotaShort": "预计成本: {cost}",
     "cost.gp": "{leastCost} Image Limits + {gp} GP",
     "cost.gp.title": "预计成本：{leastCost} Image Limits（图片浏览额度）+ {gp} GP（Gallery Points，下载原图所需）",
     "quota.summary": "总额度 {total} · 可用额度 {available}",
     "gallery.peak": "高峰时段",
-    "gallery.limit.title": "图片额度：点击打开 E-Hentai 首页查看详情",
-    "gallery.available.title": "可用额度 = 总额度 − 已用额度；点击打开 E-Hentai 首页查看详情",
     "gallery.cost.title": "预计成本：自 2019 年 8 月起，每 0.1 MB 消耗 1 点额度；高峰时段或旧画廊下载原图会消耗 GP。",
     "gallery.addToList": "加入清单",
     "gallery.inList": "已在清单中",
@@ -8773,8 +8766,6 @@
     "box.fileName": "File Name",
     "box.dirName": "Path Name",
     "box.limit": "Image Limits: ",
-    "box.limit.suspended": "! Account Suspended !",
-    "box.limit.ipBanned": "! IP Banned !",
     "box.cost": "Estimated Costs: ",
     "box.cost.tooltip.extra": "...or {leastCost} Image Limits + {gp} GP if you don't have enough viewing limits.&#10;",
     "box.cost.tooltip": "1 point per 0.1 MB since August 2019, less than 0.1 MB will also be counted.&#10;During peak hours, downloading original images will cost GPs.&#10;For gallery uploaded 1 year ago, downloading original images will cost GPs since July 2023.&#10;The GP cost is the same as resetting viewing limits.&#10;Estimated GP cost is a bit more than using offical archive download, in case the sum of each images will be larger than the packed.",
@@ -8899,17 +8890,12 @@ Are you sure to continue downloading?`,
     "launcher.paused": "Paused {percent}%",
     "launcher.queued": "Queue {n}",
     "launcher.failed": "Failed {n}",
-    "gallery.limit": "Limit {cur}/{total}",
-    "gallery.available": "Available {available}",
-    "gallery.total": "Total {total}",
     "gallery.cost": "Estimated cost: {cost}",
     "gallery.quotaShort": "Estimated cost: {cost}",
     "cost.gp": "{leastCost} Image Limits + {gp} GP",
     "cost.gp.title": "Estimated cost: {leastCost} Image Limits (image viewing quota) + {gp} GP (Gallery Points, for original images)",
     "quota.summary": "Total {total} · Available {available}",
     "gallery.peak": "Peak hours",
-    "gallery.limit.title": "Image limits: open E-Hentai home for details",
-    "gallery.available.title": "Available = total − used; open E-Hentai home for details",
     "gallery.cost.title": "Estimated cost: 1 point per 0.1 MB since Aug 2019; original images cost GP during peak hours or for old galleries.",
     "gallery.addToList": "Add to list",
     "gallery.inList": "In list",
@@ -12588,21 +12574,6 @@ Are you sure to continue downloading?`,
   }
   function renderChips(ctx) {
     var chips = [];
-    var limits = ctx.limits;
-    if (limits && !limits.suspended && !limits.ipBanned && limits.total !== null && limits.total !== void 0) {
-      var cur = Number(limits.cur) || 0;
-      var total = Number(limits.total) || 0;
-      var available = Math.max(0, total - cur);
-      chips.push('<a class="ehD-chip" href="https://e-hentai.org/home.php" target="_blank" rel="noopener noreferrer" title="' + esc(t("gallery.limit.title")) + '">' + esc(t("gallery.limit", { cur: fmtNum(cur), total: fmtNum(total) })) + "</a>");
-      chips.push('<span class="ehD-chip" title="' + esc(t("gallery.available.title")) + '">' + esc(t("gallery.available", { available: fmtNum(available) })) + "</span>");
-      chips.push('<span class="ehD-chip" title="' + esc(t("gallery.limit.title")) + '">' + esc(t("gallery.total", { total: fmtNum(total) })) + "</span>");
-    } else if (limits && limits.suspended) {
-      chips.push('<span class="ehD-chip ehD-chip--danger">' + esc(t("box.limit.suspended")) + "</span>");
-    } else if (limits && limits.ipBanned) {
-      chips.push('<span class="ehD-chip ehD-chip--danger">' + esc(t("box.limit.ipBanned")) + "</span>");
-    } else if (limits && limits.loading) {
-      chips.push('<span class="ehD-chip">' + esc(t("gallery.limit", { cur: "…", total: "…" })) + "</span>");
-    }
     if (ctx.cost) {
       var costText = formatCost(ctx.cost.cost);
       var gpTitle = formatCostTitle(ctx.cost.cost);
@@ -13252,7 +13223,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.7 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.8 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13934,7 +13905,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.7";
+  var VERSION = "2.0.8";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);

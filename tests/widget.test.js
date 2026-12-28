@@ -270,7 +270,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.7');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.8');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -943,16 +943,16 @@ describe('tabs and actions', () => {
     expect(actions[1].action).toBe('add-all');
   });
 
-  it('renders the current gallery tab with quota chips, warnings and actions', () => {
+  it('renders the current gallery tab with estimated cost, warnings and actions', () => {
     const { shadow, actions } = createHarness({
       warnings: [{ tone: 'warn', text: 'Peak hours warning' }],
     });
     expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
     const chips = Array.from(shadow.querySelectorAll('.ehD-chip')).map((chip) => chip.textContent);
-    expect(chips).toContain('额度 1,200/5,000');
-    expect(chips).toContain('可用额度 3,800');
-    expect(chips).toContain('总额度 5,000');
-    expect(chips).toContain('预计成本: 12');
+    expect(chips).toEqual(['预计成本: 12']);
+    expect(chips).not.toContain('额度 1,200/5,000');
+    expect(chips).not.toContain('可用额度 3,800');
+    expect(chips).not.toContain('总额度 5,000');
     expect(shadow.querySelector('.ehD-inline-note--warn').textContent).toContain('Peak hours warning');
     click(shadow, '[data-action="collect-current"]');
     click(shadow, '[data-action="start-current"]');

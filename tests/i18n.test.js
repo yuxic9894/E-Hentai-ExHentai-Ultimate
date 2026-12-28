@@ -40,7 +40,7 @@ describe('i18n tables', () => {
       'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.hint', 'viewer.empty', 'viewer.open',
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
-      'gallery.available', 'gallery.total', 'gallery.cost', 'gallery.quotaShort', 'quota.summary',
+      'gallery.cost', 'gallery.quotaShort', 'quota.summary',
       'cost.gp', 'cost.gp.title',
       'listing.detected', 'listing.detected.one', 'listing.addAllInline',
       'list.summary.one', 'list.summary.g1', 'list.summary.p1', 'list.split',
@@ -61,6 +61,8 @@ describe('i18n tables', () => {
       's.replace-with-full-width', 's.force-pause', 's.save-as-cbz', 's.pass-cookies',
       's.force-as-login', 's.original-download-domain', 's.checksum', 's.patch-tm',
       'gallery.files', 'gallery.fileName', 'gallery.dirName', 'gallery.templates', 'gallery.number',
+      'gallery.limit', 'gallery.available', 'gallery.total', 'gallery.limit.title', 'gallery.available.title',
+      'box.limit.suspended', 'box.limit.ipBanned',
       'list.footNote', 'list.split.selectAll', 'list.split.invert', 'list.split.clear',
     ]) {
       expect(zhCN[key], `removed ${key}`).toBeUndefined();
@@ -75,22 +77,17 @@ describe('i18n tables', () => {
     expect(t('s.number-images', { input: '[ ]' })).toBe('Add separator to image numbering [ ]');
   });
 
-  it('labels per-gallery cost as 预计成本 / Estimated cost and keeps limit wording', () => {
+  it('labels per-gallery cost as 预计成本 / Estimated cost and keeps quota summary wording', () => {
     setLanguage('zh-CN');
     expect(t('gallery.cost', { cost: 424 })).toBe('预计成本: 424');
     expect(t('gallery.quotaShort', { cost: 424 })).toBe('预计成本: 424');
     expect(t('list.cost', { cost: 424 })).toBe('预计成本: 424');
-    expect(t('gallery.limit', { cur: '1,200', total: '5,000' })).toBe('额度 1,200/5,000');
-    expect(t('gallery.available', { available: '3,800' })).toBe('可用额度 3,800');
-    expect(t('gallery.total', { total: '5,000' })).toBe('总额度 5,000');
     expect(t('quota.summary', { total: '5,000', available: '3,800' })).toBe('总额度 5,000 · 可用额度 3,800');
     setLanguage('en');
     expect(t('gallery.cost', { cost: 424 })).toBe('Estimated cost: 424');
     expect(t('gallery.quotaShort', { cost: 424 })).toBe('Estimated cost: 424');
     expect(t('list.cost', { cost: 424 })).toBe('Estimated cost: 424');
-    expect(t('gallery.limit', { cur: '1,200', total: '5,000' })).toBe('Limit 1,200/5,000');
-    expect(t('gallery.available', { available: '3,800' })).toBe('Available 3,800');
-    expect(t('gallery.total', { total: '5,000' })).toBe('Total 5,000');
+    expect(t('quota.summary', { total: '5,000', available: '3,800' })).toBe('Total 5,000 · Available 3,800');
   });
 
   it('uses the official Image Limits term for GP cost in both languages', () => {
