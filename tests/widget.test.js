@@ -270,7 +270,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.8');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.9');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1035,8 +1035,10 @@ describe('tabs and actions', () => {
     expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('已完成');
     expect(items[1].querySelector('.ehD-queue-detail').textContent).toContain('86.2 MB');
     expect(items[2].querySelector('.ehD-queue-detail').textContent).toContain('网络错误');
-    expect(shadow.querySelector('.ehD-list-head .ehD-helper').textContent).toContain('3 个画廊 · 共 114 页');
-    expect(shadow.querySelector('.ehD-list-head .ehD-helper').textContent).toContain('总额度 5,000 · 可用额度 3,800');
+    const helper = shadow.querySelector('.ehD-list-head .ehD-helper').textContent;
+    expect(helper).toBe('3 个画廊 · 共 114 页');
+    expect(helper).not.toContain('总额度');
+    expect(helper).not.toContain('可用额度');
     expect(shadow.querySelector('.ehD-list-chips').textContent).toContain('预计成本: 24');
     click(shadow, '[data-action="pause-item"]');
     click(shadow, '[data-action="remove-item"]');

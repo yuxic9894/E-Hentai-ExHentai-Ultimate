@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.8
+// @version      2.0.9
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8426,7 +8426,6 @@
     "box.ancientHint": "旧画廊：下载 1 年前画廊的原图会消耗 GP",
     "box.fileName": "文件名",
     "box.dirName": "文件夹名",
-    "box.limit": "图片额度：",
     "box.cost": "预估消耗：",
     "box.cost.tooltip.extra": "……若浏览额度不足，则消耗 {leastCost} Image Limits + {gp} GP。&#10;",
     "box.cost.tooltip": "自 2019 年 8 月起，每 0.1 MB 消耗 1 点额度，不足 0.1 MB 也按 0.1 MB 计算。&#10;高峰时段下载原图会消耗 GP。&#10;自 2023 年 7 月起，下载上传超过 1 年的画廊原图会消耗 GP。&#10;消耗的 GP 与重置浏览额度相同。&#10;预估 GP 消耗比使用官方归档下载略高，因为逐张图片大小之和可能大于打包后的体积。",
@@ -8543,7 +8542,6 @@
     "gallery.quotaShort": "预计成本: {cost}",
     "cost.gp": "{leastCost} Image Limits + {gp} GP",
     "cost.gp.title": "预计成本：{leastCost} Image Limits（图片浏览额度）+ {gp} GP（Gallery Points，下载原图所需）",
-    "quota.summary": "总额度 {total} · 可用额度 {available}",
     "gallery.peak": "高峰时段",
     "gallery.cost.title": "预计成本：自 2019 年 8 月起，每 0.1 MB 消耗 1 点额度；高峰时段或旧画廊下载原图会消耗 GP。",
     "gallery.addToList": "加入清单",
@@ -8632,7 +8630,6 @@
     "list.activeCannotRemove": "正在下载中，请先暂停或取消",
     "list.pausedBanner": "队列已暂停，点击「全部继续」恢复下载",
     "list.limitToast": "下载清单已达上限（{max} 项）",
-    "list.quota": "可用额度 {available} / 总额度 {total}",
     "list.cost": "预计成本: {cost}",
     "list.output": "输出：{name}",
     "list.split": "分栏模式",
@@ -8765,7 +8762,6 @@
     "box.ancientHint": "Ancient Gallery: Downloading original images of 1 year ago cost GPs",
     "box.fileName": "File Name",
     "box.dirName": "Path Name",
-    "box.limit": "Image Limits: ",
     "box.cost": "Estimated Costs: ",
     "box.cost.tooltip.extra": "...or {leastCost} Image Limits + {gp} GP if you don't have enough viewing limits.&#10;",
     "box.cost.tooltip": "1 point per 0.1 MB since August 2019, less than 0.1 MB will also be counted.&#10;During peak hours, downloading original images will cost GPs.&#10;For gallery uploaded 1 year ago, downloading original images will cost GPs since July 2023.&#10;The GP cost is the same as resetting viewing limits.&#10;Estimated GP cost is a bit more than using offical archive download, in case the sum of each images will be larger than the packed.",
@@ -8894,7 +8890,6 @@ Are you sure to continue downloading?`,
     "gallery.quotaShort": "Estimated cost: {cost}",
     "cost.gp": "{leastCost} Image Limits + {gp} GP",
     "cost.gp.title": "Estimated cost: {leastCost} Image Limits (image viewing quota) + {gp} GP (Gallery Points, for original images)",
-    "quota.summary": "Total {total} · Available {available}",
     "gallery.peak": "Peak hours",
     "gallery.cost.title": "Estimated cost: 1 point per 0.1 MB since Aug 2019; original images cost GP during peak hours or for old galleries.",
     "gallery.addToList": "Add to list",
@@ -8983,7 +8978,6 @@ Are you sure to continue downloading?`,
     "list.activeCannotRemove": "Downloading — pause or cancel it first",
     "list.pausedBanner": "Queue paused — click Resume all to continue",
     "list.limitToast": "Download list is full ({max} items)",
-    "list.quota": "Available {available} / Total {total}",
     "list.cost": "Estimated cost: {cost}",
     "list.output": "Output: {name}",
     "list.split": "Split view",
@@ -12869,14 +12863,6 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/panel-listing.js
-  function quotaSummaryText(limits) {
-    if (!limits || limits.suspended || limits.ipBanned) return "";
-    if (limits.total === null || limits.total === void 0) return "";
-    var cur = Number(limits.cur) || 0;
-    var total = Number(limits.total) || 0;
-    var available = Math.max(0, total - cur);
-    return t("quota.summary", { total: fmtNum(total), available: fmtNum(available) });
-  }
   function renderListingSplitItem(ctx, g) {
     var selected = !!(ctx.splitItem && String(ctx.splitItem.gid) === String(g.gid));
     return '<button class="ehD-split-item' + (selected ? " is-selected" : "") + '" type="button" data-action="listing-split-select" data-gid="' + esc(g.gid) + '" aria-pressed="' + (selected ? "true" : "false") + '">' + renderCoverThumb(g.thumb, g.thumbSprite, 32, 40, "ehD-split-item-cover") + '<span class="ehD-split-item-copy"><span class="ehD-split-item-title" title="' + esc(g.title) + '">' + esc(g.title) + '</span><span class="ehD-split-item-meta">' + esc(itemMeta(g)) + "</span></span></button>";
@@ -12888,8 +12874,7 @@ Are you sure to continue downloading?`,
     }
     var added = Number(ctx.listingAdded) || 0;
     var remaining = listing.length - added;
-    var quotaText = quotaSummaryText(ctx.limits);
-    var helper = detectedText(listing.length, added) + (quotaText ? " · " + quotaText : "");
+    var helper = detectedText(listing.length, added);
     var costs = ctx.listingCosts || {};
     var splitToggle = '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="toggle-listing-split" aria-pressed="' + (ctx.listingSplitMode ? "true" : "false") + '" aria-label="' + esc(ctx.listingSplitMode ? t("list.split.close") : t("list.split")) + '" title="' + esc(ctx.listingSplitMode ? t("list.split.close") : t("list.split")) + '">' + icon("columns") + "</button>";
     var head = '<div class="ehD-list-head"><div class="ehD-list-head-copy"><div class="ehD-section-label">' + esc(t("listing.heading")) + '</div><div class="ehD-helper">' + esc(helper) + "</div></div>" + splitToggle + '<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="add-all"' + (remaining === 0 ? " disabled" : "") + ">" + icon(remaining === 0 ? "check" : "plus") + "<span>" + esc(remaining === 0 ? t("listing.addAllDone") : t("listing.addAll")) + "</span></button></div>";
@@ -12983,8 +12968,7 @@ Are you sure to continue downloading?`,
     var totalPages = queue.reduce(function(sum, item) {
       return sum + (Number(item.pages) || 0);
     }, 0);
-    var quotaText = quotaSummaryText(ctx.limits);
-    var summary = summaryText(queue.length, totalPages) + (quotaText ? " · " + quotaText : "");
+    var summary = summaryText(queue.length, totalPages);
     var banner = ctx.queuePaused ? '<div class="ehD-inline-note" style="margin-top:8px">' + icon("pause") + "<span>" + esc(t("list.pausedBanner")) + "</span></div>" : "";
     var listCost = 0;
     var hasCost = false;
@@ -13223,7 +13207,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.8 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.9 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -13905,7 +13889,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.8";
+  var VERSION = "2.0.9";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);

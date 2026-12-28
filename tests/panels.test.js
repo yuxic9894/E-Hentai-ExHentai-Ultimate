@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { renderCurrentTab, renderPageList, renderOptions, renderCurrentPages, renderChips } from '../src/ui/panel-current.js';
-import { renderListingTab, quotaSummaryText } from '../src/ui/panel-listing.js';
+import { renderListingTab } from '../src/ui/panel-listing.js';
 import { renderListTab, renderListFooter, renderSplitDetail } from '../src/ui/panel-list.js';
 import { setLanguage } from '../src/i18n/index.js';
 
@@ -298,7 +298,7 @@ describe('panel-listing', () => {
     expect(dom.querySelector('.ehD-empty h3').textContent).toBe('当前页面没有可添加的画廊');
   });
 
-  it('appends total/available quota to the detected summary and per-gallery cost to each meta', () => {
+  it('omits quota from the detected summary and shows per-gallery cost in each meta', () => {
     const dom = toDom(renderListingTab(baseCtx({
       scenario: 'listing',
       listing,
@@ -306,7 +306,10 @@ describe('panel-listing', () => {
       queueByGid: { 4435713: { id: '4435713_394ebf9d8b' } },
       listingCosts: { 4435713: { cost: 123 }, 4435725: { cost: 456 } },
     })));
-    expect(dom.querySelector('.ehD-list-head .ehD-helper').textContent).toBe('检测到 2 个画廊 · 已加入 1 个 · 总额度 5,000 · 可用额度 3,800');
+    const helper = dom.querySelector('.ehD-list-head .ehD-helper').textContent;
+    expect(helper).toBe('检测到 2 个画廊 · 已加入 1 个');
+    expect(helper).not.toContain('总额度');
+    expect(helper).not.toContain('可用额度');
     const metas = Array.from(dom.querySelectorAll('.ehD-pick-meta')).map((el) => el.textContent);
     expect(metas[0]).toBe('Doujinshi · 15 页 · 预计成本: 123');
     expect(metas[1]).toBe('Misc · 135 页 · 预计成本: 456');
@@ -349,12 +352,6 @@ describe('panel-listing', () => {
     const btn = dom.querySelector('[data-action="add-all"]');
     expect(btn.disabled).toBe(true);
     expect(btn.textContent).toContain('本页已全部加入');
-  });
-
-  it('omits quota summary when limits are unavailable', () => {
-    expect(quotaSummaryText(null)).toBe('');
-    expect(quotaSummaryText({ suspended: true })).toBe('');
-    expect(quotaSummaryText({ cur: 1, total: 10 })).toBe('总额度 10 · 可用额度 9');
   });
 
   it('renders an expand toggle and inline detail with thumbnails, range, cost and output', () => {
@@ -456,7 +453,7 @@ describe('panel-list', () => {
     expect(renderListFooter(baseCtx())).toBe('');
   });
 
-  it('renders summary with quota, list cost chips, per-item output/cost and actions', () => {
+  it('renders summary without quota, list cost chips, per-item output/cost and actions', () => {
     const queue = [
       item({ status: 'downloading', progress: 66, downloaded: 9, failed: 1, speed: '1.8 MB/s' }),
       item({ id: 'b', gid: '4435725', token: 'a529d7c71d', title: 'Second', status: 'done', progress: 100, downloaded: 15, sizeMB: 86.2, finishedAt: '12:41' }),
@@ -472,7 +469,10 @@ describe('panel-list', () => {
         [queue[2].id]: { outputName: 'dir/Third.zip' },
       },
     })));
-    expect(dom.querySelector('.ehD-list-head .ehD-helper').textContent).toBe('3 个画廊 · 共 114 页 · 总额度 5,000 · 可用额度 3,800');
+    const helper = dom.querySelector('.ehD-list-head .ehD-helper').textContent;
+    expect(helper).toBe('3 个画廊 · 共 114 页');
+    expect(helper).not.toContain('总额度');
+    expect(helper).not.toContain('可用额度');
     expect(dom.querySelector('.ehD-list-chips').textContent).toContain('预计成本: 912');
     const items = dom.querySelectorAll('.ehD-queue-item');
     expect(items[0].className).toContain('is-active');

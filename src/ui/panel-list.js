@@ -1,7 +1,6 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, fmtNum, summaryText, itemMeta, overallPercent, statusLabel, statusPillClass, itemDetail } from './format.js';
-import { quotaSummaryText } from './panel-listing.js';
 import { renderCoverThumb } from './thumb.js';
 import { renderSplitDetail, itemCostText, itemCostTitle } from './panel-detail.js';
 
@@ -106,8 +105,7 @@ function renderListTab(ctx) {
 		headBtn = '<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="start-all"' + (startable ? '' : ' disabled') + '>' + icon('play') + '<span>' + esc(t('list.startAll')) + '</span></button>';
 	}
 	var totalPages = queue.reduce(function (sum, item) { return sum + (Number(item.pages) || 0); }, 0);
-	var quotaText = quotaSummaryText(ctx.limits);
-	var summary = summaryText(queue.length, totalPages) + (quotaText ? ' · ' + quotaText : '');
+	var summary = summaryText(queue.length, totalPages);
 	var banner = ctx.queuePaused ? '<div class="ehD-inline-note" style="margin-top:8px">' + icon('pause') + '<span>' + esc(t('list.pausedBanner')) + '</span></div>' : '';
 	var listCost = 0;
 	var hasCost = false;

@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.9] - 2026-12-28
+
+- **移除剩余额度显示（用户反馈）**：`src/ui/panel-listing.js` 的 `renderListingTab` 不再在「本页画廊」摘要行追加 `总额度 · 可用额度`；`src/ui/panel-list.js` 的 `renderListTab` 不再在「下载清单」摘要行追加额度；删除 `quotaSummaryText` 及其导出；界面额度显示仅保留 `预计成本`（`gallery.cost` / `gallery.quotaShort` / `list.cost`）与 `高峰时段`，停用 / 封禁仍以警告条提示。
+- **清理未使用 i18n 键**：移除 `quota.summary`、`list.quota` 与遗留的 `box.limit`（zh-CN / en）。
+- **修复 CI 偶发失败**：`tests/userscript-smoke.test.js` 分页测试改用 `waitFor` 轮询等待异步分页加载，替代固定 `setTimeout`，修复 v2.0.8 CI 中 `open-page-viewer` 偶发为空的问题。
+- **工程与测试**：版本 2.0.9（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{panels,widget,i18n,userscript-smoke,image-fetch-smoke}.test.js`；全量 45 个测试文件 / 663 项测试通过，`npm run check` 通过；Playwright 真实浏览器验证 111/111 项通过（截图见 `renders/EHEN-22/`）。
+- 版本 2.0.8 → 2.0.9。
+
 ## [2.0.8] - 2026-12-28
 
 - **当前画廊移除额度 chips（用户反馈）**：`src/ui/panel-current.js` 的 `renderChips` 不再渲染 `额度 {cur}/{total}`、`可用额度 {available}`、`总额度 {total}` 以及账号停用 / IP 封禁 / 加载中的额度 chip；保留 `预计成本` chip 与 `高峰时段` chip；停用 / 封禁提示仍由 `renderWarnings` 的警告条显示；「本页画廊」与「下载清单」摘要行的 `总额度 · 可用额度`（`quota.summary`）保持不变。

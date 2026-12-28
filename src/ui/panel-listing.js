@@ -1,17 +1,8 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, itemMeta, detectedText, formatCost, formatCostTitle } from './format.js';
+import { esc, itemMeta, detectedText, formatCost, formatCostTitle } from './format.js';
 import { renderCoverThumb } from './thumb.js';
 import { renderSplitDetail } from './panel-detail.js';
-
-function quotaSummaryText(limits) {
-	if (!limits || limits.suspended || limits.ipBanned) return '';
-	if (limits.total === null || limits.total === undefined) return '';
-	var cur = Number(limits.cur) || 0;
-	var total = Number(limits.total) || 0;
-	var available = Math.max(0, total - cur);
-	return t('quota.summary', { total: fmtNum(total), available: fmtNum(available) });
-}
 
 function renderListingSplitItem(ctx, g) {
 	var selected = !!(ctx.splitItem && String(ctx.splitItem.gid) === String(g.gid));
@@ -35,8 +26,7 @@ function renderListingTab(ctx) {
 	}
 	var added = Number(ctx.listingAdded) || 0;
 	var remaining = listing.length - added;
-	var quotaText = quotaSummaryText(ctx.limits);
-	var helper = detectedText(listing.length, added) + (quotaText ? ' · ' + quotaText : '');
+	var helper = detectedText(listing.length, added);
 	var costs = ctx.listingCosts || {};
 	var splitToggle = '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="toggle-listing-split" aria-pressed="' + (ctx.listingSplitMode ? 'true' : 'false') + '" aria-label="' + esc(ctx.listingSplitMode ? t('list.split.close') : t('list.split')) + '" title="' + esc(ctx.listingSplitMode ? t('list.split.close') : t('list.split')) + '">' + icon('columns') + '</button>';
 	var head = '<div class="ehD-list-head">' +
@@ -82,4 +72,4 @@ function renderListingTab(ctx) {
 	return head + '<div class="ehD-pick-list">' + rows + '</div>';
 }
 
-export { renderListingTab, quotaSummaryText };
+export { renderListingTab };
