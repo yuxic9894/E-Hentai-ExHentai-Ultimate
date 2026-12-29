@@ -4,7 +4,7 @@
 
 E-Hentai와 ExHentai를 위한 올인원 강화 제품군으로, 만화 리더, 이미지 관리, 고급 다운로드 관리를 하나로 통합했습니다.
 
-- **버전:** 2.0.44
+- **버전:** 2.0.45
 - **스크립트 파일:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **저장소:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -68,7 +68,7 @@ E-Hentai / ExHentai Ultimate는 갤러리 페이지, 첫 페이지, 목록 페�
 
    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 
-3. 아무 E-Hentai / ExHentai 페이지(갤러리 페이지, 첫 페이지 또는 목록 페이지)를 열면 오른쪽 아래에 "EH 다운로더" 런처 / 플로팅 패널이 표시됩니다.
+3. 아무 E-Hentai / ExHentai 페이지(갤러리 페이지, 첫 페이지 또는 목록 페이지)를 열면 오른쪽 아래에 "EX MANAGE" 런처 / 플로팅 패널이 표시됩니다.
 
 저장소의 [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)를 Tampermonkey 관리 페이지로 끌어다 놓거나 Tampermonkey의 "유틸리티 → 파일 가져오기"에서 가져올 수도 있습니다.
 

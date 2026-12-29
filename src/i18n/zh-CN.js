@@ -149,9 +149,9 @@ export default {
 	'account.duration.m': '{minutes} 分钟',
 	'account.duration.s': '{seconds} 秒',
 
-	'launcher.label': 'EH 下载器',
-	'launcher.open': '打开 E-Hentai 下载器',
-	'launcher.aria': 'E-Hentai 下载器，{meta}',
+	'launcher.label': 'EX MANAGE',
+	'launcher.open': '打开 EX MANAGE',
+	'launcher.aria': 'EX MANAGE，{meta}',
 	'launcher.active': '下载中 {percent}%',
 	'launcher.paused': '已暂停 {percent}%',
 	'launcher.queued': '队列 {n}',

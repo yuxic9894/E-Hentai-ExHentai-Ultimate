@@ -323,7 +323,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.44');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.45');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -560,6 +560,24 @@ describe('widget shell', () => {
     const panel = shadow.querySelector('.ehD-panel');
     panel.dispatchEvent(new Event('animationend'));
     expect(shadow.querySelector('.ehD-panel--enter')).toBeNull();
+  });
+
+  it('labels the launcher as EX MANAGE in every language', () => {
+    const { shadow, widget } = createHarness();
+    click(shadow, '[data-action="minimize"]');
+    vi.advanceTimersByTime(160);
+    const launcher = shadow.querySelector('.ehD-launcher');
+    expect(launcher.querySelector('.ehD-launcher-label').textContent).toBe('EX MANAGE');
+    expect(launcher.getAttribute('title')).toBe('打开 EX MANAGE');
+    expect(launcher.getAttribute('aria-label')).toBe('打开 EX MANAGE');
+    setLanguage('en');
+    widget.refresh();
+    const enLauncher = shadow.querySelector('.ehD-launcher');
+    expect(enLauncher.querySelector('.ehD-launcher-label').textContent).toBe('EX MANAGE');
+    expect(enLauncher.getAttribute('title')).toBe('Open EX MANAGE');
+    expect(enLauncher.getAttribute('aria-label')).toBe('Open EX MANAGE');
+    setLanguage('zh-CN');
+    widget.destroy();
   });
 
   it('minimizes on Escape and switches tabs with clicks and arrow keys', () => {
@@ -2727,7 +2745,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.44');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.45');
     widget.destroy();
   });
 

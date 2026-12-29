@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.44 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.45 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -357,7 +357,7 @@
 @keyframes ehD-launcher-in { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
 .ehD-launcher:hover { background: var(--bg-subtle); }
 .ehD-launcher:active { background: var(--bg-active); }
-.ehD-launcher-label { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ehD-launcher-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ehD-launcher-meta {
   display: inline-flex; align-items: center; gap: 5px;
   padding-left: 8px; border-left: 1px solid var(--border);

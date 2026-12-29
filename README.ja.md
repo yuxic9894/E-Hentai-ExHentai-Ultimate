@@ -4,7 +4,7 @@
 
 E-Hentai と ExHentai のためのオールインワン強化スイート。マンガリーダー、画像管理、高度なダウンロード管理をひとつにまとめました。
 
-- **バージョン：** 2.0.44
+- **バージョン：** 2.0.45
 - **スクリプトファイル：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **リポジトリ：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -68,7 +68,7 @@ E-Hentai / ExHentai Ultimate は、ギャラリーページ・トップページ
 
    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 
-3. 任意の E-Hentai / ExHentai ページ（ギャラリーページ、トップページ、一覧ページ）を開くと、右下に「EH ダウンローダー」のランチャー / フローティングパネルが表示されます。
+3. 任意の E-Hentai / ExHentai ページ（ギャラリーページ、トップページ、一覧ページ）を開くと、右下に「EX MANAGE」のランチャー / フローティングパネルが表示されます。
 
 リポジトリの [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js) を Tampermonkey の管理ページにドラッグするか、Tampermonkey の「ユーティリティ → ファイルをインポート」からインポートすることもできます。
 

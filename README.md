@@ -4,7 +4,7 @@
 
 面向 E-Hentai 与 ExHentai 的一站式增强套件，集漫画阅读器、图片管理与高级下载管理于一体。
 
-- **版本：** 2.0.44
+- **版本：** 2.0.45
 - **脚本文件：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **仓库：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -68,7 +68,7 @@ E-Hentai / ExHentai Ultimate 是一个完整的浏览器端增强套件，在画
 
    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 
-3. 打开任意 E-Hentai / ExHentai 页面（画廊页、首页或列表页），右下角会出现「EH 下载器」启动器 / 悬浮面板。
+3. 打开任意 E-Hentai / ExHentai 页面（画廊页、首页或列表页），右下角会出现「EX MANAGE」启动器 / 悬浮面板。
 
 也可以把仓库中的 [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js) 拖入 Tampermonkey 管理页面，或在 Tampermonkey 的「实用工具 → 导入文件」中导入。
 

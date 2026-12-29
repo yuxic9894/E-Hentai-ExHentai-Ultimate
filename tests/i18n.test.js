@@ -45,6 +45,22 @@ describe('i18n tables', () => {
     expect(LANGUAGES).toEqual(['zh-CN', 'en', 'ja', 'ko']);
   });
 
+  it('labels the launcher as EX MANAGE in all four languages', () => {
+    for (const [name, table] of Object.entries(tables)) {
+      expect(table['launcher.label'], name).toBe('EX MANAGE');
+    }
+    expect(zhCN['launcher.open']).toBe('打开 EX MANAGE');
+    expect(zhCN['launcher.aria']).toBe('EX MANAGE，{meta}');
+    expect(en['launcher.open']).toBe('Open EX MANAGE');
+    expect(en['launcher.aria']).toBe('EX MANAGE, {meta}');
+    expect(ja['launcher.open']).toBe('EX MANAGE を開く');
+    expect(ja['launcher.aria']).toBe('EX MANAGE、{meta}');
+    expect(ko['launcher.open']).toBe('EX MANAGE 열기');
+    expect(ko['launcher.aria']).toBe('EX MANAGE, {meta}');
+    expect(zhCN['box.title']).toBe('E-Hentai 下载器');
+    expect(en['panel.title']).toBe('E-Hentai / ExHentai Ultimate');
+  });
+
   it('defines the auto language option in all four languages', () => {
     expect(AUTO_LANGUAGE).toBe('auto');
     expect(zhCN['settings.language.auto']).toBe('自动');
@@ -60,7 +76,7 @@ describe('i18n tables', () => {
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.imageMode', 'viewer.imageModeShort.sprite', 'viewer.imageModeShort.resample', 'viewer.imageModeShort.full', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
       'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoom', 'viewer.zoomIn', 'viewer.zoomOut', 'viewer.zoomReset', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample',
       'log.title', 'log.empty', 'log.clear', 'log.gallery.start', 'log.gallery.pause', 'log.gallery.resume', 'log.gallery.done', 'log.gallery.failed', 'log.page.start', 'log.page.done', 'log.page.failed', 'log.page.retry', 'log.quota', 'log.network',
-      'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
+      'launcher.label', 'launcher.open', 'launcher.aria', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.cost', 'gallery.quotaShort', 'gallery.large.note', 'gallery.large.batchNote',
       'cost.gp', 'cost.gp.title',
       'listing.detected', 'listing.detected.one', 'listing.addAllInline',

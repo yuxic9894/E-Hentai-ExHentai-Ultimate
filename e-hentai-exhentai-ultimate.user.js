@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.44
+// @version      2.0.45
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -9193,9 +9193,9 @@
     "account.duration.h": "{hours} 小时",
     "account.duration.m": "{minutes} 分钟",
     "account.duration.s": "{seconds} 秒",
-    "launcher.label": "EH 下载器",
-    "launcher.open": "打开 E-Hentai 下载器",
-    "launcher.aria": "E-Hentai 下载器，{meta}",
+    "launcher.label": "EX MANAGE",
+    "launcher.open": "打开 EX MANAGE",
+    "launcher.aria": "EX MANAGE，{meta}",
     "launcher.active": "下载中 {percent}%",
     "launcher.paused": "已暂停 {percent}%",
     "launcher.queued": "队列 {n}",
@@ -9633,9 +9633,9 @@ Are you sure to continue downloading?`,
     "account.duration.h": "{hours}h",
     "account.duration.m": "{minutes}m",
     "account.duration.s": "{seconds}s",
-    "launcher.label": "EH Downloader",
-    "launcher.open": "Open E-Hentai Downloader",
-    "launcher.aria": "E-Hentai Downloader, {meta}",
+    "launcher.label": "EX MANAGE",
+    "launcher.open": "Open EX MANAGE",
+    "launcher.aria": "EX MANAGE, {meta}",
     "launcher.active": "Downloading {percent}%",
     "launcher.paused": "Paused {percent}%",
     "launcher.queued": "Queue {n}",
@@ -10061,9 +10061,9 @@ Are you sure to continue downloading?`,
     "account.duration.h": "{hours} 時間",
     "account.duration.m": "{minutes} 分",
     "account.duration.s": "{seconds} 秒",
-    "launcher.label": "EH ダウンローダー",
-    "launcher.open": "E-Hentai ダウンローダーを開く",
-    "launcher.aria": "E-Hentai ダウンローダー、{meta}",
+    "launcher.label": "EX MANAGE",
+    "launcher.open": "EX MANAGE を開く",
+    "launcher.aria": "EX MANAGE、{meta}",
     "launcher.active": "ダウンロード中 {percent}%",
     "launcher.paused": "一時停止中 {percent}%",
     "launcher.queued": "キュー {n}",
@@ -10489,9 +10489,9 @@ Are you sure to continue downloading?`,
     "account.duration.h": "{hours}시간",
     "account.duration.m": "{minutes}분",
     "account.duration.s": "{seconds}초",
-    "launcher.label": "EH 다운로더",
-    "launcher.open": "E-Hentai 다운로더 열기",
-    "launcher.aria": "E-Hentai 다운로더, {meta}",
+    "launcher.label": "EX MANAGE",
+    "launcher.open": "EX MANAGE 열기",
+    "launcher.aria": "EX MANAGE, {meta}",
     "launcher.active": "다운로드 중 {percent}%",
     "launcher.paused": "일시정지됨 {percent}%",
     "launcher.queued": "대기열 {n}",
@@ -16462,7 +16462,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.44 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.45 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -16821,7 +16821,7 @@ Are you sure to continue downloading?`,
 @keyframes ehD-launcher-in { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
 .ehD-launcher:hover { background: var(--bg-subtle); }
 .ehD-launcher:active { background: var(--bg-active); }
-.ehD-launcher-label { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ehD-launcher-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ehD-launcher-meta {
   display: inline-flex; align-items: center; gap: 5px;
   padding-left: 8px; border-left: 1px solid var(--border);
@@ -17288,7 +17288,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.44";
+  var VERSION = "2.0.45";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {

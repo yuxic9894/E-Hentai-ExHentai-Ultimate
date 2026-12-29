@@ -149,9 +149,9 @@ export default {
 	'account.duration.m': '{minutes}m',
 	'account.duration.s': '{seconds}s',
 
-	'launcher.label': 'EH Downloader',
-	'launcher.open': 'Open E-Hentai Downloader',
-	'launcher.aria': 'E-Hentai Downloader, {meta}',
+	'launcher.label': 'EX MANAGE',
+	'launcher.open': 'Open EX MANAGE',
+	'launcher.aria': 'EX MANAGE, {meta}',
 	'launcher.active': 'Downloading {percent}%',
 	'launcher.paused': 'Paused {percent}%',
 	'launcher.queued': 'Queue {n}',

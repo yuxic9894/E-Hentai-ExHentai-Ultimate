@@ -149,9 +149,9 @@ export default {
 	'account.duration.m': '{minutes}분',
 	'account.duration.s': '{seconds}초',
 
-	'launcher.label': 'EH 다운로더',
-	'launcher.open': 'E-Hentai 다운로더 열기',
-	'launcher.aria': 'E-Hentai 다운로더, {meta}',
+	'launcher.label': 'EX MANAGE',
+	'launcher.open': 'EX MANAGE 열기',
+	'launcher.aria': 'EX MANAGE, {meta}',
 	'launcher.active': '다운로드 중 {percent}%',
 	'launcher.paused': '일시정지됨 {percent}%',
 	'launcher.queued': '대기열 {n}',

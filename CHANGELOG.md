@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.45] - 2026-12-30
+
+- **启动器更名（用户 17:16 需求）**：悬浮启动器按钮的短标签 `launcher.label` 由「EH 下载器」/「EH Downloader」/「EH ダウンローダー」/「EH 다운로더」统一改为 **EX MANAGE**（四语言 `src/i18n/{zh-CN,en,ja,ko}.js`）；`launcher.open` 提示与 `launcher.aria` 无障碍标签同步改为指向 EX MANAGE：zh-CN「打开 EX MANAGE」/「EX MANAGE，{meta}」，en「Open EX MANAGE」/「EX MANAGE, {meta}」，ja「EX MANAGE を開く」/「EX MANAGE、{meta}」，ko「EX MANAGE 열기」/「EX MANAGE, {meta}」；完整产品名（`panel.title`「E-Hentai / ExHentai Ultimate」、README、`@name`）与 `box.title` / `dialog.*` 文案保持不变。`src/ui/styles.css` 的 `.ehD-launcher-label` 增加 `min-width: 0; overflow: hidden; text-overflow: ellipsis;`，更长的拉丁标签在窄屏或带进度 / 队列元信息时也不会撑破启动器胶囊。四个 README 安装步骤中的启动器名称与版本行同步更新为「EX MANAGE」与 2.0.45。
+- **测试与工程**：`tests/i18n.test.js` 新增四语言 EX MANAGE 启动器标签 / 提示 / aria 断言，并把 `launcher.open` / `launcher.aria` 加入产品 key 清单；`tests/widget.test.js` 新增启动器渲染用例（zh-CN 与 en 的标签、`title`、`aria-label`）并更新版本断言；`tests/userscript-smoke.test.js` 更新版本断言；版本 2.0.45（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释 / 四个 README 版本行）；`npm run lint` 0 errors，Vitest 53 文件 / 1030 测试全部通过；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.44 → 2.0.45。
+
 ## [2.0.44] - 2026-12-30
 
 - **查看器缩放调整（用户 17:06 / 17:07 决定）**：移除滚轮缩放——删除 `src/ui/widget.js` 的 `onViewerWheel` 及 `shadow` 上的非被动 `wheel` 监听（单页翻页模式的普通滚轮缩放与连续阅读模式的 `Ctrl/⌘` + 滚轮缩放均移除），滚轮恢复原有行为（连续阅读模式正常纵向滚动，单页模式不缩放且不阻止默认滚动）；底部缩放控件由 `−` / 百分比 / `+` / 重置简化为单个缩放切换按钮 + 重置按钮：切换按钮 `data-action="viewer-zoom-toggle"` 只在 1×（100%）与 1.5×（150%）两档之间切换并显示当前百分比，按钮 `aria-label` / `title` 与图标随档位在 `viewer.zoomIn`（放大，`+`）与 `viewer.zoomOut`（缩小，`−`）之间切换；双指捏合缩放保持不变（经 `clampViewerZoom` 夹紧在 1×–5×），捏合或拖拽平移后仍可用 `viewer-zoom-reset` 重置为 100%；`src/core/constants.js` 将 `VIEWER_ZOOM_STEP = 1.25` 替换为 `VIEWER_ZOOM_TOGGLE = 1.5`；`src/ui/styles.css` 新增 `.ehD-viewer-zoom-toggle` / `.ehD-viewer-zoom-toggle-icon` 样式；四语言 `s.viewer-zoom` 设置说明改为「双指捏合 / 缩放按钮 100% ↔ 150%」；拖拽平移、翻页 / 画廊 / 图片模式 / 阅读方式切换时的缩放重置规则、连续阅读模式与「查看器」设置分组均保持不变。

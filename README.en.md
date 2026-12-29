@@ -4,7 +4,7 @@
 
 An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.44
+- **Version:** 2.0.45
 - **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -68,7 +68,7 @@ Single-gallery and multi-gallery batch downloads with a persistent queue, precis
 
    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 
-3. Open any E-Hentai / ExHentai page (gallery page, front page or listing page); the "EH Downloader" launcher / floating panel appears in the bottom-right corner.
+3. Open any E-Hentai / ExHentai page (gallery page, front page or listing page); the "EX MANAGE" launcher / floating panel appears in the bottom-right corner.
 
 You can also drag [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js) into Tampermonkey's management page, or import it via "Utilities → Import File".
 
