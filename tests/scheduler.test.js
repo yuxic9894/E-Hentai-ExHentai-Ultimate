@@ -556,6 +556,7 @@ describe('queue scheduler', () => {
     state.downloadedCount = 1;
     state.failedCount = 2;
     state.autoRetryRounds = 1;
+    state.autoRetried.add(1);
     state.results.set(0, new ArrayBuffer(4));
     state.failed.add(1);
     state.failed.add(2);
@@ -563,6 +564,7 @@ describe('queue scheduler', () => {
     state.retryCount = [0, 2, 3];
     scheduler.retryFailedPages();
     expect(state.autoRetryRounds).toBe(0);
+    expect(state.autoRetried.size).toBe(0);
     expect(state.failedCount).toBe(0);
     expect(state.failed.size).toBe(0);
     expect(state.userAborted.size).toBe(0);
@@ -570,5 +572,132 @@ describe('queue scheduler', () => {
     expect(state.retryCount[2]).toBe(0);
     expect(deps.getPageData.mock.calls.map((call) => call[0])).toEqual([1, 2]);
     expect(Array.from(state.inFlight).sort()).toEqual([1, 2]);
+  });
+
+  it('auto-retries a blocking failed page early and skips it once the auto-retry is exhausted', () => {
+    let blocking = 0;
+    const skipPage = vi.fn(() => {
+      blocking = 1;
+      return true;
+    });
+    const { scheduler, deps } = createHarness({
+      setting: { 'thread-count': 1, 'retry-count': 1 },
+      deps: {
+        getBlockingIndex: () => (blocking === 0 && state.failed.has(0) ? 0 : -1),
+        skipPage,
+      },
+    });
+    startDownload(1, []);
+    state.inFlight.add(0);
+    state.retryCount[0] = 0;
+    state.imageList[0] = { realIndex: 1, imageName: '001.jpg' };
+    state.fetchThread[0] = { abort: vi.fn() };
+    const nodeList = createNodeList();
+
+    scheduler.failedFetching(0, nodeList, false);
+    expect(state.retryCount[0]).toBe(1);
+    expect(state.autoRetried.size).toBe(0);
+    expect(state.failed.has(0)).toBe(false);
+
+    scheduler.failedFetching(0, nodeList, false);
+    expect(state.autoRetried.has(0)).toBe(true);
+    expect(state.failed.has(0)).toBe(false);
+    expect(state.failedCount).toBe(0);
+    expect(state.autoRetryRounds).toBe(0);
+    expect(state.retryCount[0]).toBe(0);
+    expect(deps.getPageData.mock.calls.map((call) => call[0])).toEqual([0, 0]);
+    expect(skipPage).not.toHaveBeenCalled();
+
+    scheduler.failedFetching(0, nodeList, false);
+    scheduler.failedFetching(0, nodeList, false);
+    expect(skipPage).toHaveBeenCalledWith(0);
+    expect(state.failed.has(0)).toBe(true);
+    expect(state.failedCount).toBe(1);
+    expect(deps.saveDownloaded).toHaveBeenCalledTimes(1);
+    expect(state.isDownloading).toBe(false);
+  });
+
+  it('skips a user-aborted blocking page without auto-retrying it', () => {
+    let blocking = 0;
+    const skipPage = vi.fn(() => {
+      blocking = 1;
+      return true;
+    });
+    const { scheduler, deps } = createHarness({
+      setting: { 'thread-count': 1, 'retry-count': 3 },
+      deps: {
+        getBlockingIndex: () => (blocking === 0 && state.failed.has(0) ? 0 : -1),
+        skipPage,
+      },
+    });
+    startDownload(1, []);
+    state.inFlight.add(0);
+    state.userAborted.add(0);
+    state.retryCount[0] = 0;
+    state.imageList[0] = { realIndex: 1, imageName: '001.jpg' };
+    state.fetchThread[0] = { abort: vi.fn() };
+    const nodeList = createNodeList();
+
+    scheduler.failedFetching(0, nodeList, true);
+
+    expect(skipPage).toHaveBeenCalledWith(0);
+    expect(state.autoRetried.size).toBe(0);
+    expect(state.failed.has(0)).toBe(true);
+    expect(state.failedCount).toBe(1);
+    expect(deps.getPageData).not.toHaveBeenCalled();
+    expect(deps.saveDownloaded).not.toHaveBeenCalled();
+    expect(state.isDownloading).toBe(true);
+  });
+
+  it('holds queued pages under backpressure while still allowing the blocking index', () => {
+    const seen = [];
+    const { scheduler, deps } = createHarness({
+      setting: { 'thread-count': 2 },
+      deps: {
+        isBackpressured: (index) => {
+          seen.push(index);
+          return index > 0;
+        },
+      },
+    });
+    startDownload(3);
+    scheduler.requestDownload();
+    expect(seen).toEqual([0, 1]);
+    expect(deps.getPageData.mock.calls.map((call) => call[0])).toEqual([0]);
+    expect(Array.from(state.inFlight)).toEqual([0]);
+    expect(state.pendingQueue).toEqual([
+      { index: 1, mode: 'page' },
+      { index: 2, mode: 'page' },
+    ]);
+  });
+
+  it('validates streaming pages through the collector check instead of marker results', () => {
+    const row = createNodeList();
+    const { scheduler, deps } = createHarness({
+      setting: { 'thread-count': 2 },
+      deps: {
+        hasZipPage: (index) => index === 0,
+        getProgressRow: (index) => (index === 1 ? row : null),
+      },
+    });
+    state.isDownloading = true;
+    state.autoRetryRounds = 1;
+    state.totalCount = 2;
+    state.downloadedCount = 2;
+    state.failedCount = 0;
+    state.dirName = 'dir';
+    state.imageList = [
+      { realIndex: 1, imageName: '001.jpg', _imageName: '001.jpg' },
+      { realIndex: 2, imageName: '002.jpg', _imageName: '002.jpg' },
+    ];
+    state.results.set(0, true);
+    state.results.set(1, true);
+    scheduler.checkFailed();
+    expect(state.failed.has(1)).toBe(true);
+    expect(state.results.has(1)).toBe(false);
+    expect(state.results.has(0)).toBe(true);
+    expect(row.statusText.textContent).toBe('失败！(数据缺失)');
+    expect(deps.saveDownloaded).toHaveBeenCalledTimes(1);
+    expect(deps.generateZip).not.toHaveBeenCalled();
   });
 });

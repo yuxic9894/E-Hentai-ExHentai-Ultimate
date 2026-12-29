@@ -35,6 +35,10 @@ function createScheduler(deps) {
 	var initProgressTable = deps.initProgressTable || function () {};
 	var getProgressRow = deps.getProgressRow || function () { return null; };
 	var log = deps.log || function () {};
+	var getBlockingIndex = deps.getBlockingIndex || function () { return -1; };
+	var skipPage = deps.skipPage || function () { return false; };
+	var isBackpressured = deps.isBackpressured || function () { return false; };
+	var hasZipPage = deps.hasZipPage || null;
 
 	function requeueFront(entry) {
 		if (entry.mode === 'image') {
@@ -50,6 +54,7 @@ function createScheduler(deps) {
 		var threadCount = Number(setting['thread-count']) || 5;
 		var slots = threadCount - state.inFlight.size;
 		while (slots > 0 && state.pendingQueue.length > 0) {
+			if (isBackpressured(state.pendingQueue[0].index)) break;
 			var entry = state.pendingQueue.shift();
 			var index = entry.index;
 			if (isPageDone(index) || state.inFlight.has(index) || state.failed.has(index)) continue;
@@ -103,8 +108,38 @@ function createScheduler(deps) {
 		checkFailed();
 	}
 
+	function earlyRetryFailedPage(index) {
+		state.autoRetried.add(index);
+		state.retryCount[index] = 0;
+		state.failed.delete(index);
+		state.userAborted.delete(index);
+		if (state.pageStates[index]) {
+			state.pageStates[index].state = 'waiting';
+			state.pageStates[index].progress = 0;
+			state.pageStates[index].error = '';
+			state.pageStates[index].retry = 0;
+		}
+		state.failedCount = state.failed.size;
+		requeuePage({ index: index, mode: 'page' });
+		requestDownload();
+	}
+
+	function resolveBlockingPages() {
+		for (var guard = 0; guard < 1000; guard++) {
+			var index = getBlockingIndex();
+			if (index < 0 || !state.failed.has(index)) return false;
+			if (!state.userAborted.has(index) && !state.autoRetried.has(index) && state.autoRetryRounds < AUTO_RETRY_ROUNDS) {
+				earlyRetryFailedPage(index);
+				return true;
+			}
+			if (!skipPage(index)) return false;
+		}
+		return false;
+	}
+
 	function checkFailed() {
 		if (!isActive()) return;
+		if (resolveBlockingPages()) return;
 		var setting = getSetting();
 		if (state.downloadedCount + state.failedCount < state.totalCount) {
 			requestDownload();
@@ -115,15 +150,19 @@ function createScheduler(deps) {
 					if (state.fetchThread[i] && typeof state.fetchThread[i].abort === 'function') state.fetchThread[i].abort();
 				}
 				var retryable = [];
+				var nonAbortedFailed = [];
 				state.failed.forEach(function (index) {
-					if (!state.userAborted.has(index)) retryable.push(index);
+					if (!state.userAborted.has(index)) {
+						nonAbortedFailed.push(index);
+						if (!state.autoRetried.has(index)) retryable.push(index);
+					}
 				});
 				if (retryable.length > 0 && state.autoRetryRounds < AUTO_RETRY_ROUNDS) {
 					state.autoRetryRounds++;
 					if (retryable.length === state.failed.size) retryAllFailed();
 					else retryAllFailed(retryable);
 				}
-				else if (retryable.length === 0) {
+				else if (nonAbortedFailed.length === 0) {
 					updateTotalStatus();
 				}
 				else {
@@ -144,6 +183,10 @@ function createScheduler(deps) {
 			var missing = [];
 			for (var n = 0; n < state.totalCount; n++) {
 				if (state.savedPages.has(n)) continue;
+				if (!state.zipLegacy && hasZipPage) {
+					if (!hasZipPage(n)) missing.push(n);
+					continue;
+				}
 				if (!state.results.has(n) || !isPageEntry(state.results.get(n))) {
 					missing.push(n);
 				}
@@ -213,6 +256,7 @@ function createScheduler(deps) {
 
 	function retryFailedPages() {
 		state.autoRetryRounds = 0;
+		state.autoRetried.clear();
 		retryAllFailed();
 	}
 

@@ -27,7 +27,7 @@ import { createDownloadHelpers } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
 import { state, resetDownloadState, isPageDone } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
-import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, ZIP_PART_URL_REVOKE_MS, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES } from './core/constants.js';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES } from './core/constants.js';
 import { createPageListCache } from './core/page-list-cache.js';
 import { createPageListLoader } from './core/page-list-loader.js';
 import { createViewerImageCache, loadViewerFullImage, revokeViewerImageEntry } from './core/viewer-image.js';
@@ -556,7 +556,7 @@ function deliverZipPart(part) {
 		state.activity = { kind: 'saving' };
 		scheduleWidgetRefresh();
 	}
-	downloadBlob(part.blob, name, { revokeDelayMs: ZIP_PART_URL_REVOKE_MS });
+	downloadBlob(part.blob, name);
 	part.blob = null;
 	logEvent('log.zip.done', { name: name }, 'success');
 }
@@ -614,7 +614,7 @@ function finalizeStreamingZip() {
 		return session ? session.finalize() : { saved: false, parts: 0 };
 	}).then(function () {
 		if (myId !== state.downloadId) return;
-		if (session) session.dispose();
+		if (session && state.failed.size === 0) session.dispose();
 		if (state.emptyAudio) state.emptyAudio.pause();
 		state.isSaving = false;
 		finishDownload();
@@ -644,7 +644,7 @@ function saveZipSnapshot() {
 			var name = result.multi ? formatZipPartName(state.fileName, result.partNumber) : (state.fileName + '.zip');
 			state.activity = { kind: 'saving' };
 			scheduleWidgetRefresh();
-			downloadBlob(result.blob, name, { revokeDelayMs: ZIP_PART_URL_REVOKE_MS });
+			downloadBlob(result.blob, name);
 			result.blob = null;
 			logEvent('log.zip.done', { name: name }, 'success');
 		}
@@ -774,8 +774,14 @@ function storeRes(res, index) {
 	if (state.userAborted.has(index) || state.failed.has(index)) return;
 	var entry = null;
 	if (!state.zipLegacy && zipSession) entry = createPageEntry(res, zipSession.compressionLevel);
-	state.results.set(index, entry || res);
-	if (entry && zipSession) zipSession.add(index, entry);
+	if (!state.zipLegacy && zipSession && entry) {
+		state.results.set(index, true);
+		zipSession.add(index, entry);
+	}
+	else {
+		state.results.set(index, entry || res);
+		if (entry && zipSession) zipSession.add(index, entry);
+	}
 	state.failed.delete(index);
 	state.userAborted.delete(index);
 	state.inFlight.delete(index);
@@ -908,6 +914,7 @@ function handleRowRetry(index) {
 	state.userAborted.delete(index);
 	state.inFlight.delete(index);
 	state.autoRetryRounds = 0;
+	state.autoRetried.delete(index);
 	ps.state = 'waiting';
 	ps.progress = 0;
 	ps.retry = 0;
@@ -950,6 +957,7 @@ function saveDownloaded(forced) {
 	renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting['number-separator'] });
 	var safeDirName = sanitizeZipPath(state.dirName);
 	var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+	var keepResults = !forced && state.failedCount > 0 && state.failed.size > 0 && !state.cancelRequested;
 	var data = null;
 	for (var j = 0; j < state.totalCount; j++) {
 		if (state.results.has(j)) {
@@ -960,7 +968,7 @@ function saveDownloaded(forced) {
 			}
 			target.file(sanitizeZipFileName(state.imageList[j]['imageName']), data);
 			data = null;
-			if (!forced) state.results.delete(j);
+			if (!forced && !keepResults) state.results.delete(j);
 		}
 	}
 	data = null;
@@ -1023,6 +1031,27 @@ function forceSaveCurrent() {
 	toast(t('progress.forceSaveToast'));
 }
 
+function getZipBlockingIndex() {
+	if (state.zipLegacy || !zipSession) return -1;
+	var index = zipSession.getNextIndex();
+	return state.failed.has(index) ? index : -1;
+}
+
+function skipZipPage(index) {
+	if (state.zipLegacy || !zipSession) return false;
+	return zipSession.skip(index);
+}
+
+function isZipBackpressured(index) {
+	if (state.zipLegacy || !zipSession) return false;
+	if (zipSession.getPendingBytes() < getZipPartBudgetBytes()) return false;
+	return index > zipSession.getNextIndex();
+}
+
+function hasZipPage(index) {
+	return !!(zipSession && zipSession.has(index));
+}
+
 var scheduler = createScheduler({
 	getSetting: function () { return setting; },
 	getPageData: getPageData,
@@ -1036,6 +1065,10 @@ var scheduler = createScheduler({
 	confirm: function (message) { return confirm(message); },
 	initProgressTable: initProgressTable,
 	getProgressRow: function (index) { return progressTableController.getCachedRow(index); },
+	getBlockingIndex: getZipBlockingIndex,
+	skipPage: skipZipPage,
+	isBackpressured: isZipBackpressured,
+	hasZipPage: hasZipPage,
 	log: logEvent
 });
 var requestDownload = scheduler.requestDownload;
@@ -1698,17 +1731,12 @@ function startGalleryDownload(item, opts) {
 	var logTitle = item ? (item.title || item.gid || '') : '';
 	if (opts.retryFailed) logEvent('log.gallery.retry', { title: logTitle }, 'info');
 	else logEvent('log.gallery.start', { title: logTitle }, 'info');
-	if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0 && (state.zipLegacy || state.savedPages.size === 0)) {
+	if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0 && state.downloadedCount + state.failedCount === state.totalCount) {
 		state.isDownloading = true;
 		state.isPausing = false;
 		state.cancelRequested = false;
 		state.activity = { kind: 'downloading' };
-		if (!state.zipLegacy) {
-			state.results.clear();
-			state.savedPages.clear();
-			if (zipSession) zipSession.dispose();
-			zipSession = createZipSession();
-		}
+		if (!state.zipLegacy && zipSession && typeof zipSession.resume === 'function') zipSession.resume();
 		scheduler.retryFailedPages();
 		updateTotalStatus(true);
 		return Promise.resolve(true);

@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.49
+// @version      2.0.50
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8080,7 +8080,7 @@
   var LARGE_GALLERY_WARN_PAGES = 500;
   var ESTIMATED_PAGE_SIZE_MB = 2.5;
   var ZIP_PART_MAX_BYTES = 768 * 1024 * 1024;
-  var ZIP_PART_URL_REVOKE_MS = 5e3;
+  var ZIP_PART_URL_REVOKE_MS = 6e4;
   var PAGE_LIST_CACHE_MAX_ENTRIES = 40;
   var PAGE_THUMB_LOAD_DELAY_MS = 2e3;
   var IMAGE_MIME_PREFIXES = /* @__PURE__ */ new Set(["image", "jpg", "jpeg", "gif", "png", "bmp", "tif", "tiff", "webp", "apng"]);
@@ -11482,6 +11482,10 @@ Are you sure to continue downloading?`,
     };
     var generateConfig = createGenerateConfig({ "compression-level": compressionLevel }, "blob");
     var pending = /* @__PURE__ */ new Map();
+    var pendingBytes = 0;
+    var skipped = /* @__PURE__ */ new Set();
+    var lateEntries = /* @__PURE__ */ new Map();
+    var live = /* @__PURE__ */ new Set();
     var seen = /* @__PURE__ */ new Map();
     var usedNames = /* @__PURE__ */ new Set();
     var nextIndex = 0;
@@ -11514,33 +11518,35 @@ Are you sure to continue downloading?`,
       return makeUniqueEntryName(sanitized, usedLower);
     }
     function createPartState() {
-      if (!compressionLevel) return { writer: createStoreZipWriter({}), entries: [], bytes: 0, dirAdded: false };
-      return { zip: new import_jszip.default(), entries: [], bytes: 0, dirAdded: false };
-    }
-    function ensureDirEntry(part) {
-      if (part.dirAdded || !dirName) return;
-      if (!compressionLevel) part.writer.addDirectory(dirName + "/");
-      else part.zip.folder(dirName);
-      part.dirAdded = true;
+      return { entries: [], bytes: 0 };
     }
     function appendToPart(part, index, name, entry) {
-      var fullName = dirName ? dirName + "/" + name : name;
-      ensureDirEntry(part);
-      if (!compressionLevel) part.writer.addEntry(fullName, entry.blob, entry.size, entry.crc32);
-      else part.zip.file(fullName, entry.data);
       part.entries.push({ index, name, entry });
       part.bytes += entry.size;
     }
     function buildPartBlob(part) {
+      var sorted = part.entries.slice().sort(function(a, b) {
+        return a.index - b.index;
+      });
       if (!compressionLevel) {
-        var blob = part.writer.close();
-        part.writer.dispose();
+        var writer = createStoreZipWriter({});
+        if (dirName) writer.addDirectory(dirName + "/");
+        for (var i = 0; i < sorted.length; i++) {
+          var item = sorted[i];
+          writer.addEntry(dirName ? dirName + "/" + item.name : item.name, item.entry.blob, item.entry.size, item.entry.crc32);
+        }
+        var blob = writer.close();
+        writer.dispose();
         return Promise.resolve(blob);
       }
-      var zip = part.zip;
-      return zip.generateAsync(generateConfig, onProgress).then(function(blob2) {
-        part.zip = null;
-        return blob2;
+      var zip = new import_jszip.default();
+      if (dirName) zip.folder(dirName);
+      for (var j = 0; j < sorted.length; j++) {
+        var defItem = sorted[j];
+        zip.file(dirName ? dirName + "/" + defItem.name : defItem.name, defItem.entry.data);
+      }
+      return zip.generateAsync(generateConfig, onProgress).then(function(generated) {
+        return generated;
       });
     }
     function closeCurrentPart(isFinal) {
@@ -11550,7 +11556,9 @@ Are you sure to continue downloading?`,
       var thisPartNumber = partNumber;
       partNumber++;
       partsClosed++;
-      var indices = part.entries.map(function(item) {
+      var indices = part.entries.slice().sort(function(a, b) {
+        return a.index - b.index;
+      }).map(function(item) {
         return item.index;
       });
       var entryCount = part.entries.length;
@@ -11588,31 +11596,74 @@ Are you sure to continue downloading?`,
       });
     }
     function pump() {
-      while (pending.has(nextIndex)) {
-        var entry = pending.get(nextIndex);
-        if (current2 && current2.bytes > 0 && current2.bytes + entry.size > budgetBytes) {
-          closeCurrentPart(false);
+      while (true) {
+        if (pending.has(nextIndex)) {
+          var entry = pending.get(nextIndex);
+          if (current2 && current2.bytes > 0 && current2.bytes + entry.size > budgetBytes) {
+            closeCurrentPart(false);
+          }
+          if (!current2) current2 = createPartState();
+          var name = resolveEntryName(nextIndex, seen, usedNames, true);
+          appendToPart(current2, nextIndex, name, entry);
+          pending.delete(nextIndex);
+          pendingBytes -= entry.size;
+          nextIndex++;
+          continue;
         }
-        if (!current2) current2 = createPartState();
-        var name = resolveEntryName(nextIndex, seen, usedNames, true);
-        appendToPart(current2, nextIndex, name, entry);
-        pending.delete(nextIndex);
-        nextIndex++;
+        if (skipped.has(nextIndex)) {
+          nextIndex++;
+          continue;
+        }
+        break;
       }
+    }
+    function skip(index) {
+      if (finalized) return false;
+      index = Math.floor(Number(index));
+      if (!isFinite(index) || index < 0) return false;
+      if (index < nextIndex || pending.has(index) || skipped.has(index) || live.has(index) || lateEntries.has(index)) return false;
+      skipped.add(index);
+      pump();
+      return true;
     }
     function add(index, rawEntry) {
       if (finalized) return false;
-      if (index < nextIndex || pending.has(index)) return false;
+      index = Math.floor(Number(index));
+      if (!isFinite(index) || index < 0) return false;
+      if (live.has(index) || lateEntries.has(index)) return false;
       var entry = rawEntry;
       if (!entry || entry.zipEntry !== true) entry = createPageEntry(rawEntry, compressionLevel);
       if (!entry) return false;
+      if (index < nextIndex) {
+        if (!skipped.has(index)) return false;
+        if (partsClosed === 0) {
+          if (!current2) current2 = createPartState();
+          var lateName = resolveEntryName(index, seen, usedNames, true);
+          appendToPart(current2, index, lateName, entry);
+        } else {
+          lateEntries.set(index, { entry });
+        }
+        live.add(index);
+        return true;
+      }
+      if (skipped.has(index)) skipped.delete(index);
+      if (pending.has(index)) return false;
       pending.set(index, entry);
+      pendingBytes += entry.size;
+      live.add(index);
       pump();
+      return true;
+    }
+    function resume() {
+      if (!finalized && !finalizedPromise) return true;
+      finalized = false;
+      finalizedPromise = null;
       return true;
     }
     function finalize() {
       if (finalizedPromise) return finalizedPromise;
       finalized = true;
+      var batch = [];
       var indices = Array.from(pending.keys()).sort(function(a, b) {
         return a - b;
       });
@@ -11620,18 +11671,34 @@ Are you sure to continue downloading?`,
         var index = indices[i];
         var entry = pending.get(index);
         pending.delete(index);
-        if (current2 && current2.bytes > 0 && current2.bytes + entry.size > budgetBytes) {
+        pendingBytes -= entry.size;
+        batch.push({ index, entry });
+      }
+      var lateIndices = Array.from(lateEntries.keys()).sort(function(a, b) {
+        return a - b;
+      });
+      for (var j = 0; j < lateIndices.length; j++) {
+        var lateIndex = lateIndices[j];
+        var lateItem = lateEntries.get(lateIndex);
+        lateEntries.delete(lateIndex);
+        batch.push({ index: lateIndex, entry: lateItem.entry });
+      }
+      batch.sort(function(a, b) {
+        return a.index - b.index;
+      });
+      for (var k = 0; k < batch.length; k++) {
+        var item = batch[k];
+        if (current2 && current2.bytes > 0 && current2.bytes + item.entry.size > budgetBytes) {
           closeCurrentPart(false);
         }
         if (!current2) current2 = createPartState();
-        var name = resolveEntryName(index, seen, usedNames, true);
-        appendToPart(current2, index, name, entry);
+        var name = resolveEntryName(item.index, seen, usedNames, true);
+        appendToPart(current2, item.index, name, item.entry);
       }
       if (current2 && current2.entries.length > 0) {
         closeCurrentPart(true);
       } else if (partsClosed === 0) {
         var emptyPart = createPartState();
-        ensureDirEntry(emptyPart);
         current2 = emptyPart;
         closeCurrentPart(true);
       } else {
@@ -11660,6 +11727,16 @@ Are you sure to continue downloading?`,
         var index = indices[j];
         items.push({ index, name: resolveEntryName(index, seenCopy, usedCopy, false), entry: pending.get(index) });
       }
+      var lateIndices = Array.from(lateEntries.keys()).sort(function(a, b) {
+        return a - b;
+      });
+      for (var m = 0; m < lateIndices.length; m++) {
+        var lateIndex = lateIndices[m];
+        items.push({ index: lateIndex, name: resolveEntryName(lateIndex, seenCopy, usedCopy, false), entry: lateEntries.get(lateIndex).entry });
+      }
+      items.sort(function(a, b) {
+        return a.index - b.index;
+      });
       if (items.length === 0) return Promise.resolve(null);
       var totalBytes = items.reduce(function(sum, item2) {
         return sum + item2.entry.size;
@@ -11699,24 +11776,25 @@ Are you sure to continue downloading?`,
     }
     function dispose() {
       pending.clear();
-      if (current2) {
-        if (current2.writer) {
-          try {
-            current2.writer.dispose();
-          } catch (e) {
-          }
-        }
-        current2 = null;
-      }
+      pendingBytes = 0;
+      skipped.clear();
+      lateEntries.clear();
+      live.clear();
+      current2 = null;
       seen.clear();
       usedNames.clear();
     }
     return {
       compressionLevel,
       add,
+      skip,
+      resume,
       finalize,
       snapshot,
       dispose,
+      has: function(index) {
+        return live.has(index);
+      },
       getPartsClosed: function() {
         return partsClosed;
       },
@@ -11725,6 +11803,12 @@ Are you sure to continue downloading?`,
       },
       getPendingCount: function() {
         return pending.size;
+      },
+      getPendingBytes: function() {
+        return pendingBytes;
+      },
+      getNextIndex: function() {
+        return nextIndex;
       }
     };
   }
@@ -11769,10 +11853,20 @@ Are you sure to continue downloading?`,
   }
 
   // src/core/zip/save.js
-  var DEFAULT_REVOKE_DELAY_MS = 6e4;
-  function downloadBlob(blob, filename, options) {
+  var DEFAULT_REVOKE_DELAY_MS = ZIP_PART_URL_REVOKE_MS;
+  var REVOKE_DELAY_PER_MB_MS = 1e3;
+  function resolveRevokeDelayMs(blob, options) {
     options = options || {};
-    var revokeDelay = options.revokeDelayMs === void 0 ? DEFAULT_REVOKE_DELAY_MS : Number(options.revokeDelayMs);
+    if (options.revokeDelayMs !== void 0) {
+      var explicit = Number(options.revokeDelayMs);
+      if (explicit > 0) return explicit;
+    }
+    var size = blob && typeof blob.size === "number" && isFinite(blob.size) ? blob.size : 0;
+    var scaled = Math.ceil(size / 1048576) * REVOKE_DELAY_PER_MB_MS;
+    return Math.max(DEFAULT_REVOKE_DELAY_MS, scaled);
+  }
+  function downloadBlob(blob, filename, options) {
+    var revokeDelay = resolveRevokeDelayMs(blob, options);
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
@@ -11781,7 +11875,6 @@ Are you sure to continue downloading?`,
     document.body.appendChild(a);
     a.click();
     a.remove();
-    if (!(revokeDelay > 0)) revokeDelay = DEFAULT_REVOKE_DELAY_MS;
     setTimeout(function() {
       URL.revokeObjectURL(url);
     }, revokeDelay);
@@ -13008,6 +13101,7 @@ Are you sure to continue downloading?`,
     pretitle: "",
     isTor: false,
     autoRetryRounds: 0,
+    autoRetried: /* @__PURE__ */ new Set(),
     cancelRequested: false,
     currentItemId: null,
     currentContext: null,
@@ -13052,6 +13146,7 @@ Are you sure to continue downloading?`,
     state.pendingQueue = [];
     state.nextSlotTime = 0;
     state.autoRetryRounds = 0;
+    state.autoRetried.clear();
     state.cancelRequested = false;
     state.activity = { kind: "idle" };
     state.pageStates = [];
@@ -13107,6 +13202,16 @@ Are you sure to continue downloading?`,
     };
     var log = deps.log || function() {
     };
+    var getBlockingIndex = deps.getBlockingIndex || function() {
+      return -1;
+    };
+    var skipPage = deps.skipPage || function() {
+      return false;
+    };
+    var isBackpressured = deps.isBackpressured || function() {
+      return false;
+    };
+    var hasZipPage2 = deps.hasZipPage || null;
     function requeueFront(entry) {
       if (entry.mode === "image") {
         state.pendingQueue.unshift(entry);
@@ -13120,6 +13225,7 @@ Are you sure to continue downloading?`,
       var threadCount = Number(setting2["thread-count"]) || 5;
       var slots = threadCount - state.inFlight.size;
       while (slots > 0 && state.pendingQueue.length > 0) {
+        if (isBackpressured(state.pendingQueue[0].index)) break;
         var entry = state.pendingQueue.shift();
         var index = entry.index;
         if (isPageDone(index) || state.inFlight.has(index) || state.failed.has(index)) continue;
@@ -13168,8 +13274,36 @@ Are you sure to continue downloading?`,
       updateTotalStatus2();
       checkFailed2();
     }
+    function earlyRetryFailedPage(index) {
+      state.autoRetried.add(index);
+      state.retryCount[index] = 0;
+      state.failed.delete(index);
+      state.userAborted.delete(index);
+      if (state.pageStates[index]) {
+        state.pageStates[index].state = "waiting";
+        state.pageStates[index].progress = 0;
+        state.pageStates[index].error = "";
+        state.pageStates[index].retry = 0;
+      }
+      state.failedCount = state.failed.size;
+      requeuePage({ index, mode: "page" });
+      requestDownload2();
+    }
+    function resolveBlockingPages() {
+      for (var guard = 0; guard < 1e3; guard++) {
+        var index = getBlockingIndex();
+        if (index < 0 || !state.failed.has(index)) return false;
+        if (!state.userAborted.has(index) && !state.autoRetried.has(index) && state.autoRetryRounds < AUTO_RETRY_ROUNDS) {
+          earlyRetryFailedPage(index);
+          return true;
+        }
+        if (!skipPage(index)) return false;
+      }
+      return false;
+    }
     function checkFailed2() {
       if (!isActive()) return;
+      if (resolveBlockingPages()) return;
       var setting2 = getSetting();
       if (state.downloadedCount + state.failedCount < state.totalCount) {
         requestDownload2();
@@ -13179,14 +13313,18 @@ Are you sure to continue downloading?`,
             if (state.fetchThread[i] && typeof state.fetchThread[i].abort === "function") state.fetchThread[i].abort();
           }
           var retryable = [];
+          var nonAbortedFailed = [];
           state.failed.forEach(function(index) {
-            if (!state.userAborted.has(index)) retryable.push(index);
+            if (!state.userAborted.has(index)) {
+              nonAbortedFailed.push(index);
+              if (!state.autoRetried.has(index)) retryable.push(index);
+            }
           });
           if (retryable.length > 0 && state.autoRetryRounds < AUTO_RETRY_ROUNDS) {
             state.autoRetryRounds++;
             if (retryable.length === state.failed.size) retryAllFailed();
             else retryAllFailed(retryable);
-          } else if (retryable.length === 0) {
+          } else if (nonAbortedFailed.length === 0) {
             updateTotalStatus2();
           } else {
             var failedPages = [];
@@ -13205,6 +13343,10 @@ Are you sure to continue downloading?`,
         var missing = [];
         for (var n = 0; n < state.totalCount; n++) {
           if (state.savedPages.has(n)) continue;
+          if (!state.zipLegacy && hasZipPage2) {
+            if (!hasZipPage2(n)) missing.push(n);
+            continue;
+          }
           if (!state.results.has(n) || !isPageEntry(state.results.get(n))) {
             missing.push(n);
           }
@@ -13273,6 +13415,7 @@ Are you sure to continue downloading?`,
     }
     function retryFailedPages() {
       state.autoRetryRounds = 0;
+      state.autoRetried.clear();
       retryAllFailed();
     }
     return {
@@ -16477,7 +16620,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.49 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.50 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17296,7 +17439,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.49";
+  var VERSION = "2.0.50";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -20683,7 +20826,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       state.activity = { kind: "saving" };
       scheduleWidgetRefresh();
     }
-    downloadBlob(part.blob, name, { revokeDelayMs: ZIP_PART_URL_REVOKE_MS });
+    downloadBlob(part.blob, name);
     part.blob = null;
     logEvent("log.zip.done", { name }, "success");
   }
@@ -20739,7 +20882,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return session ? session.finalize() : { saved: false, parts: 0 };
     }).then(function() {
       if (myId !== state.downloadId) return;
-      if (session) session.dispose();
+      if (session && state.failed.size === 0) session.dispose();
       if (state.emptyAudio) state.emptyAudio.pause();
       state.isSaving = false;
       finishDownload();
@@ -20768,7 +20911,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         var name = result.multi ? formatZipPartName(state.fileName, result.partNumber) : state.fileName + ".zip";
         state.activity = { kind: "saving" };
         scheduleWidgetRefresh();
-        downloadBlob(result.blob, name, { revokeDelayMs: ZIP_PART_URL_REVOKE_MS });
+        downloadBlob(result.blob, name);
         result.blob = null;
         logEvent("log.zip.done", { name }, "success");
       }
@@ -20887,8 +21030,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (state.userAborted.has(index) || state.failed.has(index)) return;
     var entry = null;
     if (!state.zipLegacy && zipSession) entry = createPageEntry(res, zipSession.compressionLevel);
-    state.results.set(index, entry || res);
-    if (entry && zipSession) zipSession.add(index, entry);
+    if (!state.zipLegacy && zipSession && entry) {
+      state.results.set(index, true);
+      zipSession.add(index, entry);
+    } else {
+      state.results.set(index, entry || res);
+      if (entry && zipSession) zipSession.add(index, entry);
+    }
     state.failed.delete(index);
     state.userAborted.delete(index);
     state.inFlight.delete(index);
@@ -21014,6 +21162,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     state.userAborted.delete(index);
     state.inFlight.delete(index);
     state.autoRetryRounds = 0;
+    state.autoRetried.delete(index);
     ps.state = "waiting";
     ps.progress = 0;
     ps.retry = 0;
@@ -21054,6 +21203,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting["number-separator"] });
     var safeDirName = sanitizeZipPath(state.dirName);
     var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+    var keepResults = !forced && state.failedCount > 0 && state.failed.size > 0 && !state.cancelRequested;
     var data = null;
     for (var j = 0; j < state.totalCount; j++) {
       if (state.results.has(j)) {
@@ -21064,7 +21214,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         target.file(sanitizeZipFileName(state.imageList[j]["imageName"]), data);
         data = null;
-        if (!forced) state.results.delete(j);
+        if (!forced && !keepResults) state.results.delete(j);
       }
     }
     data = null;
@@ -21124,6 +21274,23 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     saveDownloaded(true);
     toast(t("progress.forceSaveToast"));
   }
+  function getZipBlockingIndex() {
+    if (state.zipLegacy || !zipSession) return -1;
+    var index = zipSession.getNextIndex();
+    return state.failed.has(index) ? index : -1;
+  }
+  function skipZipPage(index) {
+    if (state.zipLegacy || !zipSession) return false;
+    return zipSession.skip(index);
+  }
+  function isZipBackpressured(index) {
+    if (state.zipLegacy || !zipSession) return false;
+    if (zipSession.getPendingBytes() < getZipPartBudgetBytes()) return false;
+    return index > zipSession.getNextIndex();
+  }
+  function hasZipPage(index) {
+    return !!(zipSession && zipSession.has(index));
+  }
   var scheduler = createScheduler({
     getSetting: function() {
       return setting;
@@ -21144,6 +21311,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     getProgressRow: function(index) {
       return progressTableController.getCachedRow(index);
     },
+    getBlockingIndex: getZipBlockingIndex,
+    skipPage: skipZipPage,
+    isBackpressured: isZipBackpressured,
+    hasZipPage,
     log: logEvent
   });
   var requestDownload = scheduler.requestDownload;
@@ -21819,17 +21990,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var logTitle = item ? item.title || item.gid || "" : "";
     if (opts.retryFailed) logEvent("log.gallery.retry", { title: logTitle }, "info");
     else logEvent("log.gallery.start", { title: logTitle }, "info");
-    if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0 && (state.zipLegacy || state.savedPages.size === 0)) {
+    if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0 && state.downloadedCount + state.failedCount === state.totalCount) {
       state.isDownloading = true;
       state.isPausing = false;
       state.cancelRequested = false;
       state.activity = { kind: "downloading" };
-      if (!state.zipLegacy) {
-        state.results.clear();
-        state.savedPages.clear();
-        if (zipSession) zipSession.dispose();
-        zipSession = createZipSession();
-      }
+      if (!state.zipLegacy && zipSession && typeof zipSession.resume === "function") zipSession.resume();
       scheduler.retryFailedPages();
       updateTotalStatus(true);
       return Promise.resolve(true);

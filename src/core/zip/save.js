@@ -1,10 +1,22 @@
 import { createFileWriter } from '../fs/file-system-access.js';
+import { ZIP_PART_URL_REVOKE_MS } from '../constants.js';
 
-var DEFAULT_REVOKE_DELAY_MS = 60000;
+var DEFAULT_REVOKE_DELAY_MS = ZIP_PART_URL_REVOKE_MS;
+var REVOKE_DELAY_PER_MB_MS = 1000;
+
+function resolveRevokeDelayMs(blob, options) {
+	options = options || {};
+	if (options.revokeDelayMs !== undefined) {
+		var explicit = Number(options.revokeDelayMs);
+		if (explicit > 0) return explicit;
+	}
+	var size = blob && typeof blob.size === 'number' && isFinite(blob.size) ? blob.size : 0;
+	var scaled = Math.ceil(size / 1048576) * REVOKE_DELAY_PER_MB_MS;
+	return Math.max(DEFAULT_REVOKE_DELAY_MS, scaled);
+}
 
 function downloadBlob(blob, filename, options) {
-	options = options || {};
-	var revokeDelay = options.revokeDelayMs === undefined ? DEFAULT_REVOKE_DELAY_MS : Number(options.revokeDelayMs);
+	var revokeDelay = resolveRevokeDelayMs(blob, options);
 	var url = URL.createObjectURL(blob);
 	var a = document.createElement('a');
 	a.href = url;
@@ -13,7 +25,6 @@ function downloadBlob(blob, filename, options) {
 	document.body.appendChild(a);
 	a.click();
 	a.remove();
-	if (!(revokeDelay > 0)) revokeDelay = DEFAULT_REVOKE_DELAY_MS;
 	setTimeout(function () {
 		URL.revokeObjectURL(url);
 	}, revokeDelay);
@@ -87,4 +98,4 @@ function saveWithFileSystemAccess(stream, fileHandle, options) {
 	});
 }
 
-export { downloadBlob, saveWithFileSystemAccess };
+export { downloadBlob, resolveRevokeDelayMs, saveWithFileSystemAccess };

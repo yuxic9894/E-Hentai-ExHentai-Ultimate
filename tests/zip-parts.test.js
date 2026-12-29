@@ -403,6 +403,156 @@ describe('createZipPartCollector snapshot', () => {
   });
 });
 
+describe('createZipPartCollector skip and continuation', () => {
+  it('skip flushes buffered later pages in order and keeps pending bytes bounded', async () => {
+    const { collector, parts, released, errors } = makeCollector({ budgetBytes: 100, dirName: 'd' });
+    collector.add(1, createPageEntry(fillBytes(40, 1), 0));
+    collector.add(2, createPageEntry(fillBytes(40, 2), 0));
+    collector.add(3, createPageEntry(fillBytes(40, 3), 0));
+    collector.add(4, createPageEntry(fillBytes(40, 4), 0));
+    expect(collector.getPendingCount()).toBe(4);
+    expect(collector.getPendingBytes()).toBe(160);
+    expect(collector.skip(0)).toBe(true);
+    expect(collector.getPendingCount()).toBe(0);
+    expect(collector.getPendingBytes()).toBe(0);
+    expect(collector.getNextIndex()).toBe(5);
+    await flushAsync();
+    expect(parts.map((p) => p.indices)).toEqual([[1, 2]]);
+    expect(released).toEqual([[1, 2]]);
+    const result = await collector.finalize();
+    expect(result).toEqual({ saved: true, parts: 2 });
+    expect(errors).toEqual([]);
+    expect(collector.getPendingBytes()).toBe(0);
+    expect(parts.map((p) => p.indices)).toEqual([[1, 2], [3, 4]]);
+    expect(released).toEqual([[1, 2], [3, 4]]);
+    expect(released.flat()).toEqual([1, 2, 3, 4]);
+  });
+
+  it('keeps pending empty while streaming 199 pages after a skipped first page', async () => {
+    const { collector, parts, released, errors } = makeCollector({ budgetBytes: 512, dirName: '' });
+    expect(collector.skip(0)).toBe(true);
+    let maxPending = 0;
+    for (let i = 1; i < 200; i++) {
+      expect(collector.add(i, createPageEntry(fillBytes(64, i), 0))).toBe(true);
+      maxPending = Math.max(maxPending, collector.getPendingCount());
+    }
+    expect(maxPending).toBe(0);
+    expect(collector.getPendingBytes()).toBe(0);
+    expect(collector.getPartsClosed()).toBe(24);
+    await flushAsync();
+    expect(released.flat().length).toBe(192);
+    const result = await collector.finalize();
+    expect(result).toEqual({ saved: true, parts: 25 });
+    expect(errors).toEqual([]);
+    expect(released.flat()).toEqual(Array.from({ length: 199 }, (_, i) => i + 1));
+    expect(parts.map((p) => p.partNumber)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
+    expect(parts.slice(0, -1).every((p) => !p.isFinal)).toBe(true);
+    expect(parts[parts.length - 1].isFinal).toBe(true);
+    expect(parts.flatMap((p) => p.indices)).toEqual(Array.from({ length: 199 }, (_, i) => i + 1));
+    expect(parts.reduce((sum, p) => sum + p.entryCount, 0)).toBe(199);
+    const lastZip = await readZip(parts[parts.length - 1].blob);
+    expect(Object.keys(lastZip.files).filter((name) => !lastZip.files[name].dir)).toEqual([
+      'img_194.jpg',
+      'img_195.jpg',
+      'img_196.jpg',
+      'img_197.jpg',
+      'img_198.jpg',
+      'img_199.jpg',
+      'img_200.jpg',
+    ]);
+  });
+
+  it('inserts a late recovered skipped page in index order while no part has closed', async () => {
+    const { collector, parts, allocated, errors } = makeCollector({ budgetBytes: 1024, dirName: 'd' });
+    expect(collector.skip(0)).toBe(true);
+    expect(collector.add(1, createPageEntry(fillBytes(10, 2), 0))).toBe(true);
+    expect(collector.add(2, createPageEntry(fillBytes(10, 3), 0))).toBe(true);
+    expect(collector.getPartsClosed()).toBe(0);
+    expect(collector.add(0, createPageEntry(fillBytes(10, 1), 0))).toBe(true);
+    expect(collector.add(0, createPageEntry(fillBytes(10, 1), 0))).toBe(false);
+    const result = await collector.finalize();
+    expect(result).toEqual({ saved: true, parts: 1 });
+    expect(errors).toEqual([]);
+    expect(parts[0].indices).toEqual([0, 1, 2]);
+    expect(allocated.map((a) => a.index)).toEqual([1, 2, 0]);
+    const zip = await readZip(parts[0].blob);
+    expect(Object.keys(zip.files)).toEqual(['d/', 'd/img_1.jpg', 'd/img_2.jpg', 'd/img_3.jpg']);
+    expect(Array.from(await zip.file('d/img_1.jpg').async('uint8array'))).toEqual(Array.from(fillBytes(10, 1)));
+    expect(Array.from(await zip.file('d/img_2.jpg').async('uint8array'))).toEqual(Array.from(fillBytes(10, 2)));
+    expect(Array.from(await zip.file('d/img_3.jpg').async('uint8array'))).toEqual(Array.from(fillBytes(10, 3)));
+  });
+
+  it('delivers a late recovered skipped page in a continuation part after a part has closed', async () => {
+    const { collector, parts, released, errors } = makeCollector({ budgetBytes: 100, dirName: 'd' });
+    expect(collector.skip(0)).toBe(true);
+    expect(collector.add(1, createPageEntry(fillBytes(60, 1), 0))).toBe(true);
+    expect(collector.add(2, createPageEntry(fillBytes(60, 2), 0))).toBe(true);
+    await flushAsync();
+    expect(collector.getPartsClosed()).toBe(1);
+    expect(released).toEqual([[1]]);
+    expect(collector.add(0, createPageEntry(fillBytes(60, 3), 0))).toBe(true);
+    const result = await collector.finalize();
+    expect(result).toEqual({ saved: true, parts: 3 });
+    expect(errors).toEqual([]);
+    expect(parts.map((p) => p.indices)).toEqual([[1], [2], [0]]);
+    expect(parts.flatMap((p) => p.indices).sort((a, b) => a - b)).toEqual([0, 1, 2]);
+    expect(new Set(parts.flatMap((p) => p.indices)).size).toBe(3);
+    expect(released.flat().sort((a, b) => a - b)).toEqual([0, 1, 2]);
+    const recoveredZip = await readZip(parts[2].blob);
+    expect(Object.keys(recoveredZip.files)).toEqual(['d/', 'd/img_1.jpg']);
+    expect(Array.from(await recoveredZip.file('d/img_1.jpg').async('uint8array'))).toEqual(Array.from(fillBytes(60, 3)));
+  });
+
+  it('honors a skip scheduled ahead of the pump', async () => {
+    const { collector, parts } = makeCollector({ budgetBytes: 1024, dirName: '' });
+    expect(collector.skip(2)).toBe(true);
+    collector.add(0, createPageEntry(fillBytes(10, 1), 0));
+    collector.add(1, createPageEntry(fillBytes(10, 2), 0));
+    collector.add(3, createPageEntry(fillBytes(10, 4), 0));
+    await collector.finalize();
+    expect(parts[0].indices).toEqual([0, 1, 3]);
+    const zip = await readZip(parts[0].blob);
+    expect(Object.keys(zip.files)).toEqual(['img_1.jpg', 'img_2.jpg', 'img_4.jpg']);
+  });
+
+  it('accepts a skipped page that arrives before the pump reaches it', async () => {
+    const { collector, parts } = makeCollector({ budgetBytes: 1024, dirName: '' });
+    expect(collector.skip(2)).toBe(true);
+    collector.add(3, createPageEntry(fillBytes(10, 4), 0));
+    collector.add(0, createPageEntry(fillBytes(10, 1), 0));
+    expect(collector.add(2, createPageEntry(fillBytes(10, 3), 0))).toBe(true);
+    collector.add(1, createPageEntry(fillBytes(10, 2), 0));
+    await collector.finalize();
+    expect(parts[0].indices).toEqual([0, 1, 2, 3]);
+    const zip = await readZip(parts[0].blob);
+    expect(Object.keys(zip.files)).toEqual(['img_1.jpg', 'img_2.jpg', 'img_3.jpg', 'img_4.jpg']);
+  });
+
+  it('resumes after a partial finalize and delivers retried pages as a continuation part', async () => {
+    const { collector, parts, released, errors } = makeCollector({ budgetBytes: 200, dirName: 'd' });
+    collector.add(0, createPageEntry(fillBytes(60, 1), 0));
+    collector.add(1, createPageEntry(fillBytes(60, 2), 0));
+    const first = await collector.finalize();
+    expect(first).toEqual({ saved: true, parts: 1 });
+    expect(parts.map((p) => p.indices)).toEqual([[0, 1]]);
+    expect(parts[0].isFinal).toBe(true);
+    expect(parts[0].multi).toBe(false);
+    expect(collector.add(2, createPageEntry(fillBytes(60, 3), 0))).toBe(false);
+    expect(collector.resume()).toBe(true);
+    expect(collector.add(2, createPageEntry(fillBytes(60, 3), 0))).toBe(true);
+    expect(collector.add(3, createPageEntry(fillBytes(60, 4), 0))).toBe(true);
+    const second = await collector.finalize();
+    expect(second).toEqual({ saved: true, parts: 2 });
+    expect(errors).toEqual([]);
+    expect(parts.map((p) => p.indices)).toEqual([[0, 1], [2, 3]]);
+    expect(parts[1].partNumber).toBe(2);
+    expect(parts[1].multi).toBe(true);
+    expect(parts[1].isFinal).toBe(true);
+    expect(released).toEqual([[0, 1], [2, 3]]);
+    expect(await entryNamesInOrder(parts[1].blob)).toEqual(['d/img_3.jpg', 'd/img_4.jpg']);
+  });
+});
+
 describe('createZipPartCollector lifecycle', () => {
   it('dispose clears pending entries without emitting parts', async () => {
     const { collector, parts } = makeCollector({ budgetBytes: 100 });

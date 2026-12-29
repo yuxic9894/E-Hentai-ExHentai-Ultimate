@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import JSZip from 'jszip';
-import { downloadBlob, saveWithFileSystemAccess } from '../src/core/zip/save.js';
+import { downloadBlob, resolveRevokeDelayMs, saveWithFileSystemAccess } from '../src/core/zip/save.js';
 import { isFileSystemAccessSupported, pickSaveFileHandle, createFileWriter } from '../src/core/fs/file-system-access.js';
 import { createGenerateConfig, buildZipStream } from '../src/core/zip/zip-builder.js';
 
@@ -122,6 +122,33 @@ describe('downloadBlob', () => {
     expect(revokeSpy).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(revokeSpy).toHaveBeenCalledWith('blob:part-url');
+  });
+
+  it('scales the default revoke delay with blob size and ignores non-positive overrides', () => {
+    expect(resolveRevokeDelayMs(new Blob(['tiny']))).toBe(60000);
+    expect(resolveRevokeDelayMs({ size: 300 * 1024 * 1024 })).toBe(300000);
+    expect(resolveRevokeDelayMs({ size: 768 * 1024 * 1024 })).toBe(768000);
+    expect(resolveRevokeDelayMs({ size: 300 * 1024 * 1024 }, { revokeDelayMs: 5000 })).toBe(5000);
+    expect(resolveRevokeDelayMs({ size: 300 * 1024 * 1024 }, { revokeDelayMs: 0 })).toBe(300000);
+    expect(resolveRevokeDelayMs({ size: 300 * 1024 * 1024 }, { revokeDelayMs: -1 })).toBe(300000);
+
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:big-url');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    downloadBlob({ size: 300 * 1024 * 1024 }, 'gallery.part1.zip');
+    vi.advanceTimersByTime(299999);
+    expect(revokeSpy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(revokeSpy).toHaveBeenCalledWith('blob:big-url');
+
+    revokeSpy.mockClear();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fallback-url');
+    downloadBlob(new Blob(['x']), 'gallery.zip', { revokeDelayMs: 0 });
+    vi.advanceTimersByTime(59999);
+    expect(revokeSpy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(revokeSpy).toHaveBeenCalledWith('blob:fallback-url');
   });
 
   it('revokes each object URL independently', () => {

@@ -1109,7 +1109,7 @@ describe('download scheduler behavior (v2)', () => {
     expect(panelText()).toContain('失败');
   });
 
-  it('retrying a partially failed item re-downloads and produces a complete archive', async () => {
+  it('retrying a partially failed item re-fetches only failed pages and appends a continuation part', async () => {
     const env = createEnv({ pageCount: 2 });
     await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1 } });
     clickDownload();
@@ -1130,10 +1130,13 @@ describe('download scheduler behavior (v2)', () => {
     const partialZip = await loadZip(env.createdBlobs[0]);
     expect(partialZip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
     expect(partialZip.file('12345_abcdef0123/page-2.jpg')).toBeNull();
+    const page1RequestsBeforeRetry = countRequestsByPage(env)[1];
+    expect(page1RequestsBeforeRetry).toBe(1);
 
     clickAction('retry-current');
     await flush();
     expect(env.imageRequests.filter((record) => !record.completed).length).toBeGreaterThan(0);
+    expect(countRequestsByPage(env)[1]).toBe(page1RequestsBeforeRetry);
     for (let round = 0; round < 10; round++) {
       const pending = env.imageRequests.filter((record) => !record.completed);
       for (const record of pending) env.respondSuccess(record);
@@ -1142,9 +1145,311 @@ describe('download scheduler behavior (v2)', () => {
     }
     await flushAll();
     expect(resultPill()).toBe('已完成');
-    const finalZip = await loadZip(env.createdBlobs[env.createdBlobs.length - 1]);
-    expect(finalZip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
-    expect(finalZip.file('12345_abcdef0123/page-2.jpg')).not.toBeNull();
+    expect(countRequestsByPage(env)[1]).toBe(page1RequestsBeforeRetry);
+    expect(env.clickedDownloads.map((download) => download.download)).toEqual([
+      'Sample Gallery Title.zip',
+      'Sample Gallery Title.part2.zip',
+    ]);
+    const finalPart = await loadZip(env.createdBlobs[env.createdBlobs.length - 1]);
+    expect(finalPart.file('12345_abcdef0123/page-1.jpg')).toBeNull();
+    expect(finalPart.file('12345_abcdef0123/page-2.jpg')).not.toBeNull();
+    expect(await collectZipEntryNames(env.createdBlobs)).toEqual([
+      '12345_abcdef0123/page-1.jpg',
+      '12345_abcdef0123/page-2.jpg',
+    ]);
+  });
+
+  it('retrying a 4-page partial failure only requests pages 3-4 and completes all pages in order', async () => {
+    const env = createEnv({ pageCount: 4 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(1));
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(2));
+    await flush();
+    for (let i = 0; i < 20 && resultPill() !== '失败'; i++) {
+      const pending = env.imageRequests.filter((record) => !record.completed);
+      if (!pending.length) break;
+      for (const record of pending) env.fail(record);
+      await flush();
+    }
+    await flushAll();
+    expect(resultPill()).toBe('失败');
+    expect(env.clickedDownloads.map((download) => download.download)).toEqual(['Sample Gallery Title.zip']);
+    expect(await collectZipEntryNames([env.createdBlobs[0]])).toEqual([
+      '12345_abcdef0123/page-1.jpg',
+      '12345_abcdef0123/page-2.jpg',
+    ]);
+    const before = countRequestsByPage(env);
+
+    clickAction('retry-current');
+    await flush();
+    for (let round = 0; round < 20 && resultPill() !== '已完成'; round++) {
+      const pending = env.imageRequests.filter((record) => !record.completed);
+      if (!pending.length) {
+        await flush();
+        continue;
+      }
+      for (const record of pending) env.respondSuccess(record);
+      await flush();
+    }
+    await flushAll();
+    expect(resultPill()).toBe('已完成');
+    const after = countRequestsByPage(env);
+    expect(after[1]).toBe(before[1]);
+    expect(after[2]).toBe(before[2]);
+    expect(after[3]).toBe(before[3] + 1);
+    expect(after[4]).toBe(before[4] + 1);
+    expect(env.clickedDownloads.map((download) => download.download)).toEqual([
+      'Sample Gallery Title.zip',
+      'Sample Gallery Title.part2.zip',
+    ]);
+    expect(await collectZipEntryNames(env.createdBlobs)).toEqual([
+      '12345_abcdef0123/page-1.jpg',
+      '12345_abcdef0123/page-2.jpg',
+      '12345_abcdef0123/page-3.jpg',
+      '12345_abcdef0123/page-4.jpg',
+    ]);
+  });
+
+  it('retrying a middle failed page delivers it once in a continuation part', async () => {
+    const env = createEnv({ pageCount: 3 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(1));
+    await flush();
+    for (let i = 0; i < 8; i++) {
+      const pending = env.imageRequests.filter((record) => !record.completed && /[?&]page=2/.test(record.url));
+      if (!pending.length) break;
+      env.fail(pending[0]);
+      await flush();
+    }
+    env.respondSuccess(env.imageRequestForPage(3));
+    await flush();
+    await flushAll();
+    expect(resultPill()).toBe('失败');
+    expect(await collectZipEntryNames([env.createdBlobs[0]])).toEqual([
+      '12345_abcdef0123/page-1.jpg',
+      '12345_abcdef0123/page-3.jpg',
+    ]);
+    const before = countRequestsByPage(env);
+
+    clickAction('retry-current');
+    await flush();
+    for (let round = 0; round < 10 && resultPill() !== '已完成'; round++) {
+      const pending = env.imageRequests.filter((record) => !record.completed);
+      if (!pending.length) {
+        await flush();
+        continue;
+      }
+      for (const record of pending) env.respondSuccess(record);
+      await flush();
+    }
+    await flushAll();
+    expect(resultPill()).toBe('已完成');
+    const after = countRequestsByPage(env);
+    expect(after[1]).toBe(before[1]);
+    expect(after[3]).toBe(before[3]);
+    expect(after[2]).toBe(before[2] + 1);
+    expect(await collectZipEntryNames(env.createdBlobs)).toEqual([
+      '12345_abcdef0123/page-1.jpg',
+      '12345_abcdef0123/page-3.jpg',
+      '12345_abcdef0123/page-2.jpg',
+    ]);
+    expect(await collectZipEntryNames([env.createdBlobs[env.createdBlobs.length - 1]])).toEqual([
+      '12345_abcdef0123/page-2.jpg',
+    ]);
+  });
+
+  it('re-downloading a completed item starts a fresh full download', async () => {
+    const env = createEnv({ pageCount: 2 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(1));
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(2));
+    await flush();
+    await flushAll();
+    expect(resultPill()).toBe('已完成');
+    expect(countRequestsByPage(env)).toMatchObject({ 1: 1, 2: 1 });
+    expect(env.clickedDownloads.length).toBe(1);
+
+    clickAction('redownload-current');
+    await flush();
+    await flush();
+    for (let round = 0; round < 20 && resultPill() !== '已完成'; round++) {
+      const pending = env.imageRequests.filter((record) => !record.completed);
+      if (!pending.length) {
+        await flush();
+        continue;
+      }
+      for (const record of pending) env.respondSuccess(record);
+      await flush();
+    }
+    await flushAll();
+    expect(resultPill()).toBe('已完成');
+    expect(countRequestsByPage(env)).toMatchObject({ 1: 2, 2: 2 });
+    expect(env.clickedDownloads.map((download) => download.download)).toEqual([
+      'Sample Gallery Title.zip',
+      'Sample Gallery Title.zip',
+    ]);
+    expect(await collectZipEntryNames([env.createdBlobs[env.createdBlobs.length - 1]])).toEqual([
+      '12345_abcdef0123/page-1.jpg',
+      '12345_abcdef0123/page-2.jpg',
+    ]);
+  });
+
+  it('retrying a partially failed legacy File System Access item only re-fetches failed pages', async () => {
+    const chunks = [];
+    const writer = {
+      write: vi.fn(async (chunk) => {
+        chunks.push(chunk);
+      }),
+      close: vi.fn(async () => {}),
+      abort: vi.fn(async () => {}),
+    };
+    const fileHandle = { createWritable: vi.fn(async () => writer) };
+    window.showSaveFilePicker = vi.fn(async () => fileHandle);
+    try {
+      const env = createEnv({ pageCount: 2 });
+      await loadApp(env, {
+        settings: { 'thread-count': 2, 'retry-count': 1, 'store-in-fs': true },
+        galleryHtml: galleryHtml(2).replace('12.34 MiB', '350 MiB'),
+      });
+      clickDownload();
+      await flush();
+      expect(env.imageRequests.length).toBe(2);
+      env.respondSuccess(env.imageRequestForPage(1));
+      await flush();
+      for (let i = 0; i < 4; i++) {
+        const pending = env.imageRequests.filter((record) => !record.completed && /[?&]page=2/.test(record.url));
+        if (!pending.length) break;
+        env.fail(pending[0]);
+        await flush();
+      }
+      await flushAll();
+      expect(resultPill()).toBe('失败');
+      expect(writer.close).toHaveBeenCalled();
+      expect(await collectZipEntryNamesFromChunks(chunks)).toEqual(['12345_abcdef0123/page-1.jpg']);
+      const before = countRequestsByPage(env);
+      expect(before[1]).toBe(1);
+
+      clickAction('retry-current');
+      await flush();
+      for (let round = 0; round < 10 && resultPill() !== '已完成'; round++) {
+        const pending = env.imageRequests.filter((record) => !record.completed);
+        if (!pending.length) {
+          await flush();
+          continue;
+        }
+        for (const record of pending) env.respondSuccess(record);
+        await flush();
+      }
+      await flushAll();
+      expect(resultPill()).toBe('已完成');
+      const after = countRequestsByPage(env);
+      expect(after[1]).toBe(before[1]);
+      expect(after[2]).toBe(before[2] + 1);
+      expect(env.clickedDownloads.map((download) => download.download)).toEqual(['Sample Gallery Title.zip']);
+      expect(await collectZipEntryNames([env.createdBlobs[env.createdBlobs.length - 1]])).toEqual([
+        '12345_abcdef0123/page-1.jpg',
+        '12345_abcdef0123/page-2.jpg',
+      ]);
+    } finally {
+      delete window.showSaveFilePicker;
+    }
+  });
+
+  it('recovers a manually retried aborted page in index order before finalizing', async () => {
+    const env = createEnv({ pageCount: 3 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    const abortButton = rowEl(0).querySelector('[data-action="abort-page"]');
+    abortButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    await flush();
+    expect(rowClass(0)).toBe('ehD-page-row ehD-page-row--failed');
+    env.respondSuccess(env.imageRequestForPage(2));
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(3));
+    await flush();
+    expect(resultPill()).toContain('下载中');
+    const retryButton = rowEl(0).querySelector('[data-action="retry-page"]');
+    expect(retryButton).not.toBeNull();
+    retryButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(1));
+    await flush();
+    await flushAll();
+    expect(resultPill()).toBe('已完成');
+    expect(await collectZipEntryNames(env.createdBlobs)).toEqual([
+      '12345_abcdef0123/page-1.jpg',
+      '12345_abcdef0123/page-2.jpg',
+      '12345_abcdef0123/page-3.jpg',
+    ]);
+  });
+
+  it('recovers an early failed page through the automatic retry in index order', async () => {
+    const env = createEnv({ pageCount: 3 });
+    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(2);
+    env.respondSuccess(env.imageRequestForPage(1));
+    await flush();
+    expect(env.imageRequestForPage(3)).toBeTruthy();
+    env.respondSuccess(env.imageRequestForPage(3));
+    await flush();
+    const page2 = env.imageRequestForPage(2);
+    env.fail(page2);
+    await flush();
+    const retry = env.imageRequests.filter((record) => !record.completed && /[?&]page=2/.test(record.url))[0];
+    expect(retry).toBeTruthy();
+    env.fail(retry);
+    await flush();
+    const autoRetry = env.imageRequests.filter((record) => !record.completed && /[?&]page=2/.test(record.url))[0];
+    expect(autoRetry).toBeTruthy();
+    env.respondSuccess(autoRetry);
+    await flush();
+    await flushAll();
+    expect(resultPill()).toBe('已完成');
+    expect(countRequestsByPage(env)[1]).toBe(1);
+    expect(countRequestsByPage(env)[3]).toBe(1);
+    expect(await collectZipEntryNames(env.createdBlobs)).toEqual([
+      '12345_abcdef0123/page-1.jpg',
+      '12345_abcdef0123/page-2.jpg',
+      '12345_abcdef0123/page-3.jpg',
+    ]);
+  });
+
+  it('skips a permanently failed first page so later pages still archive in order', async () => {
+    const env = createEnv({ pageCount: 4 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    for (let i = 0; i < 8; i++) {
+      const pending = env.imageRequests.filter((record) => !record.completed && /[?&]page=1/.test(record.url));
+      if (!pending.length) break;
+      env.fail(pending[0]);
+      await flush();
+    }
+    env.respondSuccess(env.imageRequestForPage(2));
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(3));
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(4));
+    await flush();
+    await flushAll();
+    expect(resultPill()).toBe('失败');
+    expect(env.clickedDownloads.map((download) => download.download)).toEqual(['Sample Gallery Title.zip']);
+    expect(await collectZipEntryNames(env.createdBlobs)).toEqual([
+      '12345_abcdef0123/page-2.jpg',
+      '12345_abcdef0123/page-3.jpg',
+      '12345_abcdef0123/page-4.jpg',
+    ]);
   });
 
   it('retrying an all-failed item reuses the streaming session for the retried pages', async () => {
@@ -1260,4 +1565,38 @@ describe('download scheduler behavior (v2)', () => {
 async function loadZip(blob) {
   const arrayBuffer = await blob.arrayBuffer();
   return JSZip.loadAsync(Buffer.from(new Uint8Array(arrayBuffer)));
+}
+
+function countRequestsByPage(env) {
+  const counts = {};
+  for (const record of env.imageRequests) {
+    const match = record.url.match(/[?&]page=(\d+)/);
+    if (!match) continue;
+    const page = Number(match[1]);
+    counts[page] = (counts[page] || 0) + 1;
+  }
+  return counts;
+}
+
+async function collectZipEntryNames(blobs) {
+  const names = [];
+  for (const blob of blobs) {
+    const zip = await loadZip(blob);
+    for (const name of Object.keys(zip.files)) {
+      if (!zip.files[name].dir) names.push(name);
+    }
+  }
+  return names;
+}
+
+async function collectZipEntryNamesFromChunks(chunks) {
+  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  const zip = await JSZip.loadAsync(Buffer.from(bytes));
+  return Object.keys(zip.files).filter((name) => !zip.files[name].dir);
 }

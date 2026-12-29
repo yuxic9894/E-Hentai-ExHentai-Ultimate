@@ -96,6 +96,10 @@ function createZipPartCollector(options) {
 	var onError = options.onError || function () {};
 	var generateConfig = createGenerateConfig({ 'compression-level': compressionLevel }, 'blob');
 	var pending = new Map();
+	var pendingBytes = 0;
+	var skipped = new Set();
+	var lateEntries = new Map();
+	var live = new Set();
 	var seen = new Map();
 	var usedNames = new Set();
 	var nextIndex = 0;
@@ -131,36 +135,35 @@ function createZipPartCollector(options) {
 	}
 
 	function createPartState() {
-		if (!compressionLevel) return { writer: createStoreZipWriter({}), entries: [], bytes: 0, dirAdded: false };
-		return { zip: new JSZip(), entries: [], bytes: 0, dirAdded: false };
-	}
-
-	function ensureDirEntry(part) {
-		if (part.dirAdded || !dirName) return;
-		if (!compressionLevel) part.writer.addDirectory(dirName + '/');
-		else part.zip.folder(dirName);
-		part.dirAdded = true;
+		return { entries: [], bytes: 0 };
 	}
 
 	function appendToPart(part, index, name, entry) {
-		var fullName = dirName ? dirName + '/' + name : name;
-		ensureDirEntry(part);
-		if (!compressionLevel) part.writer.addEntry(fullName, entry.blob, entry.size, entry.crc32);
-		else part.zip.file(fullName, entry.data);
 		part.entries.push({ index: index, name: name, entry: entry });
 		part.bytes += entry.size;
 	}
 
 	function buildPartBlob(part) {
+		var sorted = part.entries.slice().sort(function (a, b) { return a.index - b.index; });
 		if (!compressionLevel) {
-			var blob = part.writer.close();
-			part.writer.dispose();
+			var writer = createStoreZipWriter({});
+			if (dirName) writer.addDirectory(dirName + '/');
+			for (var i = 0; i < sorted.length; i++) {
+				var item = sorted[i];
+				writer.addEntry(dirName ? dirName + '/' + item.name : item.name, item.entry.blob, item.entry.size, item.entry.crc32);
+			}
+			var blob = writer.close();
+			writer.dispose();
 			return Promise.resolve(blob);
 		}
-		var zip = part.zip;
-		return zip.generateAsync(generateConfig, onProgress).then(function (blob) {
-			part.zip = null;
-			return blob;
+		var zip = new JSZip();
+		if (dirName) zip.folder(dirName);
+		for (var j = 0; j < sorted.length; j++) {
+			var defItem = sorted[j];
+			zip.file(dirName ? dirName + '/' + defItem.name : defItem.name, defItem.entry.data);
+		}
+		return zip.generateAsync(generateConfig, onProgress).then(function (generated) {
+			return generated;
 		});
 	}
 
@@ -171,7 +174,7 @@ function createZipPartCollector(options) {
 		var thisPartNumber = partNumber;
 		partNumber++;
 		partsClosed++;
-		var indices = part.entries.map(function (item) { return item.index; });
+		var indices = part.entries.slice().sort(function (a, b) { return a.index - b.index; }).map(function (item) { return item.index; });
 		var entryCount = part.entries.length;
 		var bytes = part.bytes;
 		var blobPromise;
@@ -208,51 +211,109 @@ function createZipPartCollector(options) {
 	}
 
 	function pump() {
-		while (pending.has(nextIndex)) {
-			var entry = pending.get(nextIndex);
-			if (current && current.bytes > 0 && current.bytes + entry.size > budgetBytes) {
-				closeCurrentPart(false);
+		while (true) {
+			if (pending.has(nextIndex)) {
+				var entry = pending.get(nextIndex);
+				if (current && current.bytes > 0 && current.bytes + entry.size > budgetBytes) {
+					closeCurrentPart(false);
+				}
+				if (!current) current = createPartState();
+				var name = resolveEntryName(nextIndex, seen, usedNames, true);
+				appendToPart(current, nextIndex, name, entry);
+				pending.delete(nextIndex);
+				pendingBytes -= entry.size;
+				nextIndex++;
+				continue;
 			}
-			if (!current) current = createPartState();
-			var name = resolveEntryName(nextIndex, seen, usedNames, true);
-			appendToPart(current, nextIndex, name, entry);
-			pending.delete(nextIndex);
-			nextIndex++;
+			if (skipped.has(nextIndex)) {
+				nextIndex++;
+				continue;
+			}
+			break;
 		}
+	}
+
+	function skip(index) {
+		if (finalized) return false;
+		index = Math.floor(Number(index));
+		if (!isFinite(index) || index < 0) return false;
+		if (index < nextIndex || pending.has(index) || skipped.has(index) || live.has(index) || lateEntries.has(index)) return false;
+		skipped.add(index);
+		pump();
+		return true;
 	}
 
 	function add(index, rawEntry) {
 		if (finalized) return false;
-		if (index < nextIndex || pending.has(index)) return false;
+		index = Math.floor(Number(index));
+		if (!isFinite(index) || index < 0) return false;
+		if (live.has(index) || lateEntries.has(index)) return false;
 		var entry = rawEntry;
 		if (!entry || entry.zipEntry !== true) entry = createPageEntry(rawEntry, compressionLevel);
 		if (!entry) return false;
+		if (index < nextIndex) {
+			if (!skipped.has(index)) return false;
+			if (partsClosed === 0) {
+				if (!current) current = createPartState();
+				var lateName = resolveEntryName(index, seen, usedNames, true);
+				appendToPart(current, index, lateName, entry);
+			}
+			else {
+				lateEntries.set(index, { entry: entry });
+			}
+			live.add(index);
+			return true;
+		}
+		if (skipped.has(index)) skipped.delete(index);
+		if (pending.has(index)) return false;
 		pending.set(index, entry);
+		pendingBytes += entry.size;
+		live.add(index);
 		pump();
+		return true;
+	}
+
+	function resume() {
+		if (!finalized && !finalizedPromise) return true;
+		finalized = false;
+		finalizedPromise = null;
 		return true;
 	}
 
 	function finalize() {
 		if (finalizedPromise) return finalizedPromise;
 		finalized = true;
+		var batch = [];
 		var indices = Array.from(pending.keys()).sort(function (a, b) { return a - b; });
 		for (var i = 0; i < indices.length; i++) {
 			var index = indices[i];
 			var entry = pending.get(index);
 			pending.delete(index);
-			if (current && current.bytes > 0 && current.bytes + entry.size > budgetBytes) {
+			pendingBytes -= entry.size;
+			batch.push({ index: index, entry: entry });
+		}
+		var lateIndices = Array.from(lateEntries.keys()).sort(function (a, b) { return a - b; });
+		for (var j = 0; j < lateIndices.length; j++) {
+			var lateIndex = lateIndices[j];
+			var lateItem = lateEntries.get(lateIndex);
+			lateEntries.delete(lateIndex);
+			batch.push({ index: lateIndex, entry: lateItem.entry });
+		}
+		batch.sort(function (a, b) { return a.index - b.index; });
+		for (var k = 0; k < batch.length; k++) {
+			var item = batch[k];
+			if (current && current.bytes > 0 && current.bytes + item.entry.size > budgetBytes) {
 				closeCurrentPart(false);
 			}
 			if (!current) current = createPartState();
-			var name = resolveEntryName(index, seen, usedNames, true);
-			appendToPart(current, index, name, entry);
+			var name = resolveEntryName(item.index, seen, usedNames, true);
+			appendToPart(current, item.index, name, item.entry);
 		}
 		if (current && current.entries.length > 0) {
 			closeCurrentPart(true);
 		}
 		else if (partsClosed === 0) {
 			var emptyPart = createPartState();
-			ensureDirEntry(emptyPart);
 			current = emptyPart;
 			closeCurrentPart(true);
 		}
@@ -281,6 +342,12 @@ function createZipPartCollector(options) {
 			var index = indices[j];
 			items.push({ index: index, name: resolveEntryName(index, seenCopy, usedCopy, false), entry: pending.get(index) });
 		}
+		var lateIndices = Array.from(lateEntries.keys()).sort(function (a, b) { return a - b; });
+		for (var m = 0; m < lateIndices.length; m++) {
+			var lateIndex = lateIndices[m];
+			items.push({ index: lateIndex, name: resolveEntryName(lateIndex, seenCopy, usedCopy, false), entry: lateEntries.get(lateIndex).entry });
+		}
+		items.sort(function (a, b) { return a.index - b.index; });
 		if (items.length === 0) return Promise.resolve(null);
 		var totalBytes = items.reduce(function (sum, item) { return sum + item.entry.size; }, 0);
 		var snapshotPartNumber = partNumber;
@@ -321,12 +388,11 @@ function createZipPartCollector(options) {
 
 	function dispose() {
 		pending.clear();
-		if (current) {
-			if (current.writer) {
-				try { current.writer.dispose(); } catch (e) {}
-			}
-			current = null;
-		}
+		pendingBytes = 0;
+		skipped.clear();
+		lateEntries.clear();
+		live.clear();
+		current = null;
 		seen.clear();
 		usedNames.clear();
 	}
@@ -334,12 +400,17 @@ function createZipPartCollector(options) {
 	return {
 		compressionLevel: compressionLevel,
 		add: add,
+		skip: skip,
+		resume: resume,
 		finalize: finalize,
 		snapshot: snapshot,
 		dispose: dispose,
+		has: function (index) { return live.has(index); },
 		getPartsClosed: function () { return partsClosed; },
 		getPartNumber: function () { return partNumber; },
-		getPendingCount: function () { return pending.size; }
+		getPendingCount: function () { return pending.size; },
+		getPendingBytes: function () { return pendingBytes; },
+		getNextIndex: function () { return nextIndex; }
 	};
 }
 

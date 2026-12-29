@@ -45,6 +45,7 @@ export var state = {
 	pretitle: '',
 	isTor: false,
 	autoRetryRounds: 0,
+	autoRetried: new Set(),
 	cancelRequested: false,
 	currentItemId: null,
 	currentContext: null,
@@ -90,6 +91,7 @@ export function resetDownloadState() {
 	state.pendingQueue = [];
 	state.nextSlotTime = 0;
 	state.autoRetryRounds = 0;
+	state.autoRetried.clear();
 	state.cancelRequested = false;
 	state.activity = { kind: 'idle' };
 	state.pageStates = [];
