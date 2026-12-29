@@ -65,7 +65,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-split-item-cover\s*\{[^}]*width:\s*32px;\s*height:\s*40px/);
     expect(css).toMatch(/\.ehD-split-item\s*\{[^}]*flex-direction:\s*row/);
     expect(css).toMatch(/\.ehD-split-thumb-btn\s*\{[^}]*cursor:\s*zoom-in/);
-    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-mode', '.ehD-viewer-reading', '.ehD-viewer-add', '.ehD-viewer-immersive', '.ehD-viewer-immersive-exit', '.ehD-viewer--immersive', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading', '.ehD-viewer-strip-empty--error', '.ehD-viewer-full-img', '.ehD-viewer-full-status', '.ehD-viewer-full-pill', '.ehD-viewer-full-status--error', '.ehD-viewer-fallback-badge']) {
+    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-mode', '.ehD-viewer-reading', '.ehD-viewer-add', '.ehD-viewer-immersive', '.ehD-viewer-immersive-exit', '.ehD-viewer--immersive', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading', '.ehD-viewer-strip-empty--error', '.ehD-viewer-full-img', '.ehD-viewer-full-status', '.ehD-viewer-full-pill', '.ehD-viewer-full-status--error', '.ehD-viewer-fallback-badge', '.ehD-viewer-resolution']) {
       expect(css, selector).toContain(selector);
     }
     expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*46/);
@@ -131,6 +131,9 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain('class="ehD-icon-btn ehD-viewer-close"');
     expect(css).toMatch(/\.ehD-viewer-fallback-badge\s*\{[^}]*flex:\s*none;[^}]*display:\s*inline-flex;[^}]*white-space:\s*nowrap/);
     expect(css).not.toMatch(/\.ehD-viewer-fallback-badge\s*\{[^}]*position:\s*absolute/);
+    expect(widgetSource).toContain('ehD-viewer-resolution');
+    expect(css).toMatch(/\.ehD-viewer-resolution\s*\{[^}]*flex:\s*none;[^}]*white-space:\s*nowrap/);
+    expect(css).toMatch(/\.ehD-viewer-resolution\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
     expect(css).toMatch(/\.ehD-viewer-name\s*\{[^}]*flex:\s*0 1 auto;[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap/);
     expect(css).toMatch(/\.ehD-viewer--immersive \.ehD-viewer-head,\s*\.ehD-viewer--immersive \.ehD-viewer-strip,\s*\.ehD-viewer--immersive \.ehD-viewer-foot\s*\{\s*display:\s*none;\s*\}/);
     expect(css).toMatch(/\.ehD-viewer-immersive-exit\s*\{[^}]*position:\s*absolute;[^}]*top:\s*8px;[^}]*right:\s*8px/);

@@ -30,7 +30,21 @@ function findPreviewImageLink(doc) {
 	return src;
 }
 
-function findFileName(doc) {
+function parseResolution(infoHtml) {
+	if (!infoHtml) return null;
+	var parts = String(infoHtml).split(' :: ');
+	for (var i = 1; i < parts.length; i++) {
+		var text = parts[i].replace(/<[^>]*>/g, '').trim();
+		var match = text.match(/^(\d+)\s*x\s*(\d+)$/i);
+		if (!match) continue;
+		var width = parseInt(match[1], 10);
+		var height = parseInt(match[2], 10);
+		if (width > 0 && height > 0) return { width: width, height: height };
+	}
+	return null;
+}
+
+function findImageInfo(doc) {
 	var containers = [doc.getElementById('i6'), doc.getElementById('i3')];
 	for (var i = 0; i < containers.length; i++) {
 		var container = containers[i];
@@ -39,7 +53,7 @@ function findFileName(doc) {
 		if (!info) continue;
 		var html = info.innerHTML || '';
 		var index = html.indexOf(' :: ');
-		if (index > 0) return html.slice(0, index);
+		if (index > 0) return { fileName: html.slice(0, index), resolution: parseResolution(html) };
 	}
 	return null;
 }
@@ -72,15 +86,15 @@ function parseImagePageWithDom(html, opts) {
 	if (!imageURL) return null;
 	imageURL = appendNL(replaceHTMLEntites(imageURL), opts);
 
-	var fileName = findFileName(doc);
-	if (fileName === null) return null;
-	fileName = replaceHTMLEntites(fileName);
+	var info = findImageInfo(doc);
+	if (info === null) return null;
+	var fileName = replaceHTMLEntites(info.fileName);
 
 	var nextNL = findNextNL(doc);
 	if (nextNL === null) {
 		nextNL = ehDownloadRegex.nl.test(html) ? html.match(ehDownloadRegex.nl)[1] : null;
 	}
-	return { imageURL: imageURL, fileName: fileName, nextNL: nextNL };
+	return { imageURL: imageURL, fileName: fileName, nextNL: nextNL, resolution: info.resolution };
 }
 
 function parseImagePageWithRegex(html, opts) {
@@ -99,8 +113,10 @@ function parseImagePageWithRegex(html, opts) {
 	);
 	imageURL = appendNL(imageURL, opts);
 	var fileName = replaceHTMLEntites(responseText.match(ehDownloadRegex.fileName)[1]);
+	var infoMatch = responseText.match(ehDownloadRegex.imageInfo);
+	var resolution = parseResolution(infoMatch ? infoMatch[1] : '');
 	var nextNL = ehDownloadRegex.nl.test(responseText) ? responseText.match(ehDownloadRegex.nl)[1] : null;
-	return { imageURL: imageURL, fileName: fileName, nextNL: nextNL };
+	return { imageURL: imageURL, fileName: fileName, nextNL: nextNL, resolution: resolution };
 }
 
 function parseImagePage(html, opts) {

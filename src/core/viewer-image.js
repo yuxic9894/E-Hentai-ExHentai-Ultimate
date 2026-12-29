@@ -211,7 +211,7 @@ function loadViewerFullImage(page, options) {
 				};
 			});
 		}
-		function requestImageOnce(imageURL) {
+		function requestImageOnce(imageURL, resolution) {
 			var handle;
 			try {
 				handle = requestFn({
@@ -266,15 +266,16 @@ function loadViewerFullImage(page, options) {
 					pageURL: page.url,
 					mode: mode,
 					fallback: false,
-					size: response.byteLength || 0
+					size: response.byteLength || 0,
+					resolution: resolution || null
 				};
 			});
 		}
-		function requestImage(imageURL) {
+		function requestImage(imageURL, resolution) {
 			var attempt = 0;
 			function run() {
 				if (!isStillActive()) return Promise.reject(createViewerImageError('abort', 'Aborted'));
-				return requestImageOnce(imageURL).then(function (entry) {
+				return requestImageOnce(imageURL, resolution).then(function (entry) {
 					return entry;
 				}, function (error) {
 					if (!isStillActive()) throw createViewerImageError('abort', 'Aborted');
@@ -314,7 +315,7 @@ function loadViewerFullImage(page, options) {
 				reject(error);
 				return;
 			}
-			requestImage(parsed.imageURL).then(function (entry) {
+			requestImage(parsed.imageURL, parsed.resolution).then(function (entry) {
 				resolve(entry);
 			}, function (error) {
 				if (aborted) {
@@ -334,9 +335,10 @@ function loadViewerFullImage(page, options) {
 						reject(error);
 						return;
 					}
-					requestImage(fallbackParsed.imageURL).then(function (entry) {
+					requestImage(fallbackParsed.imageURL, fallbackParsed.resolution || parsed.resolution).then(function (entry) {
 						entry.fallback = true;
 						entry.mode = 'resample';
+						if (!entry.resolution) entry.resolution = fallbackParsed.resolution || parsed.resolution || null;
 						resolve(entry);
 					}, function (fallbackError) {
 						if (aborted) {

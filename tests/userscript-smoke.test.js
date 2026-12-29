@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.56');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.57');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -1319,6 +1319,10 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
       expect(button.getAttribute('aria-label')).toBe('图片浏览：1280x 缩放图 (点击切换为原图)');
       expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
+      const resolution = shadow.querySelector('.ehD-viewer-resolution');
+      expect(resolution).not.toBeNull();
+      expect(resolution.textContent).toBe('1000 x 1500');
+      expect(resolution.previousElementSibling).toBe(shadow.querySelector('.ehD-viewer-name'));
       expect(imageRequests).toEqual(['https://ehgt.org/h/resample-1.jpg']);
       expect(pageRequests.length).toBe(1);
       expect(errors).toEqual([]);
@@ -1342,6 +1346,7 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       expect(button.getAttribute('aria-label')).toBe('图片浏览：缩略图 (点击切换为1280x 缩放图)');
       expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
       expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-resolution')).toBeNull();
       expect(imageRequests).toEqual([]);
       expect(pageRequests).toEqual([]);
       expect(errors).toEqual([]);
@@ -1393,6 +1398,7 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
       expect(button.getAttribute('aria-label')).toBe('图片浏览：1280x 缩放图 (点击切换为原图)');
       expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-resolution').textContent).toBe('1000 x 1500');
       expect(imageRequests).toEqual(['https://ehgt.org/h/resample-1.jpg']);
       expect(errors).toEqual([]);
     } finally {
@@ -1412,6 +1418,11 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       const shadow = getShadow(w);
       expect(shadow.querySelector('.ehD-viewer-fallback-badge').textContent).toBe('已回退为缩放图');
       expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
+      const sub = shadow.querySelector('.ehD-viewer-sub');
+      expect(sub.children.length).toBe(4);
+      expect(sub.children[2].classList.contains('ehD-viewer-resolution')).toBe(true);
+      expect(sub.children[2].textContent).toBe('1000 x 1500');
+      expect(sub.children[3].classList.contains('ehD-viewer-fallback-badge')).toBe(true);
       expect(imageRequests).toEqual([
         'https://e-hentai.org/fullimg.php?gid=4436003&page=1&key=abc',
         'https://ehgt.org/h/resample-1.jpg',
@@ -2095,8 +2106,8 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
 </body></html>`;
   }
 
-  function cachePageHtml(gid, n) {
-    return `<html><body><div id="i3"><a href="https://e-hentai.org/fullimg.php?gid=${gid}&amp;page=${n}&amp;key=abc"><img id="img" src="https://ehgt.org/h/resample-${gid}-${n}.jpg"></a></div><div>00${n}.jpg :: 1000 x 1500 :: 1.2 MiB</div></body></html>`;
+  function cachePageHtml(gid, n, resolution) {
+    return `<html><body><div id="i3"><a href="https://e-hentai.org/fullimg.php?gid=${gid}&amp;page=${n}&amp;key=abc"><img id="img" src="https://ehgt.org/h/resample-${gid}-${n}.jpg"></a></div><div>00${n}.jpg :: ${resolution || '1000 x 1500'} :: 1.2 MiB</div></body></html>`;
   }
 
   function setupListingCacheEnv(settings, options = {}) {
@@ -2135,7 +2146,8 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
         const match = url.match(/\/(\d+)-(\d+)$/) || [];
         const gid = match[1] || '4435713';
         const n = match[2] || '1';
-        const timer = setTimeout(() => details.onload && details.onload({ status: 200, responseText: cachePageHtml(gid, n), finalUrl: url }), 0);
+        const resolution = typeof options.resolutionFor === 'function' ? options.resolutionFor(gid, n) : null;
+        const timer = setTimeout(() => details.onload && details.onload({ status: 200, responseText: cachePageHtml(gid, n, resolution), finalUrl: url }), 0);
         return { abort() { clearTimeout(timer); aborted.push(url); } };
       }
       if (url.includes('ehgt.org/h/') || url.includes('ehgt.org/full/')) {
@@ -2207,7 +2219,8 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
         const timer = setTimeout(() => {
           if (this.aborted) return;
           this.status = 200;
-          this.responseText = cachePageHtml(targetGid, n);
+          const resolution = typeof options.resolutionFor === 'function' ? options.resolutionFor(targetGid, n) : null;
+          this.responseText = cachePageHtml(targetGid, n, resolution);
           if (typeof this.onload === 'function') this.onload();
         }, 0);
         this._timer = timer;
@@ -2301,6 +2314,99 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
       expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(1);
       expect(pageRequests.filter((url) => url.includes('4435713-1')).length).toBe(1);
       expect(revoked).not.toContain('blob:cache-1');
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('shows the page resolution in the viewer top bar across page flips and cached reopen', async () => {
+    const env = setupCurrentCacheEnv({ 'viewer-image': 'resample', 'viewer-batch': 1 }, {
+      pageCount: 2,
+      resolutionFor(gid, n) { return n === '1' ? '1017 x 1430' : '800 x 1200'; },
+    });
+    const { w, errors, pageRequests } = env;
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const sr = getShadow(w);
+        return !!(sr && sr.querySelector('[data-current-page="1"] [data-action="open-page-viewer"]'));
+      });
+      getShadow(w).querySelector('[data-current-page="1"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const res = sr && sr.querySelector('.ehD-viewer-resolution');
+        return !!(res && res.textContent === '1017 x 1430');
+      });
+      const shadow = getShadow(w);
+      expect(shadow.querySelector('.ehD-viewer-name').textContent).toBe('001.jpg');
+      expect(shadow.querySelector('.ehD-viewer-resolution').previousElementSibling).toBe(shadow.querySelector('.ehD-viewer-name'));
+      expect(pageRequests.filter((url) => url.includes('4436003-1')).length).toBe(1);
+
+      shadow.querySelector('.ehD-viewer-step[data-action="viewer-next"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const res = sr && sr.querySelector('.ehD-viewer-resolution');
+        return !!(res && res.textContent === '800 x 1200' && sr.querySelector('.ehD-viewer-page').textContent === '第 2 / 2 页');
+      });
+      expect(getShadow(w).querySelector('.ehD-viewer-name').textContent).toBe('002.jpg');
+
+      getShadow(w).querySelector('.ehD-viewer-step[data-action="viewer-prev"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const res = sr && sr.querySelector('.ehD-viewer-resolution');
+        return !!(res && res.textContent === '1017 x 1430');
+      });
+      expect(pageRequests.filter((url) => url.includes('4436003-1')).length).toBe(1);
+
+      pressKey(w, 'Escape');
+      await waitFor(() => !getShadow(w).querySelector('.ehD-viewer'));
+      getShadow(w).querySelector('[data-current-page="1"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        const res = sr && sr.querySelector('.ehD-viewer-resolution');
+        return !!(img && img.getAttribute('src').startsWith('blob:') && res && res.textContent === '1017 x 1430');
+      });
+      expect(pageRequests.filter((url) => url.includes('4436003-1')).length).toBe(1);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('updates the viewer resolution when switching galleries', async () => {
+    const env = setupListingCacheEnv({ 'viewer-image': 'resample', 'viewer-batch': 1 }, {
+      galleries: {
+        '4435713': { title: 'First Gallery Title', pages: 1 },
+        '4435725': { title: 'Second Gallery Title', pages: 1 },
+      },
+      resolutionFor(gid) { return gid === '4435713' ? '1017 x 1430' : '1600 x 2400'; },
+    });
+    const { w, errors } = env;
+    try {
+      w.eval(script);
+      await waitFor(() => w.document.querySelectorAll('.ehD-view-btn').length === 2);
+      w.document.querySelector('.ehD-view-btn[data-ehd-view="4435713"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const res = sr && sr.querySelector('.ehD-viewer-resolution');
+        return !!(res && res.textContent === '1017 x 1430');
+      });
+      pressKey(w, 'ArrowDown');
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const gallery = sr && sr.querySelector('.ehD-viewer-gallery');
+        const res = sr && sr.querySelector('.ehD-viewer-resolution');
+        return !!(gallery && gallery.textContent === 'Second Gallery Title' && res && res.textContent === '1600 x 2400');
+      });
+      pressKey(w, 'ArrowUp');
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const gallery = sr && sr.querySelector('.ehD-viewer-gallery');
+        const res = sr && sr.querySelector('.ehD-viewer-resolution');
+        return !!(gallery && gallery.textContent === 'First Gallery Title' && res && res.textContent === '1017 x 1430');
+      });
       expect(errors).toEqual([]);
     } finally {
       w.close();
@@ -2609,6 +2715,11 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
         expect(imageRequests.filter((url) => url.includes(`resample-4436003-${n}.jpg`)).length).toBe(1);
       }
       expect(imageRequests.filter((url) => url.includes('resample-4436003-5.jpg')).length).toBe(0);
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const res = sr && sr.querySelector('.ehD-viewer-resolution');
+        return !!(res && res.textContent === '1000 x 1500');
+      });
       expect(errors).toEqual([]);
     } finally {
       w.close();

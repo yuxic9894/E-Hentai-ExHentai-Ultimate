@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.56 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.57 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -719,6 +719,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-sub { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .ehD-viewer-page { flex: none; color: var(--text-2); font-size: 10.5px; font-weight: 550; line-height: 14px; font-variant-numeric: tabular-nums; }
 .ehD-viewer-name { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-3); font-family: var(--font-mono); font-size: 10px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-viewer-resolution { flex: none; color: var(--text-3); font-family: var(--font-mono); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ehD-viewer-body { display: flex; align-items: center; justify-content: space-between; flex: 1 1 auto; gap: 8px; min-height: 0; overflow: hidden; padding: 10px; background: var(--bg-subtle); }
 .ehD-viewer-body--flow { align-items: stretch; justify-content: stretch; padding: 0; }
 .ehD-viewer-flow { position: relative; flex: 1 1 auto; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: auto; padding: 8px 0; background: var(--bg-subtle); overscroll-behavior: contain; touch-action: pan-x pan-y; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }

@@ -4,7 +4,7 @@
 
 An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.56
+- **Version:** 2.0.57
 - **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -29,7 +29,7 @@ Read directly on the gallery page, listing pages and download list without openi
 - **Three image modes**: 1280x resample by default — cycle thumbnail (CSS sprite), 1280x resample, and original image with one button; originals fall back to 1280x when quota is exhausted; loaded resample/original images use a 40-entry / 100 MB LRU cache.
 - **Preloading**: 1–10 pages before and after the current page (default 5, adjustable in Settings → Browse) in resample and original modes.
 - **Thumbnail filmstrip**: lazy-loaded page thumbnails (windowed for very large galleries) with prev/next gallery cover buttons; the current page stays centered.
-- **Cross-gallery switching**: ↑/↓ keys or filmstrip covers move between galleries in "This page" or the download list; ←/→ at the first/last page continues into the adjacent gallery; the header shows the gallery position, page n / total and the file name.
+- **Cross-gallery switching**: ↑/↓ keys or filmstrip covers move between galleries in "This page" or the download list; ←/→ at the first/last page continues into the adjacent gallery; the header shows the gallery position, page n / total, the file name and the current page resolution (resample / original modes, e.g. `1017 x 1430`; thumbnail mode omits the resolution).
 - **Error handling**: failed resample/original loads show the reason and a retry button; the current gallery can be added to the download list from the browsing overlay.
 
 ### Image Browser & Manager

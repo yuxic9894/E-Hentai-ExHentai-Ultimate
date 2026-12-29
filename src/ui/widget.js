@@ -12,7 +12,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.56';
+var VERSION = '2.0.57';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function resolveViewerSwipe(dx, dy) {
@@ -1911,6 +1911,16 @@ function mountWidget(deps) {
 			currentImageState = flowImageStates && flowImageStates[pageIndex] ? flowImageStates[pageIndex] : null;
 			if (!currentImageState && Number(viewer.pageIndex) === pageIndex) currentImageState = fullImage;
 		}
+		var resolutionText = '';
+		var resolution = imageMode !== 'sprite' && currentImageState && currentImageState.src ? currentImageState.resolution : null;
+		if (resolution) {
+			var resolutionWidth = Number(resolution.width);
+			var resolutionHeight = Number(resolution.height);
+			if (isFinite(resolutionWidth) && isFinite(resolutionHeight) && resolutionWidth > 0 && resolutionHeight > 0 && Math.floor(resolutionWidth) === resolutionWidth && Math.floor(resolutionHeight) === resolutionHeight) {
+				resolutionText = resolutionWidth + ' x ' + resolutionHeight;
+			}
+		}
+		var resolutionHtml = resolutionText ? '<span class="ehD-viewer-resolution">' + esc(resolutionText) + '</span>' : '';
 		var fallbackBadgeHtml = imageMode !== 'sprite' && currentImageState && currentImageState.src && currentImageState.fallback
 			? '<span class="ehD-viewer-fallback-badge">' + esc(t('viewer.full.fallback')) + '</span>'
 			: '';
@@ -2054,6 +2064,7 @@ function mountWidget(deps) {
 						'<span class="ehD-viewer-sub">' +
 							'<span class="ehD-viewer-page">' + esc(t('viewer.page', { n: pageIndex, total: total || '?' })) + '</span>' +
 							'<span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
+							resolutionHtml +
 							fallbackBadgeHtml +
 						'</span>' +
 					'</span>' +

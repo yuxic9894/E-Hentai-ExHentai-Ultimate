@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.56
+// @version      2.0.57
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -7913,6 +7913,7 @@
     ],
     nl: /return nl\('([\d\w-]+)'\)/,
     fileName: /g\/l.png"\s?\/><\/a><\/div><div>([\s\S]+?) :: /,
+    imageInfo: /g\/l\.png"\s?\/><\/a><\/div><div>([\s\S]+?)<\/div>/,
     resFileName: /filename=['"]?([\s\S]+?)['"]?$/m,
     dangerChars: /[:"*?|<>\/\\\n]/g,
     pagesRange: /^(!?\d*(-\d*(\/\d+)?)?\s*,\s*)*!?\d*(-\d*(\/\d+)?)?$/,
@@ -8856,7 +8857,20 @@
     if (!src || /\s/.test(src)) return null;
     return src;
   }
-  function findFileName(doc) {
+  function parseResolution(infoHtml) {
+    if (!infoHtml) return null;
+    var parts = String(infoHtml).split(" :: ");
+    for (var i = 1; i < parts.length; i++) {
+      var text = parts[i].replace(/<[^>]*>/g, "").trim();
+      var match = text.match(/^(\d+)\s*x\s*(\d+)$/i);
+      if (!match) continue;
+      var width = parseInt(match[1], 10);
+      var height = parseInt(match[2], 10);
+      if (width > 0 && height > 0) return { width, height };
+    }
+    return null;
+  }
+  function findImageInfo(doc) {
     var containers = [doc.getElementById("i6"), doc.getElementById("i3")];
     for (var i = 0; i < containers.length; i++) {
       var container = containers[i];
@@ -8865,7 +8879,7 @@
       if (!info) continue;
       var html = info.innerHTML || "";
       var index = html.indexOf(" :: ");
-      if (index > 0) return html.slice(0, index);
+      if (index > 0) return { fileName: html.slice(0, index), resolution: parseResolution(html) };
     }
     return null;
   }
@@ -8894,14 +8908,14 @@
     if (!imageURL) imageURL = findPreviewImageLink(doc);
     if (!imageURL) return null;
     imageURL = appendNL(replaceHTMLEntites(imageURL), opts);
-    var fileName = findFileName(doc);
-    if (fileName === null) return null;
-    fileName = replaceHTMLEntites(fileName);
+    var info = findImageInfo(doc);
+    if (info === null) return null;
+    var fileName = replaceHTMLEntites(info.fileName);
     var nextNL = findNextNL(doc);
     if (nextNL === null) {
       nextNL = ehDownloadRegex.nl.test(html) ? html.match(ehDownloadRegex.nl)[1] : null;
     }
-    return { imageURL, fileName, nextNL };
+    return { imageURL, fileName, nextNL, resolution: info.resolution };
   }
   function parseImagePageWithRegex(html, opts) {
     opts = opts || {};
@@ -8911,8 +8925,10 @@
     );
     imageURL = appendNL(imageURL, opts);
     var fileName = replaceHTMLEntites(responseText.match(ehDownloadRegex.fileName)[1]);
+    var infoMatch = responseText.match(ehDownloadRegex.imageInfo);
+    var resolution = parseResolution(infoMatch ? infoMatch[1] : "");
     var nextNL = ehDownloadRegex.nl.test(responseText) ? responseText.match(ehDownloadRegex.nl)[1] : null;
-    return { imageURL, fileName, nextNL };
+    return { imageURL, fileName, nextNL, resolution };
   }
   function parseImagePage(html, opts) {
     opts = opts || {};
@@ -14933,7 +14949,7 @@ Are you sure to continue downloading?`,
           };
         });
       }
-      function requestImageOnce(imageURL) {
+      function requestImageOnce(imageURL, resolution) {
         var handle;
         try {
           handle = requestFn({
@@ -14986,15 +15002,16 @@ Are you sure to continue downloading?`,
             pageURL: page.url,
             mode,
             fallback: false,
-            size: response.byteLength || 0
+            size: response.byteLength || 0,
+            resolution: resolution || null
           };
         });
       }
-      function requestImage(imageURL) {
+      function requestImage(imageURL, resolution) {
         var attempt = 0;
         function run() {
           if (!isStillActive()) return Promise.reject(createViewerImageError("abort", "Aborted"));
-          return requestImageOnce(imageURL).then(function(entry) {
+          return requestImageOnce(imageURL, resolution).then(function(entry) {
             return entry;
           }, function(error) {
             if (!isStillActive()) throw createViewerImageError("abort", "Aborted");
@@ -15032,7 +15049,7 @@ Are you sure to continue downloading?`,
           reject(error);
           return;
         }
-        requestImage(parsed.imageURL).then(function(entry) {
+        requestImage(parsed.imageURL, parsed.resolution).then(function(entry) {
           resolve(entry);
         }, function(error) {
           if (aborted) {
@@ -15051,9 +15068,10 @@ Are you sure to continue downloading?`,
               reject(error);
               return;
             }
-            requestImage(fallbackParsed.imageURL).then(function(entry) {
+            requestImage(fallbackParsed.imageURL, fallbackParsed.resolution || parsed.resolution).then(function(entry) {
               entry.fallback = true;
               entry.mode = "resample";
+              if (!entry.resolution) entry.resolution = fallbackParsed.resolution || parsed.resolution || null;
               resolve(entry);
             }, function(fallbackError) {
               if (aborted) {
@@ -16815,7 +16833,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.56 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.57 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17536,6 +17554,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-sub { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .ehD-viewer-page { flex: none; color: var(--text-2); font-size: 10.5px; font-weight: 550; line-height: 14px; font-variant-numeric: tabular-nums; }
 .ehD-viewer-name { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-3); font-family: var(--font-mono); font-size: 10px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-viewer-resolution { flex: none; color: var(--text-3); font-family: var(--font-mono); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ehD-viewer-body { display: flex; align-items: center; justify-content: space-between; flex: 1 1 auto; gap: 8px; min-height: 0; overflow: hidden; padding: 10px; background: var(--bg-subtle); }
 .ehD-viewer-body--flow { align-items: stretch; justify-content: stretch; padding: 0; }
 .ehD-viewer-flow { position: relative; flex: 1 1 auto; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: auto; padding: 8px 0; background: var(--bg-subtle); overscroll-behavior: contain; touch-action: pan-x pan-y; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
@@ -17794,7 +17813,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.56";
+  var VERSION = "2.0.57";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
@@ -19478,6 +19497,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         currentImageState = flowImageStates && flowImageStates[pageIndex] ? flowImageStates[pageIndex] : null;
         if (!currentImageState && Number(viewer.pageIndex) === pageIndex) currentImageState = fullImage;
       }
+      var resolutionText = "";
+      var resolution = imageMode !== "sprite" && currentImageState && currentImageState.src ? currentImageState.resolution : null;
+      if (resolution) {
+        var resolutionWidth = Number(resolution.width);
+        var resolutionHeight = Number(resolution.height);
+        if (isFinite(resolutionWidth) && isFinite(resolutionHeight) && resolutionWidth > 0 && resolutionHeight > 0 && Math.floor(resolutionWidth) === resolutionWidth && Math.floor(resolutionHeight) === resolutionHeight) {
+          resolutionText = resolutionWidth + " x " + resolutionHeight;
+        }
+      }
+      var resolutionHtml = resolutionText ? '<span class="ehD-viewer-resolution">' + esc(resolutionText) + "</span>" : "";
       var fallbackBadgeHtml = imageMode !== "sprite" && currentImageState && currentImageState.src && currentImageState.fallback ? '<span class="ehD-viewer-fallback-badge">' + esc(t("viewer.full.fallback")) + "</span>" : "";
       var imageHtml;
       if (pagesState.loading && !pages.length) {
@@ -19584,7 +19613,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         bodyHtml = '<div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage" style="width:' + stageW + "px;height:" + stageH + 'px">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + "</button></div>";
       }
       var viewerHint = zoomEnabled ? t("viewer.hint") + " · " + t("viewer.zoomHint") : t("viewer.hint");
-      return '<div class="ehD-viewer' + (immersive ? " ehD-viewer--immersive" : "") + '" role="dialog" aria-label="' + esc(t("viewer.title")) + '" data-reading="' + readingMode + '" data-zoom="' + zoomScale + '" data-immersive="' + (immersive ? "true" : "false") + '"><div class="ehD-viewer-backdrop" aria-hidden="true"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><span class="ehD-viewer-info"><span class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</span><span class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + "</span>" + fallbackBadgeHtml + '</span></span><div class="ehD-viewer-actions">' + viewerModeButton + viewerReadingButton + viewerAddButton + viewerImmersiveButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + "</button></div></div>" + bodyHtml + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><div class="ehD-viewer-foot-center"><span class="ehD-viewer-hint">' + esc(viewerHint) + '</span></div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div>" + immersiveExitHtml + "</div></div>";
+      return '<div class="ehD-viewer' + (immersive ? " ehD-viewer--immersive" : "") + '" role="dialog" aria-label="' + esc(t("viewer.title")) + '" data-reading="' + readingMode + '" data-zoom="' + zoomScale + '" data-immersive="' + (immersive ? "true" : "false") + '"><div class="ehD-viewer-backdrop" aria-hidden="true"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><span class="ehD-viewer-info"><span class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</span><span class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + "</span>" + resolutionHtml + fallbackBadgeHtml + '</span></span><div class="ehD-viewer-actions">' + viewerModeButton + viewerReadingButton + viewerAddButton + viewerImmersiveButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + "</button></div></div>" + bodyHtml + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><div class="ehD-viewer-foot-center"><span class="ehD-viewer-hint">' + esc(viewerHint) + '</span></div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div>" + immersiveExitHtml + "</div></div>";
     }
     function centerViewerStrip() {
       var track = shadow.querySelector(".ehD-viewer-strip-track");
@@ -23542,7 +23571,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (viewerImageVisibleNow) viewerImageVisibleNow.add(key);
     else viewerImageVisibleKeys.add(key);
     var cached = viewerImageCache.get(key);
-    if (cached) return { loading: false, error: "", src: cached.src, imageURL: cached.imageURL, key, mode: cached.mode || mode, fallback: !!cached.fallback };
+    if (cached) return { loading: false, error: "", src: cached.src, imageURL: cached.imageURL, key, mode: cached.mode || mode, fallback: !!cached.fallback, resolution: cached.resolution || null };
     if (viewerImagePending.has(key)) return { loading: true, error: "", src: "", key, mode, fallback: false };
     if (viewerImageErrors.has(key)) {
       var retries = viewerImageAutoRetries.get(key) || 0;

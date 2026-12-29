@@ -104,7 +104,7 @@ describe('loadViewerFullImage', () => {
       promise: Promise.resolve({ status: 200, responseText: '<html>page</html>', url: page.url }),
       abort: vi.fn(),
     }));
-    const parseImagePage = vi.fn(() => ({ imageURL: 'https://ehgt.org/full/1.jpg', fileName: '1.jpg', nextNL: null }));
+    const parseImagePage = vi.fn(() => ({ imageURL: 'https://ehgt.org/full/1.jpg', fileName: '1.jpg', nextNL: null, resolution: { width: 1017, height: 1430 } }));
     const gmRequest = vi.fn(() => ({
       promise: Promise.resolve({
         status: 200,
@@ -156,6 +156,7 @@ describe('loadViewerFullImage', () => {
       objectUrl: 'blob:full-1',
       pageURL: page.url,
       size: 3,
+      resolution: { width: 1017, height: 1430 },
     });
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(createObjectURL.mock.calls[0][0].type).toBe('image/jpeg');
@@ -251,13 +252,14 @@ describe('loadViewerFullImage', () => {
     const entry = await handle.promise;
     expect(parseImagePage).toHaveBeenCalledWith('<html>page</html>', expect.objectContaining({ forceResized: true }));
     expect(gmRequest).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://ehgt.org/h/resample-1280.jpg' }));
-    expect(entry).toMatchObject({ src: 'blob:resample-1', imageURL: 'https://ehgt.org/h/resample-1280.jpg', mode: 'resample', fallback: false });
+    expect(entry).toMatchObject({ src: 'blob:resample-1', imageURL: 'https://ehgt.org/h/resample-1280.jpg', mode: 'resample', fallback: false, resolution: null });
   });
 
   it('falls back to the resampled image when the original image hits the quota limit', async () => {
     const fetchPage = vi.fn(() => ({ promise: Promise.resolve({ status: 200, responseText: '<html>page</html>' }), abort: vi.fn() }));
     const parseImagePage = vi.fn((html, opts) => ({
       imageURL: opts.forceResized ? 'https://ehgt.org/h/resample-1280.jpg' : 'https://e-hentai.org/fullimg.php?gid=1&page=1&key=x',
+      resolution: { width: 1017, height: 1430 },
     }));
     const gmRequest = vi.fn((opts) => {
       if (opts.url.includes('fullimg.php')) {
@@ -289,6 +291,7 @@ describe('loadViewerFullImage', () => {
       imageURL: 'https://ehgt.org/h/resample-1280.jpg',
       mode: 'resample',
       fallback: true,
+      resolution: { width: 1017, height: 1430 },
     });
   });
 
@@ -390,6 +393,7 @@ describe('loadViewerFullImage', () => {
     const fetchPage = vi.fn(() => ({ promise: Promise.resolve({ status: 200, responseText: '<html>page</html>' }), abort: vi.fn() }));
     const parseImagePage = vi.fn((html, opts) => ({
       imageURL: opts.forceResized ? 'https://ehgt.org/h/resample-1280.jpg' : 'https://e-hentai.org/fullimg.php?gid=1&page=1&key=x',
+      resolution: { width: 1017, height: 1430 },
     }));
     const requested = [];
     const gmRequest = vi.fn((opts) => {
@@ -429,6 +433,7 @@ describe('loadViewerFullImage', () => {
       imageURL: 'https://ehgt.org/h/resample-1280.jpg',
       mode: 'resample',
       fallback: true,
+      resolution: { width: 1017, height: 1430 },
     });
   });
 

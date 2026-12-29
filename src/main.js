@@ -2628,7 +2628,7 @@ function getViewerFullImageState(viewer, page, mode) {
 	if (viewerImageVisibleNow) viewerImageVisibleNow.add(key);
 	else viewerImageVisibleKeys.add(key);
 	var cached = viewerImageCache.get(key);
-	if (cached) return { loading: false, error: '', src: cached.src, imageURL: cached.imageURL, key: key, mode: cached.mode || mode, fallback: !!cached.fallback };
+	if (cached) return { loading: false, error: '', src: cached.src, imageURL: cached.imageURL, key: key, mode: cached.mode || mode, fallback: !!cached.fallback, resolution: cached.resolution || null };
 	if (viewerImagePending.has(key)) return { loading: true, error: '', src: '', key: key, mode: mode, fallback: false };
 	if (viewerImageErrors.has(key)) {
 		var retries = viewerImageAutoRetries.get(key) || 0;

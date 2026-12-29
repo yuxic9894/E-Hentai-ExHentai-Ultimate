@@ -22,6 +22,7 @@ describe('parseImagePage', () => {
     );
     expect(result.fileName).toBe('Sample Gallery Title');
     expect(result.nextNL).toBe('12345-67890');
+    expect(result.resolution).toEqual({ width: 1017, height: 1430 });
   });
 
   it('uses the preview image when not logged in', () => {
@@ -32,6 +33,7 @@ describe('parseImagePage', () => {
     );
     expect(result.fileName).toBe('Sample Gallery Title');
     expect(result.nextNL).toBe('12345-67890');
+    expect(result.resolution).toEqual({ width: 1017, height: 1430 });
   });
 
   it('uses the preview image when forceResized is true', () => {
@@ -55,6 +57,7 @@ describe('parseImagePage', () => {
     );
     expect(result.fileName).toBe('Preview Only Title');
     expect(result.nextNL).toBeNull();
+    expect(result.resolution).toEqual({ width: 200, height: 300 });
   });
 
   it('falls back to the third image regex when id="img" is missing', () => {
@@ -63,6 +66,7 @@ describe('parseImagePage', () => {
     expect(result.imageURL).toBe('https://cdn.example.com/preview/001.jpg');
     expect(result.fileName).toBe('No Id Title');
     expect(result.nextNL).toBeNull();
+    expect(result.resolution).toEqual({ width: 100, height: 200 });
   });
 
   it('appends nl to original image links', () => {
@@ -109,6 +113,42 @@ describe('parseImagePage', () => {
     expect(() => parseImagePage('<html><body>no image</body></html>', {})).toThrow();
   });
 
+  it('parses the filename-first site info line on both DOM and regex paths', () => {
+    const html =
+      '<div id="i3"><img id="img" src="https://cdn.example.com/preview/0003.jpg" /></div>' +
+      '<div id="i6"><a href="https://e-hentai.org/g/12345/abcdef0123/"><img src="https://e-hentai.org/g/l.png" /></a></div>' +
+      '<div>0003.jpg :: 1017 x 1430 :: 105.0 KiB</div>';
+    const expected = {
+      imageURL: 'https://cdn.example.com/preview/0003.jpg',
+      fileName: '0003.jpg',
+      nextNL: null,
+      resolution: { width: 1017, height: 1430 },
+    };
+    expect(parseImagePageWithDom(html, { isLoggedIn: false })).toEqual(expected);
+    expect(parseImagePageWithRegex(html, { isLoggedIn: false })).toEqual(expected);
+    expect(parseImagePage(html, { isLoggedIn: false })).toEqual(expected);
+  });
+
+  it('returns a null resolution without crashing when the info line has no dimensions', () => {
+    const html =
+      '<div id="i3"><img id="img" src="https://cdn.example.com/preview/0003.jpg" /></div>' +
+      '<div id="i6"><a href="https://e-hentai.org/g/12345/abcdef0123/"><img src="https://e-hentai.org/g/l.png" /></a></div>' +
+      '<div>0003.jpg :: 105.0 KiB</div>';
+    const expected = {
+      imageURL: 'https://cdn.example.com/preview/0003.jpg',
+      fileName: '0003.jpg',
+      nextNL: null,
+      resolution: null,
+    };
+    expect(parseImagePageWithDom(html, { isLoggedIn: false })).toEqual(expected);
+    expect(parseImagePageWithRegex(html, { isLoggedIn: false })).toEqual(expected);
+    expect(parseImagePage(html, { isLoggedIn: false })).toEqual(expected);
+
+    const zero = html.replace('105.0 KiB', '0 x 0 :: 1.0 KiB');
+    expect(parseImagePageWithDom(zero, { isLoggedIn: false }).resolution).toBeNull();
+    expect(parseImagePageWithRegex(zero, { isLoggedIn: false }).resolution).toBeNull();
+  });
+
   it('works without options', () => {
     const html = fixture('image-page-preview.html');
     const result = parseImagePage(html);
@@ -127,6 +167,7 @@ describe('parseImagePage DOMParser path', () => {
       imageURL: 'https://e-hentai.org/fullimg.php?gid=12345&page=1&key=abc123',
       fileName: 'Sample Gallery Title',
       nextNL: '12345-67890',
+      resolution: { width: 1017, height: 1430 },
     });
   });
 
@@ -136,23 +177,27 @@ describe('parseImagePage DOMParser path', () => {
       imageURL: 'https://e-hentai.org/fullimg.php?gid=12345&page=1&key=abc123',
       fileName: 'Sample Gallery Title',
       nextNL: '12345-67890',
+      resolution: { width: 1017, height: 1430 },
     });
     expect(parseImagePageWithDom(html, { isLoggedIn: false })).toEqual({
       imageURL:
         'https://abc.hath.network/h/f867d249d46a297334a8b1afb54d81653bf130b6-107516-1017-1430-wbp/keystamp=1751874600-6639b6b877;fileindex=191805969;xres=org/000.webp',
       fileName: 'Sample Gallery Title',
       nextNL: '12345-67890',
+      resolution: { width: 1017, height: 1430 },
     });
     expect(parseImagePageWithDom(html, { isLoggedIn: false, forceAsLogin: true })).toEqual({
       imageURL: 'https://e-hentai.org/fullimg.php?gid=12345&page=1&key=abc123',
       fileName: 'Sample Gallery Title',
       nextNL: '12345-67890',
+      resolution: { width: 1017, height: 1430 },
     });
     expect(parseImagePageWithDom(html, { isLoggedIn: true, forceResized: true })).toEqual({
       imageURL:
         'https://abc.hath.network/h/f867d249d46a297334a8b1afb54d81653bf130b6-107516-1017-1430-wbp/keystamp=1751874600-6639b6b877;fileindex=191805969;xres=org/000.webp',
       fileName: 'Sample Gallery Title',
       nextNL: '12345-67890',
+      resolution: { width: 1017, height: 1430 },
     });
   });
 
@@ -191,6 +236,7 @@ describe('parseImagePage DOMParser path', () => {
       imageURL: 'https://e-hentai.org/fullimg/abc123?nl=prev-nl',
       fileName: 'Path Style Title',
       nextNL: null,
+      resolution: { width: 100, height: 200 },
     });
     expect(parseImagePage(html, opts)).toEqual(parseImagePageWithRegex(html, opts));
   });
@@ -213,6 +259,7 @@ describe('parseImagePage DOMParser path', () => {
       imageURL: 'https://cdn.example.com/preview/001.jpg',
       fileName: 'I3 Title',
       nextNL: null,
+      resolution: { width: 100, height: 200 },
     });
   });
 
@@ -267,6 +314,7 @@ describe('parseImagePage DOMParser path', () => {
       imageURL: 'https://cdn.example.com/preview/001.jpg',
       fileName: 'Attribute Order Title',
       nextNL: null,
+      resolution: { width: 100, height: 200 },
     });
     expect(() => parseImagePageWithRegex(html, { isLoggedIn: false })).toThrow();
   });

@@ -6,6 +6,7 @@ var ehDownloadRegex = {
 	],
 	nl: /return nl\('([\d\w-]+)'\)/,
 	fileName: /g\/l.png"\s?\/><\/a><\/div><div>([\s\S]+?) :: /,
+	imageInfo: /g\/l\.png"\s?\/><\/a><\/div><div>([\s\S]+?)<\/div>/,
 	resFileName: /filename=['"]?([\s\S]+?)['"]?$/m,
 	dangerChars: /[:"*?|<>\/\\\n]/g,
 	pagesRange: /^(!?\d*(-\d*(\/\d+)?)?\s*,\s*)*!?\d*(-\d*(\/\d+)?)?$/,

@@ -338,7 +338,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.56');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.57');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -3094,6 +3094,63 @@ describe('viewer full-resolution image mode', () => {
     expect(badge.previousElementSibling).toBe(shadow.querySelector('.ehD-viewer-name'));
     expect(shadow.querySelector('.ehD-viewer-stage .ehD-viewer-fallback-badge')).toBeNull();
   });
+
+  it('shows the page resolution after the viewer name in resample and original modes', () => {
+    const { shadow, widget } = fullHarness({ loading: false, error: '', src: 'blob:full-1', mode: 'full', resolution: { width: 1017, height: 1430 } });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    const sub = shadow.querySelector('.ehD-viewer-sub');
+    expect(sub.children.length).toBe(3);
+    expect(sub.children[0].classList.contains('ehD-viewer-page')).toBe(true);
+    expect(sub.children[1].classList.contains('ehD-viewer-name')).toBe(true);
+    expect(sub.children[2].classList.contains('ehD-viewer-resolution')).toBe(true);
+    expect(sub.children[2].textContent).toBe('1017 x 1430');
+    expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
+
+    const resample = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+      splitTotal: 2,
+      viewerImageMode: 'resample',
+      viewerFullImage: { loading: false, error: '', src: 'blob:resample-1', mode: 'resample', resolution: { width: 800, height: 1200 } },
+    });
+    resample.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(resample.shadow.querySelector('.ehD-viewer-resolution').textContent).toBe('800 x 1200');
+  });
+
+  it('keeps the header order filename, resolution and fallback badge when the original falls back', () => {
+    const { shadow, widget } = fullHarness({ loading: false, error: '', src: 'blob:resample-1', fallback: true, mode: 'resample', resolution: { width: 1017, height: 1430 } });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    const sub = shadow.querySelector('.ehD-viewer-sub');
+    expect(sub.children.length).toBe(4);
+    expect(Array.from(sub.children).map((node) => node.className)).toEqual(['ehD-viewer-page', 'ehD-viewer-name', 'ehD-viewer-resolution', 'ehD-viewer-fallback-badge']);
+    expect(sub.children[2].textContent).toBe('1017 x 1430');
+    expect(sub.children[3].textContent).toBe('已回退为缩放图');
+  });
+
+  it('omits the resolution in thumbnail mode and when it is unknown or invalid', () => {
+    const sprite = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+      splitTotal: 2,
+      viewerImageMode: 'sprite',
+      viewerFullImage: { loading: false, error: '', src: 'blob:sprite-1', resolution: { width: 1017, height: 1430 } },
+    });
+    sprite.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(sprite.shadow.querySelector('.ehD-viewer-resolution')).toBeNull();
+    expect(sprite.shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
+
+    const unknown = fullHarness({ loading: false, error: '', src: 'blob:full-1' });
+    unknown.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(unknown.shadow.querySelector('.ehD-viewer-resolution')).toBeNull();
+    expect(unknown.shadow.querySelector('.ehD-viewer-sub').children.length).toBe(2);
+
+    for (const resolution of [{ width: 0, height: 1430 }, { width: 1017, height: -1 }, { width: 'x', height: 1430 }, {}]) {
+      const invalid = fullHarness({ loading: false, error: '', src: 'blob:full-1', resolution });
+      invalid.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+      expect(invalid.shadow.querySelector('.ehD-viewer-resolution')).toBeNull();
+      expect(invalid.shadow.querySelector('.ehD-viewer-sub').children.length).toBe(2);
+    }
+  });
 });
 
 describe('viewer fallback badge in header', () => {
@@ -3116,6 +3173,28 @@ describe('viewer fallback badge in header', () => {
     expect(sub.children[1].textContent).toBe(longName);
     expect(sub.children[2].classList.contains('ehD-viewer-fallback-badge')).toBe(true);
     expect(sub.children[2].textContent).toBe('已回退为缩放图');
+  });
+
+  it('keeps resolution and the fallback badge after a long truncated file name', () => {
+    const longName = 'very-long-file-name-'.repeat(8) + '001.jpg';
+    const longQueue = [makeItem(1, { totalPages: 1, pages: 1 })];
+    const longPages = { loading: false, error: '', pages: [{ index: 1, name: longName, thumb: 'https://ehgt.org/t/1.jpg' }] };
+    const { shadow, widget } = createHarness({
+      queue: longQueue,
+      pagesByKey: { [longQueue[0].id]: longPages },
+      splitTotal: 1,
+      viewerImageMode: 'resample',
+      viewerFullImage: { loading: false, error: '', src: 'blob:resample-1', fallback: true, resolution: { width: 1017, height: 1430 } },
+    });
+    widget.openViewer({ source: 'queue', id: longQueue[0].id, page: 1, detailKey: longQueue[0].id });
+    const sub = shadow.querySelector('.ehD-viewer-sub');
+    expect(sub.children.length).toBe(4);
+    expect(sub.children[1].classList.contains('ehD-viewer-name')).toBe(true);
+    expect(sub.children[1].textContent).toBe(longName);
+    expect(sub.children[2].classList.contains('ehD-viewer-resolution')).toBe(true);
+    expect(sub.children[2].textContent).toBe('1017 x 1430');
+    expect(sub.children[3].classList.contains('ehD-viewer-fallback-badge')).toBe(true);
+    expect(sub.children[3].textContent).toBe('已回退为缩放图');
   });
 });
 
@@ -3182,7 +3261,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.56');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.57');
     widget.destroy();
   });
 
@@ -4846,6 +4925,26 @@ describe('viewer continuous reading mode', () => {
     click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
     expect(ui.viewer.page).toBe(2);
     expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
+  });
+
+  it('shows the current flow page resolution in the top bar and updates it when switching pages', () => {
+    const flowImages = {
+      1: { loading: false, error: '', src: 'blob:flow-1', mode: 'resample', fallback: false, resolution: { width: 1017, height: 1430 } },
+      2: { loading: false, error: '', src: 'blob:flow-2', mode: 'resample', fallback: true, resolution: { width: 800, height: 1200 } },
+    };
+    const { shadow, ui } = openFlow({ page: 1, viewerImageMode: 'resample', viewerFlowImages: flowImages });
+    let sub = shadow.querySelector('.ehD-viewer-sub');
+    expect(sub.children.length).toBe(3);
+    expect(sub.children[2].classList.contains('ehD-viewer-resolution')).toBe(true);
+    expect(sub.children[2].textContent).toBe('1017 x 1430');
+    expect(shadow.querySelector('.ehD-viewer-flow .ehD-viewer-resolution')).toBeNull();
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer.page).toBe(2);
+    sub = shadow.querySelector('.ehD-viewer-sub');
+    expect(sub.children.length).toBe(4);
+    expect(sub.children[2].classList.contains('ehD-viewer-resolution')).toBe(true);
+    expect(sub.children[2].textContent).toBe('800 x 1200');
+    expect(sub.children[3].classList.contains('ehD-viewer-fallback-badge')).toBe(true);
   });
 
   it('tracks the current page on scroll, keeps only nearby pages mounted and syncs the header and filmstrip', () => {

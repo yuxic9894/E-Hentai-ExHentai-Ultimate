@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.57] - 2026-12-30
+
+- **图片浏览顶栏显示分辨率 (用户 22:09)**：`src/core/parse/image-page.js` 新增 `parseResolution` / `findImageInfo`，从图片页信息行 (如 `0003.jpg :: 1017 x 1430 :: 105.0 KiB`) 按 ` :: ` 分段解析 `resolution: { width, height }`，DOM 与正则两条路径均支持并返回 `resolution` (`null` 表示未解析到)；信息行缺少尺寸或为 `0 x 0` 时返回 `null` 不报错，`fileName` 与下载流程行为保持不变；`src/core/regex.js` 新增 `imageInfo` 正则。`src/core/viewer-image.js` 将 `resolution` 带入加载成功的 entry，原图、1280x 缩放图以及配额 / 网络回退的缩放图均保留该字段。`src/main.js` 的 `getViewerFullImageState` 在缓存命中时返回 `resolution`。`src/ui/widget.js` 在顶栏 `.ehD-viewer-name` 后、`.ehD-viewer-fallback-badge` 前渲染 `.ehD-viewer-resolution` (格式与站点一致，如 `1017 x 1430`)，单页与连续模式均取当前页状态；缩略图模式、未加载或解析不到时不渲染、不占位。`src/ui/styles.css` 新增 `.ehD-viewer-resolution` (`flex: none; white-space: nowrap; font-variant-numeric: tabular-nums`)，长文件名继续由 `.ehD-viewer-name` 截断。
+- **测试与工程**：`tests/parse-image-page.test.js` 更新预期并新增文件名在前信息行、无尺寸 / `0 x 0` 不崩用例；`tests/viewer-image.test.js` 新增分辨率透传与回退断言；`tests/widget.test.js` 新增原图 / 缩放图顶栏分辨率、文件名 → 分辨率 → 回退标签顺序、缩略图 / 未知 / 非法分辨率不渲染、长文件名截断、连续模式当前页分辨率与翻页更新用例；`tests/styles.test.js` 新增 `.ehD-viewer-resolution` 样式断言；`tests/userscript-smoke.test.js` 新增缩放图 / 回退 / 连续模式分辨率、翻页与缓存重开、切换漫画更新分辨率冒烟用例；四份 README 版本行与浏览顶栏说明同步；版本 2.0.57 (`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释)；`npm run lint` 0 errors，Vitest 54 文件 / 1136 测试全部通过；Playwright 无头验证 Chromium 24/24、WebKit 24/24 (1920×1080：缩放图顶栏文件名后显示 `1017 x 1430` 且与文件名同行不换行、翻页更新为 `800 x 1200`、翻回 / 关闭重开命中缓存仍显示、原图模式与配额回退保留分辨率且回退标签在分辨率之后、缩略图模式不显示不占位、连续模式当前页分辨率随翻页更新、切换漫画更新分辨率、超长文件名截断且分辨率与回退标签不被挤压)，截图位于 `renders/EHEN-62`；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.56 → 2.0.57。
+
 ## [2.0.56] - 2026-12-30
 
 - **收起面板不再关闭图片浏览 (用户 21:17)**：`src/ui/widget.js` 的 `setPanelOpen(false)` 不再清空 `ui.viewer` / `ui.viewerImmersive` / `viewerSwipeTouch`，160ms 收起动画期间与切换为启动器后查看器继续渲染并保持最上层；`setPanelOpen(true)` / `widget.open()` 重新打开面板同样保留查看器、沉浸模式与当前页。浏览打开时仍保持 `.ehD-viewer-open` 下 `.ehD-panel` / `.ehD-launcher` 的 `pointer-events: none`，仅将顶栏最小化按钮 `.ehD-panel:not(.ehD-panel--closing) [data-action="minimize"]` 恢复 `pointer-events: auto`；`onClick` 与 `onDocumentClick` 对最小化按钮放行并阻止事件继续冒泡，其余面板区域与启动器点击仍按外部点击关闭浏览且不触发面板动作。最小化后查看器继续可用 (滑动翻页 / 换漫画、缩放、键盘 ←/→/↑/↓/Home/End/Esc、沉浸模式、胶片条)，Escape 仍先退出沉浸再关闭浏览，关闭浏览后焦点回到启动器。
