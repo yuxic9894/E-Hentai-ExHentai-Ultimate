@@ -4,7 +4,7 @@
 
 Userscript for downloading E-Hentai / ExHentai galleries as Zip archives (Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts).
 
-- **Version:** 2.0.34
+- **Version:** 2.0.35
 - **Script file:** [e-hentai-ultimate-downloader.user.js](./e-hentai-ultimate-downloader.user.js)
 - **Repository:** [yuxic9894/E-Hentai-Ultimate-Downloader](https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader)
 
@@ -38,7 +38,7 @@ You can also drag [e-hentai-ultimate-downloader.user.js](./e-hentai-ultimate-dow
 - **Floating launcher and panel**: the bottom-right launcher shows download progress / queue / failure status and opens the panel on click. Four tabs — Current gallery / This page / Download list / Settings — with the first tab adapting to the page type; open / minimized and expanded states persist across pages.
 - **Persistent download list**: survives reloads, pages and tabs (up to 200 items); start / pause / resume / retry / remove / clear completed / clear all. Each status line shows category, total pages, filtered pages and estimated cost; supports split view and inline per-item details.
 - **Page ranges**: supports `-10`, `14-20`, `!8`, `30-40/2`, `70-` and per-page exclusions; selection is saved per list item, only selected pages are downloaded, and the estimated cost follows the selection.
-- **Listing pages**: injects "＋", an eye viewer button and "Add all on this page" into the Thumbnail / Extended / Compact / Minimal views of the front page, search and tag listings; clicking the eye opens the viewer and auto-scrolls "This page" to the gallery being viewed.
+- **Listing pages**: injects "＋", an eye viewer button and "Add all on this page" into the Thumbnail / Extended / Compact / Minimal views of the front page, search and tag listings; clicking the eye opens the viewer and smoothly scrolls "This page" to center the whole viewed entry (the first and last entries stop at the edge without overscrolling).
 - **Thumbnails and paginated lookahead**: parses CSS sprite covers and page thumbnails and scales them to the display box; large galleries load the current page of thumbnails first, then look ahead to the next page every 2 seconds, loading on demand when paging or jumping.
 - **Image viewer**: open the full-screen viewer from a thumbnail or a listing eye button; three modes (Thumbnail / 1280x resample / Original), a bottom filmstrip, gallery switching (`↑/↓` and filmstrip covers), 1–10 images preloaded before and after (default 5), and a 40-entry / 100 MB LRU cache for originals.
 - **Account status strip**: shows image quota, IP status and cache update time with a refresh button; expanded by default and auto-collapses after 5 seconds, reopenable via the status button on the right of the tab bar.

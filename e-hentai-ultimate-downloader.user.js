@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.34
+// @version      2.0.35
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -15653,7 +15653,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.34 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.35 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -16459,69 +16459,68 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.34";
-  var LISTING_SCROLL_PADDING = 8;
-  function scrollIntoViewMinimal(container, target, options) {
-    if (!container || !target) return false;
-    if (typeof container.getBoundingClientRect !== "function" || typeof target.getBoundingClientRect !== "function") return false;
-    options = options || {};
-    var padding = typeof options.padding === "number" && options.padding >= 0 ? options.padding : 8;
-    var canScrollY = options.vertical !== false && container.scrollHeight > container.clientHeight;
-    var canScrollX = options.horizontal !== false && container.scrollWidth > container.clientWidth;
-    if (!canScrollY && !canScrollX) return false;
+  var VERSION = "2.0.35";
+  var LISTING_SCROLL_SETTLE_MS = 700;
+  function prefersReducedMotion(container) {
+    try {
+      var view = container && container.ownerDocument && container.ownerDocument.defaultView || (typeof window !== "undefined" ? window : null);
+      if (!view || typeof view.matchMedia !== "function") return false;
+      var query = view.matchMedia("(prefers-reduced-motion: reduce)");
+      return !!(query && query.matches);
+    } catch (e) {
+      return false;
+    }
+  }
+  function computeCenteredScroll(container, target) {
+    if (!container || !target) return null;
+    if (typeof container.getBoundingClientRect !== "function" || typeof target.getBoundingClientRect !== "function") return null;
+    var canScrollY = container.scrollHeight > container.clientHeight;
+    var canScrollX = !canScrollY && container.scrollWidth > container.clientWidth;
+    if (!canScrollY && !canScrollX) return null;
     var containerRect = container.getBoundingClientRect();
     var targetRect = target.getBoundingClientRect();
-    if (!containerRect || !targetRect) return false;
+    if (!containerRect || !targetRect) return null;
     var offsetHeight = Number(container.offsetHeight) || 0;
     var offsetWidth = Number(container.offsetWidth) || 0;
     var scaleY = offsetHeight > 0 && containerRect.height > 0 ? containerRect.height / offsetHeight : 1;
     var scaleX = offsetWidth > 0 && containerRect.width > 0 ? containerRect.width / offsetWidth : 1;
     if (!(scaleY > 0)) scaleY = 1;
     if (!(scaleX > 0)) scaleX = 1;
-    var moved = false;
+    var result = { axis: canScrollY ? "y" : "x", top: null, left: null, moved: false };
     if (canScrollY) {
       var originTop = containerRect.top + (Number(container.clientTop) || 0) * scaleY;
       var viewHeight = Number(container.clientHeight) || 0;
-      var top = padding;
-      var bottom = viewHeight - padding;
-      if (bottom < top) {
-        top = 0;
-        bottom = viewHeight;
-      }
-      var targetTop = (targetRect.top - originTop) / scaleY;
-      var targetBottom = (targetRect.bottom - originTop) / scaleY;
       var currentTop = Number(container.scrollTop) || 0;
-      var nextTop = currentTop;
-      if (targetTop < top) nextTop -= top - targetTop;
-      else if (targetBottom > bottom) nextTop += targetBottom - bottom;
-      nextTop = Math.max(0, nextTop);
-      if (Math.abs(nextTop - currentTop) > 0.01) {
-        container.scrollTop = nextTop;
-        moved = true;
-      }
-    }
-    if (canScrollX) {
+      var targetCenterY = ((targetRect.top + targetRect.bottom) / 2 - originTop) / scaleY + currentTop;
+      var maxTop = Math.max(0, (Number(container.scrollHeight) || 0) - viewHeight);
+      var desiredTop = Math.min(maxTop, Math.max(0, targetCenterY - viewHeight / 2));
+      result.top = desiredTop;
+      result.moved = Math.abs(desiredTop - currentTop) > 0.5;
+    } else {
       var originLeft = containerRect.left + (Number(container.clientLeft) || 0) * scaleX;
       var viewWidth = Number(container.clientWidth) || 0;
-      var left = padding;
-      var right = viewWidth - padding;
-      if (right < left) {
-        left = 0;
-        right = viewWidth;
-      }
-      var targetLeft = (targetRect.left - originLeft) / scaleX;
-      var targetRight = (targetRect.right - originLeft) / scaleX;
       var currentLeft = Number(container.scrollLeft) || 0;
-      var nextLeft = currentLeft;
-      if (targetLeft < left) nextLeft -= left - targetLeft;
-      else if (targetRight > right) nextLeft += targetRight - right;
-      nextLeft = Math.max(0, nextLeft);
-      if (Math.abs(nextLeft - currentLeft) > 0.01) {
-        container.scrollLeft = nextLeft;
-        moved = true;
-      }
+      var targetCenterX = ((targetRect.left + targetRect.right) / 2 - originLeft) / scaleX + currentLeft;
+      var maxLeft = Math.max(0, (Number(container.scrollWidth) || 0) - viewWidth);
+      var desiredLeft = Math.min(maxLeft, Math.max(0, targetCenterX - viewWidth / 2));
+      result.left = desiredLeft;
+      result.moved = Math.abs(desiredLeft - currentLeft) > 0.5;
     }
-    return moved;
+    return result;
+  }
+  function scrollIntoViewCenter(container, target, options) {
+    var computed = computeCenteredScroll(container, target);
+    if (!computed || !computed.moved) return false;
+    var behavior = options && options.smooth === false ? "auto" : prefersReducedMotion(container) ? "auto" : "smooth";
+    if (typeof container.scrollTo === "function") {
+      if (computed.axis === "y") container.scrollTo({ top: computed.top, behavior });
+      else container.scrollTo({ left: computed.left, behavior });
+    } else if (computed.axis === "y") {
+      container.scrollTop = computed.top;
+    } else {
+      container.scrollLeft = computed.left;
+    }
+    return true;
   }
   function mountWidget(deps) {
     deps = deps || {};
@@ -16582,6 +16581,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var pendingListingScrollGid = null;
     var listingFollowGid = null;
     var listingFollowHeight = null;
+    var listingScrollAnim = null;
     var lastLogId = null;
     var logOpenLast = false;
     var boundPanel = null;
@@ -16816,10 +16816,67 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       return 0;
     }
+    function clearListingScrollTracking() {
+      if (!listingScrollAnim) return;
+      var anim = listingScrollAnim;
+      listingScrollAnim = null;
+      if (anim.timer !== null) clearTimeout(anim.timer);
+      if (anim.onScrollEnd && anim.container && typeof anim.container.removeEventListener === "function") {
+        anim.container.removeEventListener("scrollend", anim.onScrollEnd);
+      }
+    }
+    function stopListingScrollAnimation() {
+      var anim = listingScrollAnim;
+      if (!anim) return;
+      clearListingScrollTracking();
+      var container = anim.container;
+      if (!container) return;
+      var currentTop = Number(container.scrollTop) || 0;
+      var currentLeft = Number(container.scrollLeft) || 0;
+      if (typeof container.scrollTo === "function") {
+        if (anim.top === null && anim.left !== null) container.scrollTo({ left: currentLeft, behavior: "auto" });
+        else container.scrollTo({ top: currentTop, behavior: "auto" });
+      } else {
+        container.scrollTop = currentTop;
+        container.scrollLeft = currentLeft;
+      }
+    }
+    function startListingScrollAnimation(gid, found, computed) {
+      clearListingScrollTracking();
+      if (typeof found.container.scrollTo !== "function") return;
+      var anim = {
+        gid: String(gid),
+        kind: ui.listingSplitMode ? "split" : "panel",
+        container: found.container,
+        top: computed.top,
+        left: computed.left,
+        timer: null,
+        onScrollEnd: null
+      };
+      anim.onScrollEnd = function() {
+        if (listingScrollAnim !== anim) return;
+        var current2 = anim.top !== null ? Number(found.container.scrollTop) || 0 : Number(found.container.scrollLeft) || 0;
+        var destination = anim.top !== null ? anim.top : anim.left;
+        if (Math.abs(current2 - destination) <= 1) clearListingScrollTracking();
+      };
+      if (typeof found.container.addEventListener === "function") {
+        found.container.addEventListener("scrollend", anim.onScrollEnd);
+      }
+      anim.timer = setTimeout(function() {
+        if (listingScrollAnim === anim) clearListingScrollTracking();
+      }, LISTING_SCROLL_SETTLE_MS);
+      listingScrollAnim = anim;
+    }
     function scrollListingItemIntoView(gid) {
       var found = findListingScrollTarget(gid);
       if (!found) return null;
-      scrollIntoViewMinimal(found.container, found.target, { padding: LISTING_SCROLL_PADDING });
+      var computed = computeCenteredScroll(found.container, found.target);
+      if (!computed || !computed.moved) {
+        clearListingScrollTracking();
+        return found;
+      }
+      startListingScrollAnimation(gid, found, computed);
+      scrollIntoViewCenter(found.container, found.target);
       return found;
     }
     function applyListingScroll(gid) {
@@ -16833,13 +16890,22 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       listingFollowGid = null;
       listingFollowHeight = null;
     }
+    function syncListingScrollMemory(tab, scrollEl) {
+      if (!scrollEl) return;
+      if (listingScrollAnim && listingScrollAnim.container === scrollEl && listingScrollAnim.top !== null) {
+        ui.scrollByTab[tab] = listingScrollAnim.top;
+      } else {
+        ui.scrollByTab[tab] = scrollEl.scrollTop;
+      }
+    }
     function onListingUserScroll(event) {
       if (!event || event.defaultPrevented) return;
-      if (listingFollowGid === null) return;
+      if (listingFollowGid === null && !listingScrollAnim) return;
       var target = event.target;
       if (!target || typeof target.closest !== "function") return;
       if (!target.closest(".ehD-panel-scroll, .ehD-split-list")) return;
       clearListingFollow();
+      stopListingScrollAnimation();
     }
     function onListingScrollKeydown(event) {
       if (!event || event.defaultPrevented) return;
@@ -17351,7 +17417,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var prevViewerPage = ui.viewer ? ui.viewer.page : null;
       var hadViewerStripCurrent = !!shadow.querySelector(".ehD-viewer-strip-page.is-current");
       var oldScroll = shadow.querySelector(".ehD-panel-scroll");
-      if (oldScroll && ui.lastTab) ui.scrollByTab[ui.lastTab] = oldScroll.scrollTop;
+      if (oldScroll && ui.lastTab) {
+        var oldScrollTop = oldScroll.scrollTop;
+        if (listingScrollAnim && listingScrollAnim.container === oldScroll && listingScrollAnim.top !== null) oldScrollTop = listingScrollAnim.top;
+        ui.scrollByTab[ui.lastTab] = oldScrollTop;
+      }
       var oldPageList = shadow.getElementById("ehd-page-list");
       if (oldPageList) {
         ui.pageListScroll = {
@@ -17362,9 +17432,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var oldSplitList = shadow.querySelector(".ehD-split-list");
       var oldSplitDetail = shadow.querySelector(".ehD-split-detail");
       var oldSplitPages = shadow.querySelector(".ehD-split-pages");
+      var splitListTop = oldSplitList ? oldSplitList.scrollTop : 0;
+      var splitListLeft = oldSplitList ? oldSplitList.scrollLeft : 0;
+      if (oldSplitList && listingScrollAnim && listingScrollAnim.container === oldSplitList) {
+        if (listingScrollAnim.top !== null) splitListTop = listingScrollAnim.top;
+        if (listingScrollAnim.left !== null) splitListLeft = listingScrollAnim.left;
+      }
       var splitScroll = {
         itemId: lastCtx && lastCtx.splitItem ? lastCtx.splitItem.id : null,
-        listTop: oldSplitList ? oldSplitList.scrollTop : 0,
+        listTop: splitListTop,
+        listLeft: splitListLeft,
         detailTop: oldSplitDetail ? oldSplitDetail.scrollTop : 0,
         pagesTop: oldSplitPages ? oldSplitPages.scrollTop : 0
       };
@@ -17377,12 +17454,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (ui.resetScroll) {
         ui.scrollByTab[ctx.tab] = 0;
         ui.resetScroll = false;
+        clearListingScrollTracking();
       }
       var currentViewerKey = ui.viewer ? ui.viewer.source + ":" + ui.viewer.id + ":" + ui.viewer.page : null;
       var viewerKeyChanged = currentViewerKey !== lastRenderedViewerKey;
       var anim = ui.panelClosing ? "closing" : ui.panelAnim;
       var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx);
       patchWidgetHtml(html);
+      if (listingScrollAnim && (!shadow.contains(listingScrollAnim.container) || ctx.scenario !== "listing" || ctx.tab !== "current" || listingScrollAnim.kind === "split" !== !!ui.listingSplitMode)) {
+        clearListingScrollTracking();
+      }
       attachAccountStripListeners();
       applyAccountStripState();
       scheduleAccountStripAutoHide(false);
@@ -17401,7 +17482,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (ui.open) {
         var newScroll = shadow.querySelector(".ehD-panel-scroll");
-        if (newScroll) newScroll.scrollTop = ui.scrollByTab[ctx.tab] || 0;
+        var panelScrollAnimating = !!(newScroll && newScroll === oldScroll && listingScrollAnim && listingScrollAnim.container === newScroll && listingScrollAnim.top !== null);
+        if (newScroll && !panelScrollAnimating) newScroll.scrollTop = ui.scrollByTab[ctx.tab] || 0;
         ui.lastTab = ctx.tab;
         var newPageList = shadow.getElementById("ehd-page-list");
         if (newPageList) {
@@ -17413,7 +17495,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           }
         }
         var newSplitList = shadow.querySelector(".ehD-split-list");
-        if (newSplitList) newSplitList.scrollTop = splitScroll.listTop;
+        if (newSplitList) {
+          var splitScrollAnimating = newSplitList === oldSplitList && !!listingScrollAnim && listingScrollAnim.container === newSplitList;
+          if (!splitScrollAnimating) {
+            newSplitList.scrollTop = splitScroll.listTop;
+            newSplitList.scrollLeft = splitScroll.listLeft;
+          }
+        }
         var newSplitDetail = shadow.querySelector(".ehD-split-detail");
         var newSplitPages = shadow.querySelector(".ehD-split-pages");
         var newSplitItemId = ctx.splitItem ? ctx.splitItem.id : null;
@@ -17427,7 +17515,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           pendingListingScrollGid = null;
           if (ctx.scenario === "listing" && ctx.tab === "current") {
             applyListingScroll(pendingListingGid);
-            if (newScroll) ui.scrollByTab[ctx.tab] = newScroll.scrollTop;
+            syncListingScrollMemory(ctx.tab, newScroll);
             listingScrollApplied = true;
           }
         }
@@ -17437,7 +17525,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
             var followHeight = listingItemHeight(followFound.target);
             if (followHeight !== listingFollowHeight) {
               scrollListingItemIntoView(listingFollowGid);
-              if (newScroll) ui.scrollByTab[ctx.tab] = newScroll.scrollTop;
+              syncListingScrollMemory(ctx.tab, newScroll);
               listingFollowHeight = followHeight;
             }
           }
@@ -18109,6 +18197,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     function destroy() {
       destroyed = true;
       disconnectStripObserver();
+      clearListingScrollTracking();
       if (confirmTimer !== null) clearTimeout(confirmTimer);
       if (closingTimer !== null) clearTimeout(closingTimer);
       clearAccountStripTimer();

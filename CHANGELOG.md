@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.35] - 2026-12-29
+
+- **本页画廊居中滚动（用户 12:23–12:29 需求）**：查看器打开 / 切换画廊时，将正在查看的整条 `.ehD-pick-item[data-gid]`（行 + 展开详情）垂直居中到 `.ehD-panel-scroll` 视口中央；条目高于视口时按条目中心对齐（上下等量裁切）；即使条目已在视口内也重新居中。分栏模式居中选中的 `.ehD-split-item[data-gid]`（桌面垂直、≤520px 窄屏水平）。居中位置夹紧到 `[0, scrollHeight - clientHeight]`（水平为 `[0, scrollWidth - clientWidth]`），首尾条目贴边停靠、不越界。使用平滑滚动（`scrollTo({ behavior: 'smooth' })`，`prefers-reduced-motion` 时改为 `auto`；无 `scrollTo` 时回退为直接设置 `scrollTop`/`scrollLeft`），目标已在 0.5px 内时跳过。保留 v2.0.30 行为：最小化不强制打开（重新打开时应用待处理滚动）、详情异步加载变高后重新居中、页面翻页 / 高度不变的刷新不滚动、用户滚轮 / 触摸 / 点击 / 滚动键交互停止跟随；查看器 `↑/↓` 保持跟随。平滑滚动进行中若发生重新渲染，保留正在进行的动画不回退（滚动记忆保持目标值，详情变高时从当前位置平滑改道），仅当滚动容器被重建时才直接恢复到目标位置；通过 `scrollend`（校验已到达目标）+ 700ms 兜底定时器结束跟踪，用户交互时立即停止动画。`scrollIntoViewMinimal` 保留导出与测试但不再用于本页画廊。
+- **工程与测试**：版本 2.0.35（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释 / 四个 README 版本行与列表页说明）；`tests/widget.test.js` 新增 `scrollIntoViewCenter` 单元测试与平滑滚动 / 中途渲染 / 用户交互停止 / 减少动态效果 / 高条目居中用例，更新本页画廊居中期望值（1196 / 1256 / 0 / 176 / 812 / 859 / 2616 / 2481）与窄屏分栏夹具宽度；更新 `tests/widget.test.js` 与 `tests/userscript-smoke.test.js` 版本断言；重建 `e-hentai-ultimate-downloader.user.js`。
+- 版本 2.0.34 → 2.0.35。
+
 ## [2.0.34] - 2026-12-29
 
 - **四语言 README 与语言切换（用户 11:17 需求）**：新增 `README.en.md`（English）、`README.ja.md`（日本語）与 `README.ko.md`（한국어），`README.md` 为简体中文；四个文件在标题下方第一行提供语言切换（当前语言加粗，其余三个为相对链接），章节结构、安装地址与命令完全一致，内容为自然翻译。

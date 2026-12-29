@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mountWidget, scrollIntoViewMinimal } from '../src/ui/widget.js';
+import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter } from '../src/ui/widget.js';
 import { normalizeSetting } from '../src/core/settings.js';
 import { resolveSelectedPages } from '../src/core/download-list.js';
 
@@ -316,7 +316,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.34');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.35');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -2694,7 +2694,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.34');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.35');
     widget.destroy();
   });
 
@@ -2829,6 +2829,142 @@ describe('minimal scroll helper', () => {
   });
 });
 
+describe('center scroll helper', () => {
+  const makeRect = (top, bottom, left, right) => ({ top, bottom, left, right, width: right - left, height: bottom - top });
+  function makeContainer(metrics = {}) {
+    return {
+      scrollTop: metrics.scrollTop || 0,
+      scrollLeft: metrics.scrollLeft || 0,
+      scrollHeight: metrics.scrollHeight || 0,
+      clientHeight: metrics.clientHeight || 0,
+      scrollWidth: metrics.scrollWidth || 0,
+      clientWidth: metrics.clientWidth || 0,
+      getBoundingClientRect: () => makeRect(metrics.top ?? 100, metrics.bottom ?? 400, metrics.left ?? 0, metrics.right ?? 400),
+    };
+  }
+  function makeTarget(rectFn) {
+    return { getBoundingClientRect: rectFn };
+  }
+
+  it('returns false for missing elements and containers without overflow', () => {
+    expect(scrollIntoViewCenter(null, makeTarget(() => makeRect(0, 10, 0, 10)))).toBe(false);
+    expect(scrollIntoViewCenter(makeContainer({ scrollHeight: 600, clientHeight: 300 }), null)).toBe(false);
+    const container = makeContainer({ scrollTop: 40, scrollHeight: 300, clientHeight: 300, scrollWidth: 400, clientWidth: 400 });
+    expect(scrollIntoViewCenter(container, makeTarget(() => makeRect(900, 950, 0, 400)))).toBe(false);
+    expect(container.scrollTop).toBe(40);
+  });
+
+  it('centers the target vertically and falls back to scrollTop when scrollTo is unavailable', () => {
+    const container = makeContainer({ scrollHeight: 1000, clientHeight: 300 });
+    const target = makeTarget(() => makeRect(600, 652, 0, 400));
+    expect(scrollIntoViewCenter(container, target)).toBe(true);
+    expect(container.scrollTop).toBe(376);
+  });
+
+  it('clamps the centered position to the scroll range', () => {
+    const top = makeContainer({ scrollTop: 120, scrollHeight: 1000, clientHeight: 300 });
+    expect(scrollIntoViewCenter(top, makeTarget(() => makeRect(100, 152, 0, 400)))).toBe(true);
+    expect(top.scrollTop).toBe(0);
+
+    const bottom = makeContainer({ scrollHeight: 1000, clientHeight: 300 });
+    expect(scrollIntoViewCenter(bottom, makeTarget(() => makeRect(1500, 1592, 0, 400)))).toBe(true);
+    expect(bottom.scrollTop).toBe(700);
+  });
+
+  it('centers a tall target so both edges are clipped equally', () => {
+    const container = makeContainer({ scrollHeight: 2000, clientHeight: 300 });
+    const target = makeTarget(() => makeRect(850, 1350, 0, 400));
+    expect(scrollIntoViewCenter(container, target)).toBe(true);
+    expect(container.scrollTop).toBe(850);
+    const cRect = container.getBoundingClientRect();
+    const tRect = makeRect(850 - container.scrollTop, 1350 - container.scrollTop, 0, 400);
+    expect(tRect.top).toBeLessThan(cRect.top);
+    expect(tRect.bottom).toBeGreaterThan(cRect.bottom);
+    expect((tRect.top + tRect.bottom) / 2).toBe((cRect.top + cRect.bottom) / 2);
+  });
+
+  it('scrolls horizontally for a horizontal-only split list and clamps at the max', () => {
+    const container = makeContainer({ scrollWidth: 1000, clientWidth: 300, scrollHeight: 60, clientHeight: 60, top: 100, bottom: 160, left: 0, right: 300 });
+    const target = makeTarget(() => makeRect(100, 144, 400, 532));
+    expect(scrollIntoViewCenter(container, target)).toBe(true);
+    expect(container.scrollLeft).toBe(316);
+    expect(container.scrollTop).toBe(0);
+
+    const far = makeContainer({ scrollWidth: 1000, clientWidth: 300, scrollHeight: 60, clientHeight: 60, top: 100, bottom: 160, left: 0, right: 300 });
+    expect(scrollIntoViewCenter(far, makeTarget(() => makeRect(100, 144, 2500, 2632)))).toBe(true);
+    expect(far.scrollLeft).toBe(700);
+  });
+
+  it('normalizes for a scaled ancestor transform such as the panel enter animation', () => {
+    const scale = 0.97;
+    const container = makeContainer({ scrollHeight: 1000, clientHeight: 300, top: 100, bottom: 100 + 300 * scale, left: 0, right: 400 * scale });
+    container.offsetHeight = 300;
+    container.offsetWidth = 400;
+    const target = makeTarget(() => makeRect(100 + 500 * scale, 100 + 552 * scale, 0, 400 * scale));
+    expect(scrollIntoViewCenter(container, target)).toBe(true);
+    expect(container.scrollTop).toBeCloseTo(376, 5);
+
+    const horizontal = makeContainer({ scrollWidth: 1000, clientWidth: 300, scrollHeight: 60, clientHeight: 60, top: 100, bottom: 160, left: 0, right: 300 * scale });
+    horizontal.offsetWidth = 300;
+    horizontal.offsetHeight = 60;
+    const hTarget = makeTarget(() => makeRect(100, 100 + 44 * scale, 400 * scale, 532 * scale));
+    expect(scrollIntoViewCenter(horizontal, hTarget)).toBe(true);
+    expect(horizontal.scrollLeft).toBeCloseTo(316, 5);
+  });
+
+  it('uses smooth scrolling through scrollTo when available', () => {
+    const calls = [];
+    const container = makeContainer({ scrollHeight: 1000, clientHeight: 300 });
+    container.scrollTo = (opts) => calls.push(opts);
+    expect(scrollIntoViewCenter(container, makeTarget(() => makeRect(600, 652, 0, 400)))).toBe(true);
+    expect(calls).toEqual([{ top: 376, behavior: 'smooth' }]);
+    expect(container.scrollTop).toBe(0);
+
+    const horizontalCalls = [];
+    const horizontal = makeContainer({ scrollWidth: 1000, clientWidth: 300, scrollHeight: 60, clientHeight: 60, top: 100, bottom: 160, left: 0, right: 300 });
+    horizontal.scrollTo = (opts) => horizontalCalls.push(opts);
+    expect(scrollIntoViewCenter(horizontal, makeTarget(() => makeRect(100, 144, 400, 532)))).toBe(true);
+    expect(horizontalCalls).toEqual([{ left: 316, behavior: 'smooth' }]);
+    expect(horizontal.scrollLeft).toBe(0);
+  });
+
+  it('skips when the target is already centered within half a pixel', () => {
+    const calls = [];
+    const container = makeContainer({ scrollTop: 376, scrollHeight: 1000, clientHeight: 300 });
+    container.scrollTo = (opts) => calls.push(opts);
+    expect(scrollIntoViewCenter(container, makeTarget(() => makeRect(224, 276, 0, 400)))).toBe(false);
+    expect(calls).toEqual([]);
+    expect(container.scrollTop).toBe(376);
+
+    const near = makeContainer({ scrollTop: 376.4, scrollHeight: 1000, clientHeight: 300 });
+    near.scrollTo = (opts) => calls.push(opts);
+    expect(scrollIntoViewCenter(near, makeTarget(() => makeRect(223.6, 275.6, 0, 400)))).toBe(false);
+    expect(calls).toEqual([]);
+    expect(near.scrollTop).toBe(376.4);
+  });
+
+  it('uses instant scrolling when reduced motion is requested or matchMedia is missing', () => {
+    const originalMatchMedia = window.matchMedia;
+    try {
+      window.matchMedia = (query) => ({ matches: query === '(prefers-reduced-motion: reduce)', media: query, addEventListener() {}, removeEventListener() {} });
+      const calls = [];
+      const container = makeContainer({ scrollHeight: 1000, clientHeight: 300 });
+      container.scrollTo = (opts) => calls.push(opts);
+      expect(scrollIntoViewCenter(container, makeTarget(() => makeRect(600, 652, 0, 400)))).toBe(true);
+      expect(calls).toEqual([{ top: 376, behavior: 'auto' }]);
+
+      window.matchMedia = undefined;
+      const fallbackCalls = [];
+      const fallback = makeContainer({ scrollHeight: 1000, clientHeight: 300 });
+      fallback.scrollTo = (opts) => fallbackCalls.push(opts);
+      expect(scrollIntoViewCenter(fallback, makeTarget(() => makeRect(600, 652, 0, 400)))).toBe(true);
+      expect(fallbackCalls).toEqual([{ top: 376, behavior: 'smooth' }]);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+});
+
 describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
   function makeListingGallery(index) {
     const gid = String(5000000 + index);
@@ -2868,7 +3004,7 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
     const layout = {
       panel: { top: 100, bottom: 400, left: 0, right: 400, scrollHeight: 2000, scrollWidth: 400 },
       split: horizontalSplit
-        ? { top: 100, bottom: 160, left: 0, right: 300, scrollHeight: 60, scrollWidth: 2000 }
+        ? { top: 100, bottom: 160, left: 0, right: 300, scrollHeight: 60, scrollWidth: 3510 }
         : { top: 100, bottom: 400, left: 0, right: 132, scrollHeight: 1500, scrollWidth: 132 },
       rowHeight: 52,
       expandedExtra: 240,
@@ -2966,26 +3102,19 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
     expect(tRect.right).toBeLessThanOrEqual(cRect.right);
   }
 
-  function expectWithinBand(container, target, padding = 8) {
+  function expectCenteredY(container, target, tol = 1) {
     const cRect = container.getBoundingClientRect();
     const tRect = target.getBoundingClientRect();
-    expect(tRect.top).toBeGreaterThanOrEqual(cRect.top + padding - 0.01);
-    expect(tRect.bottom).toBeLessThanOrEqual(cRect.bottom - padding + 0.01);
+    expect(Math.abs((tRect.top + tRect.bottom) / 2 - (cRect.top + cRect.bottom) / 2)).toBeLessThanOrEqual(tol);
   }
 
-  function expectTopAligned(container, target, padding = 8) {
+  function expectCenteredX(container, target, tol = 1) {
     const cRect = container.getBoundingClientRect();
     const tRect = target.getBoundingClientRect();
-    expect(tRect.top).toBeCloseTo(cRect.top + padding, 5);
+    expect(Math.abs((tRect.left + tRect.right) / 2 - (cRect.left + cRect.right) / 2)).toBeLessThanOrEqual(tol);
   }
 
-  function expectBottomAligned(container, target, padding = 8) {
-    const cRect = container.getBoundingClientRect();
-    const tRect = target.getBoundingClientRect();
-    expect(tRect.bottom).toBeCloseTo(cRect.bottom - padding, 5);
-  }
-
-  it('scrolls the pick list to the viewed gallery on open and follows gallery switches without scrolling on page flips or refreshes', () => {
+  it('centers the pick list on the viewed gallery on open and follows gallery switches without scrolling on page flips or refreshes', () => {
     const layout = installListingLayout();
     try {
       const { shadow, ui, widget, listing } = makeListingHarness(26);
@@ -2995,9 +3124,9 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       const item20 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`);
       widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
       expect(ui.expandedListingGid).toBe(gid20);
-      expect(scroll.scrollTop).toBe(1200);
+      expect(scroll.scrollTop).toBe(1196);
       expectVisible(scroll, item20());
-      expectBottomAligned(scroll, item20());
+      expectCenteredY(scroll, item20());
 
       scroll.scrollTop = 0;
       click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
@@ -3012,32 +3141,34 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       const item21 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid21}"]`);
       expect(ui.viewer).toEqual({ source: 'listing', id: gid21, page: 1 });
       expect(ui.expandedListingGid).toBe(gid21);
-      expect(scroll.scrollTop).toBe(1260);
+      expect(scroll.scrollTop).toBe(1256);
       expectVisible(scroll, item21());
-      expectBottomAligned(scroll, item21());
+      expectCenteredY(scroll, item21());
 
       shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
       expect(ui.viewer).toEqual({ source: 'listing', id: gid20, page: 1 });
-      expect(scroll.scrollTop).toBe(1192);
+      expect(scroll.scrollTop).toBe(1196);
       expectVisible(scroll, item20());
-      expectTopAligned(scroll, item20());
+      expectCenteredY(scroll, item20());
 
       shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       expect(ui.viewer).toEqual({ source: 'listing', id: gid21, page: 1 });
-      expect(scroll.scrollTop).toBe(1260);
+      expect(scroll.scrollTop).toBe(1256);
       expectVisible(scroll, item21());
-      expectBottomAligned(scroll, item21());
+      expectCenteredY(scroll, item21());
 
       const gid0 = listing[0].gid;
+      const item0 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid0}"]`);
       widget.openViewer({ source: 'listing', id: gid0, page: 1, detailKey: `listing:${gid0}` });
       expect(scroll.scrollTop).toBe(0);
-      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid0}"]`));
+      expectVisible(scroll, item0());
+      expect(item0().getBoundingClientRect().top).toBeCloseTo(scroll.getBoundingClientRect().top, 5);
     } finally {
       layout.restore();
     }
   });
 
-  it('jumps to 本页画廊 from the list or settings tab and scrolls the viewed gallery into view', () => {
+  it('jumps to 本页画廊 from the list or settings tab and centers the viewed gallery', () => {
     const layout = installListingLayout();
     try {
       const { shadow, ui, widget, listing } = makeListingHarness(26);
@@ -3048,8 +3179,9 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       expect(ui.tab).toBe('current');
       expect(shadow.querySelector('.ehD-tab[data-tab="current"]').getAttribute('aria-selected')).toBe('true');
       expect(shadow.querySelector('.ehD-pick-list')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-scroll').scrollTop).toBe(1200);
+      expect(shadow.querySelector('.ehD-panel-scroll').scrollTop).toBe(1196);
       expectVisible(shadow.querySelector('.ehD-panel-scroll'), shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
+      expectCenteredY(shadow.querySelector('.ehD-panel-scroll'), shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
 
       click(shadow, '[data-action="tab"][data-tab="settings"]');
       expect(ui.tab).toBe('settings');
@@ -3059,14 +3191,15 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       expect(ui.tab).toBe('current');
       expect(shadow.querySelector('.ehD-pick-list')).not.toBeNull();
       const scroll = shadow.querySelector('.ehD-panel-scroll');
-      expect(scroll.scrollTop).toBe(172);
+      expect(scroll.scrollTop).toBe(176);
       expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid3}"]`));
+      expectCenteredY(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid3}"]`));
     } finally {
       layout.restore();
     }
   });
 
-  it('scrolls the split-mode listing list to the selected gallery on open and switch', () => {
+  it('centers the split-mode listing list on the selected gallery on open and switch', () => {
     const layout = installListingLayout();
     try {
       const { shadow, ui, widget, listing } = makeListingHarness(26);
@@ -3078,25 +3211,27 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       const gid20 = listing[20].gid;
       widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
       expect(ui.listingSplitSelectedGid).toBe(gid20);
-      expect(splitList.scrollTop).toBe(692);
+      expect(splitList.scrollTop).toBe(812);
       const item20 = shadow.querySelector(`.ehD-split-item[data-gid="${gid20}"]`);
       expect(item20.classList.contains('is-selected')).toBe(true);
       expectVisible(splitList, item20);
+      expectCenteredY(splitList, item20);
 
       click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
       expect(ui.viewer.page).toBe(2);
-      expect(splitList.scrollTop).toBe(692);
+      expect(splitList.scrollTop).toBe(812);
       click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
       const gid21 = listing[21].gid;
       expect(ui.listingSplitSelectedGid).toBe(gid21);
-      expect(splitList.scrollTop).toBe(739);
+      expect(splitList.scrollTop).toBe(859);
       expectVisible(splitList, shadow.querySelector(`.ehD-split-item[data-gid="${gid21}"]`));
+      expectCenteredY(splitList, shadow.querySelector(`.ehD-split-item[data-gid="${gid21}"]`));
     } finally {
       layout.restore();
     }
   });
 
-  it('scrolls the split list horizontally when it is laid out as a row on narrow screens', () => {
+  it('centers the split list horizontally when it is laid out as a row on narrow screens', () => {
     const layout = installListingLayout({ horizontalSplit: true });
     try {
       const { shadow, widget, listing } = makeListingHarness(26);
@@ -3104,14 +3239,16 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       const splitList = shadow.querySelector('.ehD-split-list');
       const gid20 = listing[20].gid;
       widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
-      expect(splitList.scrollLeft).toBe(2540);
+      expect(splitList.scrollLeft).toBe(2616);
       expect(splitList.scrollTop).toBe(0);
       expectVisible(splitList, shadow.querySelector(`.ehD-split-item[data-gid="${gid20}"]`));
+      expectCenteredX(splitList, shadow.querySelector(`.ehD-split-item[data-gid="${gid20}"]`));
 
       const gid19 = listing[19].gid;
       widget.openViewer({ source: 'listing', id: gid19, page: 1, detailKey: `listing:${gid19}` });
-      expect(splitList.scrollLeft).toBe(2540);
+      expect(splitList.scrollLeft).toBe(2481);
       expectVisible(splitList, shadow.querySelector(`.ehD-split-item[data-gid="${gid19}"]`));
+      expectCenteredX(splitList, shadow.querySelector(`.ehD-split-item[data-gid="${gid19}"]`));
     } finally {
       layout.restore();
     }
@@ -3135,9 +3272,9 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       click(shadow, '[data-action="open-panel"]');
       expect(ui.open).toBe(true);
       const scroll = shadow.querySelector('.ehD-panel-scroll');
-      expect(scroll.scrollTop).toBe(1200);
+      expect(scroll.scrollTop).toBe(1196);
       expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
-      expectBottomAligned(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
+      expectCenteredY(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
       scroll.scrollTop = 0;
       widget.refresh();
       expect(scroll.scrollTop).toBe(0);
@@ -3146,28 +3283,41 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
     }
   });
 
-  it('keeps the whole expanded item fully visible within the padded band when it fits', () => {
+  it('re-centers even when the expanded item is already visible', () => {
     const layout = installListingLayout();
-    layout.layout.expandedExtra = 100;
     try {
       const { shadow, widget, listing } = makeListingHarness(26);
       const scroll = shadow.querySelector('.ehD-panel-scroll');
       const gid20 = listing[20].gid;
       const item20 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`);
       widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
-      expect(scroll.scrollTop).toBe(1060);
+      expect(scroll.scrollTop).toBe(1196);
+      scroll.scrollTop = 1192;
       expectVisible(scroll, item20());
-      expectWithinBand(scroll, item20());
-      const cRect = scroll.getBoundingClientRect();
-      const iRect = item20().getBoundingClientRect();
-      expect(iRect.bottom).toBeCloseTo(cRect.bottom - 8, 5);
-      expect(iRect.top).toBeGreaterThan(cRect.top + 8 + 100);
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      expect(scroll.scrollTop).toBe(1196);
+      expectCenteredY(scroll, item20());
+    } finally {
+      layout.restore();
+    }
+  });
 
-      const gid19 = listing[19].gid;
-      widget.openViewer({ source: 'listing', id: gid19, page: 1, detailKey: `listing:${gid19}` });
-      expect(scroll.scrollTop).toBe(1060);
-      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid19}"]`));
-      expectWithinBand(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid19}"]`));
+  it('centers a tall expanded item so both edges are clipped equally', () => {
+    const layout = installListingLayout();
+    layout.layout.expandedExtra = 400;
+    try {
+      const { shadow, widget, listing } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      const gid20 = listing[20].gid;
+      const item20 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`);
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      expect(scroll.scrollTop).toBe(1276);
+      expectCenteredY(scroll, item20());
+      const cRect = scroll.getBoundingClientRect();
+      const tRect = item20().getBoundingClientRect();
+      expect(tRect.top).toBeLessThan(cRect.top);
+      expect(tRect.bottom).toBeGreaterThan(cRect.bottom);
+      expect(cRect.top - tRect.top).toBeCloseTo(tRect.bottom - cRect.bottom, 5);
     } finally {
       layout.restore();
     }
@@ -3182,24 +3332,24 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       const gid20 = listing[20].gid;
       const item20 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`);
       widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
-      expect(scroll.scrollTop).toBe(1000);
+      expect(scroll.scrollTop).toBe(1096);
       expectVisible(scroll, item20());
-      expectWithinBand(scroll, item20());
+      expectCenteredY(scroll, item20());
 
       layout.layout.expandedExtra = 100;
       widget.refresh();
-      expect(scroll.scrollTop).toBe(1060);
+      expect(scroll.scrollTop).toBe(1126);
       expectVisible(scroll, item20());
-      expect(item20().getBoundingClientRect().bottom).toBeCloseTo(scroll.getBoundingClientRect().bottom - 8, 5);
+      expectCenteredY(scroll, item20());
 
       layout.layout.expandedExtra = 240;
       widget.refresh();
-      expect(scroll.scrollTop).toBe(1200);
+      expect(scroll.scrollTop).toBe(1196);
       expectVisible(scroll, item20());
-      expectBottomAligned(scroll, item20());
+      expectCenteredY(scroll, item20());
 
       widget.refresh();
-      expect(scroll.scrollTop).toBe(1200);
+      expect(scroll.scrollTop).toBe(1196);
     } finally {
       layout.restore();
     }
@@ -3212,22 +3362,22 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       const gid20 = first.listing[20].gid;
       first.widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
       const scroll = first.shadow.querySelector('.ehD-panel-scroll');
-      expect(scroll.scrollTop).toBe(1200);
+      expect(scroll.scrollTop).toBe(1196);
       first.shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`).dispatchEvent(new Event('wheel', { bubbles: true }));
       layout.layout.expandedExtra = 300;
       first.widget.refresh();
-      expect(scroll.scrollTop).toBe(1200);
+      expect(scroll.scrollTop).toBe(1196);
       first.widget.destroy();
 
       layout.layout.expandedExtra = 240;
       const second = makeListingHarness(26);
       second.widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
       const scroll2 = second.shadow.querySelector('.ehD-panel-scroll');
-      expect(scroll2.scrollTop).toBe(1200);
+      expect(scroll2.scrollTop).toBe(1196);
       second.shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`).dispatchEvent(new Event('pointerdown', { bubbles: true }));
       layout.layout.expandedExtra = 300;
       second.widget.refresh();
-      expect(scroll2.scrollTop).toBe(1200);
+      expect(scroll2.scrollTop).toBe(1196);
       second.widget.destroy();
     } finally {
       layout.restore();
@@ -3243,21 +3393,21 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       const gid20 = listing[20].gid;
       const gid21 = listing[21].gid;
       widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
-      expect(scroll.scrollTop).toBe(1060);
+      expect(scroll.scrollTop).toBe(1126);
 
       scroll.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
       expect(ui.viewer).toEqual({ source: 'listing', id: gid21, page: 1 });
-      expect(scroll.scrollTop).toBe(1120);
+      expect(scroll.scrollTop).toBe(1186);
 
       layout.layout.expandedExtra = 140;
       widget.refresh();
-      expect(scroll.scrollTop).toBe(1160);
-      expectWithinBand(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid21}"]`));
+      expect(scroll.scrollTop).toBe(1206);
+      expectCenteredY(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid21}"]`));
 
       scroll.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true }));
       layout.layout.expandedExtra = 180;
       widget.refresh();
-      expect(scroll.scrollTop).toBe(1160);
+      expect(scroll.scrollTop).toBe(1206);
     } finally {
       layout.restore();
     }
@@ -3270,16 +3420,169 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       const gid20 = listing[20].gid;
       widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
       const scroll = shadow.querySelector('.ehD-panel-scroll');
-      expect(scroll.scrollTop).toBe(1200);
+      expect(scroll.scrollTop).toBe(1196);
       click(shadow, '.ehD-viewer-close');
       expect(ui.viewer).toBeNull();
-      expect(scroll.scrollTop).toBe(1200);
+      expect(scroll.scrollTop).toBe(1196);
       layout.layout.expandedExtra = 40;
       widget.refresh();
-      expect(scroll.scrollTop).toBe(1200);
+      expect(scroll.scrollTop).toBe(1196);
       expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
     } finally {
       layout.restore();
+    }
+  });
+
+  it('keeps an in-flight smooth scroll running across a mid-animation render and stops tracking on scrollend', () => {
+    const layout = installListingLayout();
+    try {
+      const { shadow, ui, widget, listing } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      const calls = [];
+      scroll.scrollTo = vi.fn((opts) => {
+        calls.push(opts);
+        if (opts && opts.behavior === 'smooth' && typeof opts.top === 'number') scroll.scrollTop = 600;
+      });
+      const gid20 = listing[20].gid;
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      expect(calls).toEqual([{ top: 1196, behavior: 'smooth' }]);
+      expect(scroll.scrollTop).toBe(600);
+
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(600);
+      expect(ui.scrollByTab.current).toBe(1196);
+      expect(calls.length).toBe(1);
+
+      layout.layout.expandedExtra = 300;
+      widget.refresh();
+      expect(calls.length).toBe(2);
+      expect(calls[1]).toEqual({ top: 1226, behavior: 'smooth' });
+      expect(ui.scrollByTab.current).toBe(1226);
+
+      scroll.scrollTop = 1226;
+      scroll.dispatchEvent(new Event('scrollend'));
+      scroll.scrollTop = 400;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(400);
+      expect(ui.scrollByTab.current).toBe(400);
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('restores the smooth scroll destination when the panel DOM is recreated mid-animation', () => {
+    const layout = installListingLayout();
+    try {
+      const { shadow, ui, widget, listing } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      scroll.scrollTo = vi.fn((opts) => {
+        if (opts && opts.behavior === 'smooth' && typeof opts.top === 'number') scroll.scrollTop = 600;
+      });
+      const gid20 = listing[20].gid;
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      expect(scroll.scrollTop).toBe(600);
+      click(shadow, '[data-action="minimize"]');
+      vi.advanceTimersByTime(200);
+      expect(ui.open).toBe(false);
+      expect(shadow.querySelector('.ehD-panel')).toBeNull();
+      click(shadow, '[data-action="open-panel"]');
+      const reopened = shadow.querySelector('.ehD-panel-scroll');
+      expect(reopened).not.toBe(scroll);
+      expect(reopened.scrollTop).toBe(1196);
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('keeps an in-flight split-list smooth scroll running across a mid-animation render', () => {
+    const layout = installListingLayout({ horizontalSplit: true });
+    try {
+      const { shadow, ui, widget, listing } = makeListingHarness(26);
+      click(shadow, '[data-action="toggle-listing-split"]');
+      const splitList = shadow.querySelector('.ehD-split-list');
+      const calls = [];
+      splitList.scrollTo = vi.fn((opts) => {
+        calls.push(opts);
+        if (opts && opts.behavior === 'smooth' && typeof opts.left === 'number') splitList.scrollLeft = 1000;
+      });
+      const gid20 = listing[20].gid;
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      expect(calls).toEqual([{ left: 2616, behavior: 'smooth' }]);
+      expect(splitList.scrollLeft).toBe(1000);
+      widget.refresh();
+      expect(splitList.scrollLeft).toBe(1000);
+      expect(calls.length).toBe(1);
+      splitList.dispatchEvent(new Event('scrollend'));
+      splitList.scrollLeft = 900;
+      widget.refresh();
+      expect(splitList.scrollLeft).toBe(900);
+      expect(ui.scrollByTab.current).toBe(0);
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('stops an in-flight smooth scroll and clears the follow on user interaction', () => {
+    const layout = installListingLayout();
+    try {
+      const { shadow, widget, listing } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      const calls = [];
+      scroll.scrollTo = vi.fn((opts) => {
+        calls.push(opts);
+        if (opts && opts.behavior === 'smooth' && typeof opts.top === 'number') scroll.scrollTop = 500;
+      });
+      const gid20 = listing[20].gid;
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      expect(scroll.scrollTop).toBe(500);
+      shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`).dispatchEvent(new Event('wheel', { bubbles: true }));
+      expect(calls[calls.length - 1]).toEqual({ top: 500, behavior: 'auto' });
+      expect(scroll.scrollTop).toBe(500);
+      layout.layout.expandedExtra = 300;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(500);
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('clears the smooth scroll tracking after the fallback settle timeout', () => {
+    const layout = installListingLayout();
+    try {
+      const { shadow, ui, widget, listing } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      scroll.scrollTo = vi.fn((opts) => {
+        if (opts && opts.behavior === 'smooth' && typeof opts.top === 'number') scroll.scrollTop = 700;
+      });
+      const gid20 = listing[20].gid;
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      expect(scroll.scrollTop).toBe(700);
+      vi.advanceTimersByTime(700);
+      scroll.scrollTop = 300;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(300);
+      expect(ui.scrollByTab.current).toBe(300);
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('uses instant scrolling when the user prefers reduced motion', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = (query) => ({ matches: query === '(prefers-reduced-motion: reduce)', media: query, addEventListener() {}, removeEventListener() {} });
+    const layout = installListingLayout();
+    try {
+      const { shadow, widget, listing } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      const calls = [];
+      scroll.scrollTo = vi.fn((opts) => calls.push(opts));
+      const gid20 = listing[20].gid;
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      expect(calls).toEqual([{ top: 1196, behavior: 'auto' }]);
+      widget.destroy();
+    } finally {
+      layout.restore();
+      window.matchMedia = originalMatchMedia;
     }
   });
 });
