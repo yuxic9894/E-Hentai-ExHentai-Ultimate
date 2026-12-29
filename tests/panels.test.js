@@ -168,6 +168,32 @@ describe('panel-current', () => {
     expect(dom.querySelector('#ehd-dirname')).toBeNull();
     expect(dom.querySelector('.ehD-disclosure')).toBeNull();
     expect(dom.querySelector('.ehD-token-list')).toBeNull();
+    const infoBtn = dom.querySelector('.ehD-info-btn');
+    expect(infoBtn.getAttribute('data-action')).toBe('toggle-info');
+    expect(infoBtn.getAttribute('data-info')).toBe('range');
+    expect(infoBtn.hasAttribute('title')).toBe(false);
+    expect(infoBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(infoBtn.getAttribute('aria-controls')).toBe('ehd-range-help');
+    expect(infoBtn.getAttribute('aria-label')).toBe('按页码范围下载，多个范围用逗号分隔；! 开头表示排除；30-40/2 表示步长；70- 表示到最后一页');
+    const popover = dom.querySelector('#ehd-range-help');
+    expect(popover.getAttribute('role')).toBe('note');
+    expect(popover.hasAttribute('hidden')).toBe(true);
+    expect(popover.textContent).toContain('按页码范围下载，多个范围用逗号 (,) 分隔');
+    expect(popover.textContent).toContain('30-40/2');
+    expect(popover.textContent.split('\n').length).toBeGreaterThan(10);
+    expect(popover.textContent).not.toContain('&#13;');
+  });
+
+  it('shows the range help popover when the info button is toggled open', () => {
+    const dom = toDom(renderOptions(baseCtx({ infoOpen: 'range' })));
+    const infoBtn = dom.querySelector('.ehD-info-btn');
+    expect(infoBtn.getAttribute('aria-expanded')).toBe('true');
+    const popover = dom.querySelector('#ehd-range-help');
+    expect(popover.hasAttribute('hidden')).toBe(false);
+    expect(popover.textContent).toContain('1-10,!1-8/2,!4,5');
+    const other = toDom(renderOptions(baseCtx({ infoOpen: 'other' })));
+    expect(other.querySelector('#ehd-range-help').hasAttribute('hidden')).toBe(true);
+    expect(other.querySelector('.ehD-info-btn').getAttribute('aria-expanded')).toBe('false');
   });
 
   it('renders the current gallery page list with thumbnails, placeholders and viewer buttons', () => {

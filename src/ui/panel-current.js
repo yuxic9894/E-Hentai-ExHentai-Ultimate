@@ -54,13 +54,19 @@ function renderGallerySummary(gallery, ctx) {
 	'</div>';
 }
 
+function rangeHelpText() {
+	return t('box.range.title').replace(/&#13;|&#x0[dD];/g, '\n');
+}
+
 function renderOptions(ctx) {
 	var options = ctx.options || {};
 	var rangeTitle = t('gallery.range.title');
+	var helpOpen = ctx.infoOpen === 'range';
 	return '<section class="ehD-options" aria-label="' + esc(t('gallery.range')) + '">' +
 		'<div class="ehD-field">' +
-			'<div class="ehD-field-top"><label for="ehd-range">' + esc(t('gallery.range')) + '</label><button class="ehD-info-btn" type="button" data-action="noop" title="' + esc(rangeTitle) + '" aria-label="' + esc(rangeTitle) + '">' + icon('info') + '</button></div>' +
+			'<div class="ehD-field-top"><label for="ehd-range">' + esc(t('gallery.range')) + '</label><button class="ehD-info-btn" type="button" data-action="toggle-info" data-info="range" aria-expanded="' + (helpOpen ? 'true' : 'false') + '" aria-controls="ehd-range-help" aria-label="' + esc(rangeTitle) + '">' + icon('info') + '</button></div>' +
 			'<input class="ehD-text-input ehD-text-input--mono" id="ehd-range" type="text" data-option="range" value="' + esc(options.range || '') + '" placeholder="' + esc(t('gallery.range.placeholder')) + '" autocomplete="off" spellcheck="false">' +
+			'<div class="ehD-info-popover" id="ehd-range-help" role="note"' + (helpOpen ? '' : ' hidden') + '>' + esc(rangeHelpText()) + '</div>' +
 		'</div>' +
 	'</section>';
 }

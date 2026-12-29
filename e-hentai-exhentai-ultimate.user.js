@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.51
+// @version      2.0.52
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -15862,10 +15862,14 @@ Are you sure to continue downloading?`,
     });
     return '<div class="ehD-gallery">' + renderCoverThumb(gallery.thumb, gallery.thumbSprite, 48, 48) + '<div class="ehD-gallery-copy"><span class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</span><span class="ehD-gallery-meta">' + metaHtml + "</span></div></div>";
   }
+  function rangeHelpText() {
+    return t("box.range.title").replace(/&#13;|&#x0[dD];/g, "\n");
+  }
   function renderOptions(ctx) {
     var options = ctx.options || {};
     var rangeTitle = t("gallery.range.title");
-    return '<section class="ehD-options" aria-label="' + esc(t("gallery.range")) + '"><div class="ehD-field"><div class="ehD-field-top"><label for="ehd-range">' + esc(t("gallery.range")) + '</label><button class="ehD-info-btn" type="button" data-action="noop" title="' + esc(rangeTitle) + '" aria-label="' + esc(rangeTitle) + '">' + icon("info") + '</button></div><input class="ehD-text-input ehD-text-input--mono" id="ehd-range" type="text" data-option="range" value="' + esc(options.range || "") + '" placeholder="' + esc(t("gallery.range.placeholder")) + '" autocomplete="off" spellcheck="false"></div></section>';
+    var helpOpen = ctx.infoOpen === "range";
+    return '<section class="ehD-options" aria-label="' + esc(t("gallery.range")) + '"><div class="ehD-field"><div class="ehD-field-top"><label for="ehd-range">' + esc(t("gallery.range")) + '</label><button class="ehD-info-btn" type="button" data-action="toggle-info" data-info="range" aria-expanded="' + (helpOpen ? "true" : "false") + '" aria-controls="ehd-range-help" aria-label="' + esc(rangeTitle) + '">' + icon("info") + '</button></div><input class="ehD-text-input ehD-text-input--mono" id="ehd-range" type="text" data-option="range" value="' + esc(options.range || "") + '" placeholder="' + esc(t("gallery.range.placeholder")) + '" autocomplete="off" spellcheck="false"><div class="ehD-info-popover" id="ehd-range-help" role="note"' + (helpOpen ? "" : " hidden") + ">" + esc(rangeHelpText()) + "</div></div></section>";
   }
   function renderCurrentPages(ctx) {
     var pagesState = ctx.currentPages || { loading: false, error: "", pages: [] };
@@ -16620,7 +16624,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.51 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.52 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -16767,7 +16771,7 @@ Are you sure to continue downloading?`,
 .ehD-icon-btn--sm { width: 28px; height: 28px; }
 .ehD-icon-btn--sm .ehD-icon { width: 14px; height: 14px; }
 .ehD-btn:disabled, .ehD-icon-btn:disabled { opacity: 0.42; cursor: not-allowed; }
-.ehD-btn:focus-visible, .ehD-icon-btn:focus-visible, .ehD-tab:focus-visible, .ehD-account-toggle:focus-visible, .ehD-account-refresh:focus-visible, .ehD-disclosure-trigger:focus-visible,
+.ehD-btn:focus-visible, .ehD-icon-btn:focus-visible, .ehD-tab:focus-visible, .ehD-info-btn:focus-visible, .ehD-account-toggle:focus-visible, .ehD-account-refresh:focus-visible, .ehD-disclosure-trigger:focus-visible,
 .ehD-launcher:focus-visible, .ehD-seg button:focus-visible, .ehD-add-toggle:focus-visible, .ehD-subtab:focus-visible,
 .ehD-split-item:focus-visible, .ehD-split-page:focus-visible, .ehD-split-thumb-btn:focus-visible, .ehD-page-abort:focus-visible, .ehD-page-retry:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
@@ -17135,7 +17139,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-field-top label, .ehD-field > label { color: var(--text); font-size: 11.5px; font-weight: 500; }
 .ehD-info-btn { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--text-3); }
 .ehD-info-btn:hover { background: var(--bg-hover); color: var(--text); }
+.ehD-info-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
 .ehD-info-btn .ehD-icon { width: 13px; height: 13px; }
+.ehD-info-popover {
+  margin-top: 2px; padding: 8px 9px;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg-subtle); color: var(--text-2);
+  font-size: 11px; line-height: 16px;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
 .ehD-check-row { display: flex; align-items: center; gap: 8px; min-height: 24px; color: var(--text); font-size: 11.5px; line-height: 17px; cursor: pointer; }
 .ehD-check-row input { cursor: pointer; }
 .ehD-disclosure { border-top: 1px solid var(--border-subtle); margin-top: 1px; }
@@ -17282,10 +17294,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-note { padding: 5px 2px; color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
 .ehD-split-more { display: flex; justify-content: center; margin-top: 4px; }
 .ehD-split-empty { padding: 10px 4px; color: var(--text-3); font-size: 10.5px; line-height: 15px; text-align: center; }
-.ehD-current-pages { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
-.ehD-current-pages-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
-.ehD-current-pages .ehD-split-pages { max-height: 240px; margin-top: 0; border-top: 0; }
+.ehD-current-pages { display: flex; flex-direction: column; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.ehD-current-pages-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ehD-current-pages .ehD-split-pages { flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; margin-top: 0; border-top: 0; }
+.ehD-current-pages > .ehD-split-more, .ehD-current-pages > .ehD-split-empty { flex: none; }
 .ehD-current-page .ehD-split-page-label { cursor: default; }
+
+/* Gallery page (/g/): current tab page list fills the panel; list tab page lists grow with the panel */
+.ehD-panel-scroll--gallery { display: flex; flex-direction: column; overflow-y: auto; }
+.ehD-panel-scroll--gallery > * { flex: none; }
+.ehD-panel-scroll--gallery > .ehD-current-pages { flex: 1 1 0; min-height: 180px; }
+.ehD-panel-scroll--gallery .ehD-field-top label { font-size: 12.5px; }
+.ehD-panel-scroll--gallery .ehD-options .ehD-text-input--mono { font-size: 12.5px; }
+.ehD-panel-scroll--gallery-list .ehD-page-list--queue,
+.ehD-panel-scroll--gallery-list .ehD-split-progress .ehD-page-list--queue { max-height: none; }
+.ehD-panel-scroll--gallery-list .ehD-split-pages { max-height: none; overflow-y: visible; }
 
 /* Page image viewer (lightbox) */
 .ehD-viewer { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }
@@ -17438,7 +17461,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.51";
+  var VERSION = "2.0.52";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -17528,6 +17551,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       settingsTab: "basic",
       notesOpen: false,
       logOpen: false,
+      infoOpen: null,
       confirmClearAll: false,
       panelAnim: "enter",
       panelClosing: false,
@@ -17787,6 +17811,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ctx.settingsTab = ui.settingsTab;
       ctx.notesOpen = ui.notesOpen;
       ctx.logOpen = ui.logOpen;
+      ctx.infoOpen = ui.infoOpen;
       ctx.logs = Array.isArray(ctx.logs) ? ctx.logs : [];
       ctx.confirmClearAll = ui.confirmClearAll;
       ctx.splitMode = ui.splitMode;
@@ -18086,7 +18111,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var footer = "";
       if (ctx.tab === "list") footer = renderListFooter(ctx);
       var splitScrollActive = ctx.tab === "list" && ctx.splitMode || ctx.tab === "current" && ctx.scenario === "listing" && ctx.listingSplitMode;
-      var scrollClass = "ehD-panel-scroll" + (splitScrollActive ? " ehD-panel-scroll--split" : "");
+      var galleryCurrent = ctx.tab === "current" && ctx.scenario === "gallery";
+      var galleryList = ctx.tab === "list" && ctx.scenario === "gallery";
+      var scrollClass = "ehD-panel-scroll" + (splitScrollActive ? " ehD-panel-scroll--split" : "") + (galleryCurrent ? " ehD-panel-scroll--gallery" : "") + (galleryList ? " ehD-panel-scroll--gallery-list" : "");
       var expandLabel = ctx.panelExpanded ? t("panel.restore") : t("panel.expand");
       var accountHtml = renderAccountStripHtml(ctx);
       var accountToggleHtml = renderAccountToggleHtml(ctx);
@@ -19173,7 +19200,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       var oldSplitList = shadow.querySelector(".ehD-split-list");
       var oldSplitDetail = shadow.querySelector(".ehD-split-detail");
-      var oldSplitPages = shadow.querySelector(".ehD-split-pages");
+      var oldSplitPages = shadow.querySelector(".ehD-split-detail .ehD-split-pages");
+      var oldCurrentPages = shadow.querySelector(".ehD-current-pages .ehD-split-pages");
+      var currentPagesTop = oldCurrentPages ? oldCurrentPages.scrollTop : 0;
       var splitListTop = oldSplitList ? oldSplitList.scrollTop : 0;
       var splitListLeft = oldSplitList ? oldSplitList.scrollLeft : 0;
       if (oldSplitList && listingScrollAnim && listingScrollAnim.container === oldSplitList) {
@@ -19270,12 +19299,14 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           }
         }
         var newSplitDetail = shadow.querySelector(".ehD-split-detail");
-        var newSplitPages = shadow.querySelector(".ehD-split-pages");
+        var newSplitPages = shadow.querySelector(".ehD-split-detail .ehD-split-pages");
         var newSplitItemId = ctx.splitItem ? ctx.splitItem.id : null;
         if (newSplitDetail && newSplitItemId && newSplitItemId === splitScroll.itemId) newSplitDetail.scrollTop = splitScroll.detailTop;
         else if (newSplitDetail) newSplitDetail.scrollTop = 0;
         if (newSplitPages && newSplitItemId && newSplitItemId === splitScroll.itemId) newSplitPages.scrollTop = splitScroll.pagesTop;
         else if (newSplitPages) newSplitPages.scrollTop = 0;
+        var newCurrentPages = shadow.querySelector(".ehD-current-pages .ehD-split-pages");
+        if (newCurrentPages) newCurrentPages.scrollTop = currentPagesTop;
         var listingScrollApplied = false;
         if (pendingListingScrollGid !== null) {
           var pendingListingGid = pendingListingScrollGid;
@@ -19375,6 +19406,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (!ui.open || ui.panelClosing) return;
       ui.viewer = null;
+      ui.infoOpen = null;
       ui.panelClosing = true;
       panelHover = false;
       accountStripFocus = false;
@@ -19573,6 +19605,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     function handleUiAction(action, el) {
       if (action === "noop") return true;
+      if (action === "toggle-info") {
+        var infoKey = el.dataset.info || "";
+        ui.infoOpen = ui.infoOpen === infoKey ? null : infoKey;
+        render();
+        return true;
+      }
       if (action === "minimize") {
         setPanelOpen(false);
         return true;
@@ -19886,10 +19924,22 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var target = event.target;
       if (!target || typeof target.closest !== "function") return;
       var el = target.closest("[data-action]");
-      if (!el) return;
-      var action = el.dataset.action;
-      if (action === "split-toggle-page") return;
+      var action = el ? el.dataset.action : null;
+      var closedInfo = false;
+      if (ui.infoOpen && action !== "toggle-info" && !target.closest(".ehD-info-popover")) {
+        ui.infoOpen = null;
+        closedInfo = true;
+      }
+      if (!el) {
+        if (closedInfo) render();
+        return;
+      }
+      if (action === "split-toggle-page") {
+        if (closedInfo) render();
+        return;
+      }
       if (handleUiAction(action, el)) {
+        if (closedInfo && action !== "toggle-info") render();
         if (action === "noop" || action === "open-page-viewer") event.preventDefault();
         return;
       }
@@ -19989,6 +20039,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           }
         }
       }
+      if (event.key === "Escape" && ui.infoOpen) {
+        event.preventDefault();
+        ui.infoOpen = null;
+        render();
+        return;
+      }
       if (event.key === "Escape" && ui.open) {
         event.preventDefault();
         setPanelOpen(false);
@@ -20001,6 +20057,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         var idx = ids.indexOf(ui.tab);
         idx = (idx + (event.key === "ArrowRight" ? 1 : -1) + ids.length) % ids.length;
         ui.tab = ids[idx];
+        ui.infoOpen = null;
         render();
         var next = shadow.getElementById("ehd-tab-" + ui.tab);
         if (next && typeof next.focus === "function") next.focus();
@@ -20013,7 +20070,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       onKeydown(event);
     }
     function onDocumentClick(event) {
-      if (!ui.viewer) return;
+      if (!ui.viewer && !ui.infoOpen) return;
       var path = typeof event.composedPath === "function" ? event.composedPath() : [];
       for (var i = 0; i < path.length; i++) {
         var node = path[i];
@@ -20024,7 +20081,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         var target = event.target;
         if (target && typeof target.closest === "function" && (target.closest(".ehD-viewer-panel") || target.closest(".ehD-panel") || target.closest(".ehD-launcher"))) return;
       }
-      closeViewer();
+      var hadInfo = !!ui.infoOpen;
+      if (ui.infoOpen) ui.infoOpen = null;
+      if (ui.viewer) closeViewer();
+      else if (hadInfo) render();
     }
     shadow.addEventListener("click", onClick);
     shadow.addEventListener("input", onInput);

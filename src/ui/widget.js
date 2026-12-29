@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.51';
+var VERSION = '2.0.52';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function scrollIntoViewMinimal(container, target, options) {
@@ -172,6 +172,7 @@ function mountWidget(deps) {
 		settingsTab: 'basic',
 		notesOpen: false,
 		logOpen: false,
+		infoOpen: null,
 		confirmClearAll: false,
 		panelAnim: 'enter',
 		panelClosing: false,
@@ -450,6 +451,7 @@ function mountWidget(deps) {
 		ctx.settingsTab = ui.settingsTab;
 		ctx.notesOpen = ui.notesOpen;
 		ctx.logOpen = ui.logOpen;
+		ctx.infoOpen = ui.infoOpen;
 		ctx.logs = Array.isArray(ctx.logs) ? ctx.logs : [];
 		ctx.confirmClearAll = ui.confirmClearAll;
 		ctx.splitMode = ui.splitMode;
@@ -784,7 +786,9 @@ function mountWidget(deps) {
 		var footer = '';
 		if (ctx.tab === 'list') footer = renderListFooter(ctx);
 		var splitScrollActive = (ctx.tab === 'list' && ctx.splitMode) || (ctx.tab === 'current' && ctx.scenario === 'listing' && ctx.listingSplitMode);
-		var scrollClass = 'ehD-panel-scroll' + (splitScrollActive ? ' ehD-panel-scroll--split' : '');
+		var galleryCurrent = ctx.tab === 'current' && ctx.scenario === 'gallery';
+		var galleryList = ctx.tab === 'list' && ctx.scenario === 'gallery';
+		var scrollClass = 'ehD-panel-scroll' + (splitScrollActive ? ' ehD-panel-scroll--split' : '') + (galleryCurrent ? ' ehD-panel-scroll--gallery' : '') + (galleryList ? ' ehD-panel-scroll--gallery-list' : '');
 		var expandLabel = ctx.panelExpanded ? t('panel.restore') : t('panel.expand');
 		var accountHtml = renderAccountStripHtml(ctx);
 		var accountToggleHtml = renderAccountToggleHtml(ctx);
@@ -2016,7 +2020,9 @@ function mountWidget(deps) {
 		}
 		var oldSplitList = shadow.querySelector('.ehD-split-list');
 		var oldSplitDetail = shadow.querySelector('.ehD-split-detail');
-		var oldSplitPages = shadow.querySelector('.ehD-split-pages');
+		var oldSplitPages = shadow.querySelector('.ehD-split-detail .ehD-split-pages');
+		var oldCurrentPages = shadow.querySelector('.ehD-current-pages .ehD-split-pages');
+		var currentPagesTop = oldCurrentPages ? oldCurrentPages.scrollTop : 0;
 		var splitListTop = oldSplitList ? oldSplitList.scrollTop : 0;
 		var splitListLeft = oldSplitList ? oldSplitList.scrollLeft : 0;
 		if (oldSplitList && listingScrollAnim && listingScrollAnim.container === oldSplitList) {
@@ -2115,12 +2121,14 @@ function mountWidget(deps) {
 				}
 			}
 			var newSplitDetail = shadow.querySelector('.ehD-split-detail');
-			var newSplitPages = shadow.querySelector('.ehD-split-pages');
+			var newSplitPages = shadow.querySelector('.ehD-split-detail .ehD-split-pages');
 			var newSplitItemId = ctx.splitItem ? ctx.splitItem.id : null;
 			if (newSplitDetail && newSplitItemId && newSplitItemId === splitScroll.itemId) newSplitDetail.scrollTop = splitScroll.detailTop;
 			else if (newSplitDetail) newSplitDetail.scrollTop = 0;
 			if (newSplitPages && newSplitItemId && newSplitItemId === splitScroll.itemId) newSplitPages.scrollTop = splitScroll.pagesTop;
 			else if (newSplitPages) newSplitPages.scrollTop = 0;
+			var newCurrentPages = shadow.querySelector('.ehD-current-pages .ehD-split-pages');
+			if (newCurrentPages) newCurrentPages.scrollTop = currentPagesTop;
 			var listingScrollApplied = false;
 			if (pendingListingScrollGid !== null) {
 				var pendingListingGid = pendingListingScrollGid;
@@ -2216,6 +2224,7 @@ function mountWidget(deps) {
 		}
 		if (!ui.open || ui.panelClosing) return;
 		ui.viewer = null;
+		ui.infoOpen = null;
 		ui.panelClosing = true;
 		panelHover = false;
 		accountStripFocus = false;
@@ -2432,6 +2441,12 @@ function mountWidget(deps) {
 
 	function handleUiAction(action, el) {
 		if (action === 'noop') return true;
+		if (action === 'toggle-info') {
+			var infoKey = el.dataset.info || '';
+			ui.infoOpen = ui.infoOpen === infoKey ? null : infoKey;
+			render();
+			return true;
+		}
 		if (action === 'minimize') {
 			setPanelOpen(false);
 			return true;
@@ -2746,10 +2761,22 @@ function mountWidget(deps) {
 		var target = event.target;
 		if (!target || typeof target.closest !== 'function') return;
 		var el = target.closest('[data-action]');
-		if (!el) return;
-		var action = el.dataset.action;
-		if (action === 'split-toggle-page') return;
+		var action = el ? el.dataset.action : null;
+		var closedInfo = false;
+		if (ui.infoOpen && action !== 'toggle-info' && !target.closest('.ehD-info-popover')) {
+			ui.infoOpen = null;
+			closedInfo = true;
+		}
+		if (!el) {
+			if (closedInfo) render();
+			return;
+		}
+		if (action === 'split-toggle-page') {
+			if (closedInfo) render();
+			return;
+		}
 		if (handleUiAction(action, el)) {
+			if (closedInfo && action !== 'toggle-info') render();
 			if (action === 'noop' || action === 'open-page-viewer') event.preventDefault();
 			return;
 		}
@@ -2855,6 +2882,12 @@ function mountWidget(deps) {
 				}
 			}
 		}
+		if (event.key === 'Escape' && ui.infoOpen) {
+			event.preventDefault();
+			ui.infoOpen = null;
+			render();
+			return;
+		}
 		if (event.key === 'Escape' && ui.open) {
 			event.preventDefault();
 			setPanelOpen(false);
@@ -2867,6 +2900,7 @@ function mountWidget(deps) {
 			var idx = ids.indexOf(ui.tab);
 			idx = (idx + (event.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
 			ui.tab = ids[idx];
+			ui.infoOpen = null;
 			render();
 			var next = shadow.getElementById('ehd-tab-' + ui.tab);
 			if (next && typeof next.focus === 'function') next.focus();
@@ -2881,7 +2915,7 @@ function mountWidget(deps) {
 	}
 
 	function onDocumentClick(event) {
-		if (!ui.viewer) return;
+		if (!ui.viewer && !ui.infoOpen) return;
 		var path = typeof event.composedPath === 'function' ? event.composedPath() : [];
 		for (var i = 0; i < path.length; i++) {
 			var node = path[i];
@@ -2892,7 +2926,10 @@ function mountWidget(deps) {
 			var target = event.target;
 			if (target && typeof target.closest === 'function' && (target.closest('.ehD-viewer-panel') || target.closest('.ehD-panel') || target.closest('.ehD-launcher'))) return;
 		}
-		closeViewer();
+		var hadInfo = !!ui.infoOpen;
+		if (ui.infoOpen) ui.infoOpen = null;
+		if (ui.viewer) closeViewer();
+		else if (hadInfo) render();
 	}
 
 	shadow.addEventListener('click', onClick);

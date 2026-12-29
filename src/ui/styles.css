@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.51 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.52 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -145,7 +145,7 @@
 .ehD-icon-btn--sm { width: 28px; height: 28px; }
 .ehD-icon-btn--sm .ehD-icon { width: 14px; height: 14px; }
 .ehD-btn:disabled, .ehD-icon-btn:disabled { opacity: 0.42; cursor: not-allowed; }
-.ehD-btn:focus-visible, .ehD-icon-btn:focus-visible, .ehD-tab:focus-visible, .ehD-account-toggle:focus-visible, .ehD-account-refresh:focus-visible, .ehD-disclosure-trigger:focus-visible,
+.ehD-btn:focus-visible, .ehD-icon-btn:focus-visible, .ehD-tab:focus-visible, .ehD-info-btn:focus-visible, .ehD-account-toggle:focus-visible, .ehD-account-refresh:focus-visible, .ehD-disclosure-trigger:focus-visible,
 .ehD-launcher:focus-visible, .ehD-seg button:focus-visible, .ehD-add-toggle:focus-visible, .ehD-subtab:focus-visible,
 .ehD-split-item:focus-visible, .ehD-split-page:focus-visible, .ehD-split-thumb-btn:focus-visible, .ehD-page-abort:focus-visible, .ehD-page-retry:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
@@ -513,7 +513,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-field-top label, .ehD-field > label { color: var(--text); font-size: 11.5px; font-weight: 500; }
 .ehD-info-btn { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--text-3); }
 .ehD-info-btn:hover { background: var(--bg-hover); color: var(--text); }
+.ehD-info-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
 .ehD-info-btn .ehD-icon { width: 13px; height: 13px; }
+.ehD-info-popover {
+  margin-top: 2px; padding: 8px 9px;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg-subtle); color: var(--text-2);
+  font-size: 11px; line-height: 16px;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
 .ehD-check-row { display: flex; align-items: center; gap: 8px; min-height: 24px; color: var(--text); font-size: 11.5px; line-height: 17px; cursor: pointer; }
 .ehD-check-row input { cursor: pointer; }
 .ehD-disclosure { border-top: 1px solid var(--border-subtle); margin-top: 1px; }
@@ -660,10 +668,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-note { padding: 5px 2px; color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
 .ehD-split-more { display: flex; justify-content: center; margin-top: 4px; }
 .ehD-split-empty { padding: 10px 4px; color: var(--text-3); font-size: 10.5px; line-height: 15px; text-align: center; }
-.ehD-current-pages { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
-.ehD-current-pages-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
-.ehD-current-pages .ehD-split-pages { max-height: 240px; margin-top: 0; border-top: 0; }
+.ehD-current-pages { display: flex; flex-direction: column; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.ehD-current-pages-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ehD-current-pages .ehD-split-pages { flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; margin-top: 0; border-top: 0; }
+.ehD-current-pages > .ehD-split-more, .ehD-current-pages > .ehD-split-empty { flex: none; }
 .ehD-current-page .ehD-split-page-label { cursor: default; }
+
+/* Gallery page (/g/): current tab page list fills the panel; list tab page lists grow with the panel */
+.ehD-panel-scroll--gallery { display: flex; flex-direction: column; overflow-y: auto; }
+.ehD-panel-scroll--gallery > * { flex: none; }
+.ehD-panel-scroll--gallery > .ehD-current-pages { flex: 1 1 0; min-height: 180px; }
+.ehD-panel-scroll--gallery .ehD-field-top label { font-size: 12.5px; }
+.ehD-panel-scroll--gallery .ehD-options .ehD-text-input--mono { font-size: 12.5px; }
+.ehD-panel-scroll--gallery-list .ehD-page-list--queue,
+.ehD-panel-scroll--gallery-list .ehD-split-progress .ehD-page-list--queue { max-height: none; }
+.ehD-panel-scroll--gallery-list .ehD-split-pages { max-height: none; overflow-y: visible; }
 
 /* Page image viewer (lightbox) */
 .ehD-viewer { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }

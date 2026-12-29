@@ -334,7 +334,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.51');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.52');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -2362,6 +2362,90 @@ describe('tabs and actions', () => {
     ]);
   });
 
+  it('toggles the range help popover by click and closes it on outside clicks or Escape', () => {
+    const { shadow, ui } = createHarness();
+    const button = () => shadow.querySelector('.ehD-info-btn');
+    const popover = () => shadow.getElementById('ehd-range-help');
+    expect(button().hasAttribute('title')).toBe(false);
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+    expect(popover().hasAttribute('hidden')).toBe(true);
+
+    click(shadow, '.ehD-info-btn');
+    expect(ui.infoOpen).toBe('range');
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+    expect(popover().hasAttribute('hidden')).toBe(false);
+    expect(popover().textContent).toContain('30-40/2');
+    expect(popover().textContent.split('\n').length).toBeGreaterThan(10);
+
+    click(shadow, '#ehd-range-help');
+    expect(ui.infoOpen).toBe('range');
+    expect(popover().hasAttribute('hidden')).toBe(false);
+
+    click(shadow, '.ehD-gallery-title');
+    expect(ui.infoOpen).toBeNull();
+    expect(popover().hasAttribute('hidden')).toBe(true);
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+
+    click(shadow, '.ehD-info-btn');
+    expect(ui.infoOpen).toBe('range');
+    click(shadow, '.ehD-info-btn');
+    expect(ui.infoOpen).toBeNull();
+    expect(popover().hasAttribute('hidden')).toBe(true);
+
+    click(shadow, '.ehD-info-btn');
+    clickOutsidePage();
+    expect(ui.infoOpen).toBeNull();
+    expect(popover().hasAttribute('hidden')).toBe(true);
+
+    click(shadow, '.ehD-info-btn');
+    button().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(ui.infoOpen).toBeNull();
+    expect(ui.open).toBe(true);
+    expect(popover().hasAttribute('hidden')).toBe(true);
+
+    click(shadow, '.ehD-info-btn');
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    expect(ui.tab).toBe('list');
+    expect(ui.infoOpen).toBeNull();
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    expect(shadow.getElementById('ehd-range-help').hasAttribute('hidden')).toBe(true);
+  });
+
+  it('marks the gallery current and list scroll containers so their page lists flex with the panel', () => {
+    const gallery = createHarness({ queue: [makeItem(1)] });
+    let scroll = gallery.shadow.querySelector('.ehD-panel-scroll');
+    expect(scroll.classList.contains('ehD-panel-scroll--gallery')).toBe(true);
+    expect(scroll.classList.contains('ehD-panel-scroll--gallery-list')).toBe(false);
+    click(gallery.shadow, '[data-action="tab"][data-tab="list"]');
+    scroll = gallery.shadow.querySelector('.ehD-panel-scroll');
+    expect(scroll.classList.contains('ehD-panel-scroll--gallery-list')).toBe(true);
+    expect(scroll.classList.contains('ehD-panel-scroll--gallery')).toBe(false);
+    click(gallery.shadow, '[data-action="toggle-split"]');
+    scroll = gallery.shadow.querySelector('.ehD-panel-scroll');
+    expect(scroll.classList.contains('ehD-panel-scroll--split')).toBe(true);
+    expect(scroll.classList.contains('ehD-panel-scroll--gallery-list')).toBe(true);
+
+    const listing = createHarness({ scenario: 'listing', listing: [{ gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 2, category: 'Doujinshi', uploader: 'u', thumb: '' }] });
+    expect(listing.shadow.querySelector('.ehD-panel-scroll').classList.contains('ehD-panel-scroll--gallery')).toBe(false);
+    click(listing.shadow, '[data-action="tab"][data-tab="list"]');
+    expect(listing.shadow.querySelector('.ehD-panel-scroll').classList.contains('ehD-panel-scroll--gallery-list')).toBe(false);
+
+    const none = createHarness({ scenario: 'none', queue: [makeItem(1)] });
+    click(none.shadow, '[data-action="tab"][data-tab="list"]');
+    expect(none.shadow.querySelector('.ehD-panel-scroll').classList.contains('ehD-panel-scroll--gallery-list')).toBe(false);
+  });
+
+  it('keeps the gallery current page list scroll position across re-renders', () => {
+    const pages = Array.from({ length: 25 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: `https://ehgt.org/t/${i + 1}.jpg` }));
+    const { widget, shadow } = createHarness({ currentPages: { loading: false, error: '', pages } });
+    const list = shadow.querySelector('.ehD-current-pages .ehD-split-pages');
+    expect(list).not.toBeNull();
+    list.scrollTop = 120;
+    widget.refresh();
+    expect(shadow.querySelector('.ehD-current-pages .ehD-split-pages')).toBe(list);
+    expect(shadow.querySelector('.ehD-current-pages .ehD-split-pages').scrollTop).toBe(120);
+  });
+
   it('renders a sprite cover thumbnail in the current gallery tab', () => {
     const { shadow } = createHarness({
       gallery: {
@@ -2922,7 +3006,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.51');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.52');
     widget.destroy();
   });
 

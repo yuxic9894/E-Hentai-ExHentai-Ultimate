@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.51');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.52');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -147,6 +147,36 @@ describe('built userscript smoke test', () => {
       expect(w.document.querySelector('.ehD-setting')).toBeNull();
       expect(typeof w.GM_xmlhttpRequestOrig).toBe('function');
       expect(w.GM_xmlhttpRequest).not.toBe(w.GM_xmlhttpRequestOrig);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('opens the range help popover on info button click and closes it on outside click', async () => {
+    const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
+    w.GM_getValue = () => undefined;
+    w.GM_setValue = () => {};
+    w.GM_xmlhttpRequest = () => ({ abort() {} });
+    try {
+      w.eval(script);
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 40));
+      const shadow = getShadow(w);
+      expect(shadow.querySelector('.ehD-panel-scroll').classList.contains('ehD-panel-scroll--gallery')).toBe(true);
+      const btn = shadow.querySelector('.ehD-info-btn');
+      const popover = shadow.getElementById('ehd-range-help');
+      expect(btn.hasAttribute('title')).toBe(false);
+      expect(btn.getAttribute('aria-expanded')).toBe('false');
+      expect(popover.hasAttribute('hidden')).toBe(true);
+      btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(shadow.querySelector('.ehD-info-btn').getAttribute('aria-expanded')).toBe('true');
+      expect(shadow.getElementById('ehd-range-help').hasAttribute('hidden')).toBe(false);
+      expect(shadow.getElementById('ehd-range-help').textContent).toContain('30-40/2');
+      expect(shadow.getElementById('ehd-range-help').textContent).toContain('\n');
+      w.document.body.dispatchEvent(new w.MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+      expect(shadow.querySelector('.ehD-info-btn').getAttribute('aria-expanded')).toBe('false');
+      expect(shadow.getElementById('ehd-range-help').hasAttribute('hidden')).toBe(true);
       expect(errors).toEqual([]);
     } finally {
       w.close();

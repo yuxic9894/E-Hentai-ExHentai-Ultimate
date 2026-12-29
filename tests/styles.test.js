@@ -46,7 +46,9 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/@media \(max-width: 520px\)\s*\{\s*\.ehD-panel\s*\{[^}]*width:\s*calc\(100% - 16px\);\s*height:\s*calc\(100% - 16px\);/);
     expect(widgetSource).toContain("footer = renderListFooter(ctx)");
     expect(widgetSource).toContain("var splitScrollActive = (ctx.tab === 'list' && ctx.splitMode) || (ctx.tab === 'current' && ctx.scenario === 'listing' && ctx.listingSplitMode);");
-    expect(widgetSource).toContain("var scrollClass = 'ehD-panel-scroll' + (splitScrollActive ? ' ehD-panel-scroll--split' : '');");
+    expect(widgetSource).toContain("var galleryCurrent = ctx.tab === 'current' && ctx.scenario === 'gallery';");
+    expect(widgetSource).toContain("var galleryList = ctx.tab === 'list' && ctx.scenario === 'gallery';");
+    expect(widgetSource).toContain("var scrollClass = 'ehD-panel-scroll' + (splitScrollActive ? ' ehD-panel-scroll--split' : '') + (galleryCurrent ? ' ehD-panel-scroll--gallery' : '') + (galleryList ? ' ehD-panel-scroll--gallery-list' : '');");
     expect(widgetSource).toContain("'<div class=\"' + scrollClass + '\" id=\"ehd-tabpanel\"");
   });
 
@@ -316,6 +318,28 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toContain('.ehD-settings-feedback');
     expect(widgetSource).toContain("action === 'toggle-log'");
     expect(widgetSource).toContain('ehd-log-body');
+  });
+
+  it('lets gallery-page current and list page lists flex with the panel, unifies range text size and styles the click info popover', () => {
+    expect(css).toMatch(/\.ehD-panel-scroll--gallery\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow-y:\s*auto/);
+    expect(css).toMatch(/\.ehD-panel-scroll--gallery > \*\s*\{[^}]*flex:\s*none/);
+    expect(css).toMatch(/\.ehD-panel-scroll--gallery > \.ehD-current-pages\s*\{[^}]*flex:\s*1 1 0;[^}]*min-height:\s*180px/);
+    expect(css).toMatch(/\.ehD-current-pages\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column/);
+    expect(css).toMatch(/\.ehD-current-pages-head\s*\{[^}]*flex:\s*none/);
+    expect(css).toMatch(/\.ehD-current-pages \.ehD-split-pages\s*\{[^}]*flex:\s*1 1 0;[^}]*min-height:\s*0;[^}]*max-height:\s*none;[^}]*overflow-y:\s*auto/);
+    expect(css).not.toMatch(/\.ehD-current-pages \.ehD-split-pages\s*\{[^}]*max-height:\s*240px/);
+    expect(css).toMatch(/\.ehD-panel-scroll--gallery-list \.ehD-page-list--queue,\s*\.ehD-panel-scroll--gallery-list \.ehD-split-progress \.ehD-page-list--queue\s*\{[^}]*max-height:\s*none/);
+    expect(css).toMatch(/\.ehD-panel-scroll--gallery-list \.ehD-split-pages\s*\{[^}]*max-height:\s*none;[^}]*overflow-y:\s*visible/);
+    expect(css).toMatch(/\.ehD-panel-scroll--gallery \.ehD-field-top label\s*\{[^}]*font-size:\s*12\.5px/);
+    expect(css).toMatch(/\.ehD-panel-scroll--gallery \.ehD-options \.ehD-text-input--mono\s*\{[^}]*font-size:\s*12\.5px/);
+    expect(css).toMatch(/\.ehD-section-label\s*\{[^}]*font-size:\s*12\.5px/);
+    expect(css).toMatch(/\.ehD-btn--md\s*\{[^}]*font-size:\s*12\.5px/);
+    expect(css).toMatch(/\.ehD-info-btn\[aria-expanded="true"\]\s*\{[^}]*background:\s*var\(--accent-soft\);[^}]*color:\s*var\(--accent\)/);
+    expect(css).toMatch(/\.ehD-info-popover\s*\{[^}]*border:\s*1px solid var\(--border\);[^}]*white-space:\s*pre-wrap;[^}]*overflow-wrap:\s*anywhere/);
+    expect(widgetSource).toContain("action === 'toggle-info'");
+    expect(widgetSource).toContain("ui.infoOpen = ui.infoOpen === infoKey ? null : infoKey;");
+    expect(widgetSource).toContain("!target.closest('.ehD-info-popover')");
+    expect(widgetSource).toContain("event.key === 'Escape' && ui.infoOpen");
   });
 
   it('includes the split view, token list, sprite thumbnail and quota styles', () => {
