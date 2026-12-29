@@ -14,15 +14,21 @@ function parsePagesRange(text, lastPage) {
 		if (!isNaN(single)) selected.push(single);
 		else {
 			var begin = Number(m[1]) || 1;
-			var end = Number(m[2]) || lastPage;
+			var openEnded = m[2] === '';
+			var end = openEnded ? (lastPage || begin) : (Number(m[2]) || begin);
 			if (!end || end < 1) end = begin;
-			if (begin > end) {
-				var t = begin;
-				begin = end;
-				end = t;
+			if (openEnded && lastPage && begin > lastPage) {
+				selected = [];
 			}
-			var step = Number(m[3]) || 1;
-			for (var i = begin; i <= end; i += step) selected.push(i);
+			else {
+				if (begin > end) {
+					var t = begin;
+					begin = end;
+					end = t;
+				}
+				var step = Number(m[3]) || 1;
+				for (var i = begin; i <= end; i += step) selected.push(i);
+			}
 		}
 		if (m[0][0] === '!') {
 			var exclude = new Set(selected);

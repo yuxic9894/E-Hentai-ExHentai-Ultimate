@@ -207,6 +207,7 @@ describe('loadGalleryContext all pages', () => {
       location: { href: 'https://e-hentai.org/', origin: 'https://e-hentai.org' },
       fetchPage,
       allPages: true,
+      pageDelayMs: 0,
     });
     expect(fetchPage).toHaveBeenCalledTimes(2);
     expect(fetchPage.mock.calls.map((call) => call[0])).toEqual([ref.url, ref.url + '?p=1']);
@@ -215,6 +216,59 @@ describe('loadGalleryContext all pages', () => {
       { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/p1.webp', url: 'https://e-hentai.org/s/a2/12345-2', sprite: { x: 200, y: 0, w: 100, h: 140 } },
       { index: 3, name: '003.jpg', thumb: 'https://ehgt.org/p2.webp', url: 'https://e-hentai.org/s/a3/12345-3', sprite: { x: 0, y: 0, w: 100, h: 140 } },
     ]);
+  });
+
+  it('waits 2 seconds between pagination pages before loading the next thumbnails', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchPage = vi.fn((url) => ({
+        promise: Promise.resolve({ status: 200, responseText: url.includes('?p=1') ? paginatedPage2Html : paginatedGalleryHtml, url }),
+        abort: vi.fn(),
+      }));
+      const promise = loadGalleryContext(ref, {
+        doc: makeDoc('<!DOCTYPE html><html><body></body></html>'),
+        location: { href: 'https://e-hentai.org/', origin: 'https://e-hentai.org' },
+        fetchPage,
+        allPages: true,
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      const ctx = await promise;
+      expect(ctx.pageList.map((page) => page.index)).toEqual([1, 2, 3]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels the pagination delay when isActive becomes false', async () => {
+    vi.useFakeTimers();
+    try {
+      let active = true;
+      const fetchPage = vi.fn((url) => ({
+        promise: Promise.resolve({ status: 200, responseText: url.includes('?p=1') ? paginatedPage2Html : paginatedGalleryHtml, url }),
+        abort: vi.fn(),
+      }));
+      const promise = loadGalleryContext(ref, {
+        doc: makeDoc('<!DOCTYPE html><html><body></body></html>'),
+        location: { href: 'https://e-hentai.org/', origin: 'https://e-hentai.org' },
+        fetchPage,
+        allPages: true,
+        isActive: () => active,
+      });
+      const rejection = expect(promise).rejects.toMatchObject({ kind: 'abort' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      active = false;
+      await vi.advanceTimersByTimeAsync(100);
+      await rejection;
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('loads the other pages for a live gallery opened on a later pagination page', async () => {
@@ -228,6 +282,7 @@ describe('loadGalleryContext all pages', () => {
       location: { href: 'https://e-hentai.org/g/12345/abcdef0123/?p=1', origin: 'https://e-hentai.org' },
       fetchPage,
       allPages: true,
+      pageDelayMs: 0,
     });
     expect(fetchPage).toHaveBeenCalledTimes(1);
     expect(fetchPage.mock.calls[0][0]).toBe(ref.url + '?p=0');
@@ -245,6 +300,7 @@ describe('loadGalleryContext all pages', () => {
       location: { href: 'https://e-hentai.org/', origin: 'https://e-hentai.org' },
       fetchPage,
       allPages: true,
+      pageDelayMs: 0,
     })).rejects.toThrow('network');
   });
 });
@@ -378,6 +434,7 @@ describe('real gt200 sprite markup', () => {
       location: { href: 'https://e-hentai.org/', origin: 'https://e-hentai.org' },
       fetchPage,
       allPages: true,
+      pageDelayMs: 0,
     });
     expect(ctx.pageList.length).toBe(108);
     expect(ctx.pageList.every((page) => page.sprite && page.sprite.w === 200 && page.sprite.h > 0)).toBe(true);
@@ -422,6 +479,7 @@ describe('real gt200 sprite markup', () => {
       location: { href: 'https://e-hentai.org/', origin: 'https://e-hentai.org' },
       fetchPage,
       allPages: true,
+      pageDelayMs: 0,
     });
     expect(p1Attempts).toBe(2);
     expect(ctx.pageList.map((page) => page.index)).toEqual([1, 2, 3]);

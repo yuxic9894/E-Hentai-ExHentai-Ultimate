@@ -1,7 +1,8 @@
 import { parseFileSizeAndLength } from './parse/file-size.js';
 import { getPostedTime } from './gallery-meta.js';
-import { fetchPageWithRetry, fetchPagesPool, PAGE_FETCH_CONCURRENCY } from './net/fetch-page.js';
+import { fetchPageWithRetry } from './net/fetch-page.js';
 import { parseGalleryRefFromUrl } from './parse/listing.js';
+import { PAGE_THUMB_LOAD_DELAY_MS } from './constants.js';
 
 function resolveUrl(href, baseUrl) {
 	try {
@@ -313,6 +314,51 @@ function parseGalleryPageDoc(html) {
 	return parsedDoc;
 }
 
+function isAbortError(error) {
+	return !!error && (error.kind === 'abort' || error.name === 'AbortError');
+}
+
+function waitForNextPage(ms, isActive) {
+	return new Promise(function (resolve, reject) {
+		if (ms <= 0) {
+			resolve();
+			return;
+		}
+		function checkActive() {
+			if (typeof isActive !== 'function') return true;
+			try {
+				return !!isActive();
+			}
+			catch (e) {
+				return false;
+			}
+		}
+		if (!checkActive()) {
+			reject(createContextError('abort', 'Request aborted'));
+			return;
+		}
+		if (typeof isActive !== 'function') {
+			setTimeout(resolve, ms);
+			return;
+		}
+		var remaining = ms;
+		function tick() {
+			if (!checkActive()) {
+				reject(createContextError('abort', 'Request aborted'));
+				return;
+			}
+			var step = Math.min(100, remaining);
+			remaining -= step;
+			if (remaining <= 0) {
+				resolve();
+				return;
+			}
+			setTimeout(tick, step);
+		}
+		setTimeout(tick, Math.min(100, remaining));
+	});
+}
+
 function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, transport, fetchPage) {
 	var indices = [];
 	for (var i = 0; i < pageCount; i++) {
@@ -321,6 +367,7 @@ function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, tran
 	if (!indices.length) return Promise.resolve(basePages);
 	var pagesByIndex = {};
 	pagesByIndex[basePageIndex] = basePages || [];
+	var delayMs = deps.pageDelayMs === undefined ? PAGE_THUMB_LOAD_DELAY_MS : Math.max(0, Number(deps.pageDelayMs) || 0);
 	function fetchPageAt(pageIndex) {
 		var pageUrl = ref.url + '?p=' + pageIndex;
 		return fetchPage(pageUrl, {
@@ -330,18 +377,27 @@ function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, tran
 			isActive: deps.isActive
 		});
 	}
-	function fetchBatch(pageIndices) {
-		return fetchPagesPool(pageIndices.length, function (offset) {
-			return fetchPageAt(pageIndices[offset]);
-		}, { concurrency: deps.concurrency || PAGE_FETCH_CONCURRENCY, continueOnError: true }).promise;
-	}
-	function mergeResults(results) {
-		for (var k = 0; k < results.length; k++) {
-			var pageIndex = indices[k];
-			var pageUrl = ref.url + '?p=' + pageIndex;
-			var parsedDoc = parseGalleryPageDoc(results[k] && results[k].responseText);
-			pagesByIndex[pageIndex] = parseGalleryPages(parsedDoc, pageUrl);
+	function fetchPageOnce(pageIndex) {
+		var handle;
+		try {
+			handle = fetchPageAt(pageIndex);
 		}
+		catch (error) {
+			return Promise.reject(error);
+		}
+		return handle.promise.catch(function (error) {
+			if (isAbortError(error)) throw error;
+			var retryHandle;
+			try {
+				retryHandle = fetchPageAt(pageIndex);
+			}
+			catch (retryError) {
+				throw retryError;
+			}
+			return retryHandle.promise;
+		});
+	}
+	function mergePages() {
 		var merged = [];
 		for (var p = 0; p < pageCount; p++) {
 			var list = pagesByIndex[p] || [];
@@ -354,31 +410,29 @@ function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, tran
 		}
 		return merged;
 	}
-	return fetchBatch(indices).then(function (results) {
-		var failed = [];
-		for (var k = 0; k < results.length; k++) {
-			var error = results[k] && results[k].error;
-			if (!error) continue;
-			if (error.kind === 'abort' || error.name === 'AbortError') throw error;
-			failed.push({ offset: k, pageIndex: indices[k] });
-		}
-		if (!failed.length) return mergeResults(results);
-		var retryIndices = failed.map(function (item) { return item.pageIndex; });
-		return fetchBatch(retryIndices).then(function (retryResults) {
-			var firstError = null;
-			for (var r = 0; r < failed.length; r++) {
-				var retryResult = retryResults[r];
-				if (retryResult && retryResult.error) {
-					if (!firstError) firstError = retryResult.error;
+	var chain = Promise.resolve();
+	indices.forEach(function (pageIndex) {
+		chain = chain.then(function () {
+			if (typeof deps.isActive === 'function') {
+				var active = false;
+				try {
+					active = !!deps.isActive();
 				}
-				else {
-					results[failed[r].offset] = retryResult;
+				catch (e) {
+					active = false;
 				}
+				if (!active) throw createContextError('abort', 'Request aborted');
 			}
-			if (firstError) throw firstError;
-			return mergeResults(results);
+			return waitForNextPage(delayMs, deps.isActive);
+		}).then(function () {
+			return fetchPageOnce(pageIndex);
+		}).then(function (res) {
+			var pageUrl = ref.url + '?p=' + pageIndex;
+			var parsedDoc = parseGalleryPageDoc(res && res.responseText);
+			pagesByIndex[pageIndex] = parseGalleryPages(parsedDoc, pageUrl);
 		});
 	});
+	return chain.then(mergePages);
 }
 
 function loadGalleryContext(ref, deps) {

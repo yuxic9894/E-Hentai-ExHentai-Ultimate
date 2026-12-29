@@ -316,7 +316,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.21');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.22');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1188,6 +1188,28 @@ describe('download list split view', () => {
     click(shadow, '[data-action="split-apply-range"]');
     expect(splitSelections[splitSelections.length - 1].patch).toEqual({ range: '2-4', excludedPages: [] });
     expect(shadow.querySelectorAll('.ehD-split-page:not(.is-excluded)').length).toBe(3);
+
+    input(shadow, '[data-split-range]', '2-');
+    click(shadow, '[data-action="split-apply-range"]');
+    expect(splitSelections[splitSelections.length - 1].patch).toEqual({ range: '2-', excludedPages: [] });
+    expect(shadow.querySelectorAll('.ehD-split-page:not(.is-excluded)').length).toBe(14);
+    expect(shadow.querySelector('[data-split-range]').value).toBe('2-');
+
+    input(shadow, '[data-split-range]', '9-');
+    click(shadow, '[data-action="split-apply-range"]');
+    expect(splitSelections[splitSelections.length - 1].patch).toEqual({ range: '9-', excludedPages: [] });
+    expect(shadow.querySelectorAll('.ehD-split-page:not(.is-excluded)').length).toBe(7);
+
+    input(shadow, '[data-split-range]', '!1');
+    click(shadow, '[data-action="split-apply-range"]');
+    expect(splitSelections[splitSelections.length - 1].patch).toEqual({ range: '!1', excludedPages: [] });
+    expect(shadow.querySelectorAll('.ehD-split-page:not(.is-excluded)').length).toBe(14);
+
+    input(shadow, '[data-split-range]', '99-');
+    click(shadow, '[data-action="split-apply-range"]');
+    expect(shadow.querySelector('.ehD-split-error').textContent).toContain('未选择任何图片');
+    expect(splitSelections[splitSelections.length - 1].patch).toEqual({ range: '!1', excludedPages: [] });
+    expect(shadow.querySelector('[data-split-range]').value).toBe('99-');
 
     input(shadow, '[data-split-range]', 'bad range');
     click(shadow, '[data-action="split-apply-range"]');

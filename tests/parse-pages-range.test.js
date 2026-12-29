@@ -96,6 +96,11 @@ describe('parsePagesRange', () => {
     expect(parsePagesRange('70-', undefined)).toEqual({ pages: [70], error: null });
   });
 
+  it('returns no pages for an open-ended range starting past the last page', () => {
+    expect(parsePagesRange('2-', 1)).toEqual({ pages: [], error: null });
+    expect(parsePagesRange('9-', 5)).toEqual({ pages: [], error: null });
+  });
+
   it('allows re-adding excluded pages', () => {
     expect(parsePagesRange('1-5,!2-4,3', 100)).toEqual({ pages: [1, 3, 5], error: null });
   });

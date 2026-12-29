@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.22] - 2026-12-29
+
+- **下载清单分栏 / 内联详情页码范围修复（用户反馈：输入 `2-`、`9-`、`!1` 没有作用，本页画廊正常）**：`src/core/parse/pages-range.js` 修复开放范围起点超过末页时被错误交换为第 1 页的问题（`2-` 对 1 页、`9-` 对 5 页现在返回空）；`src/core/download-list.js` 的 `applyRangeSelection` 在已知总页数下解析结果为空时返回 `{ error: 'empty' }`，不再静默保存；`src/ui/widget.js` 对 `empty` 显示「未选择任何图片」并保留原选择与输入文本，`currentSplitTotal` 在 `splitTotal` 为 0 时回退到已加载页数；`src/main.js` 的 `getViewModel` 分栏总页数改为 `max(item.totalPages/pages, pages.length)`，`requestSplitPages` / `startGalleryDownload` 在 `ctx.pages` 缺失时用 `pageList.length` 补全 `pages` / `totalPages`，队列分栏优先复用 `listing:<gid>` 页面缓存。
+- **范围应用同步下载清单（用户反馈：本页画廊应用范围应自动加入 / 更新下载清单）**：`src/main.js` 的 `onSplitSelectionChange` 在本页画廊详情应用范围时，若画廊尚未加入下载清单则自动加入并带入范围选择（复用 `addGalleryFromRef`，保留草稿中的编号 / 文件名 / 文件夹名选项），若已加入则更新该项选择；下载清单分栏 / 内联详情应用范围更新该项选择；再次应用范围会更新同一项；输入框保留范围文本，无效或零页范围仍显示错误。
+- **本页画廊页数与预计成本直接来自列表行（用户反馈：打开加载详情才显示页数与成本）**：`src/core/parse/listing.js` 的 `findPages` 保留原有表格 / 扩展 / 精简视图路径，新增搜索 `.gl5t` 后代 `div / span / a` 的 `/(\d[\d,]*)\s*pages?/i`（不锚定，允许页数前后有额外文本），并回退到 `.gl5t > div:nth-child(2) > div:nth-child(2)`；ExHentai 缩略图视图列表行现在无需打开详情即可显示页数与预计成本。
+- **缩略图分页加载节流（用户反馈：一次加载过快导致裁切不对，本页加载完过 2 秒再加载下一页）**：`src/core/constants.js` 新增 `PAGE_THUMB_LOAD_DELAY_MS = 2000`；`src/core/gallery-context.js` 的 `loadRemainingPages` 改为逐页顺序加载 `?p=N`，当前页缩略图加载完成后等待 2 秒再加载下一页，延迟期间通过 `isActive` 每 100ms 检查取消，保持合并页序与单页失败重试一次；适用于分栏详情 / 胶片条页面列表加载（`pageListCache` 路径）。
+- **工程与测试**：版本 2.0.22（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{parse-pages-range,download-list,listing-parse,gallery-context,widget,userscript-smoke,image-fetch-smoke}.test.js`；全量 49 个测试文件 / 816 项测试通过；Playwright 真实浏览器验证 290 项检查全部通过（`verify-part1.mjs` 109 项 + `verify-part2.mjs` 181 项，含列表行页数 / 成本、本页画廊范围自动加入与更新、下载清单 `2-` / `9-` / `!1` 与零页范围错误、2 秒分页节流；截图见 `renders/EHEN-24/`，新增 `split-range-sync.png`）。
+- 版本 2.0.21 → 2.0.22。
+
 ## [2.0.21] - 2026-12-29
 
 - **查看器标题栏三档快捷按钮取消高亮（用户反馈：查看器内的查看器图片快捷方式不用高亮）**：`src/ui/styles.css` 移除 `.ehD-viewer-mode[data-mode="resample"]` / `[data-mode="full"]` 的强调边框 / 背景 / 文字色与 hover 高亮，保留普通按钮外观与 hover；循环顺序保持 1280x 缩放图 → 原图 → 缩略图 → 1280x 缩放图，默认 1280x 缩放图。

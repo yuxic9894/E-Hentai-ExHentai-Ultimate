@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.21
+// @version      2.0.22
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8152,15 +8152,20 @@
       if (!isNaN(single)) selected.push(single);
       else {
         var begin = Number(m[1]) || 1;
-        var end = Number(m[2]) || lastPage;
+        var openEnded = m[2] === "";
+        var end = openEnded ? lastPage || begin : Number(m[2]) || begin;
         if (!end || end < 1) end = begin;
-        if (begin > end) {
-          var t2 = begin;
-          begin = end;
-          end = t2;
+        if (openEnded && lastPage && begin > lastPage) {
+          selected = [];
+        } else {
+          if (begin > end) {
+            var t2 = begin;
+            begin = end;
+            end = t2;
+          }
+          var step = Number(m[3]) || 1;
+          for (var i = begin; i <= end; i += step) selected.push(i);
         }
-        var step = Number(m[3]) || 1;
-        for (var i = begin; i <= end; i += step) selected.push(i);
       }
       if (m[0][0] === "!") {
         var exclude = new Set(selected);
@@ -8310,6 +8315,7 @@
   var LARGE_GALLERY_WARN_PAGES = 500;
   var ESTIMATED_PAGE_SIZE_MB = 2.5;
   var PAGE_LIST_CACHE_MAX_ENTRIES = 40;
+  var PAGE_THUMB_LOAD_DELAY_MS = 2e3;
   var IMAGE_MIME_PREFIXES = /* @__PURE__ */ new Set(["image", "jpg", "jpeg", "gif", "png", "bmp", "tif", "tiff", "webp", "apng"]);
   var FORBIDDEN_RESPONSE_BYTES = /* @__PURE__ */ new Set([925, 28]);
   var QUOTA_RESPONSE_BYTES = /* @__PURE__ */ new Set([142, 144, 28658, 102, 93]);
@@ -11837,6 +11843,11 @@ Are you sure to continue downloading?`,
     if (!text) return { range: "", excludedPages: [] };
     var parsed = parsePagesRange(text, total);
     if (parsed.error) return { error: parsed.error };
+    if (total <= 0) return { error: "empty" };
+    var resolved = parsed.pages.filter(function(page) {
+      return page >= 1 && page <= total;
+    });
+    if (!resolved.length) return { error: "empty" };
     return { range: text, excludedPages: [] };
   }
   function createDefaultStorage() {
@@ -12590,6 +12601,14 @@ Are you sure to continue downloading?`,
     }
     return title;
   }
+  function parsePagesText(text, allowBare) {
+    var normalized = trimText(text);
+    var match = normalized.match(/(\d[\d,]*)\s*pages?/i);
+    if (!match && allowBare) match = normalized.match(/^(\d[\d,]*)$/);
+    if (!match) return null;
+    var pages = Number(match[1].replace(/,/g, ""));
+    return isFinite(pages) ? pages : null;
+  }
   function findPages(item) {
     var divs = item.querySelectorAll("div");
     for (var i = 0; i < divs.length; i++) {
@@ -12598,6 +12617,19 @@ Are you sure to continue downloading?`,
       if (match) {
         var pages = Number(match[1].replace(/,/g, ""));
         return isFinite(pages) ? pages : null;
+      }
+    }
+    var gl5t = item.querySelector(".gl5t");
+    if (gl5t) {
+      var nodes = gl5t.querySelectorAll("div, span, a");
+      for (var j = 0; j < nodes.length; j++) {
+        var parsed = parsePagesText(nodes[j].textContent, false);
+        if (parsed !== null) return parsed;
+      }
+      var direct = item.querySelector(".gl5t > div:nth-child(2) > div:nth-child(2)");
+      if (direct) {
+        var directPages = parsePagesText(direct.textContent, true);
+        if (directPages !== null) return directPages;
       }
     }
     return null;
@@ -12962,6 +12994,48 @@ Are you sure to continue downloading?`,
     }
     return parsedDoc;
   }
+  function isAbortError2(error) {
+    return !!error && (error.kind === "abort" || error.name === "AbortError");
+  }
+  function waitForNextPage(ms, isActive2) {
+    return new Promise(function(resolve, reject) {
+      if (ms <= 0) {
+        resolve();
+        return;
+      }
+      function checkActive() {
+        if (typeof isActive2 !== "function") return true;
+        try {
+          return !!isActive2();
+        } catch (e) {
+          return false;
+        }
+      }
+      if (!checkActive()) {
+        reject(createContextError("abort", "Request aborted"));
+        return;
+      }
+      if (typeof isActive2 !== "function") {
+        setTimeout(resolve, ms);
+        return;
+      }
+      var remaining = ms;
+      function tick() {
+        if (!checkActive()) {
+          reject(createContextError("abort", "Request aborted"));
+          return;
+        }
+        var step = Math.min(100, remaining);
+        remaining -= step;
+        if (remaining <= 0) {
+          resolve();
+          return;
+        }
+        setTimeout(tick, step);
+      }
+      setTimeout(tick, Math.min(100, remaining));
+    });
+  }
   function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, transport, fetchPage2) {
     var indices = [];
     for (var i = 0; i < pageCount; i++) {
@@ -12970,6 +13044,7 @@ Are you sure to continue downloading?`,
     if (!indices.length) return Promise.resolve(basePages);
     var pagesByIndex = {};
     pagesByIndex[basePageIndex] = basePages || [];
+    var delayMs = deps.pageDelayMs === void 0 ? PAGE_THUMB_LOAD_DELAY_MS : Math.max(0, Number(deps.pageDelayMs) || 0);
     function fetchPageAt(pageIndex) {
       var pageUrl = ref.url + "?p=" + pageIndex;
       return fetchPage2(pageUrl, {
@@ -12979,18 +13054,25 @@ Are you sure to continue downloading?`,
         isActive: deps.isActive
       });
     }
-    function fetchBatch(pageIndices) {
-      return fetchPagesPool(pageIndices.length, function(offset) {
-        return fetchPageAt(pageIndices[offset]);
-      }, { concurrency: deps.concurrency || PAGE_FETCH_CONCURRENCY, continueOnError: true }).promise;
-    }
-    function mergeResults(results) {
-      for (var k = 0; k < results.length; k++) {
-        var pageIndex = indices[k];
-        var pageUrl = ref.url + "?p=" + pageIndex;
-        var parsedDoc = parseGalleryPageDoc(results[k] && results[k].responseText);
-        pagesByIndex[pageIndex] = parseGalleryPages(parsedDoc, pageUrl);
+    function fetchPageOnce(pageIndex) {
+      var handle;
+      try {
+        handle = fetchPageAt(pageIndex);
+      } catch (error) {
+        return Promise.reject(error);
       }
+      return handle.promise.catch(function(error) {
+        if (isAbortError2(error)) throw error;
+        var retryHandle;
+        try {
+          retryHandle = fetchPageAt(pageIndex);
+        } catch (retryError) {
+          throw retryError;
+        }
+        return retryHandle.promise;
+      });
+    }
+    function mergePages() {
       var merged = [];
       for (var p = 0; p < pageCount; p++) {
         var list = pagesByIndex[p] || [];
@@ -13003,32 +13085,28 @@ Are you sure to continue downloading?`,
       }
       return merged;
     }
-    return fetchBatch(indices).then(function(results) {
-      var failed = [];
-      for (var k = 0; k < results.length; k++) {
-        var error = results[k] && results[k].error;
-        if (!error) continue;
-        if (error.kind === "abort" || error.name === "AbortError") throw error;
-        failed.push({ offset: k, pageIndex: indices[k] });
-      }
-      if (!failed.length) return mergeResults(results);
-      var retryIndices = failed.map(function(item) {
-        return item.pageIndex;
-      });
-      return fetchBatch(retryIndices).then(function(retryResults) {
-        var firstError = null;
-        for (var r = 0; r < failed.length; r++) {
-          var retryResult = retryResults[r];
-          if (retryResult && retryResult.error) {
-            if (!firstError) firstError = retryResult.error;
-          } else {
-            results[failed[r].offset] = retryResult;
+    var chain = Promise.resolve();
+    indices.forEach(function(pageIndex) {
+      chain = chain.then(function() {
+        if (typeof deps.isActive === "function") {
+          var active = false;
+          try {
+            active = !!deps.isActive();
+          } catch (e) {
+            active = false;
           }
+          if (!active) throw createContextError("abort", "Request aborted");
         }
-        if (firstError) throw firstError;
-        return mergeResults(results);
+        return waitForNextPage(delayMs, deps.isActive);
+      }).then(function() {
+        return fetchPageOnce(pageIndex);
+      }).then(function(res) {
+        var pageUrl = ref.url + "?p=" + pageIndex;
+        var parsedDoc = parseGalleryPageDoc(res && res.responseText);
+        pagesByIndex[pageIndex] = parseGalleryPages(parsedDoc, pageUrl);
       });
     });
+    return chain.then(mergePages);
   }
   function loadGalleryContext(ref, deps) {
     deps = deps || {};
@@ -14071,7 +14149,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.21 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.22 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -14880,7 +14958,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.21";
+  var VERSION = "2.0.22";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -15832,7 +15910,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     function currentSplitTotal() {
       if (!lastCtx) return 0;
-      return Number(lastCtx.splitTotal) || 0;
+      var total = Number(lastCtx.splitTotal) || 0;
+      if (total <= 0 && lastCtx.splitPages && Array.isArray(lastCtx.splitPages.pages)) total = lastCtx.splitPages.pages.length;
+      return total;
     }
     function currentDetailSource() {
       if (ui.tab === "list") return "queue";
@@ -16200,7 +16280,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         var text = input ? input.value : ui.splitRangeDraft;
         var result = applyRangeSelection(currentSplitOptions(), text, currentSplitTotal());
         if (result.error) {
-          ui.splitRangeError = t("list.split.rangeInvalid");
+          ui.splitRangeError = result.error === "empty" ? t("list.split.noSelection") : t("list.split.rangeInvalid");
           render();
           return true;
         }
@@ -18131,9 +18211,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (ctx.subtitle) patch.subtitle = ctx.subtitle;
       if (ctx.category) patch.category = ctx.category;
       if (ctx.uploader) patch.uploader = ctx.uploader;
-      if (ctx.pages) {
-        patch.pages = ctx.pages;
-        patch.totalPages = ctx.pages;
+      var pageTotal = Number(ctx.pages) || (ctx.pageList ? ctx.pageList.length : 0);
+      if (pageTotal) {
+        patch.pages = pageTotal;
+        patch.totalPages = pageTotal;
       }
       if (ctx.thumb) {
         patch.thumb = ctx.thumb;
@@ -18349,6 +18430,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
     } else if (!item) return;
     var cached = pageListCache.get(key);
+    if (!isListing && item && item.gid && (!cached || !(cached.pages && cached.pages.length))) {
+      var listingCached = pageListCache.get("listing:" + item.gid);
+      if (listingCached && listingCached.pages && listingCached.pages.length) {
+        pageListCache.set(key, listingCached);
+        cached = listingCached;
+      }
+    }
     var totalPages = item ? Number(item.totalPages || item.pages) || 0 : ref ? Number(ref.pages) || 0 : 0;
     var cachedComplete = cached && (cached.complete === true || totalPages > 0 && cached.pages && cached.pages.length >= totalPages);
     if (cached && cached.pages && cached.pages.length && cachedComplete && !(opts && opts.force)) {
@@ -18373,9 +18461,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (ctx.subtitle) patch.subtitle = ctx.subtitle;
       if (ctx.category) patch.category = ctx.category;
       if (ctx.uploader) patch.uploader = ctx.uploader;
-      if (ctx.pages) {
-        patch.pages = ctx.pages;
-        patch.totalPages = ctx.pages;
+      var pageTotal = Number(ctx.pages) || (ctx.pageList ? ctx.pageList.length : 0);
+      if (pageTotal) {
+        patch.pages = pageTotal;
+        patch.totalPages = pageTotal;
       }
       if (ctx.thumb) {
         patch.thumb = ctx.thumb;
@@ -18411,12 +18500,53 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       refreshWidget();
     });
   }
+  function findListingRef(gid) {
+    var target = String(gid);
+    for (var i = 0; i < listingRefs.length; i++) {
+      if (String(listingRefs[i].gid) === target) return listingRefs[i];
+    }
+    var currentRef = getCurrentGalleryRef();
+    if (currentRef && String(currentRef.gid) === target) {
+      var ctx = getCurrentGalleryContext();
+      return Object.assign({}, currentRef, ctx ? {
+        title: ctx.title,
+        subtitle: ctx.subtitle,
+        category: ctx.category,
+        uploader: ctx.uploader,
+        pages: ctx.pages,
+        thumb: ctx.thumb,
+        thumbSprite: ctx.thumbSprite || null,
+        sizeKB: ctx.fileSizeKB,
+        posted: ctx.posted
+      } : {});
+    }
+    return null;
+  }
   function onSplitSelectionChange(itemId, patch) {
     if (!itemId || !patch) return;
     var key = String(itemId);
     if (key.indexOf("listing:") === 0) {
       var gid = key.slice(8);
-      listingDraftOptions[gid] = Object.assign({ range: "", excludedPages: [] }, listingDraftOptions[gid] || {}, patch);
+      var queued = downloadList.findByGid(gid);
+      if (queued) {
+        downloadList.update(queued.id, { options: patch });
+        refreshAll();
+        return;
+      }
+      var ref = findListingRef(gid);
+      if (!ref) {
+        listingDraftOptions[gid] = Object.assign({ range: "", excludedPages: [] }, listingDraftOptions[gid] || {}, patch);
+        refreshAll();
+        return;
+      }
+      var merged = Object.assign({ range: "", excludedPages: [] }, listingDraftOptions[gid] || {}, patch);
+      var added = addGalleryFromRef(ref, merged);
+      if (!added) {
+        listingDraftOptions[gid] = merged;
+        refreshAll();
+        return;
+      }
+      toast(t("gallery.addedToast", { title: added.title }));
       refreshAll();
       return;
     }
@@ -18973,7 +19103,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         });
         var detailCached = pageListCache.get(detailKey);
         splitPages = detailCached || { loading: false, error: "", pages: [] };
-        splitTotal = Number(detailRef.pages) || (splitPages.pages ? splitPages.pages.length : 0);
+        var detailPageCount = splitPages.pages ? splitPages.pages.length : 0;
+        splitTotal = Math.max(Number(detailRef.pages) || 0, detailPageCount);
         splitSelected = resolveSelectedPages(detailOptions, splitTotal);
         if (!detailQueueItem) {
           itemCosts[detailKey] = getListingCost(detailRef);
@@ -18986,8 +19117,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!splitItem && ui.splitMode) splitItem = activeItem || queue[0];
       if (splitItem) {
         var cached = pageListCache.get(splitItem.id);
+        if ((!cached || !(cached.pages && cached.pages.length)) && splitItem.gid) {
+          var listingCached = pageListCache.get("listing:" + splitItem.gid);
+          if (listingCached && listingCached.pages && listingCached.pages.length) cached = listingCached;
+        }
         splitPages = cached || { loading: false, error: "", pages: [] };
-        splitTotal = Number(splitItem.totalPages || splitItem.pages) || (splitPages.pages ? splitPages.pages.length : 0);
+        var queuePageCount = splitPages.pages ? splitPages.pages.length : 0;
+        splitTotal = Math.max(Number(splitItem.totalPages || splitItem.pages) || 0, queuePageCount);
         splitSelected = resolveSelectedPages(splitItem.options, splitTotal);
       }
     }

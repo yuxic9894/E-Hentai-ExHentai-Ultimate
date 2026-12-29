@@ -1550,9 +1550,10 @@ function startGalleryDownload(item, opts) {
 		if (ctx.subtitle) patch.subtitle = ctx.subtitle;
 		if (ctx.category) patch.category = ctx.category;
 		if (ctx.uploader) patch.uploader = ctx.uploader;
-		if (ctx.pages) {
-			patch.pages = ctx.pages;
-			patch.totalPages = ctx.pages;
+		var pageTotal = Number(ctx.pages) || (ctx.pageList ? ctx.pageList.length : 0);
+		if (pageTotal) {
+			patch.pages = pageTotal;
+			patch.totalPages = pageTotal;
 		}
 		if (ctx.thumb) {
 			patch.thumb = ctx.thumb;
@@ -1779,6 +1780,13 @@ function requestSplitPages(itemId, opts) {
 	}
 	else if (!item) return;
 	var cached = pageListCache.get(key);
+	if (!isListing && item && item.gid && (!cached || !(cached.pages && cached.pages.length))) {
+		var listingCached = pageListCache.get('listing:' + item.gid);
+		if (listingCached && listingCached.pages && listingCached.pages.length) {
+			pageListCache.set(key, listingCached);
+			cached = listingCached;
+		}
+	}
 	var totalPages = item ? Number(item.totalPages || item.pages) || 0 : (ref ? Number(ref.pages) || 0 : 0);
 	var cachedComplete = cached && (cached.complete === true || (totalPages > 0 && cached.pages && cached.pages.length >= totalPages));
 	if (cached && cached.pages && cached.pages.length && cachedComplete && !(opts && opts.force)) {
@@ -1803,9 +1811,10 @@ function requestSplitPages(itemId, opts) {
 		if (ctx.subtitle) patch.subtitle = ctx.subtitle;
 		if (ctx.category) patch.category = ctx.category;
 		if (ctx.uploader) patch.uploader = ctx.uploader;
-		if (ctx.pages) {
-			patch.pages = ctx.pages;
-			patch.totalPages = ctx.pages;
+		var pageTotal = Number(ctx.pages) || (ctx.pageList ? ctx.pageList.length : 0);
+		if (pageTotal) {
+			patch.pages = pageTotal;
+			patch.totalPages = pageTotal;
 		}
 		if (ctx.thumb) {
 			patch.thumb = ctx.thumb;
@@ -1843,12 +1852,54 @@ function requestSplitPages(itemId, opts) {
 	});
 }
 
+function findListingRef(gid) {
+	var target = String(gid);
+	for (var i = 0; i < listingRefs.length; i++) {
+		if (String(listingRefs[i].gid) === target) return listingRefs[i];
+	}
+	var currentRef = getCurrentGalleryRef();
+	if (currentRef && String(currentRef.gid) === target) {
+		var ctx = getCurrentGalleryContext();
+		return Object.assign({}, currentRef, ctx ? {
+			title: ctx.title,
+			subtitle: ctx.subtitle,
+			category: ctx.category,
+			uploader: ctx.uploader,
+			pages: ctx.pages,
+			thumb: ctx.thumb,
+			thumbSprite: ctx.thumbSprite || null,
+			sizeKB: ctx.fileSizeKB,
+			posted: ctx.posted
+		} : {});
+	}
+	return null;
+}
+
 function onSplitSelectionChange(itemId, patch) {
 	if (!itemId || !patch) return;
 	var key = String(itemId);
 	if (key.indexOf('listing:') === 0) {
 		var gid = key.slice(8);
-		listingDraftOptions[gid] = Object.assign({ range: '', excludedPages: [] }, listingDraftOptions[gid] || {}, patch);
+		var queued = downloadList.findByGid(gid);
+		if (queued) {
+			downloadList.update(queued.id, { options: patch });
+			refreshAll();
+			return;
+		}
+		var ref = findListingRef(gid);
+		if (!ref) {
+			listingDraftOptions[gid] = Object.assign({ range: '', excludedPages: [] }, listingDraftOptions[gid] || {}, patch);
+			refreshAll();
+			return;
+		}
+		var merged = Object.assign({ range: '', excludedPages: [] }, listingDraftOptions[gid] || {}, patch);
+		var added = addGalleryFromRef(ref, merged);
+		if (!added) {
+			listingDraftOptions[gid] = merged;
+			refreshAll();
+			return;
+		}
+		toast(t('gallery.addedToast', { title: added.title }));
 		refreshAll();
 		return;
 	}
@@ -2423,7 +2474,8 @@ function getViewModel(ui) {
 			});
 			var detailCached = pageListCache.get(detailKey);
 			splitPages = detailCached || { loading: false, error: '', pages: [] };
-			splitTotal = Number(detailRef.pages) || (splitPages.pages ? splitPages.pages.length : 0);
+			var detailPageCount = splitPages.pages ? splitPages.pages.length : 0;
+			splitTotal = Math.max(Number(detailRef.pages) || 0, detailPageCount);
 			splitSelected = resolveSelectedPages(detailOptions, splitTotal);
 			if (!detailQueueItem) {
 				itemCosts[detailKey] = getListingCost(detailRef);
@@ -2437,8 +2489,13 @@ function getViewModel(ui) {
 		if (!splitItem && ui.splitMode) splitItem = activeItem || queue[0];
 		if (splitItem) {
 			var cached = pageListCache.get(splitItem.id);
+			if ((!cached || !(cached.pages && cached.pages.length)) && splitItem.gid) {
+				var listingCached = pageListCache.get('listing:' + splitItem.gid);
+				if (listingCached && listingCached.pages && listingCached.pages.length) cached = listingCached;
+			}
 			splitPages = cached || { loading: false, error: '', pages: [] };
-			splitTotal = Number(splitItem.totalPages || splitItem.pages) || (splitPages.pages ? splitPages.pages.length : 0);
+			var queuePageCount = splitPages.pages ? splitPages.pages.length : 0;
+			splitTotal = Math.max(Number(splitItem.totalPages || splitItem.pages) || 0, queuePageCount);
 			splitSelected = resolveSelectedPages(splitItem.options, splitTotal);
 		}
 	}

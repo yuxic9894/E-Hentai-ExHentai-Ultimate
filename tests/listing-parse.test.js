@@ -54,6 +54,26 @@ const liveThumbnailViewHtml = `<!DOCTYPE html><html><body>
 </div>
 </body></html>`;
 
+const exhentaiThumbnailViewHtml = `<!DOCTYPE html><html><body>
+<div class="ido"><div></div><div class="itg gld">
+<div class="gl1t">
+<a href="https://exhentai.org/g/4436004/3e11107b4c/"><div class="gl4t glname glink">ExHentai Thumbnail Title</div></a>
+<div class="gl3t" style="height:340px;width:250px"><a href="https://exhentai.org/g/4436004/3e11107b4c/"><img alt="ExHentai Thumbnail Title" title="ExHentai Thumbnail Title" src="https://ehgt.org/w/02/909/82989-qc1vwvk1.webp" /></a></div>
+<div class="gl5t"><div><div class="cs ct9">Non-H</div><div id="posted_4436004">2026-12-27 14:28</div></div><div><div class="ir"></div><div>52 pages · 1.2 GiB</div><div class="gldown"></div></div></div>
+</div>
+</div></div>
+</body></html>`;
+
+const exhentaiDirectPagesHtml = `<!DOCTYPE html><html><body>
+<div class="ido"><div></div><div class="itg gld">
+<div class="gl1t">
+<a href="https://exhentai.org/g/4436004/3e11107b4c/"><div class="gl4t glname glink">ExHentai Direct Pages Title</div></a>
+<div class="gl3t" style="height:340px;width:250px"><a href="https://exhentai.org/g/4436004/3e11107b4c/"><img alt="ExHentai Direct Pages Title" title="ExHentai Direct Pages Title" src="https://ehgt.org/w/02/909/82989-qc1vwvk1.webp" /></a></div>
+<div class="gl5t"><div><div class="cs ct9">Non-H</div><div id="posted_4436004">2026-12-27 14:28</div></div><div><div class="ir"></div><div>52</div><div class="gldown"></div></div></div>
+</div>
+</div></div>
+</body></html>`;
+
 const liveExtendedViewHtml = `<!DOCTYPE html><html><body>
 <table class="itg glte"><tr>
 <td class="gl1e" style="width:250px"><div style="height:340px;width:250px"><a href="https://e-hentai.org/g/4436004/3e11107b4c/"><img style="height:359px;width:250px;top:-9px" alt="Extended View Title" title="Extended View Title" src="https://ehgt.org/w/02/909/82989-qc1vwvk1.webp" /></a></div></td>
@@ -173,6 +193,29 @@ describe('parseListingRows', () => {
         thumb: 'https://ehgt.org/w/02/909/83100-vecs82f6.webp',
       },
     ]);
+  });
+
+  it('parses exhentai thumbnail rows with extra text around the page count', () => {
+    const doc = docFrom(exhentaiThumbnailViewHtml);
+    expect(isListingDoc(doc)).toBe(true);
+    const rows = parseListingRows(doc, 'https://exhentai.org/');
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toMatchObject({
+      gid: '4436004',
+      token: '3e11107b4c',
+      title: 'ExHentai Thumbnail Title',
+      pages: 52,
+      category: 'Non-H',
+      posted: '2026-12-27 14:28',
+      thumb: 'https://ehgt.org/w/02/909/82989-qc1vwvk1.webp',
+    });
+  });
+
+  it('falls back to the gl5t direct page-count cell when the text is bare', () => {
+    const doc = docFrom(exhentaiDirectPagesHtml);
+    const rows = parseListingRows(doc, 'https://exhentai.org/');
+    expect(rows.length).toBe(1);
+    expect(rows[0].pages).toBe(52);
   });
 
   it('parses live-style extended view rows (table.itg.glte)', () => {

@@ -90,6 +90,15 @@ function findTitle(item, link) {
 	return title;
 }
 
+function parsePagesText(text, allowBare) {
+	var normalized = trimText(text);
+	var match = normalized.match(/(\d[\d,]*)\s*pages?/i);
+	if (!match && allowBare) match = normalized.match(/^(\d[\d,]*)$/);
+	if (!match) return null;
+	var pages = Number(match[1].replace(/,/g, ''));
+	return isFinite(pages) ? pages : null;
+}
+
 function findPages(item) {
 	var divs = item.querySelectorAll('div');
 	for (var i = 0; i < divs.length; i++) {
@@ -98,6 +107,19 @@ function findPages(item) {
 		if (match) {
 			var pages = Number(match[1].replace(/,/g, ''));
 			return isFinite(pages) ? pages : null;
+		}
+	}
+	var gl5t = item.querySelector('.gl5t');
+	if (gl5t) {
+		var nodes = gl5t.querySelectorAll('div, span, a');
+		for (var j = 0; j < nodes.length; j++) {
+			var parsed = parsePagesText(nodes[j].textContent, false);
+			if (parsed !== null) return parsed;
+		}
+		var direct = item.querySelector('.gl5t > div:nth-child(2) > div:nth-child(2)');
+		if (direct) {
+			var directPages = parsePagesText(direct.textContent, true);
+			if (directPages !== null) return directPages;
 		}
 	}
 	return null;

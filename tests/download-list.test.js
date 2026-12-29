@@ -435,6 +435,11 @@ describe('page selection helpers', () => {
     expect(invertSelection({ range: '', excludedPages: [2] }, 3)).toEqual({ range: '', excludedPages: [1, 3] });
     expect(invertSelection({ range: '2-3', excludedPages: [] }, 4)).toEqual({ range: '', excludedPages: [2, 3] });
     expect(applyRangeSelection({}, '2-3', 5)).toEqual({ range: '2-3', excludedPages: [] });
+    expect(applyRangeSelection({}, '2-', 5)).toEqual({ range: '2-', excludedPages: [] });
+    expect(applyRangeSelection({}, '9-', 5).error).toBe('empty');
+    expect(applyRangeSelection({}, '!1', 5)).toEqual({ range: '!1', excludedPages: [] });
+    expect(applyRangeSelection({}, '!1', 1).error).toBe('empty');
+    expect(applyRangeSelection({}, '2-', 0).error).toBe('empty');
     expect(applyRangeSelection({}, '', 5)).toEqual({ range: '', excludedPages: [] });
     expect(applyRangeSelection({}, 'bad', 5).error).toBeTruthy();
   });

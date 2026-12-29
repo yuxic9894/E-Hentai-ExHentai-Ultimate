@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.21';
+var VERSION = '2.0.22';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -1086,7 +1086,9 @@ function mountWidget(deps) {
 
 	function currentSplitTotal() {
 		if (!lastCtx) return 0;
-		return Number(lastCtx.splitTotal) || 0;
+		var total = Number(lastCtx.splitTotal) || 0;
+		if (total <= 0 && lastCtx.splitPages && Array.isArray(lastCtx.splitPages.pages)) total = lastCtx.splitPages.pages.length;
+		return total;
 	}
 
 	function currentDetailSource() {
@@ -1467,7 +1469,7 @@ function mountWidget(deps) {
 			var text = input ? input.value : ui.splitRangeDraft;
 			var result = applyRangeSelection(currentSplitOptions(), text, currentSplitTotal());
 			if (result.error) {
-				ui.splitRangeError = t('list.split.rangeInvalid');
+				ui.splitRangeError = result.error === 'empty' ? t('list.split.noSelection') : t('list.split.rangeInvalid');
 				render();
 				return true;
 			}

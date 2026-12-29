@@ -179,6 +179,9 @@ function applyRangeSelection(options, rangeText, totalPages) {
 	if (!text) return { range: '', excludedPages: [] };
 	var parsed = parsePagesRange(text, total);
 	if (parsed.error) return { error: parsed.error };
+	if (total <= 0) return { error: 'empty' };
+	var resolved = parsed.pages.filter(function (page) { return page >= 1 && page <= total; });
+	if (!resolved.length) return { error: 'empty' };
 	return { range: text, excludedPages: [] };
 }
 
