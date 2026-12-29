@@ -9,6 +9,7 @@ const mainSource = readFileSync(resolve(process.cwd(), 'src/main.js'), 'utf8');
 const listingButtonsSource = readFileSync(resolve(process.cwd(), 'src/ui/listing-buttons.js'), 'utf8');
 const panelSettingsSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-settings.js'), 'utf8');
 const panelListSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-list.js'), 'utf8');
+const panelLogSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-log.js'), 'utf8');
 
 describe('styles.css (v2 Shadow DOM widget)', () => {
   it('is imported as text by widget.js and injected into the shadow root', () => {
@@ -109,8 +110,10 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain('data-action="toggle-viewer-image"');
     expect(widgetSource).toContain("t('viewer.imageMode'");
     expect(widgetSource).toContain('VIEWER_IMAGE_MODES');
-    expect(css).toMatch(/\.ehD-viewer-mode\[data-mode="resample"\]/);
-    expect(css).toMatch(/\.ehD-viewer-mode\[data-mode="full"\]/);
+    expect(css).not.toMatch(/\.ehD-viewer-mode\[data-mode=/);
+    expect(css).toMatch(/\.ehD-viewer-mode\s*\{[^}]*border:\s*1px solid var\(--border\)/);
+    expect(css).toMatch(/\.ehD-viewer-mode\s*\{[^}]*background:\s*var\(--bg-window\)/);
+    expect(css).toMatch(/\.ehD-viewer-mode:hover:not\(:disabled\)/);
     expect(css).toMatch(/\.ehD-viewer-fallback-badge\s*\{[^}]*position:\s*absolute/);
     expect(css).toMatch(/\.ehD-viewer-full-status\s*\{[^}]*position:\s*absolute/);
     expect(css).toMatch(/\.ehD-viewer-full-status--error \.ehD-viewer-full-pill\s*\{[^}]*flex-direction:\s*column/);
@@ -169,7 +172,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(mainSource).toContain('changedKeys');
     expect(mainSource).toContain('downloadList.flush');
     expect(widgetSource).toContain('keepDraft');
-    expect(widgetSource).toContain("deps.onSaveSettings(next, changedKeys)");
+    expect(widgetSource).toContain("deps.onSaveSettings(nextSaved, keys)");
     expect(widgetSource).toContain("deps.onSaveSettings(nextSaved, ['viewer-image'])");
   });
 
@@ -213,7 +216,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
   });
 
   it('styles per-image progress bars, failed marks and the download log section', () => {
-    for (const selector of ['.ehD-queue-pages', '.ehD-page-list--queue', '.ehD-split-progress', '.ehD-page-fail-mark', '.ehD-log', '.ehD-log-head', '.ehD-log-toggle', '.ehD-log-count', '.ehD-log-clear', '.ehD-log-body', '.ehD-log-row', '.ehD-log-time', '.ehD-log-text', '.ehD-log-empty']) {
+    for (const selector of ['.ehD-queue-pages', '.ehD-page-list--queue', '.ehD-split-progress', '.ehD-split-page-progress', '.ehD-page-fail-mark', '.ehD-log', '.ehD-log-head', '.ehD-log-toggle', '.ehD-log-count', '.ehD-log-clear', '.ehD-log-body', '.ehD-log-row', '.ehD-log-time', '.ehD-log-text', '.ehD-log-empty']) {
       expect(css, selector).toContain(selector);
     }
     expect(css).toMatch(/\.ehD-page-track i\s*\{[^}]*background:\s*var\(--success\)/);
@@ -226,15 +229,22 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-log-row--success \.ehD-log-text\s*\{[^}]*color:\s*var\(--success\)/);
     expect(css).toMatch(/\.ehD-log-row--warn \.ehD-log-text\s*\{[^}]*color:\s*var\(--warning\)/);
     expect(css).toMatch(/\.ehD-log-row--error \.ehD-log-text\s*\{[^}]*color:\s*var\(--danger\)/);
-    expect(panelListSource).toContain('data-action="toggle-log"');
-    expect(panelListSource).toContain('data-action="clear-logs"');
-    expect(panelListSource).toContain('ehd-log-body');
+    expect(panelLogSource).toContain('data-action="toggle-log"');
+    expect(panelLogSource).toContain('data-action="clear-logs"');
+    expect(panelLogSource).toContain('ehd-log-body');
+    expect(panelListSource).not.toContain('renderLogSection');
+    expect(panelSettingsSource).toContain('renderLogSection(ctx)');
+    expect(panelSettingsSource).toContain('data-action="feedback"');
+    expect(panelSettingsSource).not.toContain('settings-save');
+    expect(panelSettingsSource).not.toContain('settings-cancel');
+    expect(css).not.toContain('.ehD-dirty-dot');
+    expect(css).toContain('.ehD-settings-feedback');
     expect(widgetSource).toContain("action === 'toggle-log'");
     expect(widgetSource).toContain('ehd-log-body');
   });
 
   it('includes the split view, token list, sprite thumbnail and quota styles', () => {
-    for (const selector of ['.ehD-split', '.ehD-split-list', '.ehD-split-detail', '.ehD-split-pages', '.ehD-split-page', '.ehD-token-list', '.ehD-queue-output', '.ehD-queue-cost', '.ehD-list-chips', '.ehD-sprite-inner']) {
+    for (const selector of ['.ehD-split', '.ehD-split-list', '.ehD-split-detail', '.ehD-split-pages', '.ehD-split-page', '.ehD-split-page-main', '.ehD-split-page-progress', '.ehD-token-list', '.ehD-queue-output', '.ehD-queue-cost', '.ehD-list-chips', '.ehD-sprite-inner']) {
       expect(css, selector).toContain(selector);
     }
     expect(css).toMatch(/\.ehD-split-thumb\s*\{[^}]*width:\s*64px;\s*height:\s*80px/);

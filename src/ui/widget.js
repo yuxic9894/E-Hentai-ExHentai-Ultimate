@@ -4,14 +4,14 @@ import { esc, fmtNum, formatTime } from './format.js';
 import { renderCurrentTab } from './panel-current.js';
 import { renderListingTab } from './panel-listing.js';
 import { renderListTab, renderListFooter } from './panel-list.js';
-import { renderSettingsTab, renderSettingsFooter, settingsDirty } from './panel-settings.js';
+import { renderSettingsTab } from './panel-settings.js';
 import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from './thumb.js';
 import { normalizeSetting } from '../core/settings.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.20';
+var VERSION = '2.0.21';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -223,7 +223,6 @@ function mountWidget(deps) {
 		ctx.currentPageWindow = ui.currentPageWindow;
 		ctx.settings = ui.settingsSaved;
 		ctx.settingsDraft = ui.settingsDraft;
-		ctx.settingsDirty = settingsDirty(ui.settingsDraft, ui.settingsSaved);
 		ctx.version = VERSION;
 		return ctx;
 	}
@@ -400,8 +399,7 @@ function mountWidget(deps) {
 		else if (scenario === 'listing') body = renderListingTab(ctx);
 		else body = renderCurrentTab(ctx);
 		var footer = '';
-		if (ctx.tab === 'settings') footer = renderSettingsFooter(ctx);
-		else if (ctx.tab === 'list') footer = renderListFooter(ctx);
+		if (ctx.tab === 'list') footer = renderListFooter(ctx);
 		var splitScrollActive = (ctx.tab === 'list' && ctx.splitMode) || (ctx.tab === 'current' && ctx.scenario === 'listing' && ctx.listingSplitMode);
 		var scrollClass = 'ehD-panel-scroll' + (splitScrollActive ? ' ehD-panel-scroll--split' : '');
 		var expandLabel = ctx.panelExpanded ? t('panel.restore') : t('panel.expand');
@@ -1069,21 +1067,16 @@ function mountWidget(deps) {
 		}, ttl);
 	}
 
-	function updateDirtyIndicator() {
-		var footer = shadow.querySelector('.ehD-panel-footer');
-		if (!footer) return;
-		var existing = footer.querySelector('.ehD-dirty-dot');
-		var dirty = settingsDirty(ui.settingsDraft, ui.settingsSaved);
-		if (dirty && !existing) {
-			var dot = doc.createElement('span');
-			dot.className = 'ehD-dirty-dot';
-			dot.textContent = t('settings.dirty');
-			var spacer = footer.querySelector('.ehD-footer-spacer');
-			footer.insertBefore(dot, spacer || null);
-		}
-		else if (!dirty && existing) {
-			existing.remove();
-		}
+	function saveSettingsPatch(patch, changedKeys) {
+		var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, patch || {}));
+		var nextDraft = normalizeSetting(Object.assign({}, ui.settingsDraft, patch || {}));
+		var keys = (changedKeys || Object.keys(nextSaved)).filter(function (key) {
+			return key !== '__version' && nextSaved[key] !== ui.settingsSaved[key];
+		});
+		ui.settingsSaved = nextSaved;
+		ui.settingsDraft = nextDraft;
+		if (keys.length && typeof deps.onSaveSettings === 'function') deps.onSaveSettings(nextSaved, keys);
+		render();
 	}
 
 	function currentSplitItem() {
@@ -1330,15 +1323,15 @@ function mountWidget(deps) {
 			return true;
 		}
 		if (action === 'set-theme') {
-			ui.settingsDraft.theme = el.dataset.value;
-			if (typeof deps.onPreviewTheme === 'function') deps.onPreviewTheme(ui.settingsDraft.theme);
-			render();
+			var themeValue = normalizeSetting({ theme: el.dataset.value }).theme;
+			if (typeof deps.onPreviewTheme === 'function') deps.onPreviewTheme(themeValue);
+			saveSettingsPatch({ theme: themeValue }, ['theme']);
 			return true;
 		}
 		if (action === 'set-lang') {
-			ui.settingsDraft.language = el.dataset.value;
-			if (typeof deps.onPreviewLanguage === 'function') deps.onPreviewLanguage(ui.settingsDraft.language);
-			render();
+			var langValue = normalizeSetting({ language: el.dataset.value }).language;
+			if (typeof deps.onPreviewLanguage === 'function') deps.onPreviewLanguage(langValue);
+			saveSettingsPatch({ language: langValue }, ['language']);
 			return true;
 		}
 		if (action === 'toggle-viewer-image') {
@@ -1352,28 +1345,13 @@ function mountWidget(deps) {
 			return true;
 		}
 		if (action === 'set-viewer-image') {
-			var imageValue = el.dataset.value;
-			ui.settingsDraft['viewer-image'] = VIEWER_IMAGE_MODES.indexOf(imageValue) >= 0 ? imageValue : 'resample';
-			render();
+			var imageValue = VIEWER_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : 'resample';
+			saveSettingsPatch({ 'viewer-image': imageValue }, ['viewer-image']);
 			return true;
 		}
-		if (action === 'settings-save') {
-			var next = normalizeSetting(ui.settingsDraft);
-			var changedKeys = Object.keys(next).filter(function (key) {
-				return key !== '__version' && next[key] !== ui.settingsSaved[key];
-			});
-			ui.settingsSaved = normalizeSetting(next);
-			ui.settingsDraft = normalizeSetting(next);
-			if (typeof deps.onSaveSettings === 'function') deps.onSaveSettings(next, changedKeys);
-			toast(t('settings.savedToast'));
-			render();
-			return true;
-		}
-		if (action === 'settings-cancel') {
-			ui.settingsDraft = normalizeSetting(ui.settingsSaved);
-			if (typeof deps.onPreviewTheme === 'function') deps.onPreviewTheme(ui.settingsDraft.theme);
-			if (typeof deps.onPreviewLanguage === 'function') deps.onPreviewLanguage(ui.settingsDraft.language);
-			render();
+		if (action === 'set-download-image') {
+			var downloadImageValue = DOWNLOAD_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : 'original';
+			saveSettingsPatch({ 'download-image': downloadImageValue }, ['download-image']);
 			return true;
 		}
 		if (action === 'feedback') {
@@ -1586,7 +1564,6 @@ function mountWidget(deps) {
 			else {
 				ui.settingsDraft[settingKey] = el.value;
 			}
-			updateDirtyIndicator();
 		}
 	}
 
@@ -1605,9 +1582,9 @@ function mountWidget(deps) {
 		}
 		if (el.dataset.setting) {
 			var key = el.dataset.setting;
-			if (el.type === 'checkbox') ui.settingsDraft[key] = !!el.checked;
-			else ui.settingsDraft[key] = el.value;
-			updateDirtyIndicator();
+			var settingPatch = {};
+			settingPatch[key] = el.type === 'checkbox' ? !!el.checked : el.value;
+			saveSettingsPatch(settingPatch, [key]);
 		}
 	}
 

@@ -26,7 +26,7 @@ import { createDownloadHelpers } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
 import { state, resetDownloadState } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
-import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_MODES } from './core/constants.js';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES } from './core/constants.js';
 import { createPageListCache } from './core/page-list-cache.js';
 import { createViewerImageCache, loadViewerFullImage, revokeViewerImageEntry } from './core/viewer-image.js';
 import { createProgressTable, updateProgress } from './ui/progress-table.js';
@@ -125,12 +125,14 @@ function logEvent(key, params, level) {
 	downloadLog.add(key, params, level);
 	scheduleWidgetRefresh();
 }
-var viewerImageCache = createViewerImageCache(VIEWER_IMAGE_CACHE_MAX_ENTRIES);
+var viewerImageCache = createViewerImageCache(VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES);
 var viewerImagePending = new Map();
 var viewerImageErrors = new Map();
 var viewerImageGeneration = 0;
 var viewerImageGalleryKey = '';
 var viewerImageModeState = 'resample';
+var viewerPrefetchTimer = null;
+var viewerPrefetchKey = null;
 var lastViewerContext = null;
 var refreshTimer = null;
 var limitsTimer = null;
@@ -450,6 +452,7 @@ function getCurrentCost(ctx) {
 		sizeKB: ctx.fileSizeKB,
 		posted: ctx.posted,
 		resolutionSetting: readResolutionSetting(),
+		forceResized: setting['download-image'] === 'resample',
 		isTor: state.isTor
 	});
 }
@@ -461,6 +464,7 @@ function getItemCost(item) {
 		sizeKB: item.sizeKB,
 		posted: item.posted,
 		resolutionSetting: readResolutionSetting(),
+		forceResized: setting['download-image'] === 'resample',
 		isTor: state.isTor
 	});
 }
@@ -472,6 +476,7 @@ function getListingCost(ref) {
 		sizeKB: ref.sizeKB,
 		posted: ref.posted,
 		resolutionSetting: readResolutionSetting(),
+		forceResized: setting['download-image'] === 'resample',
 		isTor: state.isTor
 	});
 }
@@ -1456,7 +1461,7 @@ function getPageData(index) {
 				return parseImagePage(res.responseText, {
 					isLoggedIn: readGalleryMeta().loggedIn,
 					forceAsLogin: false,
-					forceResized: false,
+					forceResized: setting['download-image'] === 'resample',
 					neverSendNL: false,
 					prevNextNL: state.imageList[index] && state.imageList[index]['nextNL']
 				});
@@ -2097,6 +2102,11 @@ function viewerFullImageKey(detailKey, page) {
 
 function resetViewerImageState() {
 	viewerImageGeneration++;
+	if (viewerPrefetchTimer !== null) {
+		clearTimeout(viewerPrefetchTimer);
+		viewerPrefetchTimer = null;
+	}
+	viewerPrefetchKey = null;
 	viewerImagePending.forEach(function (pending) {
 		if (pending && pending.handle && typeof pending.handle.abort === 'function') {
 			try { pending.handle.abort(); } catch (e) {}
@@ -2195,6 +2205,106 @@ function retryViewerFullImage(pageIndex) {
 	if (viewerImagePending.has(key)) return;
 	scheduleViewerFullImageLoad(viewer, page, key, mode);
 	refreshWidget();
+}
+
+function viewerBatchSize() {
+	var value = Number(setting['viewer-batch']);
+	if (!isFinite(value)) value = 5;
+	return Math.max(1, Math.min(10, Math.round(value)));
+}
+
+function viewerPrefetchCandidates(viewer, mode) {
+	if (!viewer || mode === 'sprite') return [];
+	var total = Math.max(Number(viewer.total) || 0, viewer.pages && viewer.pages.pages ? viewer.pages.pages.length : 0);
+	if (total <= 1) return [];
+	var current = Math.max(1, Math.min(total, Number(viewer.pageIndex) || 1));
+	var batch = viewerBatchSize();
+	var pages = [];
+	for (var i = 1; i <= batch; i++) {
+		var ahead = current + i;
+		if (ahead <= total) pages.push(ahead);
+	}
+	for (var j = 1; j <= batch; j++) {
+		var behind = current - j;
+		if (behind >= 1) pages.push(behind);
+	}
+	return pages;
+}
+
+function isCurrentViewerPageKey(key) {
+	if (!lastViewerContext) return false;
+	var page = findViewerPage(lastViewerContext, lastViewerContext.pageIndex || 1);
+	if (!page) return false;
+	return viewerFullImageKey(lastViewerContext.detailKey || lastViewerContext.id, page) === key;
+}
+
+function scheduleViewerPrefetch(viewer, mode) {
+	if (!viewer || mode === 'sprite') return;
+	if (viewerPrefetchTimer !== null || viewerPrefetchKey !== null) return;
+	var generation = viewerImageGeneration;
+	var candidates = viewerPrefetchCandidates(viewer, mode);
+	var nextPage = null;
+	var nextKey = '';
+	for (var i = 0; i < candidates.length; i++) {
+		var page = findViewerPage(viewer, candidates[i]);
+		if (!page || !page.url) continue;
+		var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
+		if (viewerImageCache.has(key) || viewerImagePending.has(key) || viewerImageErrors.has(key)) continue;
+		nextPage = page;
+		nextKey = key;
+		break;
+	}
+	if (!nextPage) return;
+	viewerPrefetchTimer = setTimeout(function () {
+		viewerPrefetchTimer = null;
+		if (generation !== viewerImageGeneration) return;
+		if (viewerImageCache.has(nextKey) || viewerImagePending.has(nextKey) || viewerImageErrors.has(nextKey)) {
+			scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : mode);
+			return;
+		}
+		startViewerPrefetch(viewer, nextPage, nextKey, mode, generation);
+	}, 0);
+}
+
+function startViewerPrefetch(viewer, page, key, mode, generation) {
+	var pending = { generation: generation, handle: null, mode: mode, prefetch: true };
+	viewerImagePending.set(key, pending);
+	viewerPrefetchKey = key;
+	var handle;
+	try {
+		handle = loadViewerFullImage(page, {
+			transport: transportFor(page.url),
+			timeout: 30000,
+			maxRetries: 1,
+			mode: mode,
+			isLoggedIn: readGalleryMeta().loggedIn,
+			isActive: function () { return generation === viewerImageGeneration; }
+		});
+	}
+	catch (error) {
+		viewerImagePending.delete(key);
+		viewerPrefetchKey = null;
+		return;
+	}
+	pending.handle = handle;
+	handle.promise.then(function (entry) {
+		if (generation !== viewerImageGeneration) {
+			revokeViewerImageEntry(entry);
+			return;
+		}
+		viewerImagePending.delete(key);
+		viewerPrefetchKey = null;
+		viewerImageErrors.delete(key);
+		viewerImageCache.set(key, entry);
+		if (isCurrentViewerPageKey(key)) refreshWidget();
+		scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : mode);
+	}, function (error) {
+		if (generation !== viewerImageGeneration) return;
+		viewerImagePending.delete(key);
+		viewerPrefetchKey = null;
+		if (isAbortError(error)) return;
+		if (isCurrentViewerPageKey(key)) refreshWidget();
+	});
 }
 
 function getViewModel(ui) {
@@ -2412,9 +2522,10 @@ function getViewModel(ui) {
 	}
 	if (viewer) {
 		viewer.imageMode = viewerImageMode;
+		var viewerPageTotal = Math.max(Number(viewer.total) || 0, viewer.pages && viewer.pages.pages ? viewer.pages.pages.length : 0);
+		var viewerPageIndex = ui.viewer.page === null ? (viewerPageTotal || 1) : Math.max(1, Math.min(viewerPageTotal || 1, Number(ui.viewer.page) || 1));
+		viewer.pageIndex = viewerPageIndex;
 		if (viewerImageMode !== 'sprite') {
-			var viewerPageTotal = Math.max(Number(viewer.total) || 0, viewer.pages && viewer.pages.pages ? viewer.pages.pages.length : 0);
-			var viewerPageIndex = ui.viewer.page === null ? (viewerPageTotal || 1) : Math.max(1, Math.min(viewerPageTotal || 1, Number(ui.viewer.page) || 1));
 			var viewerPage = findViewerPage(viewer, viewerPageIndex);
 			viewer.fullImage = getViewerFullImageState(viewer, viewerPage, viewerImageMode);
 		}
@@ -2423,6 +2534,7 @@ function getViewModel(ui) {
 		}
 	}
 	lastViewerContext = viewer;
+	if (viewer && viewerImageMode !== 'sprite') scheduleViewerPrefetch(viewer, viewerImageMode);
 	var currentStatusLabel = currentItem ? (currentItem.status === 'downloading' ? t('list.status.downloading', { percent: currentItem.progress || 0 }) : (currentItem.status === 'paused' ? t('list.status.paused', { percent: currentItem.progress || 0 }) : (currentItem.status === 'done' ? t('list.status.done') : (currentItem.status === 'failed' ? t('list.status.failed') : t('list.status.queued'))))) : '';
 	return {
 		scenario: scenario,

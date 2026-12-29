@@ -6,8 +6,6 @@ export {
 	getSchemaEntry,
 	getNoteNumbers,
 	renderSettingsTab,
-	renderSettingsFooter,
-	settingsDirty,
 	fillSettingsPanel,
 	readSettingsPanel
 } from './panel-settings.js';

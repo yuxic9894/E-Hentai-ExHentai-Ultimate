@@ -51,8 +51,15 @@ function renderSplitDetail(ctx) {
 		'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-apply-range">' + esc(t('list.split.rangeApply')) + '</button>' +
 	'</div>';
 	var rangeError = ctx.splitRangeError ? '<div class="ehD-split-error">' + esc(ctx.splitRangeError) + '</div>' : '';
+	var activePageStates = ctx.activeId === item.id && ctx.activeProgress && ctx.activeProgress.pageStates ? ctx.activeProgress.pageStates : [];
+	var pageStateByIndex = {};
+	activePageStates.forEach(function (ps, i) {
+		if (!ps) return;
+		var realIndex = Number(ps.realIndex) || (i + 1);
+		pageStateByIndex[realIndex] = ps;
+	});
 	var pageProgress = '';
-	if (ctx.activeId === item.id && ctx.activeProgress && ctx.activeProgress.pageStates && ctx.activeProgress.pageStates.length) {
+	if (activePageStates.length && !pages.length) {
 		pageProgress = '<div class="ehD-split-progress">' + renderQueuePageList(ctx.activeProgress, { retryCount: ctx.retryCount }) + '</div>';
 	}
 	var body = '';
@@ -96,13 +103,26 @@ function renderSplitDetail(ctx) {
 			var thumbHtml = page.thumb
 				? '<button class="ehD-split-thumb-btn" type="button" data-action="open-page-viewer" data-page="' + index + '" aria-label="' + esc(t('viewer.open', { n: index })) + '" title="' + esc(t('viewer.open', { n: index })) + '">' + thumb + '</button>'
 				: thumb;
+			var pageState = pageStateByIndex[index];
+			var progressHtml = '';
+			if (pageState) {
+				var state = pageState.state || 'waiting';
+				var pct = Math.round((state === 'done' ? 1 : (Number(pageState.progress) || 0)) * 100);
+				var barPct = state === 'failed' ? 100 : pct;
+				progressHtml = '<div class="ehD-split-page-progress ehD-page-row--' + esc(state) + '" data-split-progress="' + index + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '">' +
+					'<div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state === 'failed' ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : '') + '</div>' +
+				'</div>';
+			}
 			rows += '<div class="ehD-split-page' + (isSelected ? '' : ' is-excluded') + '" data-split-page="' + index + '">' +
-				'<input class="ehD-input-check" id="' + checkboxId + '" type="checkbox" data-action="split-toggle-page" data-page="' + index + '"' + (isSelected ? ' checked' : '') + ' aria-label="' + esc(t('list.split.page', { n: index })) + '">' +
-				thumbHtml +
-				'<label class="ehD-split-page-label" for="' + checkboxId + '">' +
-					'<span class="ehD-split-page-idx">#' + pad2(index) + '</span>' +
-					'<span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
-				'</label>' +
+				'<div class="ehD-split-page-main">' +
+					'<input class="ehD-input-check" id="' + checkboxId + '" type="checkbox" data-action="split-toggle-page" data-page="' + index + '"' + (isSelected ? ' checked' : '') + ' aria-label="' + esc(t('list.split.page', { n: index })) + '">' +
+					thumbHtml +
+					'<label class="ehD-split-page-label" for="' + checkboxId + '">' +
+						'<span class="ehD-split-page-idx">#' + pad2(index) + '</span>' +
+						'<span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
+					'</label>' +
+				'</div>' +
+				progressHtml +
 			'</div>';
 		}
 		if (totalRows > visibleCount) {

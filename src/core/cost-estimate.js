@@ -16,7 +16,7 @@ function estimateCost(input) {
 		resolutionSetting: input.resolutionSetting || {},
 		size: size,
 		page: pages,
-		forceResized: false,
+		forceResized: !!input.forceResized,
 		isTor: !!input.isTor,
 		isGPRequired: gpRequired
 	});

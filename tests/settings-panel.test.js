@@ -7,8 +7,6 @@ import {
   getSchemaEntry,
   getNoteNumbers,
   renderSettingsTab,
-  renderSettingsFooter,
-  settingsDirty,
   fillSettingsPanel,
   readSettingsPanel,
 } from '../src/ui/panel-settings.js';
@@ -33,9 +31,11 @@ function control(panel, key) {
 }
 
 describe('v2 settings schema', () => {
-  it('contains only the KEEP keys (9 rows + viewer-image/theme/language segments)', () => {
+  it('contains only the KEEP keys (10 rows + viewer-image/theme/language segments)', () => {
     expect(SETTINGS_SCHEMA.map((entry) => entry.key)).toEqual([
       'viewer-image',
+      'viewer-batch',
+      'download-image',
       'thread-count',
       'timeout',
       'speed-detect',
@@ -71,9 +71,14 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
-    for (const key of ['thread-count', 'timeout', 'speed-detect', 'speed-expired', 'speed-min', 'retry-count', 'number-images', 'number-separator', 'dir-name', 'file-name']) {
+    expect(panel.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
+    for (const key of ['viewer-batch', 'thread-count', 'timeout', 'speed-detect', 'speed-expired', 'speed-min', 'retry-count', 'number-images', 'number-separator', 'dir-name', 'file-name']) {
       expect(control(panel, key), key).not.toBeNull();
     }
+    expect(control(panel, 'viewer-batch').getAttribute('min')).toBe('1');
+    expect(control(panel, 'viewer-batch').getAttribute('max')).toBe('10');
+    expect(control(panel, 'viewer-batch').value).toBe('5');
     expect(control(panel, 'thread-count').getAttribute('min')).toBe('1');
     expect(control(panel, 'thread-count').value).toBe('5');
     expect(control(panel, 'compression-level')).toBeNull();
@@ -87,6 +92,13 @@ describe('renderSettingsTab', () => {
     expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
     expect(row.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
     expect(row.querySelector('[data-value="full"]').textContent).toBe('原图');
+    const batchRow = control(panel, 'viewer-batch').closest('.ehD-setting-row');
+    expect(batchRow.textContent).toContain('查看器前后各预加载');
+    expect(batchRow.textContent).toContain('1–10');
+    const downloadRow = panel.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
+    expect(downloadRow.textContent).toContain('下载图片');
+    expect(downloadRow.querySelector('[data-value="original"]').textContent).toBe('原图');
+    expect(downloadRow.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
     setLanguage('en');
     const enPanel = renderTab();
     const enRow = enPanel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
@@ -94,6 +106,13 @@ describe('renderSettingsTab', () => {
     expect(enRow.querySelector('[data-value="sprite"]').textContent).toBe('Thumbnail');
     expect(enRow.querySelector('[data-value="resample"]').textContent).toBe('1280x resized image');
     expect(enRow.querySelector('[data-value="full"]').textContent).toBe('Original image');
+    const enBatchRow = control(enPanel, 'viewer-batch').closest('.ehD-setting-row');
+    expect(enBatchRow.textContent).toContain('Prefetch');
+    expect(enBatchRow.textContent).toContain('1–10');
+    const enDownloadRow = enPanel.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
+    expect(enDownloadRow.textContent).toContain('Download image');
+    expect(enDownloadRow.querySelector('[data-value="original"]').textContent).toBe('Original image');
+    expect(enDownloadRow.querySelector('[data-value="resample"]').textContent).toBe('1280x resized image');
     setLanguage('zh-CN');
   });
 
@@ -152,6 +171,14 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('.ehD-notes-body').hasAttribute('hidden')).toBe(false);
     expect(panel.textContent).toContain(t('n.compression'));
     expect(panel.textContent).toContain(t('n.storeInFs'));
+    expect(panel.querySelector('.ehD-log')).not.toBeNull();
+    expect(panel.querySelector('[data-action="toggle-log"]')).not.toBeNull();
+    expect(panel.querySelector('[data-action="clear-logs"]')).not.toBeNull();
+    const feedback = panel.querySelector('[data-action="feedback"]');
+    expect(feedback).not.toBeNull();
+    expect(feedback.textContent).toContain(t('settings.feedback'));
+    expect(feedback.querySelector('svg')).not.toBeNull();
+    expect(panel.lastElementChild.contains(feedback)).toBe(true);
     expect(control(panel, 'thread-count')).toBeNull();
   });
 
@@ -179,11 +206,14 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     theme: 'dark',
     language: 'en',
     'viewer-image': 'full',
+    'viewer-batch': 8,
+    'download-image': 'resample',
   });
 
   it('fills every control from a setting object', () => {
     const panel = renderTab();
     fillSettingsPanel(panel, custom);
+    expect(control(panel, 'viewer-batch').value).toBe('8');
     expect(control(panel, 'thread-count').value).toBe('7');
     expect(control(panel, 'timeout').value).toBe('120');
     expect(control(panel, 'speed-detect').checked).toBe(true);
@@ -199,6 +229,8 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('false');
   });
 
   it('reads back the same normalized setting', () => {
@@ -225,11 +257,13 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     control(panel, 'thread-count').value = '0';
     control(panel, 'timeout').value = '';
     control(panel, 'retry-count').value = '-5';
+    control(panel, 'viewer-batch').value = '0';
     control(panel, 'number-separator').value = '';
     const raw = readSettingsPanel(panel);
     expect(raw['thread-count']).toBe(1);
     expect(raw['timeout']).toBeUndefined();
     expect(raw['retry-count']).toBe(1);
+    expect(raw['viewer-batch']).toBe(1);
     expect(raw['number-separator']).toBe('');
     const normalized = normalizeSetting(raw);
     expect(normalized['timeout']).toBe(300);
@@ -241,24 +275,27 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
   });
 });
 
-describe('settings footer and dirty state', () => {
-  it('detects dirty drafts', () => {
-    const saved = normalizeSetting({});
-    expect(settingsDirty(saved, saved)).toBe(false);
-    expect(settingsDirty({ ...saved, 'thread-count': 9 }, saved)).toBe(true);
-    expect(settingsDirty({ ...saved, theme: 'dark' }, saved)).toBe(true);
+describe('settings auto-save layout', () => {
+  it('renders no manual save/cancel footer, dirty indicator, log or feedback in the basic tab', () => {
+    const basic = renderTab();
+    expect(basic.querySelector('[data-action="settings-save"]')).toBeNull();
+    expect(basic.querySelector('[data-action="settings-cancel"]')).toBeNull();
+    expect(basic.querySelector('.ehD-dirty-dot')).toBeNull();
+    expect(basic.querySelector('[data-action="feedback"]')).toBeNull();
+    expect(basic.querySelector('.ehD-log')).toBeNull();
   });
 
-  it('renders feedback, dirty dot, cancel and save buttons', () => {
-    const saved = normalizeSetting({});
-    const dirtyDraft = { ...saved, 'thread-count': 9 };
-    const footer = document.createElement('div');
-    footer.innerHTML = renderSettingsFooter({ settings: saved, settingsDraft: dirtyDraft, settingsDirty: true });
-    expect(footer.querySelector('[data-action="feedback"]')).not.toBeNull();
-    expect(footer.querySelector('.ehD-dirty-dot').textContent).toBe(t('settings.dirty'));
-    expect(footer.querySelector('[data-action="settings-cancel"]').textContent).toBe(t('settings.cancel'));
-    expect(footer.querySelector('[data-action="settings-save"]').textContent).toBe(t('settings.save'));
-    footer.innerHTML = renderSettingsFooter({ settings: saved, settingsDraft: saved, settingsDirty: false });
-    expect(footer.querySelector('.ehD-dirty-dot')).toBeNull();
+  it('renders the log section and feedback button in the advanced tab', () => {
+    const logs = [{ id: 1, timestamp: new Date(2026, 11, 28, 9, 5, 7).getTime(), key: 'log.gallery.start', params: { title: 'Sample' }, level: 'info' }];
+    const advanced = renderTab({ settingsTab: 'advanced', logs, logOpen: false });
+    expect(advanced.querySelector('.ehD-log')).not.toBeNull();
+    expect(advanced.querySelector('.ehD-log-count').textContent).toBe('1');
+    expect(advanced.querySelector('[data-action="toggle-log"]')).not.toBeNull();
+    expect(advanced.querySelector('[data-action="clear-logs"]')).not.toBeNull();
+    const feedback = advanced.querySelector('[data-action="feedback"]');
+    expect(feedback).not.toBeNull();
+    expect(feedback.textContent).toContain(t('settings.feedback'));
+    expect(feedback.querySelector('svg')).not.toBeNull();
+    expect(advanced.lastElementChild.contains(feedback)).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, SETTINGS_VERSION, NUMERIC_SETTING_LIMITS, VIEWER_IMAGE_MODES } from './constants.js';
+import { DEFAULT_SETTINGS, SETTINGS_VERSION, NUMERIC_SETTING_LIMITS, VIEWER_IMAGE_MODES, DOWNLOAD_IMAGE_MODES } from './constants.js';
 import { setLanguage, LANGUAGES } from '../i18n/index.js';
 
 var SETTING_KEY = 'ehD-setting';
@@ -139,6 +139,7 @@ function normalizeSetting(raw) {
 	if (LANGUAGES.indexOf(s['language']) < 0) s['language'] = 'zh-CN';
 	if (THEMES.indexOf(s['theme']) < 0) s['theme'] = 'auto';
 	if (VIEWER_IMAGE_MODES.indexOf(s['viewer-image']) < 0) s['viewer-image'] = 'resample';
+	if (DOWNLOAD_IMAGE_MODES.indexOf(s['download-image']) < 0) s['download-image'] = 'original';
 	if (typeof s['number-separator'] !== 'string') s['number-separator'] = String(s['number-separator'] == null ? '' : s['number-separator']);
 	if (typeof s['dir-name'] !== 'string') s['dir-name'] = String(s['dir-name'] == null ? '' : s['dir-name']);
 	if (typeof s['file-name'] !== 'string') s['file-name'] = String(s['file-name'] == null ? '' : s['file-name']);

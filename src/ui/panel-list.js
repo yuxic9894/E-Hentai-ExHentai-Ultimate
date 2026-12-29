@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, formatClock, summaryText, itemMeta, overallPercent, statusLabel, statusPillClass, itemDetail } from './format.js';
+import { esc, fmtNum, summaryText, itemMeta, overallPercent, statusLabel, statusPillClass, itemDetail } from './format.js';
 import { renderCoverThumb } from './thumb.js';
 import { renderSplitDetail, itemCostText, itemCostTitle } from './panel-detail.js';
 import { renderQueuePageList } from './panel-current.js';
@@ -86,37 +86,8 @@ function sortQueueForDisplay(queue) {
 	return pending.concat(done);
 }
 
-function renderLogSection(ctx) {
-	var logs = Array.isArray(ctx.logs) ? ctx.logs : [];
-	var open = !!ctx.logOpen;
-	var rows = '';
-	if (open) {
-		if (!logs.length) {
-			rows = '<div class="ehD-log-empty">' + esc(t('log.empty')) + '</div>';
-		}
-		else {
-			rows = logs.map(function (entry) {
-				var text = entry.key ? t(entry.key, entry.params || {}) : (entry.message || '');
-				var level = entry.level || 'info';
-				return '<div class="ehD-log-row ehD-log-row--' + esc(level) + '" data-log-id="' + esc(entry.id) + '">' +
-					'<span class="ehD-log-time">' + esc(formatClock(entry.timestamp)) + '</span>' +
-					'<span class="ehD-log-text">' + esc(text) + '</span>' +
-				'</div>';
-			}).join('');
-		}
-	}
-	return '<section class="ehD-log' + (open ? ' is-open' : '') + '" aria-label="' + esc(t('log.title')) + '">' +
-		'<div class="ehD-log-head">' +
-			'<button class="ehD-log-toggle" type="button" data-action="toggle-log" aria-expanded="' + (open ? 'true' : 'false') + '">' + icon('chevronDown', 'ehD-log-chevron') + '<span>' + esc(t('log.title')) + '</span><span class="ehD-log-count">' + fmtNum(logs.length) + '</span></button>' +
-			'<button class="ehD-btn ehD-btn--ghost ehD-btn--sm ehD-log-clear" type="button" data-action="clear-logs"' + (logs.length ? '' : ' disabled') + '>' + icon('trash') + '<span>' + esc(t('log.clear')) + '</span></button>' +
-		'</div>' +
-		(open ? '<div class="ehD-log-body" id="ehd-log-body" role="log" aria-live="polite">' + rows + '</div>' : '') +
-	'</section>';
-}
-
 function renderListTab(ctx) {
 	var queue = sortQueueForDisplay(ctx.queue || []);
-	var logSection = renderLogSection(ctx);
 	if (!queue.length) {
 		var isListing = ctx.scenario === 'listing';
 		return '<div class="ehD-empty">' +
@@ -128,7 +99,7 @@ function renderListTab(ctx) {
 					? '<button class="ehD-btn ehD-btn--primary ehD-btn--md" type="button" data-action="add-all">' + icon('plus') + '<span>' + esc(t('list.empty.action')) + '</span></button>'
 					: '<button class="ehD-btn ehD-btn--primary ehD-btn--md" type="button" data-action="start-current">' + icon('download') + '<span>' + esc(t('list.empty.actionGallery')) + '</span></button>') +
 			'</div>' +
-		'</div>' + logSection;
+		'</div>';
 	}
 	var active = null;
 	for (var i = 0; i < queue.length; i++) {
@@ -173,13 +144,13 @@ function renderListTab(ctx) {
 	if (ctx.splitMode) {
 		var splitItem = ctx.splitItem || queue[0];
 		var splitCtx = Object.assign({}, ctx, { splitItem: splitItem });
-		return head + logSection +
+		return head +
 			'<div class="ehD-split">' +
 				'<div class="ehD-split-list" role="listbox" aria-label="' + esc(t('list.heading')) + '">' + queue.map(function (item) { return renderSplitItem(splitCtx, item); }).join('') + '</div>' +
 				renderSplitDetail(splitCtx) +
 			'</div>';
 	}
-	return head + logSection + '<div class="ehD-queue-list">' + queue.map(function (item) { return renderQueueItem(ctx, item); }).join('') + '</div>';
+	return head + '<div class="ehD-queue-list">' + queue.map(function (item) { return renderQueueItem(ctx, item); }).join('') + '</div>';
 }
 
 function renderListFooter(ctx) {
@@ -192,4 +163,4 @@ function renderListFooter(ctx) {
 	'</footer>';
 }
 
-export { renderListTab, renderListFooter, renderQueueItem, renderSplitDetail, renderLogSection, sortQueueForDisplay };
+export { renderListTab, renderListFooter, renderQueueItem, renderSplitDetail, sortQueueForDisplay };

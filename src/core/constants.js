@@ -13,7 +13,9 @@ var DEFAULT_SETTINGS = {
 	'store-in-fs': false,
 	'theme': 'auto',
 	'language': 'zh-CN',
-	'viewer-image': 'resample'
+	'viewer-image': 'resample',
+	'viewer-batch': 5,
+	'download-image': 'original'
 };
 var SETTINGS_VERSION = 2;
 var NUMERIC_SETTING_LIMITS = {
@@ -22,7 +24,8 @@ var NUMERIC_SETTING_LIMITS = {
 	'speed-expired': { min: 1 },
 	'speed-min': { min: 0 },
 	'retry-count': { min: 1 },
-	'compression-level': { min: 0, max: 9 }
+	'compression-level': { min: 0, max: 9 },
+	'viewer-batch': { min: 1, max: 10 }
 };
 var BUILTIN_SETTINGS = {
 	'number-auto-retry': true,
@@ -57,7 +60,9 @@ var VIEWER_STRIP_WINDOW = 20;
 var VIEWER_STRIP_ALL_LIMIT = 300;
 var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
 var VIEWER_IMAGE_MODES = ['sprite', 'resample', 'full'];
-var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 4;
+var DOWNLOAD_IMAGE_MODES = ['original', 'resample'];
+var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
+var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
 var ACCOUNT_STRIP_AUTO_HIDE_MS = 5000;
 var FS_STREAM_THRESHOLD_MB = 200;
 var LARGE_GALLERY_WARN_MB = 300;
@@ -116,7 +121,9 @@ export {
 	VIEWER_STRIP_ALL_LIMIT,
 	VIEWER_STRIP_LAZY_NEIGHBORS,
 	VIEWER_IMAGE_MODES,
+	DOWNLOAD_IMAGE_MODES,
 	VIEWER_IMAGE_CACHE_MAX_ENTRIES,
+	VIEWER_IMAGE_CACHE_MAX_BYTES,
 	ACCOUNT_STRIP_AUTO_HIDE_MS,
 	FS_STREAM_THRESHOLD_MB,
 	LARGE_GALLERY_WARN_MB,

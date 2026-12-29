@@ -1,7 +1,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { renderCurrentTab, renderPageList, renderOptions, renderCurrentPages, renderChips } from '../src/ui/panel-current.js';
 import { renderListingTab } from '../src/ui/panel-listing.js';
-import { renderListTab, renderListFooter, renderSplitDetail, renderLogSection } from '../src/ui/panel-list.js';
+import { renderListTab, renderListFooter, renderSplitDetail } from '../src/ui/panel-list.js';
+import { renderLogSection } from '../src/ui/panel-log.js';
 import { setLanguage } from '../src/i18n/index.js';
 
 function toDom(html) {
@@ -545,7 +546,7 @@ describe('panel-list', () => {
     expect(rows[2].querySelector('.ehD-page-fail-mark')).toBeNull();
   });
 
-  it('renders per-image progress in expanded detail and split detail for the active item', () => {
+  it('renders per-image progress under each split page row for the active item', () => {
     const queue = [item({ status: 'downloading', progress: 40, downloaded: 2, failed: 1, totalPages: 3 })];
     const pageStates = [
       { state: 'done', progress: 1, name: '001.jpg', realIndex: 1 },
@@ -553,22 +554,66 @@ describe('panel-list', () => {
       { state: 'failed', progress: 0, name: '003.jpg', realIndex: 3, error: '失败！(网络错误)' },
     ];
     const activeProgress = { done: 1, failed: 1, total: 3, percent: 40, pageStates };
+    const splitPages = {
+      loading: false,
+      error: '',
+      pages: [
+        { index: 1, name: '001.jpg', thumb: '' },
+        { index: 2, name: '002.jpg', thumb: '' },
+        { index: 3, name: '003.jpg', thumb: '' },
+      ],
+    };
     const expanded = toDom(renderListTab(baseCtx({
       queue,
       activeId: queue[0].id,
       expandedItemId: queue[0].id,
       splitItem: queue[0],
-      splitPages: { loading: false, error: '', pages: [] },
+      splitPages,
       splitTotal: 3,
       activeProgress,
     })));
     expect(expanded.querySelector('.ehD-queue-pages')).toBeNull();
-    const expandedPages = expanded.querySelector('.ehD-queue-detail-panel .ehD-split-progress .ehD-page-list--queue');
-    expect(expandedPages).not.toBeNull();
-    expect(expandedPages.querySelectorAll('.ehD-page-row').length).toBe(3);
-    expect(expandedPages.querySelector('.ehD-page-row--failed .ehD-page-fail-mark').textContent).toBe('!');
+    expect(expanded.querySelector('.ehD-split-progress')).toBeNull();
+    const expandedRows = Array.from(expanded.querySelectorAll('.ehD-queue-detail-panel .ehD-split-page'));
+    expect(expandedRows.length).toBe(3);
+    expect(expandedRows[0].querySelector('.ehD-split-page-progress').className).toContain('ehD-page-row--done');
+    expect(expandedRows[0].querySelector('.ehD-page-track i').getAttribute('style')).toBe('width:100%');
+    expect(expandedRows[1].querySelector('.ehD-split-page-progress').className).toContain('ehD-page-row--downloading');
+    expect(expandedRows[1].querySelector('.ehD-page-track i').getAttribute('style')).toBe('width:50%');
+    expect(expandedRows[2].querySelector('.ehD-split-page-progress').className).toContain('ehD-page-row--failed');
+    expect(expandedRows[2].querySelector('.ehD-page-track i').getAttribute('style')).toBe('width:100%');
+    expect(expandedRows[2].querySelector('.ehD-page-fail-mark').textContent).toBe('!');
+    expect(expandedRows[0].querySelector('.ehD-page-fail-mark')).toBeNull();
 
     const split = toDom(renderListTab(baseCtx({
+      queue,
+      activeId: queue[0].id,
+      splitMode: true,
+      splitItem: queue[0],
+      splitPages,
+      splitTotal: 3,
+      activeProgress,
+    })));
+    expect(split.querySelector('.ehD-split-detail .ehD-split-progress')).toBeNull();
+    const splitRows = Array.from(split.querySelectorAll('.ehD-split-detail .ehD-split-page'));
+    expect(splitRows.length).toBe(3);
+    expect(splitRows[0].querySelector('.ehD-split-page-progress').className).toContain('ehD-page-row--done');
+    expect(splitRows[1].querySelector('.ehD-split-page-progress').className).toContain('ehD-page-row--downloading');
+    expect(splitRows[2].querySelector('.ehD-split-page-progress').className).toContain('ehD-page-row--failed');
+    expect(splitRows[2].querySelector('.ehD-page-fail-mark').textContent).toBe('!');
+
+    const inactive = toDom(renderListTab(baseCtx({
+      queue,
+      activeId: 'other',
+      splitMode: true,
+      splitItem: queue[0],
+      splitPages,
+      splitTotal: 3,
+      activeProgress,
+    })));
+    expect(inactive.querySelectorAll('.ehD-split-page-progress').length).toBe(0);
+
+    const fallback = toDom(renderListTab(baseCtx({
       queue,
       activeId: queue[0].id,
       splitMode: true,
@@ -577,9 +622,9 @@ describe('panel-list', () => {
       splitTotal: 3,
       activeProgress,
     })));
-    const splitPages = split.querySelector('.ehD-split-detail .ehD-split-progress .ehD-page-list--queue');
-    expect(splitPages).not.toBeNull();
-    expect(splitPages.querySelectorAll('.ehD-page-row').length).toBe(3);
+    const fallbackPages = fallback.querySelector('.ehD-split-detail .ehD-split-progress .ehD-page-list--queue');
+    expect(fallbackPages).not.toBeNull();
+    expect(fallbackPages.querySelectorAll('.ehD-page-row').length).toBe(3);
   });
 
   it('renders a collapsible timestamped log section with count, levels and clear button', () => {
@@ -613,15 +658,14 @@ describe('panel-list', () => {
     expect(empty.querySelector('[data-action="clear-logs"]').disabled).toBe(true);
   });
 
-  it('includes the log section in the list tab empty state and with queue items', () => {
+  it('does not include the log section in the list tab empty state or with queue items', () => {
     const logs = [{ id: 1, timestamp: 1000, key: 'log.gallery.start', params: { title: 'Sample' }, level: 'info' }];
     const empty = toDom(renderListTab(baseCtx({ scenario: 'gallery', logs })));
     expect(empty.querySelector('.ehD-empty')).not.toBeNull();
-    expect(empty.querySelector('.ehD-log')).not.toBeNull();
-    expect(empty.querySelector('.ehD-log-count').textContent).toBe('1');
+    expect(empty.querySelector('.ehD-log')).toBeNull();
     const queue = [item()];
     const list = toDom(renderListTab(baseCtx({ queue, logs })));
-    expect(list.querySelector('.ehD-log')).not.toBeNull();
+    expect(list.querySelector('.ehD-log')).toBeNull();
     expect(list.querySelector('.ehD-queue-list')).not.toBeNull();
   });
 

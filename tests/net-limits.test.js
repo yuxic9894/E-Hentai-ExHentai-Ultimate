@@ -146,9 +146,9 @@ function openSettingsAndSave(w) {
   const settingsTab = shadow.querySelector('[data-action="tab"][data-tab="settings"]');
   if (!settingsTab) throw new Error('settings tab not found');
   settingsTab.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-  const saveButton = shadow.querySelector('[data-action="settings-save"]');
-  if (!saveButton) throw new Error('settings save button not found');
-  saveButton.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const option = shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]');
+  if (!option) throw new Error('viewer image option not found');
+  option.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
 }
 
 describe('resolution setting cache and error handling', () => {

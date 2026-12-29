@@ -2,6 +2,7 @@ import { fetchPageWithRetry } from './net/fetch-page.js';
 import { parseImagePage } from './parse/image-page.js';
 import { classifyImageResponse } from './parse/response.js';
 import { gmRequest } from './net/gm-request.js';
+import { VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES } from './constants.js';
 
 function createViewerImageError(kind, message, extra) {
 	var error = new Error(message || 'Viewer image error');
@@ -25,9 +26,15 @@ function revokeViewerImageEntry(entry) {
 	catch (e) {}
 }
 
-function createViewerImageCache(maxEntries) {
-	var limit = maxEntries === undefined || maxEntries === null ? 4 : Math.max(1, Number(maxEntries) || 1);
+function createViewerImageCache(maxEntries, maxBytes) {
+	var limit = maxEntries === undefined || maxEntries === null ? VIEWER_IMAGE_CACHE_MAX_ENTRIES : Math.max(1, Number(maxEntries) || 1);
+	var byteLimit = maxBytes === undefined || maxBytes === null ? VIEWER_IMAGE_CACHE_MAX_BYTES : Math.max(0, Number(maxBytes) || 0);
 	var entries = new Map();
+	var totalBytes = 0;
+	function entryBytes(entry) {
+		var size = entry && Number(entry.size);
+		return isFinite(size) && size > 0 ? size : 0;
+	}
 	function get(key) {
 		if (!entries.has(key)) return null;
 		var entry = entries.get(key);
@@ -39,13 +46,16 @@ function createViewerImageCache(maxEntries) {
 		if (entries.has(key)) {
 			var previous = entries.get(key);
 			entries.delete(key);
+			totalBytes -= entryBytes(previous);
 			if (previous !== entry) revokeViewerImageEntry(previous);
 		}
 		entries.set(key, entry);
-		while (entries.size > limit) {
+		totalBytes += entryBytes(entry);
+		while (entries.size > limit || (byteLimit > 0 && totalBytes > byteLimit && entries.size > 1)) {
 			var oldestKey = entries.keys().next().value;
 			var oldest = entries.get(oldestKey);
 			entries.delete(oldestKey);
+			totalBytes -= entryBytes(oldest);
 			revokeViewerImageEntry(oldest);
 		}
 		return entry;
@@ -54,6 +64,7 @@ function createViewerImageCache(maxEntries) {
 		if (!entries.has(key)) return false;
 		var entry = entries.get(key);
 		entries.delete(key);
+		totalBytes -= entryBytes(entry);
 		revokeViewerImageEntry(entry);
 		return true;
 	}
@@ -62,6 +73,7 @@ function createViewerImageCache(maxEntries) {
 			revokeViewerImageEntry(entry);
 		});
 		entries.clear();
+		totalBytes = 0;
 	}
 	return {
 		get: get,
@@ -70,7 +82,9 @@ function createViewerImageCache(maxEntries) {
 		clear: clear,
 		has: function (key) { return entries.has(key); },
 		size: function () { return entries.size; },
-		maxEntries: limit
+		bytes: function () { return totalBytes; },
+		maxEntries: limit,
+		maxBytes: byteLimit
 	};
 }
 
@@ -200,7 +214,8 @@ function loadViewerFullImage(page, options) {
 					revokeObjectURL: revokeObjectURL,
 					pageURL: page.url,
 					mode: mode,
-					fallback: false
+					fallback: false,
+					size: response.byteLength || 0
 				};
 			});
 		}

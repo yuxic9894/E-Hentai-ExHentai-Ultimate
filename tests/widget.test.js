@@ -316,7 +316,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.20');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.21');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -885,12 +885,11 @@ describe('stable DOM across download progress updates', () => {
     threadCount.focus();
     threadCount.value = '9';
     threadCount.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-dirty-dot')).toBeNull();
     widget.refresh();
     expect(shadow.querySelector('[data-setting="thread-count"]')).toBe(threadCount);
     expect(threadCount.value).toBe('9');
     expect(shadow.activeElement).toBe(threadCount);
-    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
     expect(shadow.getElementById('ehd-panel')).toBe(panel);
     expect(shadow.querySelector('.ehD-panel-header')).toBe(header);
     expect(shadow.querySelector('.ehD-tabs-row')).toBe(tabsRow);
@@ -922,6 +921,9 @@ describe('stable DOM across download progress updates', () => {
     ];
     const { widget, shadow, state, actions } = createHarness({ logs });
     click(shadow, '[data-action="tab"][data-tab="list"]');
+    expect(shadow.querySelector('.ehD-log')).toBeNull();
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
     expect(shadow.querySelector('.ehD-log-body')).toBeNull();
     expect(shadow.querySelector('.ehD-log-count').textContent).toBe('2');
     click(shadow, '[data-action="toggle-log"]');
@@ -945,7 +947,8 @@ describe('stable DOM across download progress updates', () => {
   it('auto-scrolls the open log body to the newest entry', () => {
     const logs = [{ id: 1, timestamp: 1000, key: 'log.gallery.start', params: { title: 'Sample' }, level: 'info' }];
     const { widget, shadow, state } = createHarness({ logs });
-    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
     click(shadow, '[data-action="toggle-log"]');
     const body = shadow.getElementById('ehd-log-body');
     Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 480 });
@@ -985,37 +988,56 @@ describe('stable DOM across download progress updates', () => {
 });
 
 describe('settings tab', () => {
-  it('tracks dirty state, saves normalized settings, and cancels back to saved values', () => {
-    const { shadow, savedSettings, previewThemes, previewLanguages, widget } = createHarness();
+  it('auto-saves segment changes immediately and previews theme/language', () => {
+    const { shadow, savedSettings, previewThemes, previewLanguages } = createHarness();
     click(shadow, '[data-action="tab"][data-tab="settings"]');
+    expect(shadow.querySelector('[data-action="settings-save"]')).toBeNull();
+    expect(shadow.querySelector('[data-action="settings-cancel"]')).toBeNull();
     expect(shadow.querySelector('.ehD-dirty-dot')).toBeNull();
+    expect(shadow.querySelector('.ehD-panel-footer')).toBeNull();
+    click(shadow, '[data-action="set-theme"][data-value="dark"]');
+    expect(previewThemes).toEqual(['dark']);
+    expect(savedSettings[savedSettings.length - 1].theme).toBe('dark');
+    click(shadow, '[data-action="set-lang"][data-value="en"]');
+    expect(previewLanguages).toEqual(['en']);
+    expect(savedSettings[savedSettings.length - 1].language).toBe('en');
+    click(shadow, '[data-action="set-viewer-image"][data-value="full"]');
+    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
+    click(shadow, '[data-action="set-download-image"][data-value="resample"]');
+    expect(savedSettings[savedSettings.length - 1]['download-image']).toBe('resample');
+    expect(shadow.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('saves number, text and checkbox inputs on change rather than input', () => {
+    const { shadow, savedSettings } = createHarness({ settings: { 'number-images': true, 'number-separator': '：' } });
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
     const threadCount = shadow.querySelector('[data-setting="thread-count"]');
     threadCount.value = '9';
     threadCount.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
-
-    click(shadow, '[data-action="set-theme"][data-value="dark"]');
-    expect(previewThemes).toEqual(['dark']);
-    click(shadow, '[data-action="set-lang"][data-value="en"]');
-    expect(previewLanguages).toEqual(['en']);
-
-    click(shadow, '[data-action="settings-save"]');
+    expect(savedSettings.length).toBe(0);
+    threadCount.dispatchEvent(new Event('change', { bubbles: true }));
     expect(savedSettings.length).toBe(1);
     expect(savedSettings[0]['thread-count']).toBe(9);
-    expect(savedSettings[0].theme).toBe('dark');
-    expect(savedSettings[0].language).toBe('en');
-    expect(shadow.querySelector('.ehD-dirty-dot')).toBeNull();
-    expect(shadow.querySelector('.ehD-toast').textContent).toBe('设置已保存');
-
     const timeout = shadow.querySelector('[data-setting="timeout"]');
     timeout.value = '10';
     timeout.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
-    click(shadow, '[data-action="settings-cancel"]');
-    expect(shadow.querySelector('.ehD-dirty-dot')).toBeNull();
-    expect(shadow.querySelector('[data-setting="timeout"]').value).toBe('300');
-    expect(previewThemes[previewThemes.length - 1]).toBe('dark');
-    widget.refresh();
+    expect(savedSettings.length).toBe(1);
+    timeout.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(savedSettings[savedSettings.length - 1].timeout).toBe(10);
+    const separator = shadow.querySelector('[data-setting="number-separator"]');
+    separator.value = '';
+    separator.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(savedSettings.length).toBe(2);
+    separator.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(savedSettings[savedSettings.length - 1]['number-separator']).toBe('');
+    const checkbox = shadow.querySelector('[data-setting="number-images"]');
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(savedSettings[savedSettings.length - 1]['number-images']).toBe(false);
+    const batch = shadow.querySelector('[data-setting="viewer-batch"]');
+    batch.value = '99';
+    batch.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(savedSettings[savedSettings.length - 1]['viewer-batch']).toBe(10);
   });
 
   it('renders the viewer image source segment and saves full-resolution mode', () => {
@@ -1029,12 +1051,24 @@ describe('settings tab', () => {
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
+    const batch = shadow.querySelector('[data-setting="viewer-batch"]');
+    expect(batch).not.toBeNull();
+    expect(batch.getAttribute('min')).toBe('1');
+    expect(batch.getAttribute('max')).toBe('10');
+    expect(batch.value).toBe('5');
+    const downloadRow = shadow.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
+    expect(downloadRow.textContent).toContain('下载图片');
+    expect(shadow.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
     click(shadow, '[data-action="set-viewer-image"][data-value="full"]');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
-    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
-    click(shadow, '[data-action="settings-save"]');
     expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
+    click(shadow, '[data-action="set-download-image"][data-value="resample"]');
+    expect(shadow.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('false');
+    expect(savedSettings[savedSettings.length - 1]['download-image']).toBe('resample');
+    expect(shadow.querySelector('.ehD-dirty-dot')).toBeNull();
   });
 
   it('saves an empty numbering separator as no separator', () => {
@@ -1046,8 +1080,8 @@ describe('settings tab', () => {
     expect(separator.value).toBe('：');
     separator.value = '';
     separator.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
-    click(shadow, '[data-action="settings-save"]');
+    expect(savedSettings.length).toBe(0);
+    separator.dispatchEvent(new Event('change', { bubbles: true }));
     expect(savedSettings[savedSettings.length - 1]['number-images']).toBe(true);
     expect(savedSettings[savedSettings.length - 1]['number-separator']).toBe('');
     expect(shadow.querySelector('[data-setting="number-separator"]').value).toBe('');
@@ -1057,8 +1091,12 @@ describe('settings tab', () => {
     const { shadow } = createHarness();
     click(shadow, '[data-action="tab"][data-tab="settings"]');
     expect(shadow.querySelector('[data-setting="thread-count"]')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-log')).toBeNull();
     click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
     expect(shadow.querySelector('[data-setting="compression-level"]')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-log')).not.toBeNull();
+    expect(shadow.querySelector('[data-action="toggle-log"]')).not.toBeNull();
+    expect(shadow.querySelector('[data-action="feedback"]')).not.toBeNull();
     expect(shadow.querySelector('.ehD-notes-body').hasAttribute('hidden')).toBe(true);
     click(shadow, '[data-action="toggle-notes"]');
     expect(shadow.querySelector('.ehD-notes-body').hasAttribute('hidden')).toBe(false);
@@ -2424,6 +2462,28 @@ describe('viewer image mode quick toggle', () => {
     expect(shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
   });
 
+  it('cycles from the default 1280x resample mode to original, thumbnail and back', () => {
+    const harness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
+      splitTotal: 2,
+      viewerImageMode: 'resample',
+      viewerFullImage: { loading: false, error: '', src: 'blob:full-1' },
+    });
+    const { widget, shadow, savedSettings } = harness;
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('resample');
+    click(shadow, '.ehD-viewer-mode');
+    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
+    click(shadow, '.ehD-viewer-mode');
+    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('sprite');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('sprite');
+    click(shadow, '.ehD-viewer-mode');
+    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('resample');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('resample');
+  });
+
   it('persists only the viewer image mode without saving unrelated settings drafts', () => {
     const { widget, shadow, savedSettings, ui } = createHarness({
       queue,
@@ -2435,7 +2495,7 @@ describe('viewer image mode quick toggle', () => {
     const threadCount = shadow.querySelector('[data-setting="thread-count"]');
     threadCount.value = '9';
     threadCount.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(shadow.querySelector('.ehD-dirty-dot')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-dirty-dot')).toBeNull();
     widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
     click(shadow, '.ehD-viewer-mode');
     expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');

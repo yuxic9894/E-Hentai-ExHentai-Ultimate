@@ -1,4 +1,4 @@
-/* E-Hentai Ultimate Downloader v2.0.20 — floating widget styles (Shadow DOM) */
+/* E-Hentai Ultimate Downloader v2.0.21 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -334,9 +334,6 @@
   display: flex; align-items: center; flex: none; gap: 8px;
   padding: 9px 14px; border-top: 1px solid var(--border-subtle); background: var(--bg-window);
 }
-.ehD-panel-footer .ehD-footer-spacer { flex: 1; }
-.ehD-dirty-dot { display: inline-flex; align-items: center; gap: 4px; color: var(--warning); font-size: 10.5px; }
-.ehD-dirty-dot::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--warning); }
 
 /* Fixed download-list footer (outside the scroll area) */
 .ehD-list-foot {
@@ -640,8 +637,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-range .ehD-text-input { flex: 1; min-width: 0; height: 26px; font-size: 10.5px; }
 .ehD-split-error { margin-top: 5px; color: var(--danger); font-size: 10px; line-height: 14px; }
 .ehD-split-pages { max-height: 360px; overflow-y: auto; margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--border-subtle); scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
-.ehD-split-page { display: flex; align-items: center; gap: 7px; padding: 5px 2px; border-bottom: 1px solid var(--border-subtle); }
+.ehD-split-page { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 5px 2px; border-bottom: 1px solid var(--border-subtle); }
 .ehD-split-page:last-child { border-bottom: 0; }
+.ehD-split-page-main { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.ehD-split-page-progress { min-width: 0; }
+.ehD-split-page-progress .ehD-page-track { margin-top: 0; }
 .ehD-split-page-label { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; cursor: pointer; }
 .ehD-split-page.is-excluded .ehD-split-page-name, .ehD-split-page.is-excluded .ehD-split-page-idx { color: var(--text-3); text-decoration: line-through; opacity: 0.7; }
 .ehD-split-page.is-excluded .ehD-split-thumb { opacity: 0.45; }
@@ -673,9 +673,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-mode { display: inline-flex; align-items: center; gap: 4px; width: auto; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-window); color: var(--text-2); font-size: 10px; font-weight: 550; white-space: nowrap; }
 .ehD-viewer-mode:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-mode .ehD-icon { width: 13px; height: 13px; }
-.ehD-viewer-mode[data-mode="resample"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.ehD-viewer-mode[data-mode="full"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
-.ehD-viewer-mode[data-mode="full"]:hover:not(:disabled) { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); color: var(--on-accent); }
 .ehD-viewer-add { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); }
 .ehD-viewer-add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-add[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
@@ -749,6 +746,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-setting-templates--shared { margin-top: 0; padding: 6px 0 2px; }
 .ehD-setting-templates .ehD-helper { font-size: 10px; }
 .ehD-notes { margin-top: 8px; }
+.ehD-settings-feedback { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
 .ehD-notes-body { display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 8px; color: var(--text-3); font-size: 10px; line-height: 15px; }
 .ehD-notes-body p { margin: 0; }
 .ehD-settings-tabpane { margin-top: 10px; }

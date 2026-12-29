@@ -100,6 +100,23 @@ describe('estimateCost', () => {
     });
   });
 
+  it('uses least cost when forceResized is true and normal cost when false', () => {
+    const resized = estimateCost({ pages: 43, sizeKB: 43530.24, resolutionSetting: resolution, posted: '2026-12-27 14:28', forceResized: true, now: peakMonday });
+    expect(resized).toEqual({
+      cost: 43,
+      normalCost: 532,
+      leastCost: 43,
+      perCost: 1,
+      gp: 935,
+      isUsingOriginal: false,
+      isUsingGP: false,
+      estimated: false,
+    });
+    const original = estimateCost({ pages: 43, sizeKB: 43530.24, resolutionSetting: resolution, posted: '2026-12-27 14:28', forceResized: false, now: peakMonday });
+    expect(original.cost).toBe(532);
+    expect(original.isUsingOriginal).toBe(true);
+  });
+
   it('applies the resolution per-page cost', () => {
     const cost = estimateCost({ pages: 10, sizeKB: 1000, resolutionSetting: { resolution: 4 }, posted: '2026-12-27 14:28', now: peakMonday });
     expect(cost.perCost).toBe(3);

@@ -15,11 +15,12 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION, BUILTIN_SETTINGS } from '../src/cor
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('v2 settings schema', () => {
-  it('keeps only the 14 KEEP keys in DEFAULT_SETTINGS', () => {
+  it('keeps only the 17 KEEP keys in DEFAULT_SETTINGS', () => {
     expect(SETTINGS_VERSION).toBe(2);
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
       'compression-level',
       'dir-name',
+      'download-image',
       'file-name',
       'language',
       'number-images',
@@ -32,6 +33,7 @@ describe('v2 settings schema', () => {
       'theme',
       'thread-count',
       'timeout',
+      'viewer-batch',
       'viewer-image',
     ].sort());
     expect(KEEP_KEYS.sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
@@ -66,6 +68,8 @@ describe('normalizeSetting', () => {
     expect(d['theme']).toBe('auto');
     expect(d['language']).toBe('zh-CN');
     expect(d['viewer-image']).toBe('resample');
+    expect(d['viewer-batch']).toBe(5);
+    expect(d['download-image']).toBe('original');
   });
 
   it('normalizes viewer-image to sprite, resample or full', () => {
@@ -76,6 +80,13 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({ 'viewer-image': null })['viewer-image']).toBe('resample');
   });
 
+  it('normalizes download-image to original or resample', () => {
+    expect(normalizeSetting({ 'download-image': 'original' })['download-image']).toBe('original');
+    expect(normalizeSetting({ 'download-image': 'resample' })['download-image']).toBe('resample');
+    expect(normalizeSetting({ 'download-image': 'bad' })['download-image']).toBe('original');
+    expect(normalizeSetting({ 'download-image': null })['download-image']).toBe('original');
+  });
+
   it('clamps numeric settings', () => {
     const n = normalizeSetting({
       'thread-count': 0,
@@ -84,6 +95,7 @@ describe('normalizeSetting', () => {
       'speed-expired': 0,
       'speed-min': -1,
       'compression-level': 99,
+      'viewer-batch': 0,
     });
     expect(n['thread-count']).toBe(1);
     expect(n['retry-count']).toBe(1);
@@ -91,6 +103,9 @@ describe('normalizeSetting', () => {
     expect(n['speed-expired']).toBe(1);
     expect(n['speed-min']).toBe(0);
     expect(n['compression-level']).toBe(9);
+    expect(n['viewer-batch']).toBe(1);
+    expect(normalizeSetting({ 'viewer-batch': 99 })['viewer-batch']).toBe(10);
+    expect(normalizeSetting({ 'viewer-batch': '7' })['viewer-batch']).toBe(7);
   });
 
   it('validates enum settings and separator', () => {

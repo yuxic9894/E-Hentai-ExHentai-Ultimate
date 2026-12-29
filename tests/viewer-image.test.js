@@ -51,6 +51,49 @@ describe('createViewerImageCache', () => {
     expect(cache.has('a')).toBe(false);
     expect(() => revokeViewerImageEntry({ src: 'x' })).not.toThrow();
   });
+
+  it('uses a 40-entry / 100 MB default budget and evicts by bytes while revoking object URLs', () => {
+    const defaults = createViewerImageCache();
+    expect(defaults.maxEntries).toBe(40);
+    expect(defaults.maxBytes).toBe(100 * 1024 * 1024);
+    const revoke = vi.fn();
+    const cache = createViewerImageCache(10, 100);
+    const entry = (name, size) => ({ src: `blob:${name}`, objectUrl: `blob:${name}`, revokeObjectURL: revoke, size });
+    cache.set('a', entry('a', 40));
+    cache.set('b', entry('b', 40));
+    expect(cache.bytes()).toBe(80);
+    cache.set('c', entry('c', 40));
+    expect(cache.size()).toBe(2);
+    expect(cache.has('a')).toBe(false);
+    expect(cache.has('b')).toBe(true);
+    expect(cache.has('c')).toBe(true);
+    expect(cache.bytes()).toBe(80);
+    expect(revoke).toHaveBeenCalledWith('blob:a');
+    cache.get('b');
+    cache.set('d', entry('d', 40));
+    expect(cache.has('c')).toBe(false);
+    expect(cache.has('b')).toBe(true);
+    expect(cache.bytes()).toBe(80);
+    expect(revoke).toHaveBeenCalledWith('blob:c');
+    cache.delete('b');
+    expect(cache.bytes()).toBe(40);
+    cache.clear();
+    expect(cache.bytes()).toBe(0);
+  });
+
+  it('keeps a single oversized entry and evicts it when another entry arrives', () => {
+    const revoke = vi.fn();
+    const cache = createViewerImageCache(10, 100);
+    const entry = (name, size) => ({ src: `blob:${name}`, objectUrl: `blob:${name}`, revokeObjectURL: revoke, size });
+    cache.set('big', entry('big', 200));
+    expect(cache.size()).toBe(1);
+    expect(cache.bytes()).toBe(200);
+    cache.set('small', entry('small', 10));
+    expect(cache.has('big')).toBe(false);
+    expect(cache.has('small')).toBe(true);
+    expect(cache.bytes()).toBe(10);
+    expect(revoke).toHaveBeenCalledWith('blob:big');
+  });
 });
 
 describe('loadViewerFullImage', () => {
@@ -112,6 +155,7 @@ describe('loadViewerFullImage', () => {
       imageURL: 'https://ehgt.org/full/1.jpg',
       objectUrl: 'blob:full-1',
       pageURL: page.url,
+      size: 3,
     });
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(createObjectURL.mock.calls[0][0].type).toBe('image/jpeg');

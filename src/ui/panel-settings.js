@@ -1,6 +1,7 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc } from './format.js';
+import { renderLogSection } from './panel-log.js';
 
 var SETTINGS_SCHEMA = [
 	{
@@ -10,6 +11,23 @@ var SETTINGS_SCHEMA = [
 		default: 'resample',
 		action: 'set-viewer-image',
 		options: [['sprite', 's.viewer-image.sprite'], ['resample', 's.viewer-image.resample'], ['full', 's.viewer-image.full']]
+	},
+	{
+		key: 'viewer-batch',
+		type: 'number',
+		group: 'basic',
+		min: 1,
+		max: 10,
+		default: 5,
+		inputWidth: '46px'
+	},
+	{
+		key: 'download-image',
+		type: 'segment',
+		group: 'basic',
+		default: 'original',
+		action: 'set-download-image',
+		options: [['original', 's.download-image.original'], ['resample', 's.download-image.resample']]
 	},
 	{
 		key: 'thread-count',
@@ -213,6 +231,8 @@ function renderSettingsTab(ctx) {
 				'<p>' + esc(t('n.storeInFs')) + '</p>' +
 			'</div>' +
 		'</div>';
+		html += renderLogSection(ctx);
+		html += '<div class="ehD-settings-feedback"><button class="ehD-btn ehD-btn--text ehD-btn--sm" type="button" data-action="feedback">' + icon('external') + '<span>' + esc(t('settings.feedback')) + '</span></button></div>';
 	}
 	else {
 		html += renderSegment(t('settings.theme'), 'set-theme', THEME_OPTIONS.map(function (value) { return [value, t('settings.theme.' + value)]; }), setting.theme);
@@ -224,28 +244,6 @@ function renderSettingsTab(ctx) {
 	}
 	html += '</div>';
 	return html;
-}
-
-function settingsDirty(draft, saved) {
-	if (!draft || !saved) return false;
-	var keys = Object.keys(saved);
-	for (var i = 0; i < keys.length; i++) {
-		var key = keys[i];
-		if (key === '__version') continue;
-		if (String(draft[key]) !== String(saved[key])) return true;
-	}
-	return false;
-}
-
-function renderSettingsFooter(ctx) {
-	var dirty = ctx.settingsDirty !== undefined ? ctx.settingsDirty : settingsDirty(ctx.settingsDraft, ctx.settings);
-	return '<footer class="ehD-panel-footer">' +
-		'<button class="ehD-btn ehD-btn--text ehD-btn--sm" type="button" data-action="feedback">' + icon('external') + '<span>' + esc(t('settings.feedback')) + '</span></button>' +
-		(dirty ? '<span class="ehD-dirty-dot">' + esc(t('settings.dirty')) + '</span>' : '') +
-		'<span class="ehD-footer-spacer"></span>' +
-		'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="settings-cancel">' + esc(t('settings.cancel')) + '</button>' +
-		'<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="settings-save">' + esc(t('settings.save')) + '</button>' +
-	'</footer>';
 }
 
 function fillSettingsPanel(panel, setting) {
@@ -350,8 +348,6 @@ export {
 	getSchemaEntry,
 	getNoteNumbers,
 	renderSettingsTab,
-	renderSettingsFooter,
-	settingsDirty,
 	fillSettingsPanel,
 	readSettingsPanel
 };
