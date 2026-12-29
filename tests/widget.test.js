@@ -316,7 +316,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.29');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.30');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -2691,7 +2691,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.29');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.30');
     widget.destroy();
   });
 
@@ -2809,6 +2809,20 @@ describe('minimal scroll helper', () => {
     const hTarget = makeTarget(() => makeRect(100, 100 + 44 * scale, 400 * scale, 532 * scale));
     expect(scrollIntoViewMinimal(horizontal, hTarget, { padding: 8 })).toBe(true);
     expect(horizontal.scrollLeft).toBeCloseTo(240, 5);
+  });
+
+  it('bottom-aligns a tall target that is entirely below the visible band', () => {
+    const container = makeContainer({ scrollHeight: 2000, clientHeight: 300 });
+    const target = makeTarget(() => makeRect(1300, 1592, 0, 400));
+    expect(scrollIntoViewMinimal(container, target, { padding: 8 })).toBe(true);
+    expect(container.scrollTop).toBe(1200);
+  });
+
+  it('top-aligns a tall target whose top is above the visible band', () => {
+    const container = makeContainer({ scrollTop: 1260, scrollHeight: 2000, clientHeight: 300 });
+    const target = makeTarget(() => makeRect(40, 332, 0, 400));
+    expect(scrollIntoViewMinimal(container, target, { padding: 8 })).toBe(true);
+    expect(container.scrollTop).toBe(1192);
   });
 });
 
@@ -2949,6 +2963,25 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
     expect(tRect.right).toBeLessThanOrEqual(cRect.right);
   }
 
+  function expectWithinBand(container, target, padding = 8) {
+    const cRect = container.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    expect(tRect.top).toBeGreaterThanOrEqual(cRect.top + padding - 0.01);
+    expect(tRect.bottom).toBeLessThanOrEqual(cRect.bottom - padding + 0.01);
+  }
+
+  function expectTopAligned(container, target, padding = 8) {
+    const cRect = container.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    expect(tRect.top).toBeCloseTo(cRect.top + padding, 5);
+  }
+
+  function expectBottomAligned(container, target, padding = 8) {
+    const cRect = container.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    expect(tRect.bottom).toBeCloseTo(cRect.bottom - padding, 5);
+  }
+
   it('scrolls the pick list to the viewed gallery on open and follows gallery switches without scrolling on page flips or refreshes', () => {
     const layout = installListingLayout();
     try {
@@ -2956,10 +2989,12 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       const scroll = shadow.querySelector('.ehD-panel-scroll');
       expect(scroll.scrollTop).toBe(0);
       const gid20 = listing[20].gid;
+      const item20 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`);
       widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
       expect(ui.expandedListingGid).toBe(gid20);
-      expect(scroll.scrollTop).toBe(960);
-      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"] .ehD-pick-row`));
+      expect(scroll.scrollTop).toBe(1200);
+      expectVisible(scroll, item20());
+      expectBottomAligned(scroll, item20());
 
       scroll.scrollTop = 0;
       click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
@@ -2971,24 +3006,29 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
 
       click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
       const gid21 = listing[21].gid;
+      const item21 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid21}"]`);
       expect(ui.viewer).toEqual({ source: 'listing', id: gid21, page: 1 });
       expect(ui.expandedListingGid).toBe(gid21);
-      expect(scroll.scrollTop).toBe(1020);
-      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid21}"] .ehD-pick-row`));
+      expect(scroll.scrollTop).toBe(1260);
+      expectVisible(scroll, item21());
+      expectBottomAligned(scroll, item21());
 
       shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
       expect(ui.viewer).toEqual({ source: 'listing', id: gid20, page: 1 });
-      expect(scroll.scrollTop).toBe(1020);
-      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"] .ehD-pick-row`));
+      expect(scroll.scrollTop).toBe(1192);
+      expectVisible(scroll, item20());
+      expectTopAligned(scroll, item20());
 
       shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       expect(ui.viewer).toEqual({ source: 'listing', id: gid21, page: 1 });
-      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid21}"] .ehD-pick-row`));
+      expect(scroll.scrollTop).toBe(1260);
+      expectVisible(scroll, item21());
+      expectBottomAligned(scroll, item21());
 
       const gid0 = listing[0].gid;
       widget.openViewer({ source: 'listing', id: gid0, page: 1, detailKey: `listing:${gid0}` });
       expect(scroll.scrollTop).toBe(0);
-      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid0}"] .ehD-pick-row`));
+      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid0}"]`));
     } finally {
       layout.restore();
     }
@@ -3005,8 +3045,8 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       expect(ui.tab).toBe('current');
       expect(shadow.querySelector('.ehD-tab[data-tab="current"]').getAttribute('aria-selected')).toBe('true');
       expect(shadow.querySelector('.ehD-pick-list')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-scroll').scrollTop).toBe(960);
-      expectVisible(shadow.querySelector('.ehD-panel-scroll'), shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"] .ehD-pick-row`));
+      expect(shadow.querySelector('.ehD-panel-scroll').scrollTop).toBe(1200);
+      expectVisible(shadow.querySelector('.ehD-panel-scroll'), shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
 
       click(shadow, '[data-action="tab"][data-tab="settings"]');
       expect(ui.tab).toBe('settings');
@@ -3017,7 +3057,7 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       expect(shadow.querySelector('.ehD-pick-list')).not.toBeNull();
       const scroll = shadow.querySelector('.ehD-panel-scroll');
       expect(scroll.scrollTop).toBe(172);
-      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid3}"] .ehD-pick-row`));
+      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid3}"]`));
     } finally {
       layout.restore();
     }
@@ -3092,11 +3132,149 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       click(shadow, '[data-action="open-panel"]');
       expect(ui.open).toBe(true);
       const scroll = shadow.querySelector('.ehD-panel-scroll');
-      expect(scroll.scrollTop).toBe(960);
-      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"] .ehD-pick-row`));
+      expect(scroll.scrollTop).toBe(1200);
+      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
+      expectBottomAligned(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
       scroll.scrollTop = 0;
       widget.refresh();
       expect(scroll.scrollTop).toBe(0);
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('keeps the whole expanded item fully visible within the padded band when it fits', () => {
+    const layout = installListingLayout();
+    layout.layout.expandedExtra = 100;
+    try {
+      const { shadow, widget, listing } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      const gid20 = listing[20].gid;
+      const item20 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`);
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      expect(scroll.scrollTop).toBe(1060);
+      expectVisible(scroll, item20());
+      expectWithinBand(scroll, item20());
+      const cRect = scroll.getBoundingClientRect();
+      const iRect = item20().getBoundingClientRect();
+      expect(iRect.bottom).toBeCloseTo(cRect.bottom - 8, 5);
+      expect(iRect.top).toBeGreaterThan(cRect.top + 8 + 100);
+
+      const gid19 = listing[19].gid;
+      widget.openViewer({ source: 'listing', id: gid19, page: 1, detailKey: `listing:${gid19}` });
+      expect(scroll.scrollTop).toBe(1060);
+      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid19}"]`));
+      expectWithinBand(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid19}"]`));
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('re-scrolls when the expanded item grows after its detail loads', () => {
+    const layout = installListingLayout();
+    layout.layout.expandedExtra = 40;
+    try {
+      const { shadow, widget, listing } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      const gid20 = listing[20].gid;
+      const item20 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`);
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      expect(scroll.scrollTop).toBe(1000);
+      expectVisible(scroll, item20());
+      expectWithinBand(scroll, item20());
+
+      layout.layout.expandedExtra = 100;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(1060);
+      expectVisible(scroll, item20());
+      expect(item20().getBoundingClientRect().bottom).toBeCloseTo(scroll.getBoundingClientRect().bottom - 8, 5);
+
+      layout.layout.expandedExtra = 240;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(1200);
+      expectVisible(scroll, item20());
+      expectBottomAligned(scroll, item20());
+
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(1200);
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('stops following the item height after the user scrolls or interacts with the list', () => {
+    const layout = installListingLayout();
+    try {
+      const first = makeListingHarness(26);
+      const gid20 = first.listing[20].gid;
+      first.widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      const scroll = first.shadow.querySelector('.ehD-panel-scroll');
+      expect(scroll.scrollTop).toBe(1200);
+      first.shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`).dispatchEvent(new Event('wheel', { bubbles: true }));
+      layout.layout.expandedExtra = 300;
+      first.widget.refresh();
+      expect(scroll.scrollTop).toBe(1200);
+      first.widget.destroy();
+
+      layout.layout.expandedExtra = 240;
+      const second = makeListingHarness(26);
+      second.widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      const scroll2 = second.shadow.querySelector('.ehD-panel-scroll');
+      expect(scroll2.scrollTop).toBe(1200);
+      second.shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`).dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      layout.layout.expandedExtra = 300;
+      second.widget.refresh();
+      expect(scroll2.scrollTop).toBe(1200);
+      second.widget.destroy();
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('clears the follow on list scroll keys but keeps following after viewer gallery-switch keys', () => {
+    const layout = installListingLayout();
+    layout.layout.expandedExtra = 100;
+    try {
+      const { shadow, ui, widget, listing } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      const gid20 = listing[20].gid;
+      const gid21 = listing[21].gid;
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      expect(scroll.scrollTop).toBe(1060);
+
+      scroll.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+      expect(ui.viewer).toEqual({ source: 'listing', id: gid21, page: 1 });
+      expect(scroll.scrollTop).toBe(1120);
+
+      layout.layout.expandedExtra = 140;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(1160);
+      expectWithinBand(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid21}"]`));
+
+      scroll.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true }));
+      layout.layout.expandedExtra = 180;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(1160);
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('clears the follow when the viewer is closed', () => {
+    const layout = installListingLayout();
+    try {
+      const { shadow, ui, widget, listing } = makeListingHarness(26);
+      const gid20 = listing[20].gid;
+      widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      expect(scroll.scrollTop).toBe(1200);
+      click(shadow, '.ehD-viewer-close');
+      expect(ui.viewer).toBeNull();
+      expect(scroll.scrollTop).toBe(1200);
+      layout.layout.expandedExtra = 40;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(1200);
+      expectVisible(scroll, shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
     } finally {
       layout.restore();
     }

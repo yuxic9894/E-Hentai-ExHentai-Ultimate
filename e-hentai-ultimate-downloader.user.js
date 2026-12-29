@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.29
+// @version      2.0.30
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -14785,7 +14785,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.29 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.30 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -15582,7 +15582,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.29";
+  var VERSION = "2.0.30";
   var LISTING_SCROLL_PADDING = 8;
   function scrollIntoViewMinimal(container, target, options) {
     if (!container || !target) return false;
@@ -15703,6 +15703,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var stripObserverTrack = null;
     var lastRenderedViewerKey = null;
     var pendingListingScrollGid = null;
+    var listingFollowGid = null;
+    var listingFollowHeight = null;
     var lastLogId = null;
     var logOpenLast = false;
     var boundPanel = null;
@@ -15923,16 +15925,50 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var items = container.querySelectorAll(selector);
       for (var i = 0; i < items.length; i++) {
         if (String(items[i].getAttribute("data-gid")) !== String(gid)) continue;
-        if (ui.listingSplitMode) return { container, target: items[i] };
-        var row = items[i].querySelector(".ehD-pick-row");
-        return { container, target: row || items[i] };
+        return { container, target: items[i] };
       }
       return null;
     }
+    function listingItemHeight(target) {
+      if (!target) return 0;
+      var offsetHeight = Number(target.offsetHeight) || 0;
+      if (offsetHeight > 0) return offsetHeight;
+      if (typeof target.getBoundingClientRect === "function") {
+        var rect = target.getBoundingClientRect();
+        if (rect && rect.height > 0) return Math.round(rect.height);
+      }
+      return 0;
+    }
     function scrollListingItemIntoView(gid) {
       var found = findListingScrollTarget(gid);
+      if (!found) return null;
+      scrollIntoViewMinimal(found.container, found.target, { padding: LISTING_SCROLL_PADDING });
+      return found;
+    }
+    function applyListingScroll(gid) {
+      var found = scrollListingItemIntoView(gid);
       if (!found) return false;
-      return scrollIntoViewMinimal(found.container, found.target, { padding: LISTING_SCROLL_PADDING });
+      listingFollowGid = String(gid);
+      listingFollowHeight = listingItemHeight(found.target);
+      return true;
+    }
+    function clearListingFollow() {
+      listingFollowGid = null;
+      listingFollowHeight = null;
+    }
+    function onListingUserScroll(event) {
+      if (!event || event.defaultPrevented) return;
+      if (listingFollowGid === null) return;
+      var target = event.target;
+      if (!target || typeof target.closest !== "function") return;
+      if (!target.closest(".ehD-panel-scroll, .ehD-split-list")) return;
+      clearListingFollow();
+    }
+    function onListingScrollKeydown(event) {
+      if (!event || event.defaultPrevented) return;
+      var key = event.key;
+      if (key !== "ArrowUp" && key !== "ArrowDown" && key !== "PageUp" && key !== "PageDown" && key !== "Home" && key !== "End" && key !== " " && key !== "Spacebar" && key !== "Space") return;
+      onListingUserScroll(event);
     }
     function renderLauncherHtml(anim, ctx) {
       var info = ctx.launcher || { text: "", tone: "" };
@@ -16460,6 +16496,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (ui.viewer && (!ctx.viewer || ctx.viewer.source !== ui.viewer.source || ctx.viewer.id !== ui.viewer.id)) {
         ui.viewer = null;
       }
+      if (!ui.viewer || ui.viewer.source !== "listing") clearListingFollow();
       if (ui.resetScroll) {
         ui.scrollByTab[ctx.tab] = 0;
         ui.resetScroll = false;
@@ -16507,12 +16544,25 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         else if (newSplitDetail) newSplitDetail.scrollTop = 0;
         if (newSplitPages && newSplitItemId && newSplitItemId === splitScroll.itemId) newSplitPages.scrollTop = splitScroll.pagesTop;
         else if (newSplitPages) newSplitPages.scrollTop = 0;
+        var listingScrollApplied = false;
         if (pendingListingScrollGid !== null) {
           var pendingListingGid = pendingListingScrollGid;
           pendingListingScrollGid = null;
           if (ctx.scenario === "listing" && ctx.tab === "current") {
-            scrollListingItemIntoView(pendingListingGid);
+            applyListingScroll(pendingListingGid);
             if (newScroll) ui.scrollByTab[ctx.tab] = newScroll.scrollTop;
+            listingScrollApplied = true;
+          }
+        }
+        if (!listingScrollApplied && listingFollowGid !== null && ctx.scenario === "listing" && ctx.tab === "current" && ui.viewer && ui.viewer.source === "listing" && String(ui.viewer.id) === listingFollowGid) {
+          var followFound = findListingScrollTarget(listingFollowGid);
+          if (followFound) {
+            var followHeight = listingItemHeight(followFound.target);
+            if (followHeight !== listingFollowHeight) {
+              scrollListingItemIntoView(listingFollowGid);
+              if (newScroll) ui.scrollByTab[ctx.tab] = newScroll.scrollTop;
+              listingFollowHeight = followHeight;
+            }
           }
         }
       }
@@ -16577,8 +16627,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         accountStripFocus = false;
         ui.panelAnim = "enter";
         writeStoredBool("ehd-panel-open", true);
-        if (typeof deps.onOpenChange === "function") deps.onOpenChange(true);
         setAccountStripOpen(true, { refresh: true });
+        if (typeof deps.onOpenChange === "function") deps.onOpenChange(true);
         render();
         return;
       }
@@ -17174,6 +17224,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     shadow.addEventListener("input", onInput);
     shadow.addEventListener("change", onChange);
     shadow.addEventListener("keydown", onKeydown);
+    shadow.addEventListener("wheel", onListingUserScroll, { passive: true });
+    shadow.addEventListener("touchmove", onListingUserScroll, { passive: true });
+    shadow.addEventListener("pointerdown", onListingUserScroll);
+    shadow.addEventListener("keydown", onListingScrollKeydown);
     doc.addEventListener("keydown", onKeydown);
     function destroy() {
       destroyed = true;
@@ -17185,6 +17239,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       shadow.removeEventListener("input", onInput);
       shadow.removeEventListener("change", onChange);
       shadow.removeEventListener("keydown", onKeydown);
+      shadow.removeEventListener("wheel", onListingUserScroll, { passive: true });
+      shadow.removeEventListener("touchmove", onListingUserScroll, { passive: true });
+      shadow.removeEventListener("pointerdown", onListingUserScroll);
+      shadow.removeEventListener("keydown", onListingScrollKeydown);
       doc.removeEventListener("keydown", onKeydown);
       if (host.parentNode) host.parentNode.removeChild(host);
     }
