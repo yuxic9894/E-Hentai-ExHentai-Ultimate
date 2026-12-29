@@ -318,7 +318,7 @@ describe('loadViewerFullImage', () => {
     const calls = [];
     const gmRequest = vi.fn(() => {
       calls.push(calls.length + 1);
-      if (calls.length === 1) return { promise: Promise.reject(Object.assign(new Error('network'), { kind: 'error', retryable: true })), abort: vi.fn() };
+      if (calls.length === 1) return { promise: Promise.reject(Object.assign(new Error('request'), { kind: 'request', retryable: false })), abort: vi.fn() };
       if (calls.length === 2) return { promise: Promise.reject(Object.assign(new Error('timeout'), { kind: 'timeout' })), abort: vi.fn() };
       return {
         promise: Promise.resolve({ status: 200, response: new Uint8Array([1, 2, 3]).buffer, responseHeaders: 'content-type: image/jpeg' }),

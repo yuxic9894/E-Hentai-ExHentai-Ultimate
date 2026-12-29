@@ -2,7 +2,7 @@
 
 ## [2.0.53] - 2026-12-30
 
-- **图片浏览加载可靠性 — 网络错误 / 超时自动重试与退避 (用户 20:10)**：`src/core/viewer-image.js` 的 `loadViewerFullImage` 对图片请求的瞬时失败 (GM 网络错误 `error`、超时 `timeout`) 增加最多 2 次自动重试 (共 3 次尝试)，退避延迟 300 ms / 600 ms (`VIEWER_IMAGE_RETRY_ATTEMPTS` / `VIEWER_IMAGE_RETRY_DELAY_MS`)，支持 `abort()` 中止退避计时器并立即以 `abort` 拒绝；`src/core/net/fetch-page.js` 的 `fetchPageWithRetry` 新增 `retryDelayMs` 指数退避选项 (默认 0，保持现有调用行为)，中止时清除退避计时器；`src/main.js` 查看器页面请求改为 `maxRetries: 2` 并传入退避延迟。HTTP / 额度 / 禁止访问 / MIME 等非瞬时错误不重试。
+- **图片浏览加载可靠性 — 网络错误 / 超时自动重试与退避 (用户 20:10)**：`src/core/viewer-image.js` 的 `loadViewerFullImage` 对图片请求的瞬时失败 (GM 网络错误 `error` / 同步调用失败 `request`、超时 `timeout`) 增加最多 2 次自动重试 (共 3 次尝试)，退避延迟 300 ms / 600 ms (`VIEWER_IMAGE_RETRY_ATTEMPTS` / `VIEWER_IMAGE_RETRY_DELAY_MS`)，支持 `abort()` 中止退避计时器并立即以 `abort` 拒绝；`src/core/net/fetch-page.js` 的 `fetchPageWithRetry` 新增 `retryDelayMs` 指数退避选项 (默认 0，保持现有调用行为)，中止时清除退避计时器；`src/main.js` 查看器页面请求改为 `maxRetries: 2` 并传入退避延迟。HTTP / 额度 / 禁止访问 / MIME 等非瞬时错误不重试。
 - **原图网络错误也回退为 1280x 缩放图**：`loadViewerFullImage` 在 `full` 模式下图片请求因网络错误 / 超时重试耗尽后，使用同一页 HTML 以 `forceResized: true` 重新解析并请求缩放图，成功后标记 `fallback: true` 并显示「已回退为缩放图」徽标；若回退地址与原图地址相同则直接报错，避免重复请求同一 URL；`resample` 模式不触发回退。
 - **查看器图片错误不再永久粘滞**：`src/main.js` 记录每页自动重试次数 (`VIEWER_IMAGE_MAX_AUTO_RETRIES = 2`) 与当前渲染可见页集合；页面离开可见范围后再次进入 (翻页返回、连续模式滚回、关闭后重新打开浏览) 会自动清除错误并重试，超过上限后保持错误显示不再自动请求；手动「重试」按钮仍会重置计数并立即重新加载。预取失败也记录错误并跳过，待页面变为可见时按同一上限自动重试。
 - **查看器图片加载并发上限**：`src/main.js` 将当前页 / 连续模式窗口 / 预取统一排入查看器加载队列，最多同时加载 `VIEWER_IMAGE_CONCURRENCY = 3` 个页面图片任务 (每任务含页面 HTML 与图片请求)，当前页与连续窗口任务优先于预取，预取仍串行且每次只排一个；切换漫画或图片模式时清空队列并中止在途请求，关闭浏览时取消尚未开始的排队任务 (在途任务继续完成并写入缓存)。

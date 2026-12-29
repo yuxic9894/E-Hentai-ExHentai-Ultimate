@@ -14649,6 +14649,7 @@ Are you sure to continue downloading?`,
   function isTransientViewerImageError(error) {
     if (!error) return false;
     if (error.kind === "abort" || error.name === "AbortError") return false;
+    if (error.kind === "request") return true;
     if (error.retryable === false) return false;
     return error.kind === "error" || error.kind === "timeout" || error.kind === "network";
   }
