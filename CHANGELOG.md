@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.34] - 2026-12-29
+
+- **四语言 README 与语言切换（用户 11:17 需求）**：新增 `README.en.md`（English）、`README.ja.md`（日本語）与 `README.ko.md`（한국어），`README.md` 为简体中文；四个文件在标题下方第一行提供语言切换（当前语言加粗，其余三个为相对链接），章节结构、安装地址与命令完全一致，内容为自然翻译。
+- **功能说明简化**：重写四个 README 的功能列表为 13 条面向用户的简洁要点（每条 1–2 行），覆盖悬浮启动器与面板、持久化下载清单、页码范围、列表页四种视图、sprite 缩略图与 2 秒分页预读、图片查看器三档模式与缓存、账号状态条、Zip / 流式保存、并发与重试、编号与命名模板（`{gid}`、`{token}`、`{title}`、`{subtitle}`、`{category}`、`{uploader}`，默认 `{subtitle} `）、进度与恢复、自动保存设置与四语言 / 主题、脚本管理器兼容性；移除原「界面与主题」「中文本地化说明」章节、像素级 CSS 描述与历史细节，保留致谢与 GPL-3.0 许可及原作者署名。
+- **工程与测试**：版本 2.0.34（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释 / 四个 README）；更新 `tests/widget.test.js` 与 `tests/userscript-smoke.test.js` 版本断言；重建 `e-hentai-ultimate-downloader.user.js`。
+- 版本 2.0.33 → 2.0.34。
+
 ## [2.0.33] - 2026-12-29
 
 - **新增「自动」界面语言与日文 / 韩文界面（用户 11:17 需求）**：`src/i18n/index.js` 的 `LANGUAGES` 扩展为 `['zh-CN', 'en', 'ja', 'ko']`，新增 `AUTO_LANGUAGE = 'auto'` 与 `detectLanguage(navLangs)`（按 `navigator.languages` 顺序匹配 `zh*` → `zh-CN`、`ja*` → `ja`、`ko*` → `ko`、`en*` → `en`，无匹配回退 `en`）；`setLanguage('auto')` 读取浏览器语言并解析为具体语言，`getLanguage()` 仍返回解析后的具体语言代码，未知的非 auto 值保持回退 `zh-CN`。新增 `src/i18n/ja.js` 与 `src/i18n/ko.js` 完整翻译（各 417 个 key，与 `zh-CN.js` / `en.js` 键集、占位符、内联 HTML 一致）；`zh-CN.js` / `en.js` 新增 `settings.language.auto`（自动 / Auto / 自動 / 자동）。
