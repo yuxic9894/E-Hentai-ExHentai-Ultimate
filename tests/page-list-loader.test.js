@@ -332,4 +332,56 @@ describe('createPageListLoader', () => {
       vi.useRealTimers();
     }
   });
+
+  it('normalizes scaled thumbnail pages fetched on demand with each fetched document gdt class', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchPage = vi.fn((url) => {
+        const match = url.match(/\?p=(\d+)/);
+        const thumbPage = match ? Number(match[1]) : 0;
+        let body;
+        if (thumbPage === 2) {
+          body = thumbPageHtml(thumbPage, 6, 111).replace(
+            /style="width:200px;height:267px;background:transparent url\(([^)]+)\) -(\d+)px 0 no-repeat"/g,
+            (m, u, x) => `style="width:512px;height:683px;background:transparent url(${u}) -${x}px 0 no-repeat"`
+          );
+        } else if (thumbPage === 1) {
+          body = thumbPageHtml(thumbPage, 6, 111)
+            .replace('<div id="gdt" class="gt200">', '<div id="gdt" class="gt100">')
+            .replace(
+              /style="width:200px;height:267px;background:transparent url\(([^)]+)\) -(\d+)px 0 no-repeat"/g,
+              (m, u, x) => `style="width:150px;height:200px;background:transparent url(${u}) -${Math.round(Number(x) * 0.75)}px 0 no-repeat"`
+            );
+        } else {
+          body = thumbPageHtml(thumbPage, 6, 111);
+        }
+        return { promise: Promise.resolve({ status: 200, responseText: body, url }), abort: vi.fn() };
+      });
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      loader.ensure(21);
+      await flush();
+      let state = loader.getState();
+      expect(fetchPage.mock.calls.map((call) => call[0])).toEqual([ref.url, ref.url + '?p=1']);
+      expect(state.pages[20].index).toBe(21);
+      expect(state.pages[20].sprite).toEqual({ x: 0, y: 0, w: 100, h: 133 });
+      expect(state.pages[21].sprite).toEqual({ x: 100, y: 0, w: 100, h: 133 });
+      expect(state.pages[39].sprite).toEqual({ x: 1900, y: 0, w: 100, h: 133 });
+
+      loader.ensure(41);
+      await flush();
+      state = loader.getState();
+      expect(fetchPage.mock.calls.map((call) => call[0])).toEqual([ref.url, ref.url + '?p=1', ref.url + '?p=2']);
+      expect(state.pages[40].index).toBe(41);
+      expect(state.pages[40].sprite).toEqual({ x: 0, y: 0, w: 200, h: 267 });
+      expect(state.pages[41].sprite).toEqual({ x: 200, y: 0, w: 200, h: 267 });
+      expect(state.pages[59].sprite).toEqual({ x: 3800, y: 0, w: 200, h: 267 });
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

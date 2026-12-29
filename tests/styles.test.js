@@ -253,7 +253,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
   });
 
   it('includes the split view, token list, sprite thumbnail and quota styles', () => {
-    for (const selector of ['.ehD-split', '.ehD-split-list', '.ehD-split-detail', '.ehD-split-pages', '.ehD-split-page', '.ehD-split-page-main', '.ehD-split-page-progress', '.ehD-token-list', '.ehD-queue-output', '.ehD-queue-cost', '.ehD-list-chips', '.ehD-sprite-inner']) {
+    for (const selector of ['.ehD-split', '.ehD-split-list', '.ehD-split-detail', '.ehD-split-pages', '.ehD-split-page', '.ehD-split-page-main', '.ehD-split-page-progress', '.ehD-token-list', '.ehD-queue-output', '.ehD-queue-cost', '.ehD-list-head > .ehD-helper .ehD-chip', '.ehD-sprite-inner']) {
       expect(css, selector).toContain(selector);
     }
     expect(css).toMatch(/\.ehD-split-thumb\s*\{[^}]*width:\s*64px;\s*height:\s*80px/);

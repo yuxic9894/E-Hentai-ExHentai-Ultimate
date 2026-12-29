@@ -588,4 +588,83 @@ describe('scaled sprite sheet styles', () => {
       { x: 200, y: 0, w: 200, h: 267 },
     ]);
   });
+
+  function sheetMarkup(cells, gdtClass = 'gt200') {
+    const cls = gdtClass === null ? '' : ` class="${gdtClass}"`;
+    return `<!DOCTYPE html><html><body><div id="gdt"${cls}>${cells.map((cell, i) => `<a href="https://e-hentai.org/s/x${i + 1}/4440143-${i + 1}"><div title="Page ${i + 1}: bosei1_${String(i + 1).padStart(3, '0')}.jpg" style="width:${cell.w}px;height:${cell.h}px;background:transparent url(https://praogxqcch.hath.network/c2/ea3en9uon176av1au7/4440143-2.webp) -${cell.x}px ${cell.y || 0} no-repeat"></div></a>`).join('')}</div></body></html>`;
+  }
+
+  function pageTwoCells(scale = 1, opts = {}) {
+    return Array.from({ length: 20 }, (_, i) => ({
+      w: Math.round(200 * (opts.w === undefined ? scale : opts.w)),
+      h: Math.round(280 * (opts.h === undefined ? scale : opts.h)),
+      x: Math.round(i * 200 * (opts.x === undefined ? scale : opts.x)),
+    }));
+  }
+
+  function grid(cells) {
+    return cells.map((cell, i) => ({ x: i * 200, y: 0, w: cell.w, h: cell.h }));
+  }
+
+  it('normalizes width/height-only scaled cells whose background positions are unscaled', () => {
+    const cells = pageTwoCells(2.56, { x: 1 });
+    const pages = parseGalleryPages(makeDoc(sheetMarkup(cells)), 'https://e-hentai.org/g/4440143/dfbacc040c/');
+    expect(pages.map((page) => page.sprite)).toEqual(grid(pageTwoCells()));
+  });
+
+  it('normalizes position-only scaled cells while keeping cell dimensions', () => {
+    const cells = pageTwoCells(2.56, { w: 1, h: 1 });
+    const pages = parseGalleryPages(makeDoc(sheetMarkup(cells)), 'https://e-hentai.org/g/4440143/dfbacc040c/');
+    expect(pages.map((page) => page.sprite)).toEqual(grid(pageTwoCells()));
+  });
+
+  it('normalizes mixed scaled and unscaled cells on one sheet', () => {
+    const scaled = pageTwoCells(2.56).slice(0, 10);
+    const unscaled = pageTwoCells(1).slice(10);
+    const pages = parseGalleryPages(makeDoc(sheetMarkup([...scaled, ...unscaled])), 'https://e-hentai.org/g/4440143/dfbacc040c/');
+    expect(pages.map((page) => page.sprite)).toEqual(grid(pageTwoCells()));
+  });
+
+  it('normalizes mixed width/height-only scaled cells on one sheet', () => {
+    const scaled = pageTwoCells(2.56, { x: 1 }).slice(0, 10);
+    const unscaled = pageTwoCells(1).slice(10);
+    const pages = parseGalleryPages(makeDoc(sheetMarkup([...scaled, ...unscaled])), 'https://e-hentai.org/g/4440143/dfbacc040c/');
+    expect(pages.map((page) => page.sprite)).toEqual(grid(pageTwoCells()));
+  });
+
+  it('recovers placeholder zero positions from the neighbouring cells', () => {
+    const cells = pageTwoCells(2.56);
+    cells[5] = { ...cells[5], x: 0 };
+    cells[19] = { ...cells[19], x: 0 };
+    const pages = parseGalleryPages(makeDoc(sheetMarkup(cells)), 'https://e-hentai.org/g/4440143/dfbacc040c/');
+    expect(pages.map((page) => page.sprite)).toEqual(grid(pageTwoCells()));
+  });
+
+  it('assigns sequential cells when every position on a scaled sheet is zero', () => {
+    const cells = pageTwoCells(2.56).map((cell) => ({ ...cell, x: 0 }));
+    const pages = parseGalleryPages(makeDoc(sheetMarkup(cells)), 'https://e-hentai.org/g/4440143/dfbacc040c/');
+    expect(pages.map((page) => page.sprite)).toEqual(grid(pageTwoCells()));
+  });
+
+  it('leaves unscaled pages with zero positions untouched', () => {
+    const cells = pageTwoCells(1).map((cell) => ({ ...cell, x: 0 }));
+    const pages = parseGalleryPages(makeDoc(sheetMarkup(cells)), 'https://e-hentai.org/g/4440143/dfbacc040c/');
+    expect(pages.map((page) => page.sprite)).toEqual(cells.map(() => ({ x: 0, y: 0, w: 200, h: 280 })));
+  });
+
+  it('normalizes width/height-only scaled cells without a gdt class', () => {
+    const cells = pageTwoCells(2.56, { x: 1 });
+    const pages = parseGalleryPages(makeDoc(sheetMarkup(cells, null)), 'https://e-hentai.org/g/4440143/dfbacc040c/');
+    expect(pages.map((page) => page.sprite)).toEqual(grid(pageTwoCells()));
+  });
+
+  it('keeps the real unscaled 4440143 page-2 sheet and narrow cells untouched', () => {
+    const pages = parseGalleryPages(makeDoc(sheetMarkup(pageTwoCells())), 'https://e-hentai.org/g/4440143/dfbacc040c/');
+    expect(pages.map((page) => page.sprite)).toEqual(grid(pageTwoCells()));
+    const narrow = pageTwoCells();
+    narrow[0] = { w: 189, h: 300, x: 0 };
+    narrow[1] = { w: 189, h: 300, x: 200 };
+    const narrowPages = parseGalleryPages(makeDoc(sheetMarkup(narrow)), 'https://e-hentai.org/g/4440143/dfbacc040c/');
+    expect(narrowPages.map((page) => page.sprite)).toEqual(grid(narrow));
+  });
 });

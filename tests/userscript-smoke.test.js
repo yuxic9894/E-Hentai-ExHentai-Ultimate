@@ -138,7 +138,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.27');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.28');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -1987,7 +1987,7 @@ describe('built userscript selected page range cost smoke test', () => {
       shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => !!shadow.querySelector('.ehD-queue-cost'));
       expect(shadow.querySelector('.ehD-queue-cost').textContent).toContain('预计成本: ' + rangeCost);
-      expect(shadow.querySelector('.ehD-list-chips').textContent).toContain('预计成本: ' + fmt(rangeCost));
+      expect(shadow.querySelector('.ehD-list-head .ehD-helper .ehD-chip--accent').textContent).toContain('预计成本: ' + fmt(rangeCost));
 
       shadow.querySelector('[data-action="toggle-item-detail"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => !!shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost'));
@@ -2004,7 +2004,7 @@ describe('built userscript selected page range cost smoke test', () => {
       });
       shadow = getShadow(w);
       expect(shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost').textContent).toContain('预计成本: ' + fullCost);
-      expect(shadow.querySelector('.ehD-list-chips').textContent).toContain('预计成本: ' + fmt(fullCost));
+      expect(shadow.querySelector('.ehD-list-head .ehD-helper .ehD-chip--accent').textContent).toContain('预计成本: ' + fmt(fullCost));
 
       shadow.querySelector('[data-action="tab"][data-tab="current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {

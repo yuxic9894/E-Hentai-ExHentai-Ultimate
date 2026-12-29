@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.28] - 2026-12-29
+
+- **第三张缩略图分页（第 41–60 张）查看器一格多页（用户反馈：v2.0.26 在画廊 4440143 的 `?p=2` 分页仍出现多图挤进一张，切换页面再回来又正常）**：`src/core/gallery-context.js` 的 sprite 归一化重写为同时检测「宽高缩放」与「坐标缩放」——每张 sprite 表按 `#gdt` 尺寸类（`gt100` / `gt200` / `gt400`）确定基准格宽，`sheetPitch` 改为取相邻偏移步距的众数（忽略占位 0 与个别离群值），`widthScale = 最大单元格宽 / 基准宽度`、`pitchScale = 步距 / 基准宽度`；仅宽高被缩放（坐标未缩放，`pitch == base`）时按 `maxW / base` 还原宽高、坐标按未缩放网格取整；仅坐标被缩放时只还原坐标、保持原宽高；同表混合缩放与未缩放单元格时逐格按未缩放网格（`base`）与缩放网格（`base × sizeScale`）的贴合误差判断所属网格；占位 0 坐标按同表已定位单元格的序号偏移或页序补全（全 0 的缩放表按顺序分配单元格，未缩放的全 0 页面保持原样）；未缩放页面（`gt100` / `gt400`、窄页、无 `#gdt` 类）保持原样。`src/core/page-list-loader.js` 的按需抓取路径（`fetchThumb` → `parseGalleryPageDoc` → `parseGalleryPages`）使用被抓取文档自身的 `#gdt` 尺寸类归一化。
+- **站点 Thumbnail Settings 与一格多页无关（用户询问）**：核对 E-Hentai 设置页与实测镜像——`lt`（On mouse-over / On page load）只控制首页 / 列表页 Minimal / Compact 模式下的悬停预览加载时机，`tp`（Thumbnail Scaling / Cover Scaling，75%–150%）只缩放列表视图封面，两者都不改变画廊页 `#gdt` 的 sprite 内联样式（用 `uconfig` 旧 cookie `lt_m` / `lt_p` / `ts_m` / `ts_l` / `tr_10` 抓取镜像 `?p=2`，`#gdt` 区块逐字节一致；设置自 2018 年起保存在账号侧）。画廊页只受 Thumbnail Settings 的 Size（`ts` → `gt100` / `gt200` / `gt400`）影响，归一化已按该尺寸类取基准格宽。
+- **下载清单头部合计成本 chip 移入统计行（用户 08:28 反馈）**：`src/ui/panel-list.js` 的 `renderListTab` 把待下载项合计成本 chip（`.ehD-chip--accent`）从下方独立的 `.ehD-chips.ehD-list-chips` 行移入 `.ehD-list-head` 的 `.ehD-helper` 内、紧跟统计文字之后，同一行显示为 `3 个画廊 · 共 36 页 预计成本: 36`；删除 `.ehD-list-chips` 样式，`.ehD-list-head > .ehD-helper` 改为可换行的弹性布局使文字与 22px chip 垂直居中对齐（320px 窄屏自动换行，分栏模式同样生效）。
+- **工程与测试**：版本 2.0.28（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；`tests/gallery-context.test.js` 新增 9 项缩放边界测试（仅宽高缩放、仅坐标缩放、同表混合缩放 / 未缩放、占位 0 坐标、全 0 缩放表、全 0 未缩放页面保持原样、无 `#gdt` 类仅宽高缩放、真实 4440143 未缩放表与窄页保持原样）；`tests/page-list-loader.test.js` 新增按需抓取分页（`?p=1` 为 `gt100` 1.5 倍缩放、`?p=2` 为 `gt200` 仅宽高 2.56 倍缩放）按各自抓取文档的 `#gdt` 尺寸类归一化的测试；更新 `tests/{panels,widget,userscript-smoke,styles}.test.js` 适配清单头部成本 chip 新位置。
+- 版本 2.0.27 → 2.0.28。
+
 ## [2.0.27] - 2026-12-29
 
 - **HTML DOM 结构审查与清理（用户 07:18 需求；严格无视觉变化）**：清理 Shadow DOM 组件中多余的嵌套层级与无语义容器——面板头部合并 `.ehD-panel-brand` / `.ehD-panel-title` 两层为单层 `.ehD-panel-title`（保留 `flex: 1; min-width: 0` 与 `strong` + `.ehD-panel-version` 结构）；下载清单 / 本页画廊头部移除 `.ehD-list-head-copy` 包装层，`.ehD-list-head` 改为三列两行网格（`title / helper / split / primary` 区域），标题与说明直接作为网格项，按钮垂直居中位置不变；移除当前画廊图片列表容器上无样式 / 无引用的 `ehD-current-pages-list` 标记类；本页画廊条目由 `div.ehD-pick-item` 改为与下载清单条目一致的 `article.ehD-pick-item`。

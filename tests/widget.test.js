@@ -316,7 +316,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.27');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.28');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -2086,11 +2086,13 @@ describe('tabs and actions', () => {
     expect(items[1].querySelector('.ehD-queue-detail').textContent).toContain('网络错误');
     expect(items[2].querySelector('.ehD-state-pill').textContent).toBe('已完成');
     expect(items[2].querySelector('.ehD-queue-detail').textContent).toContain('86.2 MB');
-    const helper = shadow.querySelector('.ehD-list-head .ehD-helper').textContent;
-    expect(helper).toBe('3 个画廊 · 共 114 页');
+    const helperEl = shadow.querySelector('.ehD-list-head .ehD-helper');
+    const helper = helperEl.textContent;
+    expect(helper).toBe('3 个画廊 · 共 114 页 预计成本: 24');
     expect(helper).not.toContain('总额度');
     expect(helper).not.toContain('可用额度');
-    expect(shadow.querySelector('.ehD-list-chips').textContent).toContain('预计成本: 24');
+    expect(helperEl.querySelector('.ehD-chip--accent').textContent).toBe('预计成本: 24');
+    expect(shadow.querySelector('.ehD-list-chips')).toBeNull();
     click(shadow, '[data-action="pause-item"]');
     click(shadow, '[data-action="remove-item"]');
     click(shadow, '[data-action="open-split"]');
@@ -2689,7 +2691,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.27');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.28');
     widget.destroy();
   });
 

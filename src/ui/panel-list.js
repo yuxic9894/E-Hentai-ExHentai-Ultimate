@@ -136,16 +136,16 @@ function renderListTab(ctx) {
 			hasCost = true;
 		}
 	});
-	var chips = hasCost
-		? '<div class="ehD-chips ehD-list-chips"><span class="ehD-chip ehD-chip--accent">' + esc(t('list.cost', { cost: fmtNum(listCost) })) + '</span></div>'
+	var costChip = hasCost
+		? '<span class="ehD-chip ehD-chip--accent">' + esc(t('list.cost', { cost: fmtNum(listCost) })) + '</span>'
 		: '';
 	var splitToggle = '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="toggle-split" aria-pressed="' + (ctx.splitMode ? 'true' : 'false') + '" aria-label="' + esc(ctx.splitMode ? t('list.split.close') : t('list.split')) + '" title="' + esc(ctx.splitMode ? t('list.split.close') : t('list.split')) + '">' + icon('columns') + '</button>';
 	var head = '<div class="ehD-list-head">' +
 		'<span class="ehD-section-label">' + esc(t('list.heading')) + '</span>' +
-		'<span class="ehD-helper">' + esc(summary) + '</span>' +
+		'<span class="ehD-helper">' + esc(summary) + (costChip ? ' ' + costChip : '') + '</span>' +
 		splitToggle +
 		headBtn +
-	'</div>' + banner + chips;
+	'</div>' + banner;
 	if (ctx.splitMode) {
 		var splitItem = ctx.splitItem || queue[0];
 		var splitCtx = Object.assign({}, ctx, { splitItem: splitItem });

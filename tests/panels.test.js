@@ -489,11 +489,15 @@ describe('panel-list', () => {
         [queue[2].id]: { outputName: 'dir/Third.zip' },
       },
     })));
-    const helper = dom.querySelector('.ehD-list-head .ehD-helper').textContent;
-    expect(helper).toBe('3 个画廊 · 共 114 页');
+    const helperEl = dom.querySelector('.ehD-list-head .ehD-helper');
+    const helper = helperEl.textContent;
+    expect(helper).toBe('3 个画廊 · 共 114 页 预计成本: 912');
     expect(helper).not.toContain('总额度');
     expect(helper).not.toContain('可用额度');
-    expect(dom.querySelector('.ehD-list-chips').textContent).toContain('预计成本: 912');
+    expect(helperEl.lastElementChild.className).toBe('ehD-chip ehD-chip--accent');
+    expect(helperEl.lastElementChild.textContent).toBe('预计成本: 912');
+    expect(dom.querySelector('.ehD-list-chips')).toBeNull();
+    expect(dom.querySelector('.ehD-chips')).toBeNull();
     const items = dom.querySelectorAll('.ehD-queue-item');
     expect(items[0].className).toContain('is-active');
     expect(items[0].querySelector('.ehD-queue-output').textContent).toContain('dir/Sample Gallery.zip');
@@ -711,7 +715,9 @@ describe('panel-list', () => {
     expect(items[0].querySelector('.ehD-queue-cost')).toBeNull();
     expect(items[1].querySelector('.ehD-queue-cost')).toBeNull();
     expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 15 页');
+    expect(dom.querySelector('.ehD-list-head .ehD-chip')).toBeNull();
     expect(dom.querySelector('.ehD-list-chips')).toBeNull();
+    expect(dom.querySelector('.ehD-list-head .ehD-helper').textContent).toBe('2 个画廊 · 共 15 页');
     expect(dom.textContent).not.toContain('预计成本: 0');
   });
 

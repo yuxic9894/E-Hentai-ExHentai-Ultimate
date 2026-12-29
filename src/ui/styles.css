@@ -1,4 +1,4 @@
-/* E-Hentai Ultimate Downloader v2.0.27 — floating widget styles (Shadow DOM) */
+/* E-Hentai Ultimate Downloader v2.0.28 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -317,7 +317,7 @@
   scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
 }
 .ehD-panel-scroll--split { display: flex; flex-direction: column; overflow: hidden; }
-.ehD-panel-scroll--split > .ehD-list-head, .ehD-panel-scroll--split > .ehD-chips, .ehD-panel-scroll--split > .ehD-log { flex: none; }
+.ehD-panel-scroll--split > .ehD-list-head, .ehD-panel-scroll--split > .ehD-log { flex: none; }
 .ehD-panel-scroll::-webkit-scrollbar, .ehD-page-list::-webkit-scrollbar, .ehD-pick-list::-webkit-scrollbar, .ehD-split-list::-webkit-scrollbar, .ehD-split-detail::-webkit-scrollbar, .ehD-split-pages::-webkit-scrollbar { width: 8px; height: 8px; }
 .ehD-panel-scroll::-webkit-scrollbar-thumb, .ehD-page-list::-webkit-scrollbar-thumb, .ehD-pick-list::-webkit-scrollbar-thumb, .ehD-split-list::-webkit-scrollbar-thumb, .ehD-split-detail::-webkit-scrollbar-thumb, .ehD-split-pages::-webkit-scrollbar-thumb {
   border: 2px solid transparent; border-radius: 8px; background: var(--scroll-thumb); background-clip: content-box;
@@ -522,7 +522,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 /* Listing tab (本页画廊) */
 .ehD-list-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "title split primary" "helper split primary"; column-gap: 10px; align-items: center; }
 .ehD-list-head > .ehD-section-label { grid-area: title; }
-.ehD-list-head > .ehD-helper { grid-area: helper; margin-top: 1px; font-variant-numeric: tabular-nums; }
+.ehD-list-head > .ehD-helper { grid-area: helper; display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; min-width: 0; margin-top: 1px; font-variant-numeric: tabular-nums; }
+.ehD-list-head > .ehD-helper .ehD-chip { flex: none; }
 .ehD-list-head > .ehD-icon-btn { grid-area: split; }
 .ehD-list-head > .ehD-btn { grid-area: primary; }
 .ehD-pick-list { margin-top: 8px; }
@@ -545,7 +546,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-add-toggle .ehD-icon { width: 14px; height: 14px; }
 
 /* Download list tab */
-.ehD-list-chips { margin-top: 8px; }
 .ehD-queue-list { margin-top: 5px; }
 .ehD-queue-item {
   display: flex; align-items: flex-start; gap: 10px;

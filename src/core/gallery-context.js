@@ -147,24 +147,81 @@ function parseGdtCellWidth(doc) {
 	if (!doc || typeof doc.querySelector !== 'function') return 0;
 	var gdt = doc.querySelector('#gdt');
 	if (!gdt) return 0;
-	var cls = ' ' + String(gdt.getAttribute('class') || '') + ' ';
-	if (cls.indexOf(' gt100 ') >= 0) return 100;
-	if (cls.indexOf(' gt200 ') >= 0) return 200;
-	if (cls.indexOf(' gt400 ') >= 0) return 400;
+	var classes = String(gdt.getAttribute('class') || '').split(/\s+/);
+	if (classes.indexOf('gt100') >= 0) return 100;
+	if (classes.indexOf('gt200') >= 0) return 200;
+	if (classes.indexOf('gt400') >= 0) return 400;
 	return 0;
 }
 
 function sheetPitch(xs) {
-	var sorted = xs.slice().sort(function (a, b) { return a - b; });
-	var pitch = 0;
-	for (var i = 1; i < sorted.length; i++) {
-		var diff = sorted[i] - sorted[i - 1];
-		if (diff > 0.5 && (!pitch || diff < pitch)) pitch = diff;
+	var sorted = [];
+	for (var i = 0; i < xs.length; i++) sorted.push(Number(xs[i]) || 0);
+	sorted.sort(function (a, b) { return a - b; });
+	var diffs = [];
+	for (var j = 1; j < sorted.length; j++) {
+		var diff = sorted[j] - sorted[j - 1];
+		if (diff > 0.5) diffs.push(diff);
 	}
-	return pitch;
+	if (!diffs.length) return 0;
+	var best = 0;
+	var bestCount = 0;
+	for (var k = 0; k < diffs.length; k++) {
+		var count = 0;
+		for (var m = 0; m < diffs.length; m++) {
+			if (Math.abs(diffs[m] - diffs[k]) <= diffs[k] * 0.02) count++;
+		}
+		if (count > bestCount || (count === bestCount && diffs[k] < best)) {
+			best = diffs[k];
+			bestCount = count;
+		}
+	}
+	return best;
 }
 
-function detectScaledSheetBase(pages, cellWidth) {
+function inferSheetCellBase(pitch, maxW) {
+	if (pitch > 0) {
+		var canonical = [100, 200, 400];
+		for (var i = 0; i < canonical.length; i++) {
+			if (Math.abs(pitch - canonical[i]) <= canonical[i] * 0.02) return canonical[i];
+		}
+		if (pitch > 200 * 1.02) return 200;
+		if (pitch < 100 * 0.98) return 100;
+		return pitch > 150 ? 200 : 100;
+	}
+	if (maxW > 200 * 1.05) return 200;
+	return 0;
+}
+
+function gridCellIndex(x, base, gridStep, preferScaled) {
+	var unscaledIndex = Math.max(0, Math.round(x / base));
+	var unscaledError = Math.abs(x - unscaledIndex * base) / base;
+	if (!gridStep || Math.abs(gridStep - base) <= 0.5) return unscaledIndex;
+	var scaledIndex = Math.max(0, Math.round(x / gridStep));
+	var scaledError = Math.abs(x - scaledIndex * gridStep) / gridStep;
+	if (scaledError > 0.02 && unscaledError <= 0.02) return unscaledIndex;
+	if (unscaledError > 0.02 && scaledError <= 0.02) return scaledIndex;
+	if (preferScaled) return scaledError <= unscaledError + 0.001 ? scaledIndex : unscaledIndex;
+	return scaledError < unscaledError - 0.001 ? scaledIndex : unscaledIndex;
+}
+
+function modeValue(values) {
+	var best = null;
+	var bestCount = 0;
+	for (var i = 0; i < values.length; i++) {
+		var count = 0;
+		for (var j = 0; j < values.length; j++) {
+			if (values[j] === values[i]) count++;
+		}
+		if (count > bestCount || (count === bestCount && (best === null || values[i] < best))) {
+			best = values[i];
+			bestCount = count;
+		}
+	}
+	return best;
+}
+
+function detectSheetScales(pages, cellWidth) {
 	var sheets = {};
 	for (var i = 0; i < pages.length; i++) {
 		var page = pages[i];
@@ -174,52 +231,98 @@ function detectScaledSheetBase(pages, cellWidth) {
 		var h = Number(sprite.h) || 0;
 		if (w <= 0 || h <= 0) continue;
 		var key = page.thumb || '';
-		if (!sheets[key]) sheets[key] = { xs: [], maxW: 0 };
-		sheets[key].xs.push(Number(sprite.x) || 0);
-		if (w > sheets[key].maxW) sheets[key].maxW = w;
+		if (!sheets[key]) sheets[key] = { entries: [] };
+		sheets[key].entries.push({
+			page: page,
+			pos: sheets[key].entries.length,
+			x: Math.max(0, Number(sprite.x) || 0),
+			y: Math.max(0, Number(sprite.y) || 0),
+			w: w,
+			h: h
+		});
 	}
-	var bases = {};
+	var detected = {};
 	Object.keys(sheets).forEach(function (key) {
-		var info = sheets[key];
-		var pitch = sheetPitch(info.xs);
-		var base = cellWidth;
-		if (!base) {
-			if (pitch > 200 * 1.02) base = 200;
-			else if (pitch > 0 && pitch < 100 * 0.98) base = 100;
-			else if (!pitch && info.maxW > 200 * 1.05) base = 200;
+		var entries = sheets[key].entries;
+		var xs = [];
+		var maxW = 0;
+		for (var e = 0; e < entries.length; e++) {
+			xs.push(entries[e].x);
+			if (entries[e].w > maxW) maxW = entries[e].w;
 		}
+		var pitch = sheetPitch(xs);
+		var base = cellWidth || inferSheetCellBase(pitch, maxW);
 		if (!base) return;
-		var scale = 0;
-		if (pitch > 0) scale = pitch / base;
-		else if (info.maxW > base * 1.05) scale = info.maxW / base;
-		if (scale > 0 && Math.abs(scale - 1) > 0.02) bases[key] = { base: base, scale: scale };
+		var pitchScale = pitch > 0 ? pitch / base : 0;
+		var widthScale = maxW / base;
+		var xScaled = pitchScale > 0 && Math.abs(pitchScale - 1) > 0.02;
+		var sizeScale = 1;
+		if (widthScale > 1.05) {
+			sizeScale = xScaled && pitchScale > 1.05 && Math.abs(pitchScale - widthScale) <= pitchScale * 0.15 ? pitchScale : widthScale;
+		}
+		var gridStep = base;
+		if (sizeScale > 1.05) gridStep = base * sizeScale;
+		else if (xScaled) gridStep = base * pitchScale;
+		var positioned = [];
+		for (var p = 0; p < entries.length; p++) {
+			if (entries[p].x > 0.5) positioned.push(entries[p]);
+		}
+		var offset = null;
+		if (positioned.length) {
+			var offsets = [];
+			for (var q = 0; q < positioned.length; q++) {
+				var entry = positioned[q];
+				var positionedScaled = sizeScale !== 1 && entry.w > base * 1.02;
+				offsets.push(gridCellIndex(entry.x, base, gridStep, positionedScaled) - entry.pos);
+			}
+			offset = modeValue(offsets);
+		}
+		detected[key] = {
+			entries: entries,
+			base: base,
+			sizeScale: sizeScale,
+			gridStep: gridStep,
+			scaled: sizeScale !== 1 || xScaled,
+			hasPositioned: positioned.length > 0,
+			offset: offset
+		};
 	});
-	return bases;
+	return detected;
 }
 
 function normalizeGallerySprites(pages, doc) {
 	if (!pages || !pages.length) return pages;
-	var bases = detectScaledSheetBase(pages, parseGdtCellWidth(doc));
-	var keys = Object.keys(bases);
-	if (!keys.length) return pages;
-	for (var i = 0; i < pages.length; i++) {
-		var page = pages[i];
-		var sprite = page && page.sprite;
-		if (!sprite) continue;
-		var info = bases[page.thumb || ''];
-		if (!info) continue;
-		var w = Number(sprite.w) || 0;
-		var h = Number(sprite.h) || 0;
-		if (w <= 0 || h <= 0) continue;
-		var pitch = info.base * info.scale;
-		var cellIndex = Math.max(0, Math.round((Number(sprite.x) || 0) / pitch));
-		page.sprite = {
-			x: cellIndex * info.base,
-			y: Math.max(0, Math.round((Number(sprite.y) || 0) / info.scale)),
-			w: Math.max(1, Math.round(w / info.scale)),
-			h: Math.max(1, Math.round(h / info.scale))
-		};
-	}
+	var sheets = detectSheetScales(pages, parseGdtCellWidth(doc));
+	Object.keys(sheets).forEach(function (key) {
+		var sheet = sheets[key];
+		for (var i = 0; i < sheet.entries.length; i++) {
+			var entry = sheet.entries[i];
+			var page = entry.page;
+			var sprite = page.sprite;
+			var placeholder = entry.x <= 0.5;
+			var cellScaled = sheet.sizeScale !== 1 && entry.w > sheet.base * 1.02;
+			var cellIndex;
+			if (!placeholder) {
+				if (!sheet.scaled) continue;
+				cellIndex = gridCellIndex(entry.x, sheet.base, sheet.gridStep, cellScaled);
+			}
+			else if (sheet.hasPositioned && sheet.offset !== null) {
+				cellIndex = Math.max(0, entry.pos + sheet.offset);
+			}
+			else if (sheet.scaled) {
+				cellIndex = entry.pos;
+			}
+			else {
+				continue;
+			}
+			var x = cellIndex * sheet.base;
+			var y = cellScaled ? Math.max(0, Math.round(entry.y / sheet.sizeScale)) : entry.y;
+			var w = cellScaled ? Math.max(1, Math.round(entry.w / sheet.sizeScale)) : entry.w;
+			var h = cellScaled ? Math.max(1, Math.round(entry.h / sheet.sizeScale)) : entry.h;
+			if (x === sprite.x && y === (Number(sprite.y) || 0) && w === sprite.w && h === sprite.h) continue;
+			page.sprite = { x: x, y: y, w: w, h: h };
+		}
+	});
 	return pages;
 }
 
