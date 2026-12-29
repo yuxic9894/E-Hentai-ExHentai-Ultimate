@@ -77,29 +77,48 @@ describe('panel-current', () => {
     expect(dom.querySelector('.ehD-empty p').textContent).toContain('打开画廊页或列表页');
   });
 
-  it('renders estimated cost and peak chips without quota chips', () => {
+  it('renders the peak chip and keeps the estimated cost inline in the gallery meta', () => {
     const dom = toDom(renderChips(baseCtx({ isPeak: true })));
     const chips = Array.from(dom.querySelectorAll('.ehD-chip')).map((chip) => chip.textContent);
-    expect(chips).toEqual(['预计成本: 12', '高峰时段']);
+    expect(chips).toEqual(['高峰时段']);
     expect(dom.querySelector('.ehD-chip--warn')).not.toBeNull();
+    const tab = toDom(renderCurrentTab(baseCtx({ isPeak: true })));
+    expect(tab.querySelector('.ehD-gallery-meta').textContent).toBe('Doujinshi · 15 页 · 预计成本: 12');
+    expect(tab.querySelector('.ehD-gallery-meta .ehD-meta-cost').getAttribute('title')).toContain('预计成本：自 2019 年 8 月起');
   });
 
-  it('uses Image Limits wording for GP cost chip and tooltip', () => {
-    const dom = toDom(renderChips(baseCtx({ cost: { cost: '35 + 243 GP', normalCost: 35, leastCost: 35, gp: 243, isUsingGP: true, isUsingOriginal: true } })));
-    const chip = Array.from(dom.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
-    expect(chip.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
-    expect(chip.getAttribute('title')).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
-    const plain = toDom(renderChips(baseCtx()));
-    const plainChip = Array.from(plain.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
-    expect(plainChip.textContent).toBe('预计成本: 12');
-    expect(plainChip.getAttribute('title')).toContain('若浏览额度不足，则消耗 15 Image Limits + 3 GP');
+  it('uses Image Limits wording for the inline GP cost and tooltip', () => {
+    const dom = toDom(renderCurrentTab(baseCtx({ cost: { cost: '35 + 243 GP', normalCost: 35, leastCost: 35, gp: 243, isUsingGP: true, isUsingOriginal: true } })));
+    const cost = dom.querySelector('.ehD-gallery-meta .ehD-meta-cost');
+    expect(cost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
+    expect(cost.getAttribute('title')).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
+    const plain = toDom(renderCurrentTab(baseCtx()));
+    const plainCost = plain.querySelector('.ehD-gallery-meta .ehD-meta-cost');
+    expect(plainCost.textContent).toBe('预计成本: 12');
+    expect(plainCost.getAttribute('title')).toContain('若浏览额度不足，则消耗 15 Image Limits + 3 GP');
+  });
+
+  it('shows the filtered page count inline in the current gallery meta', () => {
+    const dom = toDom(renderCurrentTab(baseCtx({
+      gallery: { gid: '4439364', token: '653e9d6472', url: 'https://e-hentai.org/g/4439364/653e9d6472/', title: 'Sample', category: 'Doujinshi', uploader: '', pages: 27, thumb: '' },
+      options: { range: '7-20', numberImages: false, fileName: '', dirName: '' },
+      selectedPages: 14,
+      cost: { cost: 14, normalCost: 14, leastCost: 14, gp: 0, isUsingGP: false, isUsingOriginal: true },
+    })));
+    expect(dom.querySelector('.ehD-gallery-meta').textContent).toBe('Doujinshi · 27 页 · 筛选14页 · 预计成本: 14');
+    const unfiltered = toDom(renderCurrentTab(baseCtx({
+      gallery: { gid: '4439364', token: '653e9d6472', url: 'https://e-hentai.org/g/4439364/653e9d6472/', title: 'Sample', category: 'Doujinshi', uploader: '', pages: 27, thumb: '' },
+      selectedPages: 27,
+      cost: { cost: 27, normalCost: 27, leastCost: 27, gp: 0, isUsingGP: false, isUsingOriginal: true },
+    })));
+    expect(unfiltered.querySelector('.ehD-gallery-meta').textContent).toBe('Doujinshi · 27 页 · 预计成本: 27');
   });
 
   it('omits quota chips for suspended, banned and loading limits', () => {
     for (const limits of [{ suspended: true }, { ipBanned: true }, { loading: true }]) {
-      const dom = toDom(renderChips(baseCtx({ limits })));
+      const dom = toDom(renderCurrentTab(baseCtx({ limits })));
       expect(dom.textContent).not.toContain('额度');
-      expect(dom.textContent).toContain('预计成本: 12');
+      expect(dom.querySelector('.ehD-gallery-meta .ehD-meta-cost').textContent).toBe('预计成本: 12');
       expect(dom.querySelector('.ehD-chip--danger')).toBeNull();
     }
   });
@@ -108,7 +127,7 @@ describe('panel-current', () => {
     const dom = toDom(renderCurrentTab(baseCtx({
       gallery: { gid: '1', token: 'aaaaaaaaaa', url: 'https://e-hentai.org/g/1/aaaaaaaaaa/', title: 'A', category: '', uploader: '', pages: 1, thumb: '' },
     })));
-    expect(dom.querySelector('.ehD-gallery-meta').textContent).toBe('1 页');
+    expect(dom.querySelector('.ehD-gallery-meta').textContent).toBe('1 页 · 预计成本: 12');
   });
 
   it('renders warnings as inline notes', () => {
@@ -480,6 +499,7 @@ describe('panel-list', () => {
     expect(items[0].querySelector('.ehD-queue-output').textContent).toContain('dir/Sample Gallery.zip');
     expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 15 页');
     expect(items[0].querySelector('.ehD-queue-cost').textContent).toBe('预计成本: 123');
+    expect(items[0].querySelector('.ehD-queue-status').textContent).toBe('下载中 66% Doujinshi · 15 页 · 9/15 页 · 1.8 MB/s · 预计成本: 123');
     expect(items[0].textContent.match(/预计成本/g).length).toBe(1);
     expect(items[0].querySelector('[data-action="toggle-item-detail"]').getAttribute('aria-expanded')).toBe('false');
     expect(items[0].querySelector('[data-action="open-split"]')).not.toBeNull();
@@ -690,12 +710,12 @@ describe('panel-list', () => {
     const items = dom.querySelectorAll('.ehD-queue-item');
     expect(items[0].querySelector('.ehD-queue-cost')).toBeNull();
     expect(items[1].querySelector('.ehD-queue-cost')).toBeNull();
-    expect(items[0].querySelector('.ehD-queue-sep')).toBeNull();
+    expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 15 页');
     expect(dom.querySelector('.ehD-list-chips')).toBeNull();
     expect(dom.textContent).not.toContain('预计成本: 0');
   });
 
-  it('shows the selected page count and places the cost inline in the status row', () => {
+  it('places the status pill before the meta line with inline filter and cost', () => {
     const rangeOptions = { range: '7-20', numberImages: null, fileName: '', dirName: '', excludedPages: [] };
     const queue = [
       item({ pages: 27, totalPages: 27, options: rangeOptions }),
@@ -711,26 +731,38 @@ describe('panel-list', () => {
       itemCosts: { [queue[0].id]: { cost: 14 }, [queue[1].id]: { cost: 14 }, [queue[2].id]: { cost: 14 }, [queue[3].id]: { cost: 14 } },
     })));
     const items = dom.querySelectorAll('.ehD-queue-item');
-    expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 14 页');
-    expect(items[0].querySelector('.ehD-queue-detail').textContent).toBe('14 页 · 等待开始');
+    expect(items[0].querySelector('.ehD-queue-status').textContent).toBe('等待中 Doujinshi · 27 页 · 筛选14 页 · 预计成本: 14');
+    expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 27 页');
+    expect(items[0].querySelector('.ehD-queue-detail').textContent).toBe('筛选14 页');
     const status = items[0].querySelector('.ehD-queue-status');
     const children = Array.from(status.children);
-    expect(children.map((el) => el.className.split(' ')[0])).toEqual(['ehD-state-pill', 'ehD-queue-cost', 'ehD-queue-sep', 'ehD-queue-detail']);
-    expect(children[1].textContent).toBe('预计成本: 14');
-    expect(children[2].textContent).toBe('·');
+    expect(children.map((el) => el.className.split(' ')[0])).toEqual(['ehD-state-pill', 'ehD-queue-meta', 'ehD-queue-sep', 'ehD-queue-detail', 'ehD-queue-sep', 'ehD-queue-cost']);
+    expect(children[5].textContent).toBe('预计成本: 14');
     expect(items[0].querySelectorAll('.ehD-queue-cost').length).toBe(1);
     expect(items[0].querySelector('.ehD-queue-body > .ehD-queue-cost')).toBeNull();
+    expect(items[1].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 27 页');
     expect(items[1].querySelector('.ehD-queue-detail').textContent).toBe('3/14 页 · 1.2 MB/s');
+    expect(items[1].querySelector('.ehD-queue-cost').textContent).toBe('预计成本: 14');
     expect(items[2].querySelector('.ehD-queue-detail').textContent).toBe('3/14 页 · 已暂停');
     expect(items[3].querySelector('.ehD-queue-detail').textContent).toBe('网络错误 · 已下载 3/14 页');
+  });
+
+  it('omits the filter detail and its separator for an unfiltered queued item', () => {
+    const queue = [item({ pages: 27, totalPages: 27 })];
+    const dom = toDom(renderListTab(baseCtx({ queue, itemCosts: { [queue[0].id]: { cost: 27 } } })));
+    const status = dom.querySelector('.ehD-queue-status');
+    expect(status.textContent).toBe('等待中 Doujinshi · 27 页 · 预计成本: 27');
+    expect(dom.querySelector('.ehD-queue-detail')).toBeNull();
+    expect(Array.from(status.children).map((el) => el.className.split(' ')[0])).toEqual(['ehD-state-pill', 'ehD-queue-meta', 'ehD-queue-sep', 'ehD-queue-cost']);
   });
 
   it('derives the selected page count from item options when the view model map is absent', () => {
     const rangeOptions = { range: '7-20', numberImages: null, fileName: '', dirName: '', excludedPages: [] };
     const queue = [item({ pages: 27, totalPages: 27, options: rangeOptions })];
     const dom = toDom(renderListTab(baseCtx({ queue, itemCosts: { [queue[0].id]: { cost: 14 } } })));
-    expect(dom.querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 14 页');
-    expect(dom.querySelector('.ehD-queue-detail').textContent).toBe('14 页 · 等待开始');
+    expect(dom.querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 27 页');
+    expect(dom.querySelector('.ehD-queue-detail').textContent).toBe('筛选14 页');
+    expect(dom.querySelector('.ehD-queue-cost').textContent).toBe('预计成本: 14');
   });
 
   it('shows resume-all when paused and the paused banner', () => {

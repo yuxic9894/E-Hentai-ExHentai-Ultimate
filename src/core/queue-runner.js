@@ -240,19 +240,21 @@ function createQueueRunner(deps) {
 		var active = getActive();
 		if (!active || active.status !== 'downloading') return;
 		progress = progress || {};
-		var total = Number(progress.total) || active.totalPages || active.pages || 0;
+		var selectedTotal = Number(progress.total) || Number(active.selectedPages) || Number(active.totalPages) || Number(active.pages) || 0;
+		var galleryTotal = Math.max(Number(active.totalPages) || 0, Number(active.pages) || 0) || selectedTotal;
 		var done = Number(progress.done) || 0;
 		var failed = Number(progress.failed) || 0;
 		var percent = progress.percent;
 		if (percent === undefined || percent === null || !isFinite(Number(percent))) {
-			percent = total > 0 ? Math.round(((done + failed) / total) * 100) : 0;
+			percent = selectedTotal > 0 ? Math.round(((done + failed) / selectedTotal) * 100) : 0;
 		}
 		percent = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
 		var patch = {
 			progress: percent,
 			downloaded: done,
 			failed: failed,
-			totalPages: total,
+			totalPages: galleryTotal,
+			selectedPages: selectedTotal,
 			speed: progress.speed || '',
 			sizeMB: Number(progress.sizeMB) || active.sizeMB || 0
 		};
@@ -265,12 +267,15 @@ function createQueueRunner(deps) {
 		var active = getActive();
 		if (!active) return;
 		result = result || {};
-		var total = active.totalPages || active.pages || active.downloaded || 0;
+		var selectedTotal = Number(active.selectedPages) || Number(active.totalPages) || Number(active.pages) || Number(active.downloaded) || 0;
+		var galleryTotal = Math.max(Number(active.totalPages) || 0, Number(active.pages) || 0) || selectedTotal;
 		list.update(active.id, {
 			status: 'done',
 			progress: 100,
-			downloaded: total,
+			downloaded: selectedTotal,
 			failed: 0,
+			totalPages: galleryTotal,
+			selectedPages: selectedTotal,
 			sizeMB: Number(result.sizeMB) || active.sizeMB || 0,
 			speed: '',
 			error: '',
@@ -294,7 +299,7 @@ function createQueueRunner(deps) {
 		if (detail && typeof detail === 'object') {
 			if (detail.failed !== undefined) patch.failed = Number(detail.failed) || 0;
 			if (detail.done !== undefined) patch.downloaded = Number(detail.done) || 0;
-			if (detail.total !== undefined) patch.totalPages = Number(detail.total) || active.totalPages;
+			if (detail.total !== undefined) patch.selectedPages = Number(detail.total) || Number(active.selectedPages) || 0;
 		}
 		list.update(active.id, patch);
 		list.setActive(null);

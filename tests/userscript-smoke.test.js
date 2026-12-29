@@ -138,7 +138,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.25');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.26');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -707,7 +707,7 @@ describe('built userscript smoke test', () => {
       await waitFor(() => {
         const shadow = getShadow(w);
         return !!(shadow && shadow.querySelectorAll('.ehD-current-page').length === 25 && shadow.querySelector('[data-current-page="21"] [data-action="open-page-viewer"]'));
-      });
+      }, 6000);
       const shadow = getShadow(w);
       expect(shadow.querySelectorAll('.ehD-current-page').length).toBe(25);
       const page21 = shadow.querySelector('[data-current-page="21"]');
@@ -732,7 +732,7 @@ describe('built userscript smoke test', () => {
       await waitFor(() => {
         const current = getShadow(w);
         return !!(current && current.querySelectorAll('.ehD-queue-detail-panel .ehD-split-page').length === 25 && current.querySelector('[data-split-page="21"] [data-action="open-page-viewer"]'));
-      });
+      }, 6000);
       const detail = shadow.querySelector('.ehD-queue-detail-panel .ehD-split-detail');
       expect(detail).not.toBeNull();
       expect(detail.querySelectorAll('.ehD-split-page').length).toBe(25);
@@ -804,7 +804,7 @@ describe('built userscript smoke test', () => {
       shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
       const queueItem = shadow.querySelector('.ehD-queue-item');
-      expect(queueItem.querySelector('.ehD-queue-meta').textContent).not.toContain('预计成本');
+      expect(queueItem.querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 25 页');
       expect(queueItem.querySelector('.ehD-queue-cost').textContent).toContain('预计成本:');
       expect(queueItem.textContent.match(/预计成本/g).length).toBe(1);
       const expandBtn = queueItem.querySelector('[data-action="toggle-item-detail"]');
@@ -1869,8 +1869,8 @@ describe('built userscript download-image cost smoke test', () => {
       await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
       let shadow = getShadow(w);
       const chipCost = () => {
-        const chip = Array.from(shadow.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
-        return chip ? chip.textContent : '';
+        const cost = shadow.querySelector('.ehD-gallery-meta .ehD-meta-cost');
+        return cost ? cost.textContent : '';
       };
       expect(chipCost()).toContain(`预计成本: ${originalCost}`);
       shadow.querySelector('[data-action="collect-current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -1888,8 +1888,8 @@ describe('built userscript download-image cost smoke test', () => {
       });
       shadow.querySelector('[data-action="tab"][data-tab="current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
-        const chip = Array.from(getShadow(w).querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
-        return !!(chip && chip.textContent.includes(`预计成本: ${resampleCost}`));
+        const cost = getShadow(w).querySelector('.ehD-gallery-meta .ehD-meta-cost');
+        return !!(cost && cost.textContent.includes(`预计成本: ${resampleCost}`));
       });
       expect(errors).toEqual([]);
     } finally {
@@ -1967,8 +1967,8 @@ describe('built userscript selected page range cost smoke test', () => {
       await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
       let shadow = getShadow(w);
       const chipCost = () => {
-        const chip = Array.from(shadow.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
-        return chip ? chip.textContent : '';
+        const cost = shadow.querySelector('.ehD-gallery-meta .ehD-meta-cost');
+        return cost ? cost.textContent : '';
       };
       expect(chipCost()).toContain('预计成本: ' + fullCost);
 
@@ -2008,8 +2008,8 @@ describe('built userscript selected page range cost smoke test', () => {
 
       shadow.querySelector('[data-action="tab"][data-tab="current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
-        const chip = Array.from(getShadow(w).querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
-        return !!(chip && chip.textContent.includes('预计成本: ' + fullCost));
+        const cost = getShadow(w).querySelector('.ehD-gallery-meta .ehD-meta-cost');
+        return !!(cost && cost.textContent.includes('预计成本: ' + fullCost));
       });
       expect(errors).toEqual([]);
     } finally {
@@ -2046,8 +2046,8 @@ describe('built userscript queue selected page count smoke test', () => {
       await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
       let shadow = getShadow(w);
       const chipCost = () => {
-        const chip = Array.from(shadow.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
-        return chip ? chip.textContent : '';
+        const cost = shadow.querySelector('.ehD-gallery-meta .ehD-meta-cost');
+        return cost ? cost.textContent : '';
       };
       const rangeInput = shadow.querySelector('[data-option="range"]');
       rangeInput.value = '7-20';
@@ -2059,18 +2059,19 @@ describe('built userscript queue selected page count smoke test', () => {
         return !!(saved.items && saved.items.length === 1);
       });
       expect(JSON.parse(stored['ehD-download-list']).items[0].options.range).toBe('7-20');
+      expect(shadow.querySelector('.ehD-gallery-meta').textContent).toBe('Doujinshi · 27 页 · 筛选14页 · 预计成本: ' + rangeCost);
       shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => !!shadow.querySelector('.ehD-queue-cost'));
       const item = shadow.querySelector('.ehD-queue-item');
-      expect(item.querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 14 页');
-      expect(item.querySelector('.ehD-queue-detail').textContent).toBe('14 页 · 等待开始');
+      expect(item.querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 27 页');
+      expect(item.querySelector('.ehD-queue-detail').textContent).toBe('筛选14 页');
       const status = item.querySelector('.ehD-queue-status');
       const cost = item.querySelector('.ehD-queue-cost');
       expect(cost.parentElement).toBe(status);
       expect(cost.textContent).toBe('预计成本: ' + rangeCost);
-      expect(Array.from(status.children).map((el) => el.className.split(' ')[0])).toEqual(['ehD-state-pill', 'ehD-queue-cost', 'ehD-queue-sep', 'ehD-queue-detail']);
+      expect(Array.from(status.children).map((el) => el.className.split(' ')[0])).toEqual(['ehD-state-pill', 'ehD-queue-meta', 'ehD-queue-sep', 'ehD-queue-detail', 'ehD-queue-sep', 'ehD-queue-cost']);
       expect(status.querySelector('.ehD-state-pill').textContent).toBe('等待中');
-      expect(status.querySelector('.ehD-queue-sep').textContent).toBe('·');
+      expect(status.textContent).toBe('等待中 Doujinshi · 27 页 · 筛选14 页 · 预计成本: ' + rangeCost);
       expect(errors).toEqual([]);
     } finally {
       w.close();

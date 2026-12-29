@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.25
+// @version      2.0.26
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8675,6 +8675,7 @@
     "listing.removeOne": "从清单移除",
     "listing.pages": "{n} 页",
     "listing.pages.one": "1 页",
+    "meta.filtered": "筛选{selected}页",
     "list.heading": "下载清单",
     "list.summary": "{count} 个画廊 · 共 {pages} 页",
     "list.summary.one": "1 个画廊 · 共 1 页",
@@ -8698,6 +8699,7 @@
     "list.detail.progress": "{done}/{total} 页 · {speed}",
     "list.detail.paused": "{done}/{total} 页 · 已暂停",
     "list.detail.queued": "{pages} 页 · 等待开始",
+    "list.detail.filtered": "筛选{selected} 页",
     "list.detail.queued.one": "1 页 · 等待开始",
     "list.detail.done": "{size} · {time}",
     "list.detail.failed": "{error} · 已下载 {done}/{total} 页",
@@ -8797,6 +8799,7 @@
     "viewer.full.error.unknown": "未知错误",
     "viewer.strip": "页面缩略图",
     "viewer.empty": "该页没有可显示的缩略图",
+    "viewer.pageLoading": "正在加载此页缩略图…",
     "viewer.open": "查看第 {n} 页",
     "viewer.nextGallery": "下一个画廊：{title}",
     "viewer.prevGallery": "上一个画廊：{title}",
@@ -9103,6 +9106,7 @@ Are you sure to continue downloading?`,
     "listing.removeOne": "Remove from list",
     "listing.pages": "{n} pages",
     "listing.pages.one": "1 page",
+    "meta.filtered": "{selected} selected",
     "list.heading": "Download list",
     "list.summary": "{count} galleries · {pages} pages",
     "list.summary.one": "1 gallery · 1 page",
@@ -9126,6 +9130,7 @@ Are you sure to continue downloading?`,
     "list.detail.progress": "{done}/{total} pages · {speed}",
     "list.detail.paused": "{done}/{total} pages · paused",
     "list.detail.queued": "{pages} pages · waiting",
+    "list.detail.filtered": "{selected} pages selected",
     "list.detail.queued.one": "1 page · waiting",
     "list.detail.done": "{size} · {time}",
     "list.detail.failed": "{error} · {done}/{total} pages downloaded",
@@ -9225,6 +9230,7 @@ Are you sure to continue downloading?`,
     "viewer.full.error.unknown": "Unknown error",
     "viewer.strip": "Page thumbnails",
     "viewer.empty": "No thumbnail available for this page",
+    "viewer.pageLoading": "Loading page thumbnail…",
     "viewer.open": "View page {n}",
     "viewer.nextGallery": "Next gallery: {title}",
     "viewer.prevGallery": "Previous gallery: {title}",
@@ -11386,6 +11392,1060 @@ Are you sure to continue downloading?`,
     return cache;
   }
 
+  // src/core/parse/file-size.js
+  var PAGES_TEXT_RE = /(\d[\d,]*)\s*(?:pages?|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)(?![a-z])/i;
+  var PAGES_LABEL_RE = /(?:pages?|页数|頁數|ページ数|페이지\s*수|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)\s*[:：]?\s*(\d[\d,]*)/i;
+  var IMAGE_COUNT_RE = /(\d[\d,]*)\s*(?:images?|张图片|張圖片|张图像|張圖像|张图|張圖|张|張|枚|장|画像|이미지|Bilder|imágenes|immagini|изображений)(?![a-z])/i;
+  var SIZE_TEXT_RE = /([\d.]+)\s*(Gi?B|Mi?B|Ki?B)/i;
+  function parseFileSizeAndLength(gddText, gpcText) {
+    var gdd = String(gddText || "");
+    var gpc = String(gpcText || "");
+    var sizeText = ((gdd.split("File Size:")[1] || "").split("Length:")[0] || "").trim();
+    var gddLengthText = ((gdd.split("Length:")[1] || "").split("page")[0] || "").trim();
+    var gpcPageText = (gpc.split("of").pop().split("images").shift() || "").trim();
+    var sizeKB;
+    if (/Gi?B/.test(sizeText)) sizeKB = (parseFloat(sizeText) + 0.01) * 1024 * 1024;
+    else if (/Mi?B/.test(sizeText)) sizeKB = (parseFloat(sizeText) + 0.01) * 1024;
+    else sizeKB = parseFloat(sizeText);
+    if (!isFinite(sizeKB) || !sizeKB) {
+      var sizeMatch = gdd.match(SIZE_TEXT_RE);
+      if (sizeMatch) {
+        var sizeValue = parseFloat(sizeMatch[1]);
+        var unit = sizeMatch[2].toLowerCase();
+        if (unit === "gib" || unit === "gb") sizeKB = (sizeValue + 0.01) * 1024 * 1024;
+        else if (unit === "mib" || unit === "mb") sizeKB = (sizeValue + 0.01) * 1024;
+        else sizeKB = sizeValue;
+      }
+    }
+    if (!isFinite(sizeKB)) sizeKB = 0;
+    var page = Number(gddLengthText);
+    if (!isFinite(page) || !page) {
+      var gddPageMatch = gdd.match(PAGES_TEXT_RE) || gdd.match(PAGES_LABEL_RE);
+      if (gddPageMatch) page = Number(gddPageMatch[1].replace(/,/g, ""));
+    }
+    if (!isFinite(page) || !page) page = Number(gpcPageText);
+    if (!isFinite(page) || !page) {
+      var gpcPageMatch = gpc.match(PAGES_TEXT_RE) || gpc.match(IMAGE_COUNT_RE);
+      if (gpcPageMatch) page = Number(gpcPageMatch[1].replace(/,/g, ""));
+    }
+    if (!isFinite(page)) page = 0;
+    return { sizeKB, sizeMB: sizeKB / 1024, size: sizeKB * 1024, page };
+  }
+
+  // src/core/parse/listing.js
+  var GALLERY_PATH_RE = /\/g\/(\d+)\/([0-9a-f]{10})\/?$/i;
+  var GALLERY_HREF_RE = /\/g\/(\d+)\/([0-9a-f]{10})\/?/i;
+  var PAGES_RE = /^(\d[\d,]*)\s*(?:pages?|p|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)$/i;
+  var PAGES_TEXT_RE2 = /(\d[\d,]*)\s*(?:pages?|p|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)(?![a-z])/i;
+  var PAGES_LABEL_RE2 = /(?:pages?|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)\s*[:：]?\s*(\d[\d,]*)/i;
+  function trimText(value) {
+    return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+  }
+  function resolveUrl(href, baseUrl) {
+    try {
+      var base = baseUrl || (typeof location !== "undefined" ? location.href : void 0);
+      return new URL(href, base).href;
+    } catch (e) {
+      return String(href || "");
+    }
+  }
+  function hostOf(url) {
+    try {
+      return new URL(url).hostname;
+    } catch (e) {
+      return "";
+    }
+  }
+  function parseGalleryRefFromUrl(url) {
+    if (!url) return null;
+    var parsed;
+    try {
+      parsed = new URL(url, typeof location !== "undefined" ? location.href : void 0);
+    } catch (e) {
+      return null;
+    }
+    var match = parsed.pathname.match(GALLERY_PATH_RE);
+    if (!match) return null;
+    var gid = match[1];
+    var token = match[2].toLowerCase();
+    var normalized = parsed.origin + "/g/" + gid + "/" + token + "/";
+    return {
+      gid,
+      token,
+      url: normalized,
+      host: parsed.hostname
+    };
+  }
+  function isGalleryUrl(url) {
+    return !!parseGalleryRefFromUrl(url);
+  }
+  function isListingDoc(doc) {
+    if (!doc || typeof doc.querySelector !== "function") return false;
+    return !!doc.querySelector("table.itg, div.itg.gld, div.itg");
+  }
+  function pickImgSrc(img) {
+    if (!img) return "";
+    var dataSrc = img.getAttribute("data-src");
+    var src = img.getAttribute("src");
+    if (dataSrc && dataSrc.indexOf("data:") !== 0) return dataSrc;
+    if (src && src.indexOf("data:") !== 0) return src;
+    return "";
+  }
+  function findGalleryLink(item) {
+    return item.querySelector('td.gl3c.glname a[href*="/g/"]') || item.querySelector('td.gl3c a[href*="/g/"]') || item.querySelector('td.gl3m.glname a[href*="/g/"]') || item.querySelector('td.gl3m a[href*="/g/"]') || item.querySelector('.gl4e a[href*="/g/"]') || item.querySelector('.gl4t a[href*="/g/"]') || item.querySelector('.gl3t a[href*="/g/"]') || item.querySelector('a[href*="/g/"]');
+  }
+  function findTitle(item, link) {
+    var titleNode = item.querySelector("td.gl3c .glink") || item.querySelector(".gl4e .glink") || item.querySelector(".gl4t.glname") || item.querySelector(".glink");
+    var title = trimText(titleNode && titleNode.textContent);
+    if (!title) title = trimText(link.getAttribute("title"));
+    if (!title) {
+      var img = item.querySelector("img[alt]");
+      if (img) title = trimText(img.getAttribute("alt"));
+    }
+    return title;
+  }
+  function parsePagesText(text, allowBare) {
+    var normalized = trimText(text);
+    var match = normalized.match(PAGES_TEXT_RE2) || normalized.match(PAGES_LABEL_RE2);
+    if (!match && allowBare) match = normalized.match(/(\d[\d,]*)/);
+    if (!match) return null;
+    var pages = Number(match[1].replace(/,/g, ""));
+    return isFinite(pages) ? pages : null;
+  }
+  function findPages(item) {
+    var divs = item.querySelectorAll("div");
+    for (var i = 0; i < divs.length; i++) {
+      var text = trimText(divs[i].textContent);
+      var match = text.match(PAGES_RE);
+      if (match) {
+        var pages = Number(match[1].replace(/,/g, ""));
+        return isFinite(pages) ? pages : null;
+      }
+    }
+    var gl5t = item.querySelector(".gl5t");
+    if (gl5t) {
+      var nodes = gl5t.querySelectorAll("div, span, a");
+      for (var j = 0; j < nodes.length; j++) {
+        var parsed = parsePagesText(nodes[j].textContent, false);
+        if (parsed !== null) return parsed;
+      }
+      var direct = item.querySelector(".gl5t > div:nth-child(2) > div:nth-child(2)");
+      if (direct) {
+        var directPages = parsePagesText(direct.textContent, true);
+        if (directPages !== null) return directPages;
+      }
+      var link = item.querySelector('a[href*="/g/"]');
+      var gidMatch = link ? (link.getAttribute("href") || "").match(/\/g\/(\d+)\//) : null;
+      console.log("[EHD] Listing page count not found for gid " + (gidMatch ? gidMatch[1] : "?") + ": " + trimText(gl5t.textContent));
+    }
+    return null;
+  }
+  function findCategory(item) {
+    var node = item.querySelector("td.gl1c .cn") || item.querySelector("td.gl1c .cs") || item.querySelector("td.gl1m .cs") || item.querySelector("td.gl1m .cn") || item.querySelector("td.gl2e .cn") || item.querySelector("td.gl2e .cs") || item.querySelector(".gl5t .cs") || item.querySelector(".gl5t .cn") || item.querySelector(".cn") || item.querySelector(".cs");
+    return trimText(node && node.textContent);
+  }
+  function findUploader(item) {
+    var node = item.querySelector('td.gl4c a[href*="/uploader/"]') || item.querySelector('td.gl5m a[href*="/uploader/"]') || item.querySelector('td.gl2e a[href*="/uploader/"]') || item.querySelector('a[href*="/uploader/"]');
+    return trimText(node && node.textContent);
+  }
+  function findPosted(item) {
+    var node = item.querySelector('[id^="posted_"]');
+    return trimText(node && node.textContent);
+  }
+  function findThumb(item, baseUrl) {
+    var img = item.querySelector("td.gl2c img[data-src], td.gl2c img[src], td.gl2m img[data-src], td.gl2m img[src], td.gl1e img[data-src], td.gl1e img[src], .gl3t img[data-src], .gl3t img[src]") || item.querySelector("img[data-src], img[src]");
+    var candidate = pickImgSrc(img);
+    return candidate ? resolveUrl(candidate, baseUrl) : "";
+  }
+  function parseListingItem(item, baseUrl, seen, result) {
+    var link = findGalleryLink(item);
+    if (!link) return;
+    var href = link.getAttribute("href") || "";
+    var match = href.match(GALLERY_HREF_RE);
+    if (!match) return;
+    var gid = match[1];
+    var token = match[2].toLowerCase();
+    if (seen[gid]) return;
+    var title = findTitle(item, link);
+    if (!title) return;
+    var url = resolveUrl(href, baseUrl);
+    var ref = parseGalleryRefFromUrl(url);
+    if (ref) url = ref.url;
+    seen[gid] = true;
+    result.push({
+      gid,
+      token,
+      url,
+      host: hostOf(url),
+      title,
+      pages: findPages(item),
+      category: findCategory(item),
+      uploader: findUploader(item),
+      posted: findPosted(item),
+      thumb: findThumb(item, baseUrl)
+    });
+  }
+  function parseListingRows(doc, baseUrl) {
+    if (!doc || typeof doc.querySelectorAll !== "function") return [];
+    var result = [];
+    var seen = {};
+    var rows = doc.querySelectorAll("table.itg tr");
+    for (var i = 0; i < rows.length; i++) {
+      parseListingItem(rows[i], baseUrl, seen, result);
+    }
+    var items = doc.querySelectorAll("div.itg.gld > div.gl1t, div.itg > div.gl1t");
+    for (var j = 0; j < items.length; j++) {
+      parseListingItem(items[j], baseUrl, seen, result);
+    }
+    return result;
+  }
+
+  // src/core/gallery-context.js
+  function resolveUrl2(href, baseUrl) {
+    try {
+      return new URL(href, baseUrl).href;
+    } catch (e) {
+      return String(href || "");
+    }
+  }
+  function createContextError(kind, message) {
+    var error = new Error(message || "Failed to load gallery context");
+    error.name = "GalleryContextError";
+    error.kind = kind || "unknown";
+    return error;
+  }
+  function textOf(doc, selector) {
+    if (!doc || typeof doc.querySelector !== "function") return "";
+    var node = doc.querySelector(selector);
+    return node ? String(node.textContent || "").trim() : "";
+  }
+  function parsePx(value) {
+    if (value === void 0 || value === null) return null;
+    var text = String(value).trim();
+    if (!text) return null;
+    var match = text.match(/^(-?\d+(?:\.\d+)?)px$/i);
+    if (match) return Number(match[1]);
+    if (/^-?0$/.test(text)) return 0;
+    return null;
+  }
+  function parseBackgroundStyle(styleText, baseUrl) {
+    var style = String(styleText || "");
+    if (!style) return null;
+    var urlMatch = style.match(/url\(\s*(['"]?)(.*?)\1\s*\)/i);
+    var rawUrl = urlMatch ? String(urlMatch[2] || "").trim() : "";
+    if (rawUrl.indexOf("data:") === 0) rawUrl = "";
+    var widthMatch = style.match(/(?:^|;)\s*width\s*:\s*([^;]+)/i);
+    var heightMatch = style.match(/(?:^|;)\s*height\s*:\s*([^;]+)/i);
+    var w = parsePx(widthMatch && widthMatch[1]);
+    var h = parsePx(heightMatch && heightMatch[1]);
+    var x = 0;
+    var y = 0;
+    var hasPos = false;
+    var posMatch = style.match(/(?:^|;)\s*background-position\s*:\s*([^;]+)/i);
+    var posText = posMatch ? posMatch[1] : "";
+    if (posText) hasPos = true;
+    if (!posText && urlMatch) {
+      var afterUrl = style.slice(urlMatch.index + urlMatch[0].length);
+      var tokens = afterUrl.split(/\s+/);
+      var pxTokens = [];
+      for (var i = 0; i < tokens.length && pxTokens.length < 2; i++) {
+        var token = tokens[i].replace(/;+$/, "");
+        if (!token) continue;
+        if (/^-?\d+(?:\.\d+)?px$/i.test(token) || /^-?0$/.test(token)) pxTokens.push(token);
+        else if (pxTokens.length > 0) break;
+      }
+      if (pxTokens.length) {
+        posText = pxTokens.join(" ");
+        hasPos = true;
+      }
+    }
+    var posTokens = posText.trim().split(/\s+/).filter(Boolean);
+    if (posTokens.length >= 1) {
+      var px = parsePx(posTokens[0]);
+      if (px !== null) x = Math.abs(px);
+    }
+    if (posTokens.length >= 2) {
+      var py = parsePx(posTokens[1]);
+      if (py !== null) y = Math.abs(py);
+    }
+    return {
+      url: rawUrl ? resolveUrl2(rawUrl, baseUrl) : "",
+      x,
+      y,
+      w: w && w > 0 ? w : 0,
+      h: h && h > 0 ? h : 0,
+      hasPos
+    };
+  }
+  function parseStyledThumb(container, baseUrl) {
+    if (!container || typeof container.getAttribute !== "function") return { thumb: "", sprite: null };
+    var styles = [];
+    var ownStyle = container.getAttribute("style");
+    if (ownStyle) styles.push(ownStyle);
+    if (typeof container.querySelectorAll === "function") {
+      var styled = container.querySelectorAll("[style]");
+      for (var i = 0; i < styled.length; i++) styles.push(styled[i].getAttribute("style"));
+    }
+    var urlCandidate = null;
+    var geometry = null;
+    var pos = null;
+    for (var s = 0; s < styles.length; s++) {
+      var parsed = parseBackgroundStyle(styles[s], baseUrl);
+      if (!parsed) continue;
+      if (parsed.url && !urlCandidate) urlCandidate = parsed;
+      if (parsed.w > 0 && parsed.h > 0 && !geometry) geometry = parsed;
+      if (parsed.hasPos && !pos) pos = parsed;
+      if (parsed.url && parsed.w > 0 && parsed.h > 0) {
+        return { thumb: parsed.url, sprite: { x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h } };
+      }
+    }
+    if (urlCandidate) {
+      if (geometry) {
+        var x = pos ? pos.x : urlCandidate.hasPos ? urlCandidate.x : geometry.x;
+        var y = pos ? pos.y : urlCandidate.hasPos ? urlCandidate.y : geometry.y;
+        return { thumb: urlCandidate.url, sprite: { x, y, w: geometry.w, h: geometry.h } };
+      }
+      return { thumb: urlCandidate.url, sprite: null };
+    }
+    return { thumb: "", sprite: null };
+  }
+  function parsePageTitleName(title) {
+    var text = String(title || "").trim();
+    if (!text) return "";
+    var match = text.match(/^(?:Page\s+|第\s*|페이지\s*)?\d+\s*(?:页|頁|ページ|페이지)?\s*[:：]\s*(.*)$/i);
+    if (match) return match[1].trim();
+    if (/^(?:Page\s+|第\s*|페이지\s*)?\d+\s*(?:页|頁|ページ|페이지)?$/i.test(text)) return "";
+    return text;
+  }
+  function pickImgSrc2(img) {
+    if (!img) return "";
+    var dataSrc = img.getAttribute("data-src");
+    var src = img.getAttribute("src");
+    if (dataSrc && dataSrc.indexOf("data:") !== 0) return dataSrc;
+    if (src && src.indexOf("data:") !== 0) return src;
+    return "";
+  }
+  function parseGdtCellWidth(doc) {
+    if (!doc || typeof doc.querySelector !== "function") return 0;
+    var gdt = doc.querySelector("#gdt");
+    if (!gdt) return 0;
+    var cls = " " + String(gdt.getAttribute("class") || "") + " ";
+    if (cls.indexOf(" gt100 ") >= 0) return 100;
+    if (cls.indexOf(" gt200 ") >= 0) return 200;
+    if (cls.indexOf(" gt400 ") >= 0) return 400;
+    return 0;
+  }
+  function sheetPitch(xs) {
+    var sorted = xs.slice().sort(function(a, b) {
+      return a - b;
+    });
+    var pitch = 0;
+    for (var i = 1; i < sorted.length; i++) {
+      var diff = sorted[i] - sorted[i - 1];
+      if (diff > 0.5 && (!pitch || diff < pitch)) pitch = diff;
+    }
+    return pitch;
+  }
+  function detectScaledSheetBase(pages, cellWidth) {
+    var sheets = {};
+    for (var i = 0; i < pages.length; i++) {
+      var page = pages[i];
+      var sprite = page && page.sprite;
+      if (!sprite) continue;
+      var w = Number(sprite.w) || 0;
+      var h = Number(sprite.h) || 0;
+      if (w <= 0 || h <= 0) continue;
+      var key = page.thumb || "";
+      if (!sheets[key]) sheets[key] = { xs: [], maxW: 0 };
+      sheets[key].xs.push(Number(sprite.x) || 0);
+      if (w > sheets[key].maxW) sheets[key].maxW = w;
+    }
+    var bases = {};
+    Object.keys(sheets).forEach(function(key2) {
+      var info = sheets[key2];
+      var pitch = sheetPitch(info.xs);
+      var base = cellWidth;
+      if (!base) {
+        if (pitch > 200 * 1.02) base = 200;
+        else if (pitch > 0 && pitch < 100 * 0.98) base = 100;
+        else if (!pitch && info.maxW > 200 * 1.05) base = 200;
+      }
+      if (!base) return;
+      var scale = 0;
+      if (pitch > 0) scale = pitch / base;
+      else if (info.maxW > base * 1.05) scale = info.maxW / base;
+      if (scale > 0 && Math.abs(scale - 1) > 0.02) bases[key2] = { base, scale };
+    });
+    return bases;
+  }
+  function normalizeGallerySprites(pages, doc) {
+    if (!pages || !pages.length) return pages;
+    var bases = detectScaledSheetBase(pages, parseGdtCellWidth(doc));
+    var keys = Object.keys(bases);
+    if (!keys.length) return pages;
+    for (var i = 0; i < pages.length; i++) {
+      var page = pages[i];
+      var sprite = page && page.sprite;
+      if (!sprite) continue;
+      var info = bases[page.thumb || ""];
+      if (!info) continue;
+      var w = Number(sprite.w) || 0;
+      var h = Number(sprite.h) || 0;
+      if (w <= 0 || h <= 0) continue;
+      var pitch = info.base * info.scale;
+      var cellIndex = Math.max(0, Math.round((Number(sprite.x) || 0) / pitch));
+      page.sprite = {
+        x: cellIndex * info.base,
+        y: Math.max(0, Math.round((Number(sprite.y) || 0) / info.scale)),
+        w: Math.max(1, Math.round(w / info.scale)),
+        h: Math.max(1, Math.round(h / info.scale))
+      };
+    }
+    return pages;
+  }
+  function parseGalleryPages(doc, baseUrl) {
+    if (!doc || typeof doc.querySelectorAll !== "function") return [];
+    var links = doc.querySelectorAll("#gdt a[href]");
+    var pages = [];
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      var href = a.getAttribute("href") || "";
+      if (!href || href === "#" || /^javascript:/i.test(href)) continue;
+      var img = a.querySelector("img");
+      var imgThumb = img ? pickImgSrc2(img) : "";
+      var name = "";
+      var styledThumb = parseStyledThumb(a, baseUrl);
+      var thumb = "";
+      var sprite = null;
+      if (styledThumb.sprite) {
+        thumb = styledThumb.thumb;
+        sprite = styledThumb.sprite;
+      } else if (imgThumb) {
+        thumb = imgThumb;
+      } else if (styledThumb.thumb) {
+        thumb = styledThumb.thumb;
+      }
+      var styled = a.querySelectorAll("[style]");
+      for (var s = 0; s < styled.length; s++) {
+        var styledTitle = parsePageTitleName(styled[s].getAttribute("title"));
+        if (styledTitle) {
+          name = styledTitle;
+          break;
+        }
+      }
+      if (!name && img) name = String(img.getAttribute("alt") || img.getAttribute("title") || "").trim();
+      if (!name) name = parsePageTitleName(a.getAttribute("title"));
+      var page = {
+        index: pages.length + 1,
+        name,
+        thumb: thumb ? resolveUrl2(thumb, baseUrl) : "",
+        url: resolveUrl2(href, baseUrl)
+      };
+      if (sprite) page.sprite = sprite;
+      pages.push(page);
+    }
+    return normalizeGallerySprites(pages, doc);
+  }
+  function parseCoverThumb(doc, baseUrl) {
+    if (!doc || typeof doc.querySelector !== "function") return { thumb: "", sprite: null };
+    var gd1 = doc.querySelector("#gd1");
+    if (gd1) {
+      var styledThumb = parseStyledThumb(gd1, baseUrl);
+      if (styledThumb.thumb) return { thumb: styledThumb.thumb, sprite: styledThumb.sprite };
+      var coverImg = gd1.querySelector("img");
+      if (coverImg) {
+        var picked = pickImgSrc2(coverImg);
+        if (picked) return { thumb: resolveUrl2(picked, baseUrl), sprite: null };
+      }
+    }
+    var pages = parseGalleryPages(doc, baseUrl);
+    if (pages.length && pages[0].thumb) {
+      return { thumb: pages[0].thumb, sprite: pages[0].sprite || null };
+    }
+    var gdtImg = doc.querySelector("#gdt img");
+    if (gdtImg) {
+      var gdtPicked = pickImgSrc2(gdtImg);
+      if (gdtPicked) return { thumb: resolveUrl2(gdtPicked, baseUrl), sprite: null };
+    }
+    return { thumb: "", sprite: null };
+  }
+  function readTags(doc) {
+    var tags = [];
+    if (!doc || typeof doc.querySelectorAll !== "function") return tags;
+    var rows = doc.querySelectorAll("#taglist tr");
+    for (var i = 0; i < rows.length; i++) {
+      var tds = rows[i].querySelectorAll("td");
+      if (tds.length < 2) continue;
+      var links = tds[1].querySelectorAll("a");
+      for (var j = 0; j < links.length; j++) {
+        var text = String(links[j].textContent || "").trim();
+        if (text) tags.push(text);
+      }
+    }
+    return tags;
+  }
+  function createGalleryContext(doc, ref) {
+    ref = ref || {};
+    var gdd = doc && typeof doc.getElementById === "function" ? doc.getElementById("gdd") : null;
+    var gpc = doc && typeof doc.querySelector === "function" ? doc.querySelector(".gpc") : null;
+    var fileInfo = parseFileSizeAndLength(gdd ? gdd.textContent : "", gpc ? gpc.textContent : "");
+    var pageList = parseGalleryPages(doc, ref.url);
+    var pageCount = fileInfo.page || pageList.length || 0;
+    var thumbPageCount = parseGalleryPageCount(doc);
+    var cover = parseCoverThumb(doc, ref.url);
+    var mpvUrl = "";
+    if (ref.url) {
+      try {
+        mpvUrl = new URL("/mpv/" + ref.gid + "/" + ref.token + "/", ref.url).href;
+      } catch (e) {
+      }
+    }
+    var liveDoc = typeof document !== "undefined" ? document : null;
+    return {
+      ref,
+      doc,
+      isLive: !!doc && doc === liveDoc,
+      gid: ref.gid || "",
+      token: ref.token || "",
+      url: ref.url || "",
+      host: ref.host || "",
+      title: textOf(doc, "#gn"),
+      subtitle: textOf(doc, "#gj"),
+      category: textOf(doc, "#gdc .cs"),
+      uploader: textOf(doc, "#gdn"),
+      pages: pageCount,
+      pageList,
+      pageIndex: 0,
+      pageCount: thumbPageCount,
+      tags: readTags(doc),
+      posted: getPostedTime(doc),
+      fileSizeKB: fileInfo.sizeKB,
+      fileSizeMB: fileInfo.sizeMB,
+      size: fileInfo.size,
+      thumb: cover.thumb,
+      thumbSprite: cover.sprite,
+      mpvUrl
+    };
+  }
+  function parseGalleryPageCount(doc) {
+    if (!doc || typeof doc.querySelectorAll !== "function") return 1;
+    var max = 0;
+    var cells = doc.querySelectorAll(".ptt td");
+    for (var i = 0; i < cells.length; i++) {
+      var text = String(cells[i].textContent || "").trim();
+      if (/^\d+$/.test(text)) {
+        var n = Number(text);
+        if (n > max) max = n;
+      }
+    }
+    var links = doc.querySelectorAll(".ptt a[href]");
+    for (var j = 0; j < links.length; j++) {
+      var href = links[j].getAttribute("href") || "";
+      var match = href.match(/[?&]p=(\d+)/);
+      if (match) {
+        var p = Number(match[1]) + 1;
+        if (p > max) max = p;
+      }
+    }
+    return max > 0 ? max : 1;
+  }
+  function getPageIndexFromLocation(loc) {
+    var href = loc && loc.href ? loc.href : typeof location !== "undefined" ? location.href : "";
+    var match = String(href || "").match(/[?&]p=(\d+)/);
+    return match ? Number(match[1]) : 0;
+  }
+  function parseGalleryPageDoc(html) {
+    if (!html) throw createContextError("empty", "Empty gallery page");
+    var parsedDoc;
+    try {
+      parsedDoc = new DOMParser().parseFromString(html, "text/html");
+    } catch (e) {
+      throw createContextError("parse", "Failed to parse gallery page");
+    }
+    if (!parsedDoc || !parsedDoc.querySelector("#gn")) {
+      throw createContextError("login", "Unable to read gallery page; make sure you are logged in to exhentai.org");
+    }
+    return parsedDoc;
+  }
+  function isAbortError2(error) {
+    return !!error && (error.kind === "abort" || error.name === "AbortError");
+  }
+  function waitForNextPage(ms, isActive2) {
+    return new Promise(function(resolve, reject) {
+      if (ms <= 0) {
+        resolve();
+        return;
+      }
+      function checkActive() {
+        if (typeof isActive2 !== "function") return true;
+        try {
+          return !!isActive2();
+        } catch (e) {
+          return false;
+        }
+      }
+      if (!checkActive()) {
+        reject(createContextError("abort", "Request aborted"));
+        return;
+      }
+      if (typeof isActive2 !== "function") {
+        setTimeout(resolve, ms);
+        return;
+      }
+      var remaining = ms;
+      function tick() {
+        if (!checkActive()) {
+          reject(createContextError("abort", "Request aborted"));
+          return;
+        }
+        var step = Math.min(100, remaining);
+        remaining -= step;
+        if (remaining <= 0) {
+          resolve();
+          return;
+        }
+        setTimeout(tick, step);
+      }
+      setTimeout(tick, Math.min(100, remaining));
+    });
+  }
+  function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, transport, fetchPage2) {
+    var indices = [];
+    for (var i = 0; i < pageCount; i++) {
+      if (i !== basePageIndex) indices.push(i);
+    }
+    if (!indices.length) return Promise.resolve(basePages);
+    var pagesByIndex = {};
+    pagesByIndex[basePageIndex] = basePages || [];
+    var delayMs = deps.pageDelayMs === void 0 ? PAGE_THUMB_LOAD_DELAY_MS : Math.max(0, Number(deps.pageDelayMs) || 0);
+    function fetchPageAt(pageIndex) {
+      var pageUrl = ref.url + "?p=" + pageIndex;
+      return fetchPage2(pageUrl, {
+        transport,
+        timeout: 3e4,
+        maxRetries: deps.maxRetries === void 0 ? 1 : deps.maxRetries,
+        isActive: deps.isActive
+      });
+    }
+    function fetchPageOnce(pageIndex) {
+      var handle;
+      try {
+        handle = fetchPageAt(pageIndex);
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return handle.promise.catch(function(error) {
+        if (isAbortError2(error)) throw error;
+        var retryHandle;
+        try {
+          retryHandle = fetchPageAt(pageIndex);
+        } catch (retryError) {
+          throw retryError;
+        }
+        return retryHandle.promise;
+      });
+    }
+    function mergePages() {
+      var merged = [];
+      for (var p = 0; p < pageCount; p++) {
+        var list = pagesByIndex[p] || [];
+        for (var j = 0; j < list.length; j++) {
+          var page = list[j];
+          var copy = { index: merged.length + 1, name: page.name, thumb: page.thumb, url: page.url };
+          if (page.sprite) copy.sprite = page.sprite;
+          merged.push(copy);
+        }
+      }
+      return merged;
+    }
+    var chain = Promise.resolve();
+    indices.forEach(function(pageIndex) {
+      chain = chain.then(function() {
+        if (typeof deps.isActive === "function") {
+          var active = false;
+          try {
+            active = !!deps.isActive();
+          } catch (e) {
+            active = false;
+          }
+          if (!active) throw createContextError("abort", "Request aborted");
+        }
+        return waitForNextPage(delayMs, deps.isActive);
+      }).then(function() {
+        return fetchPageOnce(pageIndex);
+      }).then(function(res) {
+        var pageUrl = ref.url + "?p=" + pageIndex;
+        var parsedDoc = parseGalleryPageDoc(res && res.responseText);
+        pagesByIndex[pageIndex] = parseGalleryPages(parsedDoc, pageUrl);
+      });
+    });
+    return chain.then(mergePages);
+  }
+  function loadGalleryContext(ref, deps) {
+    deps = deps || {};
+    var doc = deps.doc || (typeof document !== "undefined" ? document : null);
+    var loc = deps.location || (typeof location !== "undefined" ? location : null);
+    var fetchPage2 = deps.fetchPage || fetchPageWithRetry;
+    if (!ref || !ref.url) {
+      return Promise.reject(createContextError("missing-url", "Missing gallery URL"));
+    }
+    if (doc && loc) {
+      var currentRef = parseGalleryRefFromUrl(loc.href);
+      if (currentRef && currentRef.gid === String(ref.gid) && currentRef.token === String(ref.token).toLowerCase()) {
+        var liveCtx = createGalleryContext(doc, currentRef);
+        liveCtx.isLive = true;
+        liveCtx.pageIndex = getPageIndexFromLocation(loc);
+        if (!deps.allPages) return Promise.resolve(liveCtx);
+        var livePageCount = parseGalleryPageCount(doc);
+        if (livePageCount <= 1) return Promise.resolve(liveCtx);
+        var liveTransport = deps.transport || "xhr";
+        return loadRemainingPages(liveCtx.pageList || [], currentRef, deps, getPageIndexFromLocation(loc), livePageCount, liveTransport, fetchPage2).then(function(pages) {
+          liveCtx.pageList = pages;
+          return liveCtx;
+        });
+      }
+    }
+    var sameOrigin = false;
+    try {
+      sameOrigin = !!(loc && new URL(ref.url, loc.href).origin === loc.origin);
+    } catch (e) {
+    }
+    var transport = deps.transport || (sameOrigin ? "xhr" : "gm");
+    var handle = fetchPage2(ref.url, {
+      transport,
+      timeout: 3e4,
+      maxRetries: deps.maxRetries === void 0 ? 1 : deps.maxRetries,
+      isActive: deps.isActive
+    });
+    return handle.promise.then(function(res) {
+      var parsedDoc = parseGalleryPageDoc(res && res.responseText);
+      var ctx = createGalleryContext(parsedDoc, ref);
+      if (!deps.allPages) return ctx;
+      var pageCount = parseGalleryPageCount(parsedDoc);
+      if (pageCount <= 1) return ctx;
+      return loadRemainingPages(ctx.pageList || [], ref, deps, 0, pageCount, transport, fetchPage2).then(function(pages) {
+        ctx.pageList = pages;
+        return ctx;
+      });
+    });
+  }
+
+  // src/core/page-list-loader.js
+  function isAbortError3(error) {
+    return !!error && (error.kind === "abort" || error.name === "AbortError");
+  }
+  function copyPage(page) {
+    var copy = { index: page.index, name: page.name, thumb: page.thumb, url: page.url };
+    if (page.sprite) copy.sprite = page.sprite;
+    return copy;
+  }
+  function createPageListLoader(ref, deps) {
+    deps = deps || {};
+    var delayMs = deps.pageDelayMs === void 0 ? PAGE_THUMB_LOAD_DELAY_MS : Math.max(0, Number(deps.pageDelayMs) || 0);
+    var fetchPage2 = deps.fetchPage || fetchPageWithRetry;
+    var maxRetries = deps.maxRetries === void 0 ? 1 : deps.maxRetries;
+    var onUpdate = typeof deps.onUpdate === "function" ? deps.onUpdate : function() {
+    };
+    var onError = typeof deps.onError === "function" ? deps.onError : function() {
+    };
+    var isActive2 = function() {
+      if (stopped) return false;
+      if (typeof deps.isActive !== "function") return true;
+      try {
+        return !!deps.isActive();
+      } catch (e) {
+        return false;
+      }
+    };
+    var stopped = false;
+    var started = false;
+    var startedPromise = null;
+    var baseContext = null;
+    var requestedPage = 1;
+    var basePageIndex = 0;
+    var pagesByThumb = {};
+    var loadedThumbs = {};
+    var loadingThumbs = {};
+    var failedThumbs = {};
+    var timer = null;
+    var timerThumb = -1;
+    var inFlight = null;
+    var lastFetchAt = 0;
+    var state2 = {
+      loading: true,
+      error: "",
+      pages: [],
+      complete: false,
+      totalPages: 0,
+      pageCount: 0,
+      perPage: 0,
+      loadedThumbs: {},
+      activeThumb: 0
+    };
+    function thumbPageFor(pageNumber) {
+      var page = Math.max(1, Number(pageNumber) || 1);
+      if (state2.perPage > 0) return Math.max(0, Math.floor((page - 1) / state2.perPage));
+      if (state2.pageCount > 1 && state2.totalPages > 0) return Math.max(0, Math.floor((page - 1) / Math.ceil(state2.totalPages / state2.pageCount)));
+      return 0;
+    }
+    function pageStart(thumb, list) {
+      if (state2.pageCount > 1 && thumb === state2.pageCount - 1 && state2.totalPages > 0) {
+        return Math.max(0, state2.totalPages - list.length);
+      }
+      if (!state2.perPage) state2.perPage = list.length;
+      return thumb * state2.perPage;
+    }
+    function rebuildPages() {
+      var merged = [];
+      var count = state2.pageCount || 1;
+      for (var q = 0; q < count; q++) {
+        var list = pagesByThumb[q];
+        if (!list) continue;
+        var start2 = pageStart(q, list);
+        for (var i = 0; i < list.length; i++) {
+          var copy = copyPage(list[i]);
+          copy.index = start2 + i + 1;
+          merged.push(copy);
+        }
+      }
+      merged.sort(function(a, b) {
+        return a.index - b.index;
+      });
+      state2.pages = merged;
+    }
+    function isAllLoaded() {
+      var count = state2.pageCount || 1;
+      for (var q = 0; q < count; q++) {
+        if (!loadedThumbs[q]) return false;
+      }
+      return true;
+    }
+    function clearTimer() {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      timerThumb = -1;
+    }
+    function syncState() {
+      var active = thumbPageFor(requestedPage);
+      state2.activeThumb = active;
+      state2.complete = isAllLoaded();
+      state2.loading = !state2.complete && !state2.error && (!!inFlight || timer !== null || !loadedThumbs[active]);
+      var copy = {};
+      Object.keys(loadedThumbs).forEach(function(key) {
+        copy[key] = true;
+      });
+      state2.loadedThumbs = copy;
+    }
+    function notify() {
+      syncState();
+      onUpdate(state2);
+    }
+    function fetchThumb(thumb) {
+      var pageUrl = ref.url + "?p=" + thumb;
+      var handle;
+      try {
+        handle = fetchPage2(pageUrl, {
+          transport: deps.transport,
+          timeout: 3e4,
+          maxRetries,
+          isActive: isActive2
+        });
+      } catch (error) {
+        return { promise: Promise.reject(error), abort: null };
+      }
+      var promise = handle.promise.then(function(res) {
+        var parsedDoc = parseGalleryPageDoc(res && res.responseText);
+        return parseGalleryPages(parsedDoc, pageUrl);
+      });
+      return { promise, abort: handle.abort };
+    }
+    function startFetch(thumb) {
+      if (stopped || !isActive2()) return false;
+      if (inFlight) return false;
+      if (loadedThumbs[thumb] || loadingThumbs[thumb]) return false;
+      if (thumb < 0 || state2.pageCount > 0 && thumb >= state2.pageCount) return false;
+      clearTimer();
+      loadingThumbs[thumb] = true;
+      delete failedThumbs[thumb];
+      lastFetchAt = Date.now();
+      var handle = null;
+      var promise;
+      try {
+        handle = fetchThumb(thumb);
+        promise = handle.promise;
+      } catch (error) {
+        promise = Promise.reject(error);
+      }
+      inFlight = { thumb, handle, promise };
+      notify();
+      promise.then(function(pages) {
+        if (!inFlight || inFlight.promise !== promise) return;
+        inFlight = null;
+        delete loadingThumbs[thumb];
+        if (stopped) return;
+        if (!isActive2()) {
+          stop();
+          return;
+        }
+        loadedThumbs[thumb] = true;
+        delete failedThumbs[thumb];
+        pagesByThumb[thumb] = (pages || []).map(copyPage);
+        rebuildPages();
+        state2.error = "";
+        update();
+        notify();
+      }, function(error) {
+        if (!inFlight || inFlight.promise !== promise) return;
+        inFlight = null;
+        delete loadingThumbs[thumb];
+        if (stopped) return;
+        if (isAbortError3(error)) return;
+        if (!isActive2()) return;
+        var active = thumbPageFor(requestedPage);
+        if (!state2.pages.length || thumb === active) {
+          state2.error = error && error.message || "network";
+          clearTimer();
+          notify();
+          onError(error);
+          return;
+        }
+        failedThumbs[thumb] = true;
+        update();
+        notify();
+      });
+      return true;
+    }
+    function scheduleLookahead(thumb) {
+      if (stopped || !isActive2()) return;
+      if (loadedThumbs[thumb] || loadingThumbs[thumb] || failedThumbs[thumb]) return;
+      if (thumb < 0 || state2.pageCount > 0 && thumb >= state2.pageCount) return;
+      if (timer !== null) {
+        if (timerThumb === thumb) return;
+        clearTimer();
+      }
+      var wait = Math.max(0, delayMs - (Date.now() - lastFetchAt));
+      if (wait <= 0) {
+        startFetch(thumb);
+        return;
+      }
+      timerThumb = thumb;
+      timer = setTimeout(function() {
+        timer = null;
+        var target = timerThumb;
+        timerThumb = -1;
+        if (stopped || !isActive2()) return;
+        if (target !== thumbPageFor(requestedPage) + 1) {
+          update();
+          return;
+        }
+        if (!startFetch(target)) update();
+      }, wait);
+    }
+    function update() {
+      if (stopped || !started || !state2.pageCount) return;
+      var active = thumbPageFor(requestedPage);
+      if (!loadedThumbs[active] && !loadingThumbs[active] && !failedThumbs[active]) {
+        startFetch(active);
+        return;
+      }
+      var next = active + 1;
+      if (next < state2.pageCount && !loadedThumbs[next] && !loadingThumbs[next]) {
+        if (!failedThumbs[next]) scheduleLookahead(next);
+        else if (timer !== null && timerThumb !== next) clearTimer();
+      } else if (timer !== null && timerThumb !== next) {
+        clearTimer();
+      }
+    }
+    function ensure(pageNumber) {
+      var page = Math.max(1, Math.round(Number(pageNumber) || 1));
+      var changed = page !== requestedPage;
+      requestedPage = page;
+      if (changed) {
+        var active = thumbPageFor(page);
+        if (failedThumbs[active]) delete failedThumbs[active];
+      }
+      update();
+    }
+    function start() {
+      if (started) return startedPromise;
+      started = true;
+      lastFetchAt = Date.now();
+      notify();
+      startedPromise = loadGalleryContext(ref, {
+        doc: deps.doc,
+        location: deps.location,
+        fetchPage: fetchPage2,
+        transport: deps.transport,
+        maxRetries,
+        isActive: isActive2
+      }).then(function(ctx) {
+        if (stopped) return state2;
+        if (!isActive2()) {
+          stop();
+          return state2;
+        }
+        baseContext = ctx || null;
+        var baseList = ctx && ctx.pageList || [];
+        state2.totalPages = Number(ctx && ctx.pages) || baseList.length || 0;
+        basePageIndex = Math.max(0, Number(ctx && ctx.pageIndex) || 0);
+        var pageCount = Math.max(1, Number(ctx && ctx.pageCount) || 1);
+        if (pageCount <= 1 && basePageIndex === 0 && baseList.length > 0 && state2.totalPages > baseList.length) {
+          pageCount = Math.ceil(state2.totalPages / baseList.length);
+        }
+        if (pageCount <= basePageIndex) pageCount = basePageIndex + 1;
+        state2.pageCount = pageCount;
+        loadedThumbs[basePageIndex] = true;
+        pagesByThumb[basePageIndex] = baseList.map(copyPage);
+        rebuildPages();
+        state2.error = "";
+        update();
+        notify();
+        return state2;
+      }, function(error) {
+        if (stopped) return state2;
+        if (isAbortError3(error)) {
+          stop();
+          return state2;
+        }
+        state2.error = error && error.message || "network";
+        state2.loading = false;
+        onUpdate(state2);
+        onError(error);
+        return state2;
+      });
+      return startedPromise;
+    }
+    function stop() {
+      if (stopped) return;
+      stopped = true;
+      clearTimer();
+      if (inFlight && inFlight.handle && typeof inFlight.handle.abort === "function") {
+        try {
+          inFlight.handle.abort();
+        } catch (e) {
+        }
+      }
+      inFlight = null;
+      loadingThumbs = {};
+    }
+    return {
+      start,
+      ensure,
+      stop,
+      getContext: function() {
+        return baseContext;
+      },
+      getState: function() {
+        return state2;
+      },
+      isStopped: function() {
+        return stopped;
+      }
+    };
+  }
+
   // src/core/viewer-image.js
   function createViewerImageError(kind, message, extra) {
     var error = new Error(message || "Viewer image error");
@@ -11713,7 +12773,7 @@ Are you sure to continue downloading?`,
 
   // src/core/download-list.js
   var ITEM_STATUSES = ["queued", "downloading", "paused", "done", "failed"];
-  function hostOf(url) {
+  function hostOf2(url) {
     try {
       return new URL(url).hostname;
     } catch (e) {
@@ -11769,6 +12829,9 @@ Are you sure to continue downloading?`,
     if (pages !== null && (!isFinite(pages) || pages < 0)) pages = null;
     var totalPages = Number(raw.totalPages);
     if (!isFinite(totalPages) || totalPages < 0) totalPages = pages || 0;
+    if (pages && totalPages < pages) totalPages = pages;
+    var selectedPages = Number(raw.selectedPages);
+    if (!isFinite(selectedPages) || selectedPages < 0) selectedPages = 0;
     var sizeKB = Number(raw.sizeKB);
     if (!isFinite(sizeKB) || sizeKB < 0) sizeKB = 0;
     return {
@@ -11776,7 +12839,7 @@ Are you sure to continue downloading?`,
       gid,
       token,
       url,
-      host: typeof raw.host === "string" && raw.host ? raw.host : hostOf(url),
+      host: typeof raw.host === "string" && raw.host ? raw.host : hostOf2(url),
       title: typeof raw.title === "string" ? raw.title : "",
       subtitle: typeof raw.subtitle === "string" ? raw.subtitle : "",
       category: typeof raw.category === "string" ? raw.category : "",
@@ -11790,6 +12853,7 @@ Are you sure to continue downloading?`,
       downloaded: Math.max(0, Number(raw.downloaded) || 0),
       failed: Math.max(0, Number(raw.failed) || 0),
       totalPages,
+      selectedPages,
       sizeKB,
       posted: typeof raw.posted === "string" ? raw.posted : "",
       sizeMB: Math.max(0, Number(raw.sizeMB) || 0),
@@ -12067,6 +13131,7 @@ Are you sure to continue downloading?`,
         category: ref.category,
         uploader: ref.uploader,
         pages: ref.pages,
+        selectedPages: ref.selectedPages,
         thumb: ref.thumb,
         thumbSprite: ref.thumbSprite,
         sizeKB: ref.sizeKB,
@@ -12480,19 +13545,21 @@ Are you sure to continue downloading?`,
       var active = getActive();
       if (!active || active.status !== "downloading") return;
       progress = progress || {};
-      var total = Number(progress.total) || active.totalPages || active.pages || 0;
+      var selectedTotal = Number(progress.total) || Number(active.selectedPages) || Number(active.totalPages) || Number(active.pages) || 0;
+      var galleryTotal = Math.max(Number(active.totalPages) || 0, Number(active.pages) || 0) || selectedTotal;
       var done = Number(progress.done) || 0;
       var failed = Number(progress.failed) || 0;
       var percent = progress.percent;
       if (percent === void 0 || percent === null || !isFinite(Number(percent))) {
-        percent = total > 0 ? Math.round((done + failed) / total * 100) : 0;
+        percent = selectedTotal > 0 ? Math.round((done + failed) / selectedTotal * 100) : 0;
       }
       percent = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
       var patch = {
         progress: percent,
         downloaded: done,
         failed,
-        totalPages: total,
+        totalPages: galleryTotal,
+        selectedPages: selectedTotal,
         speed: progress.speed || "",
         sizeMB: Number(progress.sizeMB) || active.sizeMB || 0
       };
@@ -12504,12 +13571,15 @@ Are you sure to continue downloading?`,
       var active = getActive();
       if (!active) return;
       result = result || {};
-      var total = active.totalPages || active.pages || active.downloaded || 0;
+      var selectedTotal = Number(active.selectedPages) || Number(active.totalPages) || Number(active.pages) || Number(active.downloaded) || 0;
+      var galleryTotal = Math.max(Number(active.totalPages) || 0, Number(active.pages) || 0) || selectedTotal;
       list.update(active.id, {
         status: "done",
         progress: 100,
-        downloaded: total,
+        downloaded: selectedTotal,
         failed: 0,
+        totalPages: galleryTotal,
+        selectedPages: selectedTotal,
         sizeMB: Number(result.sizeMB) || active.sizeMB || 0,
         speed: "",
         error: "",
@@ -12532,7 +13602,7 @@ Are you sure to continue downloading?`,
       if (detail && typeof detail === "object") {
         if (detail.failed !== void 0) patch.failed = Number(detail.failed) || 0;
         if (detail.done !== void 0) patch.downloaded = Number(detail.done) || 0;
-        if (detail.total !== void 0) patch.totalPages = Number(detail.total) || active.totalPages;
+        if (detail.total !== void 0) patch.selectedPages = Number(detail.total) || Number(active.selectedPages) || 0;
       }
       list.update(active.id, patch);
       list.setActive(null);
@@ -12557,662 +13627,6 @@ Are you sure to continue downloading?`,
       reportDone,
       reportFailed
     };
-  }
-
-  // src/core/parse/listing.js
-  var GALLERY_PATH_RE = /\/g\/(\d+)\/([0-9a-f]{10})\/?$/i;
-  var GALLERY_HREF_RE = /\/g\/(\d+)\/([0-9a-f]{10})\/?/i;
-  var PAGES_RE = /^(\d[\d,]*)\s*(?:pages?|p|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)$/i;
-  var PAGES_TEXT_RE = /(\d[\d,]*)\s*(?:pages?|p|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)(?![a-z])/i;
-  var PAGES_LABEL_RE = /(?:pages?|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)\s*[:：]?\s*(\d[\d,]*)/i;
-  function trimText(value) {
-    return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
-  }
-  function resolveUrl(href, baseUrl) {
-    try {
-      var base = baseUrl || (typeof location !== "undefined" ? location.href : void 0);
-      return new URL(href, base).href;
-    } catch (e) {
-      return String(href || "");
-    }
-  }
-  function hostOf2(url) {
-    try {
-      return new URL(url).hostname;
-    } catch (e) {
-      return "";
-    }
-  }
-  function parseGalleryRefFromUrl(url) {
-    if (!url) return null;
-    var parsed;
-    try {
-      parsed = new URL(url, typeof location !== "undefined" ? location.href : void 0);
-    } catch (e) {
-      return null;
-    }
-    var match = parsed.pathname.match(GALLERY_PATH_RE);
-    if (!match) return null;
-    var gid = match[1];
-    var token = match[2].toLowerCase();
-    var normalized = parsed.origin + "/g/" + gid + "/" + token + "/";
-    return {
-      gid,
-      token,
-      url: normalized,
-      host: parsed.hostname
-    };
-  }
-  function isGalleryUrl(url) {
-    return !!parseGalleryRefFromUrl(url);
-  }
-  function isListingDoc(doc) {
-    if (!doc || typeof doc.querySelector !== "function") return false;
-    return !!doc.querySelector("table.itg, div.itg.gld, div.itg");
-  }
-  function pickImgSrc(img) {
-    if (!img) return "";
-    var dataSrc = img.getAttribute("data-src");
-    var src = img.getAttribute("src");
-    if (dataSrc && dataSrc.indexOf("data:") !== 0) return dataSrc;
-    if (src && src.indexOf("data:") !== 0) return src;
-    return "";
-  }
-  function findGalleryLink(item) {
-    return item.querySelector('td.gl3c.glname a[href*="/g/"]') || item.querySelector('td.gl3c a[href*="/g/"]') || item.querySelector('td.gl3m.glname a[href*="/g/"]') || item.querySelector('td.gl3m a[href*="/g/"]') || item.querySelector('.gl4e a[href*="/g/"]') || item.querySelector('.gl4t a[href*="/g/"]') || item.querySelector('.gl3t a[href*="/g/"]') || item.querySelector('a[href*="/g/"]');
-  }
-  function findTitle(item, link) {
-    var titleNode = item.querySelector("td.gl3c .glink") || item.querySelector(".gl4e .glink") || item.querySelector(".gl4t.glname") || item.querySelector(".glink");
-    var title = trimText(titleNode && titleNode.textContent);
-    if (!title) title = trimText(link.getAttribute("title"));
-    if (!title) {
-      var img = item.querySelector("img[alt]");
-      if (img) title = trimText(img.getAttribute("alt"));
-    }
-    return title;
-  }
-  function parsePagesText(text, allowBare) {
-    var normalized = trimText(text);
-    var match = normalized.match(PAGES_TEXT_RE) || normalized.match(PAGES_LABEL_RE);
-    if (!match && allowBare) match = normalized.match(/(\d[\d,]*)/);
-    if (!match) return null;
-    var pages = Number(match[1].replace(/,/g, ""));
-    return isFinite(pages) ? pages : null;
-  }
-  function findPages(item) {
-    var divs = item.querySelectorAll("div");
-    for (var i = 0; i < divs.length; i++) {
-      var text = trimText(divs[i].textContent);
-      var match = text.match(PAGES_RE);
-      if (match) {
-        var pages = Number(match[1].replace(/,/g, ""));
-        return isFinite(pages) ? pages : null;
-      }
-    }
-    var gl5t = item.querySelector(".gl5t");
-    if (gl5t) {
-      var nodes = gl5t.querySelectorAll("div, span, a");
-      for (var j = 0; j < nodes.length; j++) {
-        var parsed = parsePagesText(nodes[j].textContent, false);
-        if (parsed !== null) return parsed;
-      }
-      var direct = item.querySelector(".gl5t > div:nth-child(2) > div:nth-child(2)");
-      if (direct) {
-        var directPages = parsePagesText(direct.textContent, true);
-        if (directPages !== null) return directPages;
-      }
-      var link = item.querySelector('a[href*="/g/"]');
-      var gidMatch = link ? (link.getAttribute("href") || "").match(/\/g\/(\d+)\//) : null;
-      console.log("[EHD] Listing page count not found for gid " + (gidMatch ? gidMatch[1] : "?") + ": " + trimText(gl5t.textContent));
-    }
-    return null;
-  }
-  function findCategory(item) {
-    var node = item.querySelector("td.gl1c .cn") || item.querySelector("td.gl1c .cs") || item.querySelector("td.gl1m .cs") || item.querySelector("td.gl1m .cn") || item.querySelector("td.gl2e .cn") || item.querySelector("td.gl2e .cs") || item.querySelector(".gl5t .cs") || item.querySelector(".gl5t .cn") || item.querySelector(".cn") || item.querySelector(".cs");
-    return trimText(node && node.textContent);
-  }
-  function findUploader(item) {
-    var node = item.querySelector('td.gl4c a[href*="/uploader/"]') || item.querySelector('td.gl5m a[href*="/uploader/"]') || item.querySelector('td.gl2e a[href*="/uploader/"]') || item.querySelector('a[href*="/uploader/"]');
-    return trimText(node && node.textContent);
-  }
-  function findPosted(item) {
-    var node = item.querySelector('[id^="posted_"]');
-    return trimText(node && node.textContent);
-  }
-  function findThumb(item, baseUrl) {
-    var img = item.querySelector("td.gl2c img[data-src], td.gl2c img[src], td.gl2m img[data-src], td.gl2m img[src], td.gl1e img[data-src], td.gl1e img[src], .gl3t img[data-src], .gl3t img[src]") || item.querySelector("img[data-src], img[src]");
-    var candidate = pickImgSrc(img);
-    return candidate ? resolveUrl(candidate, baseUrl) : "";
-  }
-  function parseListingItem(item, baseUrl, seen, result) {
-    var link = findGalleryLink(item);
-    if (!link) return;
-    var href = link.getAttribute("href") || "";
-    var match = href.match(GALLERY_HREF_RE);
-    if (!match) return;
-    var gid = match[1];
-    var token = match[2].toLowerCase();
-    if (seen[gid]) return;
-    var title = findTitle(item, link);
-    if (!title) return;
-    var url = resolveUrl(href, baseUrl);
-    var ref = parseGalleryRefFromUrl(url);
-    if (ref) url = ref.url;
-    seen[gid] = true;
-    result.push({
-      gid,
-      token,
-      url,
-      host: hostOf2(url),
-      title,
-      pages: findPages(item),
-      category: findCategory(item),
-      uploader: findUploader(item),
-      posted: findPosted(item),
-      thumb: findThumb(item, baseUrl)
-    });
-  }
-  function parseListingRows(doc, baseUrl) {
-    if (!doc || typeof doc.querySelectorAll !== "function") return [];
-    var result = [];
-    var seen = {};
-    var rows = doc.querySelectorAll("table.itg tr");
-    for (var i = 0; i < rows.length; i++) {
-      parseListingItem(rows[i], baseUrl, seen, result);
-    }
-    var items = doc.querySelectorAll("div.itg.gld > div.gl1t, div.itg > div.gl1t");
-    for (var j = 0; j < items.length; j++) {
-      parseListingItem(items[j], baseUrl, seen, result);
-    }
-    return result;
-  }
-
-  // src/core/parse/file-size.js
-  var PAGES_TEXT_RE2 = /(\d[\d,]*)\s*(?:pages?|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)(?![a-z])/i;
-  var PAGES_LABEL_RE2 = /(?:pages?|页数|頁數|ページ数|페이지\s*수|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)\s*[:：]?\s*(\d[\d,]*)/i;
-  var IMAGE_COUNT_RE = /(\d[\d,]*)\s*(?:images?|张图片|張圖片|张图像|張圖像|张图|張圖|张|張|枚|장|画像|이미지|Bilder|imágenes|immagini|изображений)(?![a-z])/i;
-  var SIZE_TEXT_RE = /([\d.]+)\s*(Gi?B|Mi?B|Ki?B)/i;
-  function parseFileSizeAndLength(gddText, gpcText) {
-    var gdd = String(gddText || "");
-    var gpc = String(gpcText || "");
-    var sizeText = ((gdd.split("File Size:")[1] || "").split("Length:")[0] || "").trim();
-    var gddLengthText = ((gdd.split("Length:")[1] || "").split("page")[0] || "").trim();
-    var gpcPageText = (gpc.split("of").pop().split("images").shift() || "").trim();
-    var sizeKB;
-    if (/Gi?B/.test(sizeText)) sizeKB = (parseFloat(sizeText) + 0.01) * 1024 * 1024;
-    else if (/Mi?B/.test(sizeText)) sizeKB = (parseFloat(sizeText) + 0.01) * 1024;
-    else sizeKB = parseFloat(sizeText);
-    if (!isFinite(sizeKB) || !sizeKB) {
-      var sizeMatch = gdd.match(SIZE_TEXT_RE);
-      if (sizeMatch) {
-        var sizeValue = parseFloat(sizeMatch[1]);
-        var unit = sizeMatch[2].toLowerCase();
-        if (unit === "gib" || unit === "gb") sizeKB = (sizeValue + 0.01) * 1024 * 1024;
-        else if (unit === "mib" || unit === "mb") sizeKB = (sizeValue + 0.01) * 1024;
-        else sizeKB = sizeValue;
-      }
-    }
-    if (!isFinite(sizeKB)) sizeKB = 0;
-    var page = Number(gddLengthText);
-    if (!isFinite(page) || !page) {
-      var gddPageMatch = gdd.match(PAGES_TEXT_RE2) || gdd.match(PAGES_LABEL_RE2);
-      if (gddPageMatch) page = Number(gddPageMatch[1].replace(/,/g, ""));
-    }
-    if (!isFinite(page) || !page) page = Number(gpcPageText);
-    if (!isFinite(page) || !page) {
-      var gpcPageMatch = gpc.match(PAGES_TEXT_RE2) || gpc.match(IMAGE_COUNT_RE);
-      if (gpcPageMatch) page = Number(gpcPageMatch[1].replace(/,/g, ""));
-    }
-    if (!isFinite(page)) page = 0;
-    return { sizeKB, sizeMB: sizeKB / 1024, size: sizeKB * 1024, page };
-  }
-
-  // src/core/gallery-context.js
-  function resolveUrl2(href, baseUrl) {
-    try {
-      return new URL(href, baseUrl).href;
-    } catch (e) {
-      return String(href || "");
-    }
-  }
-  function createContextError(kind, message) {
-    var error = new Error(message || "Failed to load gallery context");
-    error.name = "GalleryContextError";
-    error.kind = kind || "unknown";
-    return error;
-  }
-  function textOf(doc, selector) {
-    if (!doc || typeof doc.querySelector !== "function") return "";
-    var node = doc.querySelector(selector);
-    return node ? String(node.textContent || "").trim() : "";
-  }
-  function parsePx(value) {
-    if (value === void 0 || value === null) return null;
-    var text = String(value).trim();
-    if (!text) return null;
-    var match = text.match(/^(-?\d+(?:\.\d+)?)px$/i);
-    if (match) return Number(match[1]);
-    if (/^-?0$/.test(text)) return 0;
-    return null;
-  }
-  function parseBackgroundStyle(styleText, baseUrl) {
-    var style = String(styleText || "");
-    if (!style) return null;
-    var urlMatch = style.match(/url\(\s*(['"]?)(.*?)\1\s*\)/i);
-    var rawUrl = urlMatch ? String(urlMatch[2] || "").trim() : "";
-    if (rawUrl.indexOf("data:") === 0) rawUrl = "";
-    var widthMatch = style.match(/(?:^|;)\s*width\s*:\s*([^;]+)/i);
-    var heightMatch = style.match(/(?:^|;)\s*height\s*:\s*([^;]+)/i);
-    var w = parsePx(widthMatch && widthMatch[1]);
-    var h = parsePx(heightMatch && heightMatch[1]);
-    var x = 0;
-    var y = 0;
-    var hasPos = false;
-    var posMatch = style.match(/(?:^|;)\s*background-position\s*:\s*([^;]+)/i);
-    var posText = posMatch ? posMatch[1] : "";
-    if (posText) hasPos = true;
-    if (!posText && urlMatch) {
-      var afterUrl = style.slice(urlMatch.index + urlMatch[0].length);
-      var tokens = afterUrl.split(/\s+/);
-      var pxTokens = [];
-      for (var i = 0; i < tokens.length && pxTokens.length < 2; i++) {
-        var token = tokens[i].replace(/;+$/, "");
-        if (!token) continue;
-        if (/^-?\d+(?:\.\d+)?px$/i.test(token) || /^-?0$/.test(token)) pxTokens.push(token);
-        else if (pxTokens.length > 0) break;
-      }
-      if (pxTokens.length) {
-        posText = pxTokens.join(" ");
-        hasPos = true;
-      }
-    }
-    var posTokens = posText.trim().split(/\s+/).filter(Boolean);
-    if (posTokens.length >= 1) {
-      var px = parsePx(posTokens[0]);
-      if (px !== null) x = Math.abs(px);
-    }
-    if (posTokens.length >= 2) {
-      var py = parsePx(posTokens[1]);
-      if (py !== null) y = Math.abs(py);
-    }
-    return {
-      url: rawUrl ? resolveUrl2(rawUrl, baseUrl) : "",
-      x,
-      y,
-      w: w && w > 0 ? w : 0,
-      h: h && h > 0 ? h : 0,
-      hasPos
-    };
-  }
-  function parseStyledThumb(container, baseUrl) {
-    if (!container || typeof container.getAttribute !== "function") return { thumb: "", sprite: null };
-    var styles = [];
-    var ownStyle = container.getAttribute("style");
-    if (ownStyle) styles.push(ownStyle);
-    if (typeof container.querySelectorAll === "function") {
-      var styled = container.querySelectorAll("[style]");
-      for (var i = 0; i < styled.length; i++) styles.push(styled[i].getAttribute("style"));
-    }
-    var urlCandidate = null;
-    var geometry = null;
-    var pos = null;
-    for (var s = 0; s < styles.length; s++) {
-      var parsed = parseBackgroundStyle(styles[s], baseUrl);
-      if (!parsed) continue;
-      if (parsed.url && !urlCandidate) urlCandidate = parsed;
-      if (parsed.w > 0 && parsed.h > 0 && !geometry) geometry = parsed;
-      if (parsed.hasPos && !pos) pos = parsed;
-      if (parsed.url && parsed.w > 0 && parsed.h > 0) {
-        return { thumb: parsed.url, sprite: { x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h } };
-      }
-    }
-    if (urlCandidate) {
-      if (geometry) {
-        var x = pos ? pos.x : urlCandidate.hasPos ? urlCandidate.x : geometry.x;
-        var y = pos ? pos.y : urlCandidate.hasPos ? urlCandidate.y : geometry.y;
-        return { thumb: urlCandidate.url, sprite: { x, y, w: geometry.w, h: geometry.h } };
-      }
-      return { thumb: urlCandidate.url, sprite: null };
-    }
-    return { thumb: "", sprite: null };
-  }
-  function parsePageTitleName(title) {
-    var text = String(title || "").trim();
-    if (!text) return "";
-    var match = text.match(/^(?:Page\s+|第\s*|페이지\s*)?\d+\s*(?:页|頁|ページ|페이지)?\s*[:：]\s*(.*)$/i);
-    if (match) return match[1].trim();
-    if (/^(?:Page\s+|第\s*|페이지\s*)?\d+\s*(?:页|頁|ページ|페이지)?$/i.test(text)) return "";
-    return text;
-  }
-  function pickImgSrc2(img) {
-    if (!img) return "";
-    var dataSrc = img.getAttribute("data-src");
-    var src = img.getAttribute("src");
-    if (dataSrc && dataSrc.indexOf("data:") !== 0) return dataSrc;
-    if (src && src.indexOf("data:") !== 0) return src;
-    return "";
-  }
-  function parseGalleryPages(doc, baseUrl) {
-    if (!doc || typeof doc.querySelectorAll !== "function") return [];
-    var links = doc.querySelectorAll("#gdt a[href]");
-    var pages = [];
-    for (var i = 0; i < links.length; i++) {
-      var a = links[i];
-      var href = a.getAttribute("href") || "";
-      if (!href || href === "#" || /^javascript:/i.test(href)) continue;
-      var img = a.querySelector("img");
-      var imgThumb = img ? pickImgSrc2(img) : "";
-      var name = "";
-      var styledThumb = parseStyledThumb(a, baseUrl);
-      var thumb = "";
-      var sprite = null;
-      if (styledThumb.sprite) {
-        thumb = styledThumb.thumb;
-        sprite = styledThumb.sprite;
-      } else if (imgThumb) {
-        thumb = imgThumb;
-      } else if (styledThumb.thumb) {
-        thumb = styledThumb.thumb;
-      }
-      var styled = a.querySelectorAll("[style]");
-      for (var s = 0; s < styled.length; s++) {
-        var styledTitle = parsePageTitleName(styled[s].getAttribute("title"));
-        if (styledTitle) {
-          name = styledTitle;
-          break;
-        }
-      }
-      if (!name && img) name = String(img.getAttribute("alt") || img.getAttribute("title") || "").trim();
-      if (!name) name = parsePageTitleName(a.getAttribute("title"));
-      var page = {
-        index: pages.length + 1,
-        name,
-        thumb: thumb ? resolveUrl2(thumb, baseUrl) : "",
-        url: resolveUrl2(href, baseUrl)
-      };
-      if (sprite) page.sprite = sprite;
-      pages.push(page);
-    }
-    return pages;
-  }
-  function parseCoverThumb(doc, baseUrl) {
-    if (!doc || typeof doc.querySelector !== "function") return { thumb: "", sprite: null };
-    var gd1 = doc.querySelector("#gd1");
-    if (gd1) {
-      var styledThumb = parseStyledThumb(gd1, baseUrl);
-      if (styledThumb.thumb) return { thumb: styledThumb.thumb, sprite: styledThumb.sprite };
-      var coverImg = gd1.querySelector("img");
-      if (coverImg) {
-        var picked = pickImgSrc2(coverImg);
-        if (picked) return { thumb: resolveUrl2(picked, baseUrl), sprite: null };
-      }
-    }
-    var pages = parseGalleryPages(doc, baseUrl);
-    if (pages.length && pages[0].thumb) {
-      return { thumb: pages[0].thumb, sprite: pages[0].sprite || null };
-    }
-    var gdtImg = doc.querySelector("#gdt img");
-    if (gdtImg) {
-      var gdtPicked = pickImgSrc2(gdtImg);
-      if (gdtPicked) return { thumb: resolveUrl2(gdtPicked, baseUrl), sprite: null };
-    }
-    return { thumb: "", sprite: null };
-  }
-  function readTags(doc) {
-    var tags = [];
-    if (!doc || typeof doc.querySelectorAll !== "function") return tags;
-    var rows = doc.querySelectorAll("#taglist tr");
-    for (var i = 0; i < rows.length; i++) {
-      var tds = rows[i].querySelectorAll("td");
-      if (tds.length < 2) continue;
-      var links = tds[1].querySelectorAll("a");
-      for (var j = 0; j < links.length; j++) {
-        var text = String(links[j].textContent || "").trim();
-        if (text) tags.push(text);
-      }
-    }
-    return tags;
-  }
-  function createGalleryContext(doc, ref) {
-    ref = ref || {};
-    var gdd = doc && typeof doc.getElementById === "function" ? doc.getElementById("gdd") : null;
-    var gpc = doc && typeof doc.querySelector === "function" ? doc.querySelector(".gpc") : null;
-    var fileInfo = parseFileSizeAndLength(gdd ? gdd.textContent : "", gpc ? gpc.textContent : "");
-    var pageList = parseGalleryPages(doc, ref.url);
-    var pageCount = fileInfo.page || pageList.length || 0;
-    var cover = parseCoverThumb(doc, ref.url);
-    var mpvUrl = "";
-    if (ref.url) {
-      try {
-        mpvUrl = new URL("/mpv/" + ref.gid + "/" + ref.token + "/", ref.url).href;
-      } catch (e) {
-      }
-    }
-    var liveDoc = typeof document !== "undefined" ? document : null;
-    return {
-      ref,
-      doc,
-      isLive: !!doc && doc === liveDoc,
-      gid: ref.gid || "",
-      token: ref.token || "",
-      url: ref.url || "",
-      host: ref.host || "",
-      title: textOf(doc, "#gn"),
-      subtitle: textOf(doc, "#gj"),
-      category: textOf(doc, "#gdc .cs"),
-      uploader: textOf(doc, "#gdn"),
-      pages: pageCount,
-      pageList,
-      tags: readTags(doc),
-      posted: getPostedTime(doc),
-      fileSizeKB: fileInfo.sizeKB,
-      fileSizeMB: fileInfo.sizeMB,
-      size: fileInfo.size,
-      thumb: cover.thumb,
-      thumbSprite: cover.sprite,
-      mpvUrl
-    };
-  }
-  function parseGalleryPageCount(doc) {
-    if (!doc || typeof doc.querySelectorAll !== "function") return 1;
-    var max = 0;
-    var cells = doc.querySelectorAll(".ptt td");
-    for (var i = 0; i < cells.length; i++) {
-      var text = String(cells[i].textContent || "").trim();
-      if (/^\d+$/.test(text)) {
-        var n = Number(text);
-        if (n > max) max = n;
-      }
-    }
-    var links = doc.querySelectorAll(".ptt a[href]");
-    for (var j = 0; j < links.length; j++) {
-      var href = links[j].getAttribute("href") || "";
-      var match = href.match(/[?&]p=(\d+)/);
-      if (match) {
-        var p = Number(match[1]) + 1;
-        if (p > max) max = p;
-      }
-    }
-    return max > 0 ? max : 1;
-  }
-  function getPageIndexFromLocation(loc) {
-    var href = loc && loc.href ? loc.href : typeof location !== "undefined" ? location.href : "";
-    var match = String(href || "").match(/[?&]p=(\d+)/);
-    return match ? Number(match[1]) : 0;
-  }
-  function parseGalleryPageDoc(html) {
-    if (!html) throw createContextError("empty", "Empty gallery page");
-    var parsedDoc;
-    try {
-      parsedDoc = new DOMParser().parseFromString(html, "text/html");
-    } catch (e) {
-      throw createContextError("parse", "Failed to parse gallery page");
-    }
-    if (!parsedDoc || !parsedDoc.querySelector("#gn")) {
-      throw createContextError("login", "Unable to read gallery page; make sure you are logged in to exhentai.org");
-    }
-    return parsedDoc;
-  }
-  function isAbortError2(error) {
-    return !!error && (error.kind === "abort" || error.name === "AbortError");
-  }
-  function waitForNextPage(ms, isActive2) {
-    return new Promise(function(resolve, reject) {
-      if (ms <= 0) {
-        resolve();
-        return;
-      }
-      function checkActive() {
-        if (typeof isActive2 !== "function") return true;
-        try {
-          return !!isActive2();
-        } catch (e) {
-          return false;
-        }
-      }
-      if (!checkActive()) {
-        reject(createContextError("abort", "Request aborted"));
-        return;
-      }
-      if (typeof isActive2 !== "function") {
-        setTimeout(resolve, ms);
-        return;
-      }
-      var remaining = ms;
-      function tick() {
-        if (!checkActive()) {
-          reject(createContextError("abort", "Request aborted"));
-          return;
-        }
-        var step = Math.min(100, remaining);
-        remaining -= step;
-        if (remaining <= 0) {
-          resolve();
-          return;
-        }
-        setTimeout(tick, step);
-      }
-      setTimeout(tick, Math.min(100, remaining));
-    });
-  }
-  function loadRemainingPages(basePages, ref, deps, basePageIndex, pageCount, transport, fetchPage2) {
-    var indices = [];
-    for (var i = 0; i < pageCount; i++) {
-      if (i !== basePageIndex) indices.push(i);
-    }
-    if (!indices.length) return Promise.resolve(basePages);
-    var pagesByIndex = {};
-    pagesByIndex[basePageIndex] = basePages || [];
-    var delayMs = deps.pageDelayMs === void 0 ? PAGE_THUMB_LOAD_DELAY_MS : Math.max(0, Number(deps.pageDelayMs) || 0);
-    function fetchPageAt(pageIndex) {
-      var pageUrl = ref.url + "?p=" + pageIndex;
-      return fetchPage2(pageUrl, {
-        transport,
-        timeout: 3e4,
-        maxRetries: deps.maxRetries === void 0 ? 1 : deps.maxRetries,
-        isActive: deps.isActive
-      });
-    }
-    function fetchPageOnce(pageIndex) {
-      var handle;
-      try {
-        handle = fetchPageAt(pageIndex);
-      } catch (error) {
-        return Promise.reject(error);
-      }
-      return handle.promise.catch(function(error) {
-        if (isAbortError2(error)) throw error;
-        var retryHandle;
-        try {
-          retryHandle = fetchPageAt(pageIndex);
-        } catch (retryError) {
-          throw retryError;
-        }
-        return retryHandle.promise;
-      });
-    }
-    function mergePages() {
-      var merged = [];
-      for (var p = 0; p < pageCount; p++) {
-        var list = pagesByIndex[p] || [];
-        for (var j = 0; j < list.length; j++) {
-          var page = list[j];
-          var copy = { index: merged.length + 1, name: page.name, thumb: page.thumb, url: page.url };
-          if (page.sprite) copy.sprite = page.sprite;
-          merged.push(copy);
-        }
-      }
-      return merged;
-    }
-    var chain = Promise.resolve();
-    indices.forEach(function(pageIndex) {
-      chain = chain.then(function() {
-        if (typeof deps.isActive === "function") {
-          var active = false;
-          try {
-            active = !!deps.isActive();
-          } catch (e) {
-            active = false;
-          }
-          if (!active) throw createContextError("abort", "Request aborted");
-        }
-        return waitForNextPage(delayMs, deps.isActive);
-      }).then(function() {
-        return fetchPageOnce(pageIndex);
-      }).then(function(res) {
-        var pageUrl = ref.url + "?p=" + pageIndex;
-        var parsedDoc = parseGalleryPageDoc(res && res.responseText);
-        pagesByIndex[pageIndex] = parseGalleryPages(parsedDoc, pageUrl);
-      });
-    });
-    return chain.then(mergePages);
-  }
-  function loadGalleryContext(ref, deps) {
-    deps = deps || {};
-    var doc = deps.doc || (typeof document !== "undefined" ? document : null);
-    var loc = deps.location || (typeof location !== "undefined" ? location : null);
-    var fetchPage2 = deps.fetchPage || fetchPageWithRetry;
-    if (!ref || !ref.url) {
-      return Promise.reject(createContextError("missing-url", "Missing gallery URL"));
-    }
-    if (doc && loc) {
-      var currentRef = parseGalleryRefFromUrl(loc.href);
-      if (currentRef && currentRef.gid === String(ref.gid) && currentRef.token === String(ref.token).toLowerCase()) {
-        var liveCtx = createGalleryContext(doc, currentRef);
-        liveCtx.isLive = true;
-        if (!deps.allPages) return Promise.resolve(liveCtx);
-        var livePageCount = parseGalleryPageCount(doc);
-        if (livePageCount <= 1) return Promise.resolve(liveCtx);
-        var liveTransport = deps.transport || "xhr";
-        return loadRemainingPages(liveCtx.pageList || [], currentRef, deps, getPageIndexFromLocation(loc), livePageCount, liveTransport, fetchPage2).then(function(pages) {
-          liveCtx.pageList = pages;
-          return liveCtx;
-        });
-      }
-    }
-    var sameOrigin = false;
-    try {
-      sameOrigin = !!(loc && new URL(ref.url, loc.href).origin === loc.origin);
-    } catch (e) {
-    }
-    var transport = deps.transport || (sameOrigin ? "xhr" : "gm");
-    var handle = fetchPage2(ref.url, {
-      transport,
-      timeout: 3e4,
-      maxRetries: deps.maxRetries === void 0 ? 1 : deps.maxRetries,
-      isActive: deps.isActive
-    });
-    return handle.promise.then(function(res) {
-      var parsedDoc = parseGalleryPageDoc(res && res.responseText);
-      var ctx = createGalleryContext(parsedDoc, ref);
-      if (!deps.allPages) return ctx;
-      var pageCount = parseGalleryPageCount(parsedDoc);
-      if (pageCount <= 1) return ctx;
-      return loadRemainingPages(ctx.pageList || [], ref, deps, 0, pageCount, transport, fetchPage2).then(function(pages) {
-        ctx.pageList = pages;
-        return ctx;
-      });
-    });
   }
 
   // src/ui/icons.js
@@ -13280,24 +13694,57 @@ Are you sure to continue downloading?`,
     else if (pages === 1) key = "list.summary.p1";
     return t(key, { count: fmtNum(count), pages: fmtNum(pages) });
   }
-  function galleryMetaText(g) {
+  function metaFilterText(totalPages, selectedPages) {
+    var total = Number(totalPages) || 0;
+    var selected = Number(selectedPages);
+    if (total > 0 && isFinite(selected) && selected >= 0 && selected < total) {
+      return t("meta.filtered", { selected: fmtNum(selected) });
+    }
+    return "";
+  }
+  function metaPartsHtml(parts, costTitle) {
+    return parts.map(function(part) {
+      if (part.cost) {
+        return '<span class="ehD-meta-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : "") + ">" + esc(part.text) + "</span>";
+      }
+      return esc(part.text);
+    }).join(" · ");
+  }
+  function galleryMetaParts(g, opts) {
     g = g || {};
+    opts = opts || {};
     var parts = [];
-    if (g.category) parts.push(g.category);
-    if (g.pages !== void 0 && g.pages !== null && g.pages !== "") parts.push(tp("listing.pages", g.pages, { n: fmtNum(g.pages) }));
-    if (g.uploader) parts.push(g.uploader);
-    return parts.join(" · ");
+    if (g.category) parts.push({ text: g.category });
+    if (g.pages !== void 0 && g.pages !== null && g.pages !== "") parts.push({ text: tp("listing.pages", g.pages, { n: fmtNum(g.pages) }) });
+    var filterText = metaFilterText(g.pages, opts.selectedPages);
+    if (filterText) parts.push({ text: filterText });
+    if (opts.costText) parts.push({ text: t("gallery.cost", { cost: opts.costText }), cost: true });
+    return parts;
+  }
+  function galleryMetaHtml(g, opts) {
+    opts = opts || {};
+    return metaPartsHtml(galleryMetaParts(g, opts), opts.costTitle);
+  }
+  function itemTotalPages(item) {
+    var total = Number(item && item.pages);
+    if (!isFinite(total) || total <= 0) total = Number(item && item.totalPages) || 0;
+    return total;
+  }
+  function itemSelectedTotal(item, selectedPages) {
+    var total = itemTotalPages(item);
+    if (selectedPages !== void 0 && selectedPages !== null && isFinite(Number(selectedPages))) return Number(selectedPages);
+    if (total > 0 && item && item.options) return resolveSelectedPages(item.options, total).length;
+    return total;
   }
   function itemMeta(item, selectedPages) {
     item = item || {};
     var parts = [];
     if (item.category) parts.push(item.category);
-    if (item.pages !== void 0 && item.pages !== null) {
-      var pages = Number(item.pages) || 0;
-      var shown = pages;
-      if (selectedPages !== void 0 && selectedPages !== null && isFinite(Number(selectedPages))) shown = Number(selectedPages);
-      else if (pages > 0 && item.options) shown = resolveSelectedPages(item.options, pages).length;
-      parts.push(tp("listing.pages", shown, { n: fmtNum(shown) }));
+    var total = itemTotalPages(item);
+    if (total > 0) parts.push(tp("listing.pages", total, { n: fmtNum(total) }));
+    if (selectedPages !== void 0 && selectedPages !== null && isFinite(Number(selectedPages))) {
+      var filterText = metaFilterText(total, selectedPages);
+      if (filterText) parts.push(filterText);
     }
     return parts.join(" · ");
   }
@@ -13381,7 +13828,10 @@ Are you sure to continue downloading?`,
     if (item.status === "paused") return t("list.detail.paused", { done: fmtNum(item.downloaded), total: fmtNum(total) });
     if (item.status === "done") return t("list.detail.done", { size: formatSize(item.sizeMB || 0), time: formatTime(item.finishedAt) });
     if (item.status === "failed") return t("list.detail.failed", { error: errorText(item), done: fmtNum(item.downloaded), total: fmtNum(total) });
-    return tp("list.detail.queued", total, { pages: fmtNum(total) });
+    var galleryTotal = itemTotalPages(item);
+    var selected = itemSelectedTotal(item, selectedPages);
+    if (galleryTotal > 0 && selected < galleryTotal) return t("list.detail.filtered", { selected: fmtNum(selected) });
+    return "";
   }
   function launcherInfo(queueState, activeProgress) {
     var items = queueState && queueState.items || [];
@@ -13495,17 +13945,17 @@ Are you sure to continue downloading?`,
     var s = String(n);
     return s.length < 2 ? "0" + s : s;
   }
+  function costTitleText(ctx) {
+    if (!ctx || !ctx.cost) return "";
+    var gpTitle = formatCostTitle(ctx.cost.cost);
+    var costTitle = gpTitle || t("gallery.cost.title");
+    if (!gpTitle && ctx.cost.isUsingOriginal && !ctx.cost.isUsingGP) {
+      costTitle = t("box.cost.tooltip.extra", { leastCost: fmtNum(ctx.cost.leastCost), gp: fmtNum(ctx.cost.gp) }) + costTitle;
+    }
+    return costTitle;
+  }
   function renderChips(ctx) {
     var chips = [];
-    if (ctx.cost) {
-      var costText = formatCost(ctx.cost.cost);
-      var gpTitle = formatCostTitle(ctx.cost.cost);
-      var costTitle = gpTitle || t("gallery.cost.title");
-      if (!gpTitle && ctx.cost.isUsingOriginal && !ctx.cost.isUsingGP) {
-        costTitle = t("box.cost.tooltip.extra", { leastCost: fmtNum(ctx.cost.leastCost), gp: fmtNum(ctx.cost.gp) }) + costTitle;
-      }
-      chips.push('<span class="ehD-chip" title="' + esc(costTitle) + '">' + esc(t("gallery.cost", { cost: costText })) + "</span>");
-    }
     if (ctx.isPeak) {
       chips.push('<span class="ehD-chip ehD-chip--warn" title="' + esc(t("gallery.peak.note")) + '">' + esc(t("gallery.peak")) + "</span>");
     }
@@ -13520,8 +13970,15 @@ Are you sure to continue downloading?`,
       return '<div class="ehD-inline-note' + tone + '">' + icon(warning.tone === "danger" ? "alert" : "info") + "<span>" + esc(warning.text) + "</span></div>";
     }).join("");
   }
-  function renderGallerySummary(gallery) {
-    return '<div class="ehD-gallery">' + renderCoverThumb(gallery.thumb, gallery.thumbSprite, 48, 48) + '<div class="ehD-gallery-copy"><div class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</div><div class="ehD-gallery-meta">' + esc(galleryMetaText(gallery)) + "</div></div></div>";
+  function renderGallerySummary(gallery, ctx) {
+    ctx = ctx || {};
+    var costText = ctx.cost ? formatCost(ctx.cost.cost) : "";
+    var metaHtml = galleryMetaHtml(gallery, {
+      selectedPages: ctx.selectedPages,
+      costText,
+      costTitle: costText ? costTitleText(ctx) : ""
+    });
+    return '<div class="ehD-gallery">' + renderCoverThumb(gallery.thumb, gallery.thumbSprite, 48, 48) + '<div class="ehD-gallery-copy"><div class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</div><div class="ehD-gallery-meta">' + metaHtml + "</div></div></div>";
   }
   function renderOptions(ctx) {
     var options = ctx.options || {};
@@ -13702,7 +14159,7 @@ Are you sure to continue downloading?`,
       return '<div class="ehD-empty"><span class="ehD-empty-icon">' + icon("image") + "</span><h3>" + esc(t("gallery.notGallery")) + "</h3><p>" + esc(t("gallery.notGalleryDesc")) + "</p></div>";
     }
     var item = ctx.currentItem;
-    var html = renderGallerySummary(gallery) + renderChips(ctx) + renderWarnings(ctx);
+    var html = renderGallerySummary(gallery, ctx) + renderChips(ctx) + renderWarnings(ctx);
     if (item && (item.status === "downloading" || item.status === "paused")) {
       html += renderTaskWell(ctx);
       html += renderOptions(ctx);
@@ -13776,9 +14233,9 @@ Are you sure to continue downloading?`,
       pageProgress = '<div class="ehD-split-progress">' + renderQueuePageList(ctx.activeProgress, { retryCount: ctx.retryCount }) + "</div>";
     }
     var body = "";
-    if (pagesState.loading) {
+    if (pagesState.loading && !pages.length) {
       body = '<div class="ehD-split-empty">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
-    } else if (pagesState.error) {
+    } else if (pagesState.error && !pages.length) {
       body = '<div class="ehD-split-empty"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
     } else if (!pages.length) {
       body = '<div class="ehD-split-empty">' + esc(t("list.split.empty")) + "</div>";
@@ -13822,7 +14279,12 @@ Are you sure to continue downloading?`,
       if (totalRows > visibleCount) {
         rows += '<div class="ehD-split-more"><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="split-more">' + esc(t("list.split.more", { n: fmtNum(totalRows - visibleCount) })) + "</button></div>";
       }
-      body = '<div class="ehD-split-pages">' + rows + "</div>";
+      var notes = "";
+      if (pagesState.loading) notes += '<div class="ehD-split-note">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
+      if (pagesState.error) {
+        notes += '<div class="ehD-split-note"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
+      }
+      body = '<div class="ehD-split-pages">' + rows + notes + "</div>";
     }
     var hint = '<p class="ehD-helper" style="margin-top:5px">' + esc(t("list.split.hint")) + "</p>";
     return '<div class="ehD-split-detail">' + head + metaLine + rangeRow + rangeError + pageProgress + hint + body + "</div>";
@@ -13855,7 +14317,8 @@ Are you sure to continue downloading?`,
       var isAdded = !!item;
       var label = isAdded ? t("listing.added") : t("listing.addOne");
       var cost = costs[g.gid];
-      var meta = itemMeta(g);
+      var selected = ctx.listingSelectedPages ? ctx.listingSelectedPages[g.gid] : void 0;
+      var meta = itemMeta(g, selected);
       var metaTitle = "";
       if (cost && cost.cost !== void 0 && cost.cost !== null) {
         meta += (meta ? " · " : "") + t("gallery.quotaShort", { cost: formatCost(cost.cost) });
@@ -13900,11 +14363,11 @@ Are you sure to continue downloading?`,
     var costTitle = itemCostTitle(ctx, item);
     var costHtml = costText ? '<span class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : "") + ">" + esc(t("list.cost", { cost: costText })) + "</span>" : "";
     var detailText = itemDetail(item, progress, selectedPages);
-    var detailHtml = detailText ? '<span class="ehD-queue-detail' + (item.status === "failed" ? " ehD-queue-detail--danger" : "") + '">' + esc(detailText) + "</span>" : "";
-    var sepHtml = costHtml && detailHtml ? '<span class="ehD-queue-sep" aria-hidden="true">·</span>' : "";
+    var detailHtml = detailText ? ' <span class="ehD-queue-sep" aria-hidden="true">·</span> <span class="ehD-queue-detail' + (item.status === "failed" ? " ehD-queue-detail--danger" : "") + '">' + esc(detailText) + "</span>" : "";
+    var costSepHtml = costHtml && (detailHtml || itemMeta(item)) ? ' <span class="ehD-queue-sep" aria-hidden="true">·</span> ' : "";
     var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + "</div>" : "";
     var pageProgress = active && !expanded && progress && progress.pageStates && progress.pageStates.length ? '<div class="ehD-queue-pages">' + renderQueuePageList(progress, { retryCount: ctx.retryCount }) + "</div>" : "";
-    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-meta">' + esc(itemMeta(item, selectedPages)) + '</div><div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + "</span>" + costHtml + sepHtml + detailHtml + "</div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + pageProgress + detail + "</div></article>";
+    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span> <div class="ehD-queue-meta">' + esc(itemMeta(item)) + "</div>" + detailHtml + costSepHtml + costHtml + "</div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + pageProgress + detail + "</div></article>";
   }
   function renderSplitItem(ctx, item) {
     var selected = ctx.splitItem && ctx.splitItem.id === item.id;
@@ -14225,7 +14688,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.25 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.26 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -14803,6 +15266,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-queue-detail-panel { margin-top: 6px; }
 .ehD-queue-detail-panel .ehD-split-detail { background: var(--bg-window); }
 .ehD-queue-meta { margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-queue-status .ehD-queue-meta { margin-top: 0; min-width: 0; flex: 0 1 auto; }
+.ehD-meta-cost { font-variant-numeric: tabular-nums; }
 .ehD-queue-output { display: flex; align-items: center; gap: 4px; margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 14px; min-width: 0; }
 .ehD-queue-output .ehD-icon { width: 11px; height: 11px; flex: none; }
 .ehD-queue-output span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 9.5px; }
@@ -15035,7 +15500,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.25";
+  var VERSION = "2.0.26";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -15624,6 +16089,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           baseImageHtml = '<img class="ehD-viewer-img" src="' + esc(page.thumb) + '" alt="' + esc(name) + '" referrerpolicy="no-referrer">';
         } else if (page.thumb) {
           baseImageHtml = '<div class="ehD-viewer-empty">#' + pageIndex + "</div>";
+        } else if (pagesState.complete === false) {
+          baseImageHtml = '<div class="ehD-viewer-empty">' + icon("loader", "is-spinning") + " " + esc(t("viewer.pageLoading")) + "</div>";
         } else {
           baseImageHtml = '<div class="ehD-viewer-empty">' + esc(t("viewer.empty")) + "</div>";
         }
@@ -15997,7 +16464,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return "queue";
     }
     function viewerPagesLoading() {
-      return !!(lastCtx && lastCtx.viewer && lastCtx.viewer.pages && lastCtx.viewer.pages.loading);
+      var pagesState = lastCtx && lastCtx.viewer && lastCtx.viewer.pages;
+      if (!pagesState || !pagesState.loading) return false;
+      return !(pagesState.pages && pagesState.pages.length);
     }
     function blockViewerGallerySwitch() {
       if (!viewerPagesLoading()) return false;
@@ -16900,6 +17369,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   var currentContext = null;
   var currentDraftOptions = { range: "", numberImages: null, fileName: "", dirName: "" };
   var pageListCache = createPageListCache(PAGE_LIST_CACHE_MAX_ENTRIES);
+  var pageListLoaders = /* @__PURE__ */ new Map();
   var pageListRequestSeq = 0;
   var downloadLog = createDownloadLog({ limit: 200 });
   function logEvent(key, params, level) {
@@ -16940,6 +17410,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (!ref) return null;
     if (currentContext && currentContext.gid === ref.gid && currentContext.token === ref.token && currentContext.isLive) return currentContext;
     currentContext = createGalleryContext(document, ref);
+    currentContext.pageIndex = getPageIndexFromLocation(location);
     return currentContext;
   }
   function getListingRefs() {
@@ -18315,7 +18786,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (Object.keys(patch).length) downloadList.update(item.id, patch);
       var existingPages = pageListCache.get(item.id);
       var loadedPages = ctx.pageList || [];
-      if (!existingPages || !existingPages.loading && !(existingPages.pages && existingPages.pages.length >= loadedPages.length)) {
+      if (!existingPages || !existingPages.loading && !existingPages.requestId && !(existingPages.pages && existingPages.pages.length >= loadedPages.length)) {
         pageListCache.set(item.id, { loading: false, error: "", pages: loadedPages, complete: existingPages && existingPages.complete === true ? true : false });
       }
       var freshItem = downloadList.getItem(item.id) || item;
@@ -18337,6 +18808,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         emptyError.kind = "empty-selection";
         throw emptyError;
       }
+      if (item && item.id) downloadList.update(item.id, { selectedPages: selectedPages.length });
       var selected = selectedPages.length === totalPages ? [] : selectedPages;
       var resolvedNames = resolveFileNames(ctx, effective);
       state.pendingSaveHandlePromise = null;
@@ -18464,6 +18936,72 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (added > 0) toast(tp("listing.addAllToast", added, { n: fmtNum(added) }));
     else toast(t("listing.addAllInlineDone"));
   }
+  function findPageListLoader(key) {
+    var cached = pageListCache.get(key);
+    if (!cached || !cached.requestId) return null;
+    var loader = pageListLoaders.get(cached.requestId);
+    if (!loader || loader.isStopped()) return null;
+    return loader;
+  }
+  function stopPageListLoader(key) {
+    var cached = pageListCache.get(key);
+    var requestId = cached && cached.requestId;
+    if (!requestId) return;
+    var loader = pageListLoaders.get(requestId);
+    pageListLoaders.delete(requestId);
+    if (loader) {
+      try {
+        loader.stop();
+      } catch (e) {
+      }
+    }
+  }
+  function applyPageListLoaderState(requestId, loaderState) {
+    var keys = [];
+    pageListCache.keys().forEach(function(key) {
+      keys.push(key);
+    });
+    var updated = false;
+    for (var i = 0; i < keys.length; i++) {
+      var current2 = pageListCache.get(keys[i]);
+      if (!current2 || current2.requestId !== requestId) continue;
+      pageListCache.set(keys[i], {
+        loading: !!loaderState.loading,
+        error: loaderState.error || "",
+        pages: loaderState.pages && loaderState.pages.length ? loaderState.pages : current2.pages || [],
+        complete: !!loaderState.complete,
+        totalPages: Number(loaderState.totalPages) || 0,
+        pageCount: Number(loaderState.pageCount) || 0,
+        perPage: Number(loaderState.perPage) || 0,
+        loadedThumbs: loaderState.loadedThumbs || {},
+        requestId
+      });
+      updated = true;
+    }
+    return updated;
+  }
+  function startPageListLoader(key, ref, opts) {
+    opts = opts || {};
+    var requestId = ++pageListRequestSeq;
+    opts.initialState = Object.assign({ requestId }, opts.initialState || {});
+    pageListCache.set(key, opts.initialState);
+    var loader = createPageListLoader(ref, {
+      doc: opts.doc,
+      location: opts.location,
+      isActive: function() {
+        var current2 = pageListCache.get(key);
+        return !!(current2 && current2.requestId === requestId);
+      },
+      onUpdate: function(loaderState) {
+        if (!applyPageListLoaderState(requestId, loaderState)) return;
+        scheduleWidgetRefresh();
+      }
+    });
+    pageListLoaders.set(requestId, loader);
+    loader.ensure(opts.page || 1);
+    loader.start();
+    return loader;
+  }
   function requestCurrentPages(force) {
     var ref = getCurrentGalleryRef();
     if (!ref) return;
@@ -18478,24 +19016,24 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       pageListCache.set(key, { loading: false, error: "", pages: [], complete: true });
       return;
     }
-    var requestId = ++pageListRequestSeq;
-    pageListCache.set(key, { loading: true, error: "", pages: cached && cached.pages && cached.pages.length ? cached.pages : basePages, complete: false, requestId });
-    refreshWidget();
-    var isActive2 = function() {
-      var current2 = pageListCache.get(key);
-      return !!(current2 && current2.requestId === requestId);
-    };
-    loadGalleryContext(ref, { allPages: true, doc: document, location, isActive: isActive2 }).then(function(ctx) {
-      var current2 = pageListCache.get(key);
-      if (!current2 || current2.requestId !== requestId) return;
-      pageListCache.set(key, { loading: false, error: "", pages: ctx.pageList || [], complete: true, requestId });
-      refreshAll();
-    }, function(error) {
-      var current2 = pageListCache.get(key);
-      if (!current2 || current2.requestId !== requestId) return;
-      pageListCache.set(key, { loading: false, error: error && error.message || "network", pages: cached ? cached.pages : [], complete: false });
-      refreshWidget();
+    if (!force && findPageListLoader(key)) return;
+    stopPageListLoader(key);
+    var livePageIndex = liveCtx ? Number(liveCtx.pageIndex) || 0 : 0;
+    startPageListLoader(key, ref, {
+      doc: document,
+      location,
+      initialState: {
+        loading: true,
+        error: "",
+        pages: cached && cached.pages && cached.pages.length ? cached.pages : livePageIndex === 0 ? basePages : [],
+        complete: false,
+        totalPages: cached && cached.totalPages ? cached.totalPages : 0,
+        pageCount: cached && cached.pageCount ? cached.pageCount : 0,
+        perPage: cached && cached.perPage ? cached.perPage : 0,
+        loadedThumbs: cached && cached.loadedThumbs ? cached.loadedThumbs : {}
+      }
     });
+    refreshWidget();
   }
   function requestSplitPages(itemId, opts) {
     var key = String(itemId || "");
@@ -18534,18 +19072,35 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return;
     }
     if (cached && cached.loading && !(opts && opts.force)) return;
-    var requestId = ++pageListRequestSeq;
-    pageListCache.set(key, { loading: true, error: "", pages: cached ? cached.pages : [], complete: false, requestId });
-    refreshWidget();
-    var isActive2 = function() {
-      var current2 = pageListCache.get(key);
-      return !!(current2 && current2.requestId === requestId);
-    };
+    if (!(opts && opts.force) && findPageListLoader(key)) return;
+    stopPageListLoader(key);
     var target = item ? { gid: item.gid, token: item.token, url: item.url, host: item.host } : { gid: ref.gid, token: ref.token, url: ref.url, host: ref.host };
-    loadGalleryContext(target, { allPages: true, isActive: isActive2 }).then(function(ctx) {
+    var loader = startPageListLoader(key, target, {
+      initialState: {
+        loading: true,
+        error: "",
+        pages: cached ? cached.pages : [],
+        complete: false,
+        totalPages: cached && cached.totalPages ? cached.totalPages : 0,
+        pageCount: cached && cached.pageCount ? cached.pageCount : 0,
+        perPage: cached && cached.perPage ? cached.perPage : 0,
+        loadedThumbs: cached && cached.loadedThumbs ? cached.loadedThumbs : {}
+      }
+    });
+    var requestId = pageListCache.get(key).requestId;
+    refreshWidget();
+    loader.start().then(function() {
       var current2 = pageListCache.get(key);
       if (!current2 || current2.requestId !== requestId) return;
-      pageListCache.set(key, { loading: false, error: "", pages: ctx.pageList || [], complete: true, requestId });
+      var ctx = loader.getContext();
+      if (!ctx) {
+        if (isListing) {
+          var queuedError = downloadList.findByGid(gid);
+          if (queuedError) pageListCache.set(queuedError.id, pageListCache.get(key));
+        }
+        refreshWidget();
+        return;
+      }
       var patch = {};
       if (ctx.title) patch.title = ctx.title;
       if (ctx.subtitle) patch.subtitle = ctx.subtitle;
@@ -18579,15 +19134,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
       }
       refreshAll();
-    }, function(error) {
-      var current2 = pageListCache.get(key);
-      if (!current2 || current2.requestId !== requestId) return;
-      pageListCache.set(key, { loading: false, error: error && error.message || "network", pages: [], complete: false });
-      if (isListing) {
-        var queuedError = downloadList.findByGid(gid);
-        if (queuedError) pageListCache.set(queuedError.id, pageListCache.get(key));
-      }
-      refreshWidget();
     });
   }
   function findListingRef(gid) {
@@ -19143,6 +19689,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
     }
     var options = gallery ? getCurrentOptions() : { range: "", numberImages: false, fileName: "", dirName: "" };
+    var currentSelectedPages = gallery ? resolveSelectedPages(options, Number(gallery.pages) || 0).length : 0;
     var queueByGid = {};
     var itemCosts = {};
     var itemSelectedPages = {};
@@ -19154,10 +19701,14 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       itemOutputs[item.id] = computeOutputName(item, item.options, setting);
     });
     var listingCosts = {};
+    var listingSelectedPages = {};
     if (scenario === "listing") {
       listingRefs.forEach(function(ref) {
         var queuedRef = queueByGid[ref.gid];
-        listingCosts[ref.gid] = getListingCost(ref, queuedRef ? queuedRef.options : listingDraftOptions[ref.gid]);
+        var listingOptions = queuedRef ? queuedRef.options : listingDraftOptions[ref.gid];
+        listingCosts[ref.gid] = getListingCost(ref, listingOptions);
+        var listingTotal = Number(ref.pages) || 0;
+        listingSelectedPages[ref.gid] = listingTotal > 0 ? resolveSelectedPages(listingOptions || {}, listingTotal).length : 0;
       });
     }
     var listingAdded = 0;
@@ -19307,6 +19858,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       } else {
         viewer.fullImage = null;
       }
+      var viewerLoader = findPageListLoader(viewer.detailKey);
+      if (viewerLoader) viewerLoader.ensure(viewerPageIndex);
     }
     lastViewerContext = viewer;
     if (viewer && viewerImageMode !== "sprite") scheduleViewerPrefetch(viewer, viewerImageMode);
@@ -19327,6 +19880,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       } : null,
       currentStatusLabel,
       options,
+      selectedPages: currentSelectedPages,
       limits,
       cost,
       isPeak: isInPeakHours(),
@@ -19336,6 +19890,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       listing: listingRefs,
       listingAdded,
       listingCosts,
+      listingSelectedPages,
       queue,
       queueByGid,
       activeId,

@@ -204,6 +204,7 @@ export default {
 	'listing.removeOne': 'Remove from list',
 	'listing.pages': '{n} pages',
 	'listing.pages.one': '1 page',
+	'meta.filtered': '{selected} selected',
 
 	'list.heading': 'Download list',
 	'list.summary': '{count} galleries · {pages} pages',
@@ -228,6 +229,7 @@ export default {
 	'list.detail.progress': '{done}/{total} pages · {speed}',
 	'list.detail.paused': '{done}/{total} pages · paused',
 	'list.detail.queued': '{pages} pages · waiting',
+	'list.detail.filtered': '{selected} pages selected',
 	'list.detail.queued.one': '1 page · waiting',
 	'list.detail.done': '{size} · {time}',
 	'list.detail.failed': '{error} · {done}/{total} pages downloaded',
@@ -328,6 +330,7 @@ export default {
 	'viewer.full.error.unknown': 'Unknown error',
 	'viewer.strip': 'Page thumbnails',
 	'viewer.empty': 'No thumbnail available for this page',
+	'viewer.pageLoading': 'Loading page thumbnail…',
 	'viewer.open': 'View page {n}',
 	'viewer.nextGallery': 'Next gallery: {title}',
 	'viewer.prevGallery': 'Previous gallery: {title}',

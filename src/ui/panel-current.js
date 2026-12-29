@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, formatSize, tp, galleryMetaText, formatDuration, formatCost, formatCostTitle } from './format.js';
+import { esc, fmtNum, formatSize, tp, galleryMetaHtml, formatDuration, formatCost, formatCostTitle } from './format.js';
 import { renderCoverThumb, spriteInnerHtml, sharedThumbUrls, isSheetThumb, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
 import { PAGE_LIST_WINDOW_ROWS, SPLIT_PAGE_WINDOW } from '../core/constants.js';
 
@@ -9,17 +9,18 @@ function pad2(n) {
 	return s.length < 2 ? '0' + s : s;
 }
 
+function costTitleText(ctx) {
+	if (!ctx || !ctx.cost) return '';
+	var gpTitle = formatCostTitle(ctx.cost.cost);
+	var costTitle = gpTitle || t('gallery.cost.title');
+	if (!gpTitle && ctx.cost.isUsingOriginal && !ctx.cost.isUsingGP) {
+		costTitle = t('box.cost.tooltip.extra', { leastCost: fmtNum(ctx.cost.leastCost), gp: fmtNum(ctx.cost.gp) }) + costTitle;
+	}
+	return costTitle;
+}
+
 function renderChips(ctx) {
 	var chips = [];
-	if (ctx.cost) {
-		var costText = formatCost(ctx.cost.cost);
-		var gpTitle = formatCostTitle(ctx.cost.cost);
-		var costTitle = gpTitle || t('gallery.cost.title');
-		if (!gpTitle && ctx.cost.isUsingOriginal && !ctx.cost.isUsingGP) {
-			costTitle = t('box.cost.tooltip.extra', { leastCost: fmtNum(ctx.cost.leastCost), gp: fmtNum(ctx.cost.gp) }) + costTitle;
-		}
-		chips.push('<span class="ehD-chip" title="' + esc(costTitle) + '">' + esc(t('gallery.cost', { cost: costText })) + '</span>');
-	}
 	if (ctx.isPeak) {
 		chips.push('<span class="ehD-chip ehD-chip--warn" title="' + esc(t('gallery.peak.note')) + '">' + esc(t('gallery.peak')) + '</span>');
 	}
@@ -36,12 +37,19 @@ function renderWarnings(ctx) {
 	}).join('');
 }
 
-function renderGallerySummary(gallery) {
+function renderGallerySummary(gallery, ctx) {
+	ctx = ctx || {};
+	var costText = ctx.cost ? formatCost(ctx.cost.cost) : '';
+	var metaHtml = galleryMetaHtml(gallery, {
+		selectedPages: ctx.selectedPages,
+		costText: costText,
+		costTitle: costText ? costTitleText(ctx) : ''
+	});
 	return '<div class="ehD-gallery">' +
 		renderCoverThumb(gallery.thumb, gallery.thumbSprite, 48, 48) +
 		'<div class="ehD-gallery-copy">' +
 			'<div class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</div>' +
-			'<div class="ehD-gallery-meta">' + esc(galleryMetaText(gallery)) + '</div>' +
+			'<div class="ehD-gallery-meta">' + metaHtml + '</div>' +
 		'</div>' +
 	'</div>';
 }
@@ -312,7 +320,7 @@ function renderCurrentTab(ctx) {
 		'</div>';
 	}
 	var item = ctx.currentItem;
-	var html = renderGallerySummary(gallery) + renderChips(ctx) + renderWarnings(ctx);
+	var html = renderGallerySummary(gallery, ctx) + renderChips(ctx) + renderWarnings(ctx);
 	if (item && (item.status === 'downloading' || item.status === 'paused')) {
 		html += renderTaskWell(ctx);
 		html += renderOptions(ctx);

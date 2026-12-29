@@ -61,6 +61,9 @@ function normalizeItem(raw) {
 	if (pages !== null && (!isFinite(pages) || pages < 0)) pages = null;
 	var totalPages = Number(raw.totalPages);
 	if (!isFinite(totalPages) || totalPages < 0) totalPages = pages || 0;
+	if (pages && totalPages < pages) totalPages = pages;
+	var selectedPages = Number(raw.selectedPages);
+	if (!isFinite(selectedPages) || selectedPages < 0) selectedPages = 0;
 	var sizeKB = Number(raw.sizeKB);
 	if (!isFinite(sizeKB) || sizeKB < 0) sizeKB = 0;
 	return {
@@ -82,6 +85,7 @@ function normalizeItem(raw) {
 		downloaded: Math.max(0, Number(raw.downloaded) || 0),
 		failed: Math.max(0, Number(raw.failed) || 0),
 		totalPages: totalPages,
+		selectedPages: selectedPages,
 		sizeKB: sizeKB,
 		posted: typeof raw.posted === 'string' ? raw.posted : '',
 		sizeMB: Math.max(0, Number(raw.sizeMB) || 0),
@@ -401,6 +405,7 @@ function createDownloadList(deps) {
 			category: ref.category,
 			uploader: ref.uploader,
 			pages: ref.pages,
+			selectedPages: ref.selectedPages,
 			thumb: ref.thumb,
 			thumbSprite: ref.thumbSprite,
 			sizeKB: ref.sizeKB,

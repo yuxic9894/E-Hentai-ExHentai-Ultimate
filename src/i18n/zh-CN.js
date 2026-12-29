@@ -204,6 +204,7 @@ export default {
 	'listing.removeOne': '从清单移除',
 	'listing.pages': '{n} 页',
 	'listing.pages.one': '1 页',
+	'meta.filtered': '筛选{selected}页',
 
 	'list.heading': '下载清单',
 	'list.summary': '{count} 个画廊 · 共 {pages} 页',
@@ -228,6 +229,7 @@ export default {
 	'list.detail.progress': '{done}/{total} 页 · {speed}',
 	'list.detail.paused': '{done}/{total} 页 · 已暂停',
 	'list.detail.queued': '{pages} 页 · 等待开始',
+	'list.detail.filtered': '筛选{selected} 页',
 	'list.detail.queued.one': '1 页 · 等待开始',
 	'list.detail.done': '{size} · {time}',
 	'list.detail.failed': '{error} · 已下载 {done}/{total} 页',
@@ -328,6 +330,7 @@ export default {
 	'viewer.full.error.unknown': '未知错误',
 	'viewer.strip': '页面缩略图',
 	'viewer.empty': '该页没有可显示的缩略图',
+	'viewer.pageLoading': '正在加载此页缩略图…',
 	'viewer.open': '查看第 {n} 页',
 	'viewer.nextGallery': '下一个画廊：{title}',
 	'viewer.prevGallery': '上一个画廊：{title}',

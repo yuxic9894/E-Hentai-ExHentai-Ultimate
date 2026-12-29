@@ -505,3 +505,87 @@ describe('real gt200 sprite markup', () => {
     expect(ctx.pageList.map((page) => page.name)).toEqual(['001.jpg', '002.jpg', '003.jpg']);
   });
 });
+
+describe('scaled sprite sheet styles', () => {
+  function pageMarkup(pages, gdtClass) {
+    const cls = gdtClass === null ? '' : ` class="${gdtClass}"`;
+    return `<!DOCTYPE html><html><body><div id="gdt"${cls}>${pages.map((page) => `<a href="https://e-hentai.org/s/x${page.n}/4439364-${page.n}"><div title="Page ${page.n}: ${page.n}.jpg" style="width:${page.w}px;height:${page.h}px;background:transparent url(https://zoycbewnml.hath.network/c2/key/4439364-1.webp) -${page.x}px 0 no-repeat"></div></a>`).join('')}</div></body></html>`;
+  }
+
+  it('normalizes scaled sprite geometry back onto the 200px sheet grid', () => {
+    const doc = makeDoc(pageMarkup([
+      { n: 21, w: 512, h: 683, x: 0 },
+      { n: 22, w: 512, h: 683, x: 512 },
+      { n: 23, w: 512, h: 683, x: 1024 },
+      { n: 24, w: 512, h: 384, x: 1536 },
+    ], 'gt200'));
+    const pages = parseGalleryPages(doc, 'https://e-hentai.org/g/4439364/653e9d6472/');
+    expect(pages.map((page) => page.sprite)).toEqual([
+      { x: 0, y: 0, w: 200, h: 267 },
+      { x: 200, y: 0, w: 200, h: 267 },
+      { x: 400, y: 0, w: 200, h: 267 },
+      { x: 600, y: 0, w: 200, h: 150 },
+    ]);
+  });
+
+  it('keeps the display aspect of narrow pages inside scaled cells', () => {
+    const doc = makeDoc(pageMarkup([
+      { n: 1, w: 484, h: 768, x: 0 },
+      { n: 2, w: 484, h: 768, x: 512 },
+    ], 'gt200'));
+    const pages = parseGalleryPages(doc, ref.url);
+    expect(pages.map((page) => page.sprite)).toEqual([
+      { x: 0, y: 0, w: 189, h: 300 },
+      { x: 200, y: 0, w: 189, h: 300 },
+    ]);
+  });
+
+  it('leaves unscaled gt200 and gt100 sprites untouched', () => {
+    const unscaled = parseGalleryPages(makeDoc(pageMarkup([
+      { n: 1, w: 189, h: 300, x: 0 },
+      { n: 2, w: 200, h: 267, x: 200 },
+      { n: 3, w: 200, h: 150, x: 400 },
+    ], 'gt200')), ref.url);
+    expect(unscaled.map((page) => page.sprite)).toEqual([
+      { x: 0, y: 0, w: 189, h: 300 },
+      { x: 200, y: 0, w: 200, h: 267 },
+      { x: 400, y: 0, w: 200, h: 150 },
+    ]);
+    const small = parseGalleryPages(makeDoc(pageMarkup([
+      { n: 1, w: 100, h: 141, x: 0 },
+      { n: 2, w: 100, h: 141, x: 100 },
+      { n: 3, w: 100, h: 141, x: 200 },
+    ], 'gt100')), ref.url);
+    expect(small.map((page) => page.sprite.x)).toEqual([0, 100, 200]);
+    expect(small[0].sprite).toEqual({ x: 0, y: 0, w: 100, h: 141 });
+  });
+
+  it('normalizes scaled gt100 sprites to 100px cells', () => {
+    const doc = makeDoc(pageMarkup([
+      { n: 1, w: 150, h: 212, x: 0 },
+      { n: 2, w: 150, h: 212, x: 150 },
+      { n: 3, w: 150, h: 212, x: 300 },
+    ], 'gt100'));
+    const pages = parseGalleryPages(doc, ref.url);
+    expect(pages.map((page) => page.sprite)).toEqual([
+      { x: 0, y: 0, w: 100, h: 141 },
+      { x: 100, y: 0, w: 100, h: 141 },
+      { x: 200, y: 0, w: 100, h: 141 },
+    ]);
+  });
+
+  it('normalizes a single scaled page on a sheet and pages without a gdt class', () => {
+    const single = parseGalleryPages(makeDoc(pageMarkup([
+      { n: 41, w: 512, h: 683, x: 0 },
+    ], 'gt200')), ref.url);
+    expect(single[0].sprite).toEqual({ x: 0, y: 0, w: 200, h: 267 });
+    const unclassed = parseGalleryPages(makeDoc(pageMarkup([
+      { n: 1, w: 512, h: 683, x: 0 },
+      { n: 2, w: 512, h: 683, x: 512 },
+    ], null)), ref.url);
+    expect(unclassed.map((page) => page.sprite)).toEqual([
+      { x: 0, y: 0, w: 200, h: 267 },
+      { x: 200, y: 0, w: 200, h: 267 },
+    ]);
+  });
+});

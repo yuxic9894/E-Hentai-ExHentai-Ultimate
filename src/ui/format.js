@@ -36,25 +36,67 @@ function summaryText(count, pages) {
 	return t(key, { count: fmtNum(count), pages: fmtNum(pages) });
 }
 
-function galleryMetaText(g) {
+function metaFilterText(totalPages, selectedPages) {
+	var total = Number(totalPages) || 0;
+	var selected = Number(selectedPages);
+	if (total > 0 && isFinite(selected) && selected >= 0 && selected < total) {
+		return t('meta.filtered', { selected: fmtNum(selected) });
+	}
+	return '';
+}
+
+function metaPartsHtml(parts, costTitle) {
+	return parts.map(function (part) {
+		if (part.cost) {
+			return '<span class="ehD-meta-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : '') + '>' + esc(part.text) + '</span>';
+		}
+		return esc(part.text);
+	}).join(' · ');
+}
+
+function galleryMetaParts(g, opts) {
 	g = g || {};
+	opts = opts || {};
 	var parts = [];
-	if (g.category) parts.push(g.category);
-	if (g.pages !== undefined && g.pages !== null && g.pages !== '') parts.push(tp('listing.pages', g.pages, { n: fmtNum(g.pages) }));
-	if (g.uploader) parts.push(g.uploader);
-	return parts.join(' · ');
+	if (g.category) parts.push({ text: g.category });
+	if (g.pages !== undefined && g.pages !== null && g.pages !== '') parts.push({ text: tp('listing.pages', g.pages, { n: fmtNum(g.pages) }) });
+	var filterText = metaFilterText(g.pages, opts.selectedPages);
+	if (filterText) parts.push({ text: filterText });
+	if (opts.costText) parts.push({ text: t('gallery.cost', { cost: opts.costText }), cost: true });
+	return parts;
+}
+
+function galleryMetaText(g, opts) {
+	return galleryMetaParts(g, opts).map(function (part) { return part.text; }).join(' · ');
+}
+
+function galleryMetaHtml(g, opts) {
+	opts = opts || {};
+	return metaPartsHtml(galleryMetaParts(g, opts), opts.costTitle);
+}
+
+function itemTotalPages(item) {
+	var total = Number(item && item.pages);
+	if (!isFinite(total) || total <= 0) total = Number(item && item.totalPages) || 0;
+	return total;
+}
+
+function itemSelectedTotal(item, selectedPages) {
+	var total = itemTotalPages(item);
+	if (selectedPages !== undefined && selectedPages !== null && isFinite(Number(selectedPages))) return Number(selectedPages);
+	if (total > 0 && item && item.options) return resolveSelectedPages(item.options, total).length;
+	return total;
 }
 
 function itemMeta(item, selectedPages) {
 	item = item || {};
 	var parts = [];
 	if (item.category) parts.push(item.category);
-	if (item.pages !== undefined && item.pages !== null) {
-		var pages = Number(item.pages) || 0;
-		var shown = pages;
-		if (selectedPages !== undefined && selectedPages !== null && isFinite(Number(selectedPages))) shown = Number(selectedPages);
-		else if (pages > 0 && item.options) shown = resolveSelectedPages(item.options, pages).length;
-		parts.push(tp('listing.pages', shown, { n: fmtNum(shown) }));
+	var total = itemTotalPages(item);
+	if (total > 0) parts.push(tp('listing.pages', total, { n: fmtNum(total) }));
+	if (selectedPages !== undefined && selectedPages !== null && isFinite(Number(selectedPages))) {
+		var filterText = metaFilterText(total, selectedPages);
+		if (filterText) parts.push(filterText);
 	}
 	return parts.join(' · ');
 }
@@ -148,7 +190,10 @@ function itemDetail(item, progress, selectedPages) {
 	if (item.status === 'paused') return t('list.detail.paused', { done: fmtNum(item.downloaded), total: fmtNum(total) });
 	if (item.status === 'done') return t('list.detail.done', { size: formatSize(item.sizeMB || 0), time: formatTime(item.finishedAt) });
 	if (item.status === 'failed') return t('list.detail.failed', { error: errorText(item), done: fmtNum(item.downloaded), total: fmtNum(total) });
-	return tp('list.detail.queued', total, { pages: fmtNum(total) });
+	var galleryTotal = itemTotalPages(item);
+	var selected = itemSelectedTotal(item, selectedPages);
+	if (galleryTotal > 0 && selected < galleryTotal) return t('list.detail.filtered', { selected: fmtNum(selected) });
+	return '';
 }
 
 function launcherInfo(queueState, activeProgress) {
@@ -218,7 +263,10 @@ export {
 	tp,
 	summaryText,
 	galleryMetaText,
+	galleryMetaHtml,
+	metaFilterText,
 	itemMeta,
+	itemSelectedTotal,
 	detectedText,
 	formatTime,
 	formatClock,

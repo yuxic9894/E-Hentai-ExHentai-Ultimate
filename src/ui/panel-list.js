@@ -42,9 +42,9 @@ function renderQueueItem(ctx, item) {
 		: '';
 	var detailText = itemDetail(item, progress, selectedPages);
 	var detailHtml = detailText
-		? '<span class="ehD-queue-detail' + (item.status === 'failed' ? ' ehD-queue-detail--danger' : '') + '">' + esc(detailText) + '</span>'
+		? ' <span class="ehD-queue-sep" aria-hidden="true">·</span> <span class="ehD-queue-detail' + (item.status === 'failed' ? ' ehD-queue-detail--danger' : '') + '">' + esc(detailText) + '</span>'
 		: '';
-	var sepHtml = costHtml && detailHtml ? '<span class="ehD-queue-sep" aria-hidden="true">·</span>' : '';
+	var costSepHtml = costHtml && (detailHtml || itemMeta(item)) ? ' <span class="ehD-queue-sep" aria-hidden="true">·</span> ' : '';
 	var detail = expanded
 		? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + '</div>'
 		: '';
@@ -59,8 +59,7 @@ function renderQueueItem(ctx, item) {
 				'<div class="ehD-queue-actions">' + actions + '</div>' +
 			'</div>' +
 			outputLine +
-			'<div class="ehD-queue-meta">' + esc(itemMeta(item, selectedPages)) + '</div>' +
-			'<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span>' + costHtml + sepHtml + detailHtml + '</div>' +
+			'<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span> <div class="ehD-queue-meta">' + esc(itemMeta(item)) + '</div>' + detailHtml + costSepHtml + costHtml + '</div>' +
 			(showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : '') +
 			pageProgress +
 			detail +

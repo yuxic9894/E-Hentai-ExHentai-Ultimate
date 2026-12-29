@@ -143,6 +143,86 @@ function pickImgSrc(img) {
 	return '';
 }
 
+function parseGdtCellWidth(doc) {
+	if (!doc || typeof doc.querySelector !== 'function') return 0;
+	var gdt = doc.querySelector('#gdt');
+	if (!gdt) return 0;
+	var cls = ' ' + String(gdt.getAttribute('class') || '') + ' ';
+	if (cls.indexOf(' gt100 ') >= 0) return 100;
+	if (cls.indexOf(' gt200 ') >= 0) return 200;
+	if (cls.indexOf(' gt400 ') >= 0) return 400;
+	return 0;
+}
+
+function sheetPitch(xs) {
+	var sorted = xs.slice().sort(function (a, b) { return a - b; });
+	var pitch = 0;
+	for (var i = 1; i < sorted.length; i++) {
+		var diff = sorted[i] - sorted[i - 1];
+		if (diff > 0.5 && (!pitch || diff < pitch)) pitch = diff;
+	}
+	return pitch;
+}
+
+function detectScaledSheetBase(pages, cellWidth) {
+	var sheets = {};
+	for (var i = 0; i < pages.length; i++) {
+		var page = pages[i];
+		var sprite = page && page.sprite;
+		if (!sprite) continue;
+		var w = Number(sprite.w) || 0;
+		var h = Number(sprite.h) || 0;
+		if (w <= 0 || h <= 0) continue;
+		var key = page.thumb || '';
+		if (!sheets[key]) sheets[key] = { xs: [], maxW: 0 };
+		sheets[key].xs.push(Number(sprite.x) || 0);
+		if (w > sheets[key].maxW) sheets[key].maxW = w;
+	}
+	var bases = {};
+	Object.keys(sheets).forEach(function (key) {
+		var info = sheets[key];
+		var pitch = sheetPitch(info.xs);
+		var base = cellWidth;
+		if (!base) {
+			if (pitch > 200 * 1.02) base = 200;
+			else if (pitch > 0 && pitch < 100 * 0.98) base = 100;
+			else if (!pitch && info.maxW > 200 * 1.05) base = 200;
+		}
+		if (!base) return;
+		var scale = 0;
+		if (pitch > 0) scale = pitch / base;
+		else if (info.maxW > base * 1.05) scale = info.maxW / base;
+		if (scale > 0 && Math.abs(scale - 1) > 0.02) bases[key] = { base: base, scale: scale };
+	});
+	return bases;
+}
+
+function normalizeGallerySprites(pages, doc) {
+	if (!pages || !pages.length) return pages;
+	var bases = detectScaledSheetBase(pages, parseGdtCellWidth(doc));
+	var keys = Object.keys(bases);
+	if (!keys.length) return pages;
+	for (var i = 0; i < pages.length; i++) {
+		var page = pages[i];
+		var sprite = page && page.sprite;
+		if (!sprite) continue;
+		var info = bases[page.thumb || ''];
+		if (!info) continue;
+		var w = Number(sprite.w) || 0;
+		var h = Number(sprite.h) || 0;
+		if (w <= 0 || h <= 0) continue;
+		var pitch = info.base * info.scale;
+		var cellIndex = Math.max(0, Math.round((Number(sprite.x) || 0) / pitch));
+		page.sprite = {
+			x: cellIndex * info.base,
+			y: Math.max(0, Math.round((Number(sprite.y) || 0) / info.scale)),
+			w: Math.max(1, Math.round(w / info.scale)),
+			h: Math.max(1, Math.round(h / info.scale))
+		};
+	}
+	return pages;
+}
+
 function parseGalleryPages(doc, baseUrl) {
 	if (!doc || typeof doc.querySelectorAll !== 'function') return [];
 	var links = doc.querySelectorAll('#gdt a[href]');
@@ -186,7 +266,7 @@ function parseGalleryPages(doc, baseUrl) {
 		if (sprite) page.sprite = sprite;
 		pages.push(page);
 	}
-	return pages;
+	return normalizeGallerySprites(pages, doc);
 }
 
 function parseCoverThumb(doc, baseUrl) {
@@ -236,6 +316,7 @@ function createGalleryContext(doc, ref) {
 	var fileInfo = parseFileSizeAndLength(gdd ? gdd.textContent : '', gpc ? gpc.textContent : '');
 	var pageList = parseGalleryPages(doc, ref.url);
 	var pageCount = fileInfo.page || pageList.length || 0;
+	var thumbPageCount = parseGalleryPageCount(doc);
 	var cover = parseCoverThumb(doc, ref.url);
 	var mpvUrl = '';
 	if (ref.url) {
@@ -259,6 +340,8 @@ function createGalleryContext(doc, ref) {
 		uploader: textOf(doc, '#gdn'),
 		pages: pageCount,
 		pageList: pageList,
+		pageIndex: 0,
+		pageCount: thumbPageCount,
 		tags: readTags(doc),
 		posted: getPostedTime(doc),
 		fileSizeKB: fileInfo.sizeKB,
@@ -448,6 +531,7 @@ function loadGalleryContext(ref, deps) {
 		if (currentRef && currentRef.gid === String(ref.gid) && currentRef.token === String(ref.token).toLowerCase()) {
 			var liveCtx = createGalleryContext(doc, currentRef);
 			liveCtx.isLive = true;
+			liveCtx.pageIndex = getPageIndexFromLocation(loc);
 			if (!deps.allPages) return Promise.resolve(liveCtx);
 			var livePageCount = parseGalleryPageCount(doc);
 			if (livePageCount <= 1) return Promise.resolve(liveCtx);
@@ -490,6 +574,8 @@ export {
 	parsePageTitleName,
 	parseGalleryPages,
 	parseGalleryPageCount,
+	parseGalleryPageDoc,
+	getPageIndexFromLocation,
 	parseCoverThumb,
 	createGalleryContext,
 	loadGalleryContext

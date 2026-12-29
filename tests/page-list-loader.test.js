@@ -1,0 +1,335 @@
+import { describe, it, expect, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { createPageListLoader } from '../src/core/page-list-loader.js';
+
+const ref = {
+  gid: '12345',
+  token: 'abcdef0123',
+  url: 'https://e-hentai.org/g/12345/abcdef0123/',
+  host: 'e-hentai.org',
+};
+
+function thumbPageHtml(thumbPage, totalThumbPages, totalPages, perPage = 20) {
+  const start = thumbPage * perPage;
+  const count = Math.max(0, Math.min(perPage, totalPages - start));
+  let gdt = '';
+  for (let i = 1; i <= count; i++) {
+    const pageNo = start + i;
+    gdt += `<a href="https://e-hentai.org/s/x${pageNo}/12345-${pageNo}"><div title="Page ${pageNo}: img_${pageNo}.jpg" style="width:200px;height:267px;background:transparent url(https://ehgt.org/c2/key/12345-${thumbPage}.webp) -${(i - 1) * 200}px 0 no-repeat"></div></a>`;
+  }
+  let ptt = '';
+  for (let p = 0; p < totalThumbPages; p++) ptt += `<td><a href="?p=${p}">${p + 1}</a></td>`;
+  return `<!DOCTYPE html><html><head><title>Gallery</title></head><body>
+<h1 id="gn">Gallery</h1>
+<div id="gdd"><table><tr><td class="gdt1">Length:</td><td class="gdt2">${totalPages} pages</td></tr></table></div>
+<div id="gdt" class="gt200">${gdt}</div>
+<table class="ptt"><tr>${ptt}</tr></table>
+</body></html>`;
+}
+
+function makeFetch(totalThumbPages, totalPages, perPage = 20) {
+  return vi.fn((url) => {
+    const match = url.match(/\?p=(\d+)/);
+    const thumbPage = match ? Number(match[1]) : 0;
+    return {
+      promise: Promise.resolve({ status: 200, responseText: thumbPageHtml(thumbPage, totalThumbPages, totalPages, perPage), url }),
+      abort: vi.fn(),
+    };
+  });
+}
+
+async function flush() {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+describe('createPageListLoader', () => {
+  it('loads the base page and one lookahead page, then waits for the viewer to enter the next page', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchPage = makeFetch(5, 100);
+      const updates = [];
+      const loader = createPageListLoader(ref, {
+        fetchPage,
+        doc: null,
+        location: null,
+        onUpdate: (state) => updates.push({ pages: state.pages.length, complete: state.complete, loading: state.loading }),
+      });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      expect(fetchPage.mock.calls[0][0]).toBe(ref.url);
+      let state = loader.getState();
+      expect(state.pages.map((page) => page.index)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+      expect(state.complete).toBe(false);
+      expect(state.loading).toBe(true);
+      expect(state.pageCount).toBe(5);
+      expect(state.perPage).toBe(20);
+      expect(state.totalPages).toBe(100);
+
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(fetchPage.mock.calls[1][0]).toBe(ref.url + '?p=1');
+      await flush();
+      state = loader.getState();
+      expect(state.pages.map((page) => page.index)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
+      expect(state.pages[20].name).toBe('img_21.jpg');
+      expect(state.pages[20].sprite).toEqual({ x: 0, y: 0, w: 200, h: 267 });
+
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(loader.getState().loadedThumbs).toEqual({ 0: true, 1: true });
+
+      loader.ensure(21);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage.mock.calls[2][0]).toBe(ref.url + '?p=2');
+      await flush();
+      state = loader.getState();
+      expect(state.pages.length).toBe(60);
+      expect(state.pages[40].index).toBe(41);
+
+      loader.ensure(41);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(4);
+      expect(fetchPage.mock.calls[3][0]).toBe(ref.url + '?p=3');
+      expect(updates.length).toBeGreaterThan(0);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('loads an unloaded thumbnail page immediately when jumping to it and cancels the old lookahead', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchPage = makeFetch(7, 140);
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+
+      loader.ensure(85);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(fetchPage.mock.calls[1][0]).toBe(ref.url + '?p=4');
+      await flush();
+      let state = loader.getState();
+      expect(state.loadedThumbs).toEqual({ 0: true, 4: true });
+      expect(state.pages.map((page) => page.index)).toEqual([
+        ...Array.from({ length: 20 }, (_, i) => i + 1),
+        ...Array.from({ length: 20 }, (_, i) => i + 81),
+      ]);
+      expect(state.pages[20].name).toBe('img_81.jpg');
+
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage.mock.calls[2][0]).toBe(ref.url + '?p=5');
+      await flush();
+      state = loader.getState();
+      expect(state.pages.length).toBe(60);
+      expect(state.pages[40].index).toBe(101);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('marks the list complete once every thumbnail page is loaded', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchPage = makeFetch(2, 25);
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      expect(loader.getState().complete).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+      const state = loader.getState();
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(state.complete).toBe(true);
+      expect(state.loading).toBe(false);
+      expect(state.pages.length).toBe(25);
+      expect(state.pages.map((page) => page.index)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops scheduling work when isActive becomes false', async () => {
+    vi.useFakeTimers();
+    try {
+      let active = true;
+      const fetchPage = makeFetch(5, 100);
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null, isActive: () => active });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      active = false;
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps loaded pages when a lookahead page fails and retries after entering that page', async () => {
+    vi.useFakeTimers();
+    try {
+      let failPage1 = true;
+      const baseFetch = makeFetch(5, 100);
+      const fetchPage = vi.fn((url) => {
+        if (url.includes('?p=1') && failPage1) {
+          return { promise: Promise.reject(Object.assign(new Error('network'), { kind: 'network' })), abort: vi.fn() };
+        }
+        return baseFetch(url);
+      });
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+      let state = loader.getState();
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(state.error).toBe('');
+      expect(state.pages.length).toBe(20);
+      expect(state.loading).toBe(false);
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+
+      failPage1 = false;
+      loader.ensure(21);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      await flush();
+      state = loader.getState();
+      expect(state.pages.length).toBe(40);
+      expect(state.error).toBe('');
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reports an error when the base page fails and when the active page fails', async () => {
+    vi.useFakeTimers();
+    try {
+      const failing = vi.fn(() => ({ promise: Promise.reject(Object.assign(new Error('base down'), { kind: 'network' })), abort: vi.fn() }));
+      const baseLoader = createPageListLoader(ref, { fetchPage: failing, doc: null, location: null });
+      const baseStarted = baseLoader.start();
+      await flush();
+      await baseStarted;
+      let state = baseLoader.getState();
+      expect(state.error).toBe('base down');
+      expect(state.loading).toBe(false);
+      expect(state.pages).toEqual([]);
+
+      const fetchPage = vi.fn((url) => {
+        if (url.includes('?p=4')) {
+          return { promise: Promise.reject(Object.assign(new Error('page down'), { kind: 'network' })), abort: vi.fn() };
+        }
+        return makeFetch(5, 100)(url);
+      });
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      loader.ensure(85);
+      await flush();
+      state = loader.getState();
+      expect(state.error).toBe('page down');
+      expect(state.pages.length).toBe(20);
+      expect(state.loading).toBe(false);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('uses the live gallery document as the base page and maps global page indexes', async () => {
+    vi.useFakeTimers();
+    try {
+      const liveDoc = new JSDOM(thumbPageHtml(1, 3, 49), { url: 'https://e-hentai.org/g/12345/abcdef0123/?p=1' }).window.document;
+      const fetchPage = makeFetch(3, 49);
+      const loader = createPageListLoader(ref, {
+        fetchPage,
+        doc: liveDoc,
+        location: { href: 'https://e-hentai.org/g/12345/abcdef0123/?p=1', origin: 'https://e-hentai.org' },
+      });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      await flush();
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      expect(fetchPage.mock.calls[0][0]).toBe(ref.url + '?p=0');
+      let state = loader.getState();
+      expect(state.pageCount).toBe(3);
+      expect(state.perPage).toBe(20);
+      expect(state.pages.map((page) => page.index)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
+      expect(state.pages[0].name).toBe('img_1.jpg');
+      expect(state.pages[20].name).toBe('img_21.jpg');
+      loader.ensure(21);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(fetchPage.mock.calls[1][0]).toBe(ref.url + '?p=2');
+      await flush();
+      state = loader.getState();
+      expect(state.pages.length).toBe(49);
+      expect(state.complete).toBe(true);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('maps the last thumbnail page to the tail of the gallery when the live page is the last one', async () => {
+    vi.useFakeTimers();
+    try {
+      const liveDoc = new JSDOM(thumbPageHtml(2, 3, 49), { url: 'https://e-hentai.org/g/12345/abcdef0123/?p=2' }).window.document;
+      const fetchPage = makeFetch(3, 49);
+      const loader = createPageListLoader(ref, {
+        fetchPage,
+        doc: liveDoc,
+        location: { href: 'https://e-hentai.org/g/12345/abcdef0123/?p=2', origin: 'https://e-hentai.org' },
+      });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      await flush();
+      let state = loader.getState();
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      expect(fetchPage.mock.calls[0][0]).toBe(ref.url + '?p=0');
+      expect(state.pages.map((page) => page.index)).toEqual([
+        ...Array.from({ length: 20 }, (_, i) => i + 1),
+        ...Array.from({ length: 9 }, (_, i) => i + 41),
+      ]);
+      expect(state.perPage).toBe(20);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

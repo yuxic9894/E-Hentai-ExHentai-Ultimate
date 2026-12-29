@@ -268,6 +268,35 @@ describe('queue runner', () => {
     expect(events.some((event) => event.type === 'item:progress')).toBe(true);
   });
 
+  it('keeps the gallery totalPages when reporting progress for a ranged selection', () => {
+    const { list, runner } = createHarness();
+    const ref = Object.assign(makeRef(1), { pages: 27, options: { range: '7-20', excludedPages: [] } });
+    const a = list.add(ref).item;
+    list.update(a.id, { selectedPages: 14 });
+    runner.startItem(a.id);
+    runner.reportProgress({ done: 3, failed: 0, total: 14, speed: '1.2 MB/s', sizeMB: 2.5 });
+    let item = list.getItem(a.id);
+    expect(item.totalPages).toBe(27);
+    expect(item.selectedPages).toBe(14);
+    expect(item.downloaded).toBe(3);
+    expect(item.progress).toBe(21);
+    runner.reportDone({ sizeMB: 12.5 });
+    item = list.getItem(a.id);
+    expect(item.status).toBe('done');
+    expect(item.totalPages).toBe(27);
+    expect(item.selectedPages).toBe(14);
+    expect(item.downloaded).toBe(14);
+
+    const b = list.add(Object.assign(makeRef(2), { pages: 27, options: { range: '7-20', excludedPages: [] } })).item;
+    list.update(b.id, { selectedPages: 14 });
+    runner.startItem(b.id);
+    runner.reportFailed('partial', { failed: 1, done: 13, total: 14 });
+    const failed = list.getItem(b.id);
+    expect(failed.totalPages).toBe(27);
+    expect(failed.selectedPages).toBe(14);
+    expect(failed.downloaded).toBe(13);
+  });
+
   it('reportFailed normalizes unknown reasons and keeps partial counts', () => {
     const { list, runner } = createHarness();
     const a = list.add(makeRef(1)).item;

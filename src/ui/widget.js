@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.25';
+var VERSION = '2.0.26';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -669,6 +669,9 @@ function mountWidget(deps) {
 			else if (page.thumb) {
 				baseImageHtml = '<div class="ehD-viewer-empty">#' + pageIndex + '</div>';
 			}
+			else if (pagesState.complete === false) {
+				baseImageHtml = '<div class="ehD-viewer-empty">' + icon('loader', 'is-spinning') + ' ' + esc(t('viewer.pageLoading')) + '</div>';
+			}
 			else {
 				baseImageHtml = '<div class="ehD-viewer-empty">' + esc(t('viewer.empty')) + '</div>';
 			}
@@ -1098,7 +1101,9 @@ function mountWidget(deps) {
 	}
 
 	function viewerPagesLoading() {
-		return !!(lastCtx && lastCtx.viewer && lastCtx.viewer.pages && lastCtx.viewer.pages.loading);
+		var pagesState = lastCtx && lastCtx.viewer && lastCtx.viewer.pages;
+		if (!pagesState || !pagesState.loading) return false;
+		return !(pagesState.pages && pagesState.pages.length);
 	}
 
 	function blockViewerGallerySwitch() {

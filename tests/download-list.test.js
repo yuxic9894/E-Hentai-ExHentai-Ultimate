@@ -105,6 +105,16 @@ describe('normalizeList / normalizeItem', () => {
     expect(list.version).toBe(1);
   });
 
+  it('repairs totalPages below pages and keeps selectedPages', () => {
+    const base = { gid: '1', token: 'aaaaaaaaaa', url: 'https://e-hentai.org/g/1/aaaaaaaaaa/' };
+    const item = normalizeItem({ ...base, pages: 27, totalPages: 14, selectedPages: 14 });
+    expect(item.totalPages).toBe(27);
+    expect(item.selectedPages).toBe(14);
+    const legacy = normalizeItem({ ...base, pages: 27, totalPages: 14 });
+    expect(legacy.totalPages).toBe(27);
+    expect(legacy.selectedPages).toBe(0);
+  });
+
   it('normalizeItem rejects entries missing gid/token/url', () => {
     expect(normalizeItem(null)).toBeNull();
     expect(normalizeItem({ gid: '1', token: 'aaaaaaaaaa' })).toBeNull();

@@ -316,7 +316,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.25');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.26');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1957,9 +1957,9 @@ describe('tabs and actions', () => {
       itemCosts: { [queue[0].id]: gpCost },
       listingCosts: { 4435713: gpCost },
     });
-    const chip = Array.from(shadow.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
-    expect(chip.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
-    expect(chip.getAttribute('title')).toBe(gpTitle);
+    const cost = shadow.querySelector('.ehD-gallery-meta .ehD-meta-cost');
+    expect(cost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
+    expect(cost.getAttribute('title')).toBe(gpTitle);
     click(shadow, '[data-action="tab"][data-tab="list"]');
     const queueCost = shadow.querySelector('.ehD-queue-cost');
     expect(queueCost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
@@ -1996,7 +1996,10 @@ describe('tabs and actions', () => {
     });
     expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
     const chips = Array.from(shadow.querySelectorAll('.ehD-chip')).map((chip) => chip.textContent);
-    expect(chips).toEqual(['预计成本: 12']);
+    expect(chips).toEqual([]);
+    const meta = shadow.querySelector('.ehD-gallery-meta');
+    expect(meta.textContent).toBe('Doujinshi · 15 页 · 预计成本: 12');
+    expect(meta.querySelector('.ehD-meta-cost').getAttribute('title')).toContain('预计成本：自 2019 年 8 月起');
     expect(chips).not.toContain('额度 1,200/5,000');
     expect(chips).not.toContain('可用额度 3,800');
     expect(chips).not.toContain('总额度 5,000');
@@ -2074,9 +2077,9 @@ describe('tabs and actions', () => {
     expect(items.length).toBe(3);
     expect(items[0].className).toContain('is-active');
     expect(items[0].querySelector('.ehD-queue-output').textContent).toContain('dir/Gallery 1.zip');
-    expect(items[0].querySelector('.ehD-queue-meta').textContent).toContain('Doujinshi · 15 页');
-    expect(items[0].querySelector('.ehD-queue-meta').textContent).not.toContain('预计成本');
-    expect(items[0].querySelector('.ehD-queue-cost').textContent).toContain('预计成本: 12');
+    expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 15 页');
+    expect(items[0].querySelector('.ehD-queue-status').textContent).toBe('下载中 66% Doujinshi · 15 页 · 9/15 页 · 1.8 MB/s · 预计成本: 12');
+    expect(items[0].querySelector('.ehD-queue-cost').textContent).toBe('预计成本: 12');
     expect(items[0].textContent.match(/预计成本/g).length).toBe(1);
     expect(items[0].querySelector('.ehD-state-pill').textContent).toBe('下载中 66%');
     expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('失败');
@@ -2616,5 +2619,60 @@ describe('viewer full-resolution image mode', () => {
     widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
     expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:resample-1');
     expect(shadow.querySelector('.ehD-viewer-fallback-badge').textContent).toBe('已回退为缩放图');
+  });
+});
+
+describe('incremental viewer page loading', () => {
+  function partialPages(count = 20) {
+    return Array.from({ length: count }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: `https://ehgt.org/t/${i + 1}.jpg` }));
+  }
+
+  it('shows loaded pages, filmstrip placeholders and a page loading placeholder for unloaded pages', () => {
+    const queue = [makeItem(1, { totalPages: 49, pages: 49 })];
+    const splitPages = { loading: true, error: '', complete: false, pages: partialPages(20) };
+    const { shadow, ui, widget } = createHarness({ queue, splitPages, splitTotal: 49 });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(shadow.querySelector('.ehD-viewer-strip-empty--loading')).toBeNull();
+    expect(shadow.querySelectorAll('.ehD-viewer-strip-page').length).toBe(49);
+    const emptyThumbs = Array.from(shadow.querySelectorAll('.ehD-viewer-strip-thumb--empty')).map((node) => node.textContent);
+    expect(emptyThumbs).toEqual(Array.from({ length: 29 }, (_, i) => String(i + 21)));
+    expect(shadow.querySelector('.ehD-viewer-img').getAttribute('src')).toBe('https://ehgt.org/t/1.jpg');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 49 页');
+
+    shadow.querySelector('.ehD-viewer-strip-page[data-page="21"]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(ui.viewer.page).toBe(21);
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 21 / 49 页');
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toContain('正在加载此页缩略图…');
+    expect(shadow.querySelector('.ehD-viewer-strip-page.is-current').dataset.page).toBe('21');
+  });
+
+  it('keeps the split detail pages visible with a loading note while more thumbnail pages load', () => {
+    const queue = [makeItem(1, { totalPages: 49, pages: 49 })];
+    const splitPages = { loading: true, error: '', complete: false, pages: partialPages(20) };
+    const { shadow } = createHarness({ queue, splitPages, splitTotal: 49 });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    expect(shadow.querySelectorAll('.ehD-split-page').length).toBe(49);
+    expect(shadow.querySelector('.ehD-split-empty')).toBeNull();
+    expect(shadow.querySelector('.ehD-split-note').textContent).toContain('正在读取画廊页面…');
+    expect(shadow.querySelector('[data-split-page="20"] .ehD-split-thumb img').getAttribute('src')).toBe('https://ehgt.org/t/20.jpg');
+    const pendingRow = shadow.querySelector('[data-split-page="21"]');
+    expect(pendingRow.querySelector('.ehD-split-thumb-btn')).toBeNull();
+    expect(pendingRow.querySelector('.ehD-split-thumb').children.length).toBe(0);
+    expect(pendingRow.querySelector('.ehD-split-page-name').textContent).toBe('#21');
+  });
+
+  it('does not block switching galleries while a lookahead page is still loading', () => {
+    const queue = [makeItem(1, { totalPages: 49, pages: 49 }), makeItem(2, { totalPages: 2, pages: 2 })];
+    const pagesByKey = {
+      [queue[0].id]: { loading: true, error: '', complete: false, pages: partialPages(20) },
+      [queue[1].id]: { loading: false, error: '', pages: [{ index: 1, name: 'b1.jpg', thumb: 'https://ehgt.org/b1.jpg' }, { index: 2, name: 'b2.jpg', thumb: 'https://ehgt.org/b2.jpg' }] },
+    };
+    const { shadow, ui, widget } = createHarness({ queue, pagesByKey, splitTotal: 49 });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 49, detailKey: queue[0].id });
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toContain('正在加载此页缩略图…');
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 2');
   });
 });

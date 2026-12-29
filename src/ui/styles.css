@@ -1,4 +1,4 @@
-/* E-Hentai Ultimate Downloader v2.0.25 — floating widget styles (Shadow DOM) */
+/* E-Hentai Ultimate Downloader v2.0.26 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -576,6 +576,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-queue-detail-panel { margin-top: 6px; }
 .ehD-queue-detail-panel .ehD-split-detail { background: var(--bg-window); }
 .ehD-queue-meta { margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-queue-status .ehD-queue-meta { margin-top: 0; min-width: 0; flex: 0 1 auto; }
+.ehD-meta-cost { font-variant-numeric: tabular-nums; }
 .ehD-queue-output { display: flex; align-items: center; gap: 4px; margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 14px; min-width: 0; }
 .ehD-queue-output .ehD-icon { width: 11px; height: 11px; flex: none; }
 .ehD-queue-output span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 9.5px; }

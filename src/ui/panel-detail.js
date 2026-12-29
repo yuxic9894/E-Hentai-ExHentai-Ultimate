@@ -63,10 +63,10 @@ function renderSplitDetail(ctx) {
 		pageProgress = '<div class="ehD-split-progress">' + renderQueuePageList(ctx.activeProgress, { retryCount: ctx.retryCount }) + '</div>';
 	}
 	var body = '';
-	if (pagesState.loading) {
+	if (pagesState.loading && !pages.length) {
 		body = '<div class="ehD-split-empty">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</div>';
 	}
-	else if (pagesState.error) {
+	else if (pagesState.error && !pages.length) {
 		body = '<div class="ehD-split-empty"><div class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</div>' +
 			'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-retry">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div>';
 	}
@@ -128,7 +128,13 @@ function renderSplitDetail(ctx) {
 		if (totalRows > visibleCount) {
 			rows += '<div class="ehD-split-more"><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="split-more">' + esc(t('list.split.more', { n: fmtNum(totalRows - visibleCount) })) + '</button></div>';
 		}
-		body = '<div class="ehD-split-pages">' + rows + '</div>';
+		var notes = '';
+		if (pagesState.loading) notes += '<div class="ehD-split-note">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</div>';
+		if (pagesState.error) {
+			notes += '<div class="ehD-split-note"><div class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</div>' +
+				'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-retry">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div>';
+		}
+		body = '<div class="ehD-split-pages">' + rows + notes + '</div>';
 	}
 	var hint = '<p class="ehD-helper" style="margin-top:5px">' + esc(t('list.split.hint')) + '</p>';
 	return '<div class="ehD-split-detail">' + head + metaLine + rangeRow + rangeError + pageProgress + hint + body + '</div>';

@@ -28,6 +28,7 @@ import { state, resetDownloadState } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
 import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES } from './core/constants.js';
 import { createPageListCache } from './core/page-list-cache.js';
+import { createPageListLoader } from './core/page-list-loader.js';
 import { createViewerImageCache, loadViewerFullImage, revokeViewerImageEntry } from './core/viewer-image.js';
 import { createProgressTable, updateProgress } from './ui/progress-table.js';
 import { createVisibilityHandler } from './ui/visibility.js';
@@ -35,7 +36,7 @@ import { createDownloadList, resolveSelectedPages } from './core/download-list.j
 import { createDownloadLog } from './core/download-log.js';
 import { createQueueRunner } from './core/queue-runner.js';
 import { parseListingRows, parseGalleryRefFromUrl, isGalleryUrl, isListingDoc } from './core/parse/listing.js';
-import { createGalleryContext, loadGalleryContext } from './core/gallery-context.js';
+import { createGalleryContext, loadGalleryContext, getPageIndexFromLocation } from './core/gallery-context.js';
 import { mountWidget } from './ui/widget.js';
 import { mountListingButtons } from './ui/listing-buttons.js';
 import { fmtNum, formatSize, tp, launcherInfo } from './ui/format.js';
@@ -118,6 +119,7 @@ var listingDraftOptions = {};
 var currentContext = null;
 var currentDraftOptions = { range: '', numberImages: null, fileName: '', dirName: '' };
 var pageListCache = createPageListCache(PAGE_LIST_CACHE_MAX_ENTRIES);
+var pageListLoaders = new Map();
 var pageListRequestSeq = 0;
 var downloadLog = createDownloadLog({ limit: 200 });
 
@@ -163,6 +165,7 @@ function getCurrentGalleryContext() {
 	if (!ref) return null;
 	if (currentContext && currentContext.gid === ref.gid && currentContext.token === ref.token && currentContext.isLive) return currentContext;
 	currentContext = createGalleryContext(document, ref);
+	currentContext.pageIndex = getPageIndexFromLocation(location);
 	return currentContext;
 }
 
@@ -1576,7 +1579,7 @@ function startGalleryDownload(item, opts) {
 		if (Object.keys(patch).length) downloadList.update(item.id, patch);
 		var existingPages = pageListCache.get(item.id);
 		var loadedPages = ctx.pageList || [];
-		if (!existingPages || (!existingPages.loading && !(existingPages.pages && existingPages.pages.length >= loadedPages.length))) {
+		if (!existingPages || (!existingPages.loading && !existingPages.requestId && !(existingPages.pages && existingPages.pages.length >= loadedPages.length))) {
 			pageListCache.set(item.id, { loading: false, error: '', pages: loadedPages, complete: existingPages && existingPages.complete === true ? true : false });
 		}
 		var freshItem = downloadList.getItem(item.id) || item;
@@ -1598,6 +1601,7 @@ function startGalleryDownload(item, opts) {
 			emptyError.kind = 'empty-selection';
 			throw emptyError;
 		}
+		if (item && item.id) downloadList.update(item.id, { selectedPages: selectedPages.length });
 		var selected = selectedPages.length === totalPages ? [] : selectedPages;
 		var resolvedNames = resolveFileNames(ctx, effective);
 		state.pendingSaveHandlePromise = null;
@@ -1734,6 +1738,71 @@ function addAllOnPage() {
 	else toast(t('listing.addAllInlineDone'));
 }
 
+function findPageListLoader(key) {
+	var cached = pageListCache.get(key);
+	if (!cached || !cached.requestId) return null;
+	var loader = pageListLoaders.get(cached.requestId);
+	if (!loader || loader.isStopped()) return null;
+	return loader;
+}
+
+function stopPageListLoader(key) {
+	var cached = pageListCache.get(key);
+	var requestId = cached && cached.requestId;
+	if (!requestId) return;
+	var loader = pageListLoaders.get(requestId);
+	pageListLoaders.delete(requestId);
+	if (loader) {
+		try { loader.stop(); } catch (e) {}
+	}
+}
+
+function applyPageListLoaderState(requestId, loaderState) {
+	var keys = [];
+	pageListCache.keys().forEach(function (key) { keys.push(key); });
+	var updated = false;
+	for (var i = 0; i < keys.length; i++) {
+		var current = pageListCache.get(keys[i]);
+		if (!current || current.requestId !== requestId) continue;
+		pageListCache.set(keys[i], {
+			loading: !!loaderState.loading,
+			error: loaderState.error || '',
+			pages: loaderState.pages && loaderState.pages.length ? loaderState.pages : (current.pages || []),
+			complete: !!loaderState.complete,
+			totalPages: Number(loaderState.totalPages) || 0,
+			pageCount: Number(loaderState.pageCount) || 0,
+			perPage: Number(loaderState.perPage) || 0,
+			loadedThumbs: loaderState.loadedThumbs || {},
+			requestId: requestId
+		});
+		updated = true;
+	}
+	return updated;
+}
+
+function startPageListLoader(key, ref, opts) {
+	opts = opts || {};
+	var requestId = ++pageListRequestSeq;
+	opts.initialState = Object.assign({ requestId: requestId }, opts.initialState || {});
+	pageListCache.set(key, opts.initialState);
+	var loader = createPageListLoader(ref, {
+		doc: opts.doc,
+		location: opts.location,
+		isActive: function () {
+			var current = pageListCache.get(key);
+			return !!(current && current.requestId === requestId);
+		},
+		onUpdate: function (loaderState) {
+			if (!applyPageListLoaderState(requestId, loaderState)) return;
+			scheduleWidgetRefresh();
+		}
+	});
+	pageListLoaders.set(requestId, loader);
+	loader.ensure(opts.page || 1);
+	loader.start();
+	return loader;
+}
+
 function requestCurrentPages(force) {
 	var ref = getCurrentGalleryRef();
 	if (!ref) return;
@@ -1748,24 +1817,24 @@ function requestCurrentPages(force) {
 		pageListCache.set(key, { loading: false, error: '', pages: [], complete: true });
 		return;
 	}
-	var requestId = ++pageListRequestSeq;
-	pageListCache.set(key, { loading: true, error: '', pages: cached && cached.pages && cached.pages.length ? cached.pages : basePages, complete: false, requestId: requestId });
-	refreshWidget();
-	var isActive = function () {
-		var current = pageListCache.get(key);
-		return !!(current && current.requestId === requestId);
-	};
-	loadGalleryContext(ref, { allPages: true, doc: document, location: location, isActive: isActive }).then(function (ctx) {
-		var current = pageListCache.get(key);
-		if (!current || current.requestId !== requestId) return;
-		pageListCache.set(key, { loading: false, error: '', pages: ctx.pageList || [], complete: true, requestId: requestId });
-		refreshAll();
-	}, function (error) {
-		var current = pageListCache.get(key);
-		if (!current || current.requestId !== requestId) return;
-		pageListCache.set(key, { loading: false, error: (error && error.message) || 'network', pages: cached ? cached.pages : [], complete: false });
-		refreshWidget();
+	if (!force && findPageListLoader(key)) return;
+	stopPageListLoader(key);
+	var livePageIndex = liveCtx ? (Number(liveCtx.pageIndex) || 0) : 0;
+	startPageListLoader(key, ref, {
+		doc: document,
+		location: location,
+		initialState: {
+			loading: true,
+			error: '',
+			pages: cached && cached.pages && cached.pages.length ? cached.pages : (livePageIndex === 0 ? basePages : []),
+			complete: false,
+			totalPages: cached && cached.totalPages ? cached.totalPages : 0,
+			pageCount: cached && cached.pageCount ? cached.pageCount : 0,
+			perPage: cached && cached.perPage ? cached.perPage : 0,
+			loadedThumbs: cached && cached.loadedThumbs ? cached.loadedThumbs : {}
+		}
 	});
+	refreshWidget();
 }
 
 function requestSplitPages(itemId, opts) {
@@ -1806,18 +1875,35 @@ function requestSplitPages(itemId, opts) {
 		return;
 	}
 	if (cached && cached.loading && !(opts && opts.force)) return;
-	var requestId = ++pageListRequestSeq;
-	pageListCache.set(key, { loading: true, error: '', pages: cached ? cached.pages : [], complete: false, requestId: requestId });
-	refreshWidget();
-	var isActive = function () {
-		var current = pageListCache.get(key);
-		return !!(current && current.requestId === requestId);
-	};
+	if (!(opts && opts.force) && findPageListLoader(key)) return;
+	stopPageListLoader(key);
 	var target = item ? { gid: item.gid, token: item.token, url: item.url, host: item.host } : { gid: ref.gid, token: ref.token, url: ref.url, host: ref.host };
-	loadGalleryContext(target, { allPages: true, isActive: isActive }).then(function (ctx) {
+	var loader = startPageListLoader(key, target, {
+		initialState: {
+			loading: true,
+			error: '',
+			pages: cached ? cached.pages : [],
+			complete: false,
+			totalPages: cached && cached.totalPages ? cached.totalPages : 0,
+			pageCount: cached && cached.pageCount ? cached.pageCount : 0,
+			perPage: cached && cached.perPage ? cached.perPage : 0,
+			loadedThumbs: cached && cached.loadedThumbs ? cached.loadedThumbs : {}
+		}
+	});
+	var requestId = pageListCache.get(key).requestId;
+	refreshWidget();
+	loader.start().then(function () {
 		var current = pageListCache.get(key);
 		if (!current || current.requestId !== requestId) return;
-		pageListCache.set(key, { loading: false, error: '', pages: ctx.pageList || [], complete: true, requestId: requestId });
+		var ctx = loader.getContext();
+		if (!ctx) {
+			if (isListing) {
+				var queuedError = downloadList.findByGid(gid);
+				if (queuedError) pageListCache.set(queuedError.id, pageListCache.get(key));
+			}
+			refreshWidget();
+			return;
+		}
 		var patch = {};
 		if (ctx.title) patch.title = ctx.title;
 		if (ctx.subtitle) patch.subtitle = ctx.subtitle;
@@ -1852,15 +1938,6 @@ function requestSplitPages(itemId, opts) {
 			}
 		}
 		refreshAll();
-	}, function (error) {
-		var current = pageListCache.get(key);
-		if (!current || current.requestId !== requestId) return;
-		pageListCache.set(key, { loading: false, error: (error && error.message) || 'network', pages: [], complete: false });
-		if (isListing) {
-			var queuedError = downloadList.findByGid(gid);
-			if (queuedError) pageListCache.set(queuedError.id, pageListCache.get(key));
-		}
-		refreshWidget();
 	});
 }
 
@@ -2436,6 +2513,7 @@ function getViewModel(ui) {
 		}
 	}
 	var options = gallery ? getCurrentOptions() : { range: '', numberImages: false, fileName: '', dirName: '' };
+	var currentSelectedPages = gallery ? resolveSelectedPages(options, Number(gallery.pages) || 0).length : 0;
 	var queueByGid = {};
 	var itemCosts = {};
 	var itemSelectedPages = {};
@@ -2447,10 +2525,14 @@ function getViewModel(ui) {
 		itemOutputs[item.id] = computeOutputName(item, item.options, setting);
 	});
 	var listingCosts = {};
+	var listingSelectedPages = {};
 	if (scenario === 'listing') {
 		listingRefs.forEach(function (ref) {
 			var queuedRef = queueByGid[ref.gid];
-			listingCosts[ref.gid] = getListingCost(ref, queuedRef ? queuedRef.options : listingDraftOptions[ref.gid]);
+			var listingOptions = queuedRef ? queuedRef.options : listingDraftOptions[ref.gid];
+			listingCosts[ref.gid] = getListingCost(ref, listingOptions);
+			var listingTotal = Number(ref.pages) || 0;
+			listingSelectedPages[ref.gid] = listingTotal > 0 ? resolveSelectedPages(listingOptions || {}, listingTotal).length : 0;
 		});
 	}
 	var listingAdded = 0;
@@ -2605,6 +2687,8 @@ function getViewModel(ui) {
 		else {
 			viewer.fullImage = null;
 		}
+		var viewerLoader = findPageListLoader(viewer.detailKey);
+		if (viewerLoader) viewerLoader.ensure(viewerPageIndex);
 	}
 	lastViewerContext = viewer;
 	if (viewer && viewerImageMode !== 'sprite') scheduleViewerPrefetch(viewer, viewerImageMode);
@@ -2625,6 +2709,7 @@ function getViewModel(ui) {
 		} : null,
 		currentStatusLabel: currentStatusLabel,
 		options: options,
+		selectedPages: currentSelectedPages,
 		limits: limits,
 		cost: cost,
 		isPeak: isInPeakHours(),
@@ -2634,6 +2719,7 @@ function getViewModel(ui) {
 		listing: listingRefs,
 		listingAdded: listingAdded,
 		listingCosts: listingCosts,
+		listingSelectedPages: listingSelectedPages,
 		queue: queue,
 		queueByGid: queueByGid,
 		activeId: activeId,

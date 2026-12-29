@@ -47,7 +47,8 @@ function renderListingTab(ctx) {
 		var isAdded = !!item;
 		var label = isAdded ? t('listing.added') : t('listing.addOne');
 		var cost = costs[g.gid];
-		var meta = itemMeta(g);
+		var selected = ctx.listingSelectedPages ? ctx.listingSelectedPages[g.gid] : undefined;
+		var meta = itemMeta(g, selected);
 		var metaTitle = '';
 		if (cost && cost.cost !== undefined && cost.cost !== null) {
 			meta += (meta ? ' · ' : '') + t('gallery.quotaShort', { cost: formatCost(cost.cost) });
