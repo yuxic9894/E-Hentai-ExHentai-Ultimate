@@ -82,7 +82,7 @@ describe('i18n tables', () => {
       'listing.detected', 'listing.detected.one', 'listing.addAllInline',
       'list.summary.one', 'list.summary.g1', 'list.summary.p1', 'list.split',
       'list.output', 'list.cost',
-      'progress.result.doneSummary', 'progress.result.failedSummary', 'progress.page.moreBefore',
+      'progress.result.doneSummary', 'progress.result.failedSummary', 'progress.page.moreBefore', 'progress.page.retry',
       'settings.savedToast', 'settings.builtin.title', 'settings.template.gid', 'settings.template.token.title',
       'settings.template.category', 'settings.template.category.title',
       's.number-images', 's.dir-name', 's.file-name', 's.store-in-fs', 'n.compression', 'n.storeInFs',
@@ -259,6 +259,13 @@ describe('i18n tables', () => {
     expect(t('s.download-image.resample')).toBe('1280x resized image');
     expect(t('account.fetchFailedCache', { time: '13:45' })).toBe('Fetch failed · showing cache (13:45)');
     expect(t('viewer.full.error.http', { status: 403 })).toBe('HTTP 403');
+  });
+
+  it('labels the failed page retry action in all four languages', () => {
+    expect(zhCN['progress.page.retry']).toBe('继续下载');
+    expect(en['progress.page.retry']).toBe('Resume');
+    expect(ja['progress.page.retry']).toBe('ダウンロードを再開');
+    expect(ko['progress.page.retry']).toBe('다운로드 계속');
   });
 
   it('labels viewer zoom and reading mode controls in all four languages', () => {

@@ -369,6 +369,7 @@ export default {
 	'progress.page.failed': '失敗！({reason})',
 	'progress.page.waiting': '待機中…',
 	'progress.page.abort': '強制中止',
+	'progress.page.retry': 'ダウンロードを再開',
 	'progress.page.abortedToast': '{n} ページを強制中止しました',
 	'progress.page.moreBefore': '… 前にあと {n} ページ',
 	'progress.page.moreAfter': '… 後ろにあと {n} ページ',

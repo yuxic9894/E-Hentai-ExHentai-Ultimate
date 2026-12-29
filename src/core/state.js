@@ -10,6 +10,7 @@ export var state = {
 	inFlight: new Set(),
 	retryCount: [],
 	failed: new Set(),
+	userAborted: new Set(),
 	imageList: [],
 	pageURLs: [],
 	pagesRange: [],
@@ -70,6 +71,7 @@ export function resetDownloadState() {
 	state.inFlight.clear();
 	state.retryCount = [];
 	state.failed.clear();
+	state.userAborted.clear();
 	state.imageList = [];
 	state.pageURLs = [];
 	state.pagesRange = [];

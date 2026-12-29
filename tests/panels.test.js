@@ -262,11 +262,46 @@ describe('panel-current', () => {
     expect(dom.querySelector('.ehD-task-note--warn').textContent).toContain('已暂停，点击「继续」恢复下载');
     const statuses = Array.from(dom.querySelectorAll('.ehD-page-status')).map((el) => el.textContent);
     expect(statuses).toEqual(['成功！', '下载中…', '重试中 (1/3)…', '失败！(网络错误)', '等待中…']);
-    expect(dom.querySelectorAll('.ehD-page-abort').length).toBe(3);
+    expect(dom.querySelectorAll('.ehD-page-abort').length).toBe(2);
+    expect(dom.querySelectorAll('.ehD-page-retry').length).toBe(1);
     expect(dom.querySelector('.ehD-inline-note--stack').textContent).toContain('Quota exceeded');
     expect(dom.querySelector('[data-action="pause-continue"]')).not.toBeNull();
     expect(dom.querySelector('[data-action="pause-cancel"]')).not.toBeNull();
     expect(dom.querySelector('.ehD-inline-note a[href="https://e-hentai.org/home.php"]').textContent).toBe('重置额度');
+  });
+
+  it('renders state-aware page row actions: abort while active, retry when failed, none when done or waiting', () => {
+    const pageStates = [
+      { state: 'done', progress: 1, name: '001.jpg', realIndex: 1 },
+      { state: 'downloading', progress: 0.5, name: '002.jpg', realIndex: 2 },
+      { state: 'retrying', progress: 0.3, name: '003.jpg', realIndex: 3, retry: 1 },
+      { state: 'failed', progress: 0, name: '004.jpg', realIndex: 4, error: '失败！(用户中止)' },
+      { state: 'waiting', progress: 0, name: '005.jpg', realIndex: 5 },
+    ];
+    const dom = toDom(renderPageList(baseCtx({ currentProgress: { pageStates } })));
+    const rows = Array.from(dom.querySelectorAll('.ehD-page-row'));
+    expect(rows.length).toBe(5);
+    expect(rows[0].querySelector('button')).toBeNull();
+    expect(rows[0].querySelector('.ehD-page-abort, .ehD-page-retry')).toBeNull();
+    expect(rows[1].querySelector('[data-action="abort-page"]').textContent).toBe('强制中止');
+    expect(rows[1].querySelector('[data-action="abort-page"]').getAttribute('data-page')).toBe('1');
+    expect(rows[1].querySelector('.ehD-page-retry')).toBeNull();
+    expect(rows[2].querySelector('[data-action="abort-page"]').textContent).toBe('强制中止');
+    expect(rows[2].querySelector('[data-action="retry-page"]')).toBeNull();
+    expect(rows[3].querySelector('[data-action="retry-page"]').textContent).toBe('继续下载');
+    expect(rows[3].querySelector('[data-action="retry-page"]').getAttribute('data-page')).toBe('3');
+    expect(rows[3].querySelector('.ehD-page-retry').className).toBe('ehD-page-retry');
+    expect(rows[3].querySelector('[data-action="abort-page"]')).toBeNull();
+    expect(rows[4].querySelector('button')).toBeNull();
+    expect(rows[4].querySelector('.ehD-page-abort, .ehD-page-retry')).toBeNull();
+    expect(dom.querySelectorAll('.ehD-page-abort').length).toBe(2);
+    expect(dom.querySelectorAll('.ehD-page-retry').length).toBe(1);
+
+    setLanguage('en');
+    const enDom = toDom(renderPageList(baseCtx({ currentProgress: { pageStates } })));
+    const enRows = Array.from(enDom.querySelectorAll('.ehD-page-row'));
+    expect(enRows[1].querySelector('[data-action="abort-page"]').textContent).toBe('Force abort');
+    expect(enRows[3].querySelector('[data-action="retry-page"]').textContent).toBe('Resume');
   });
 
   it('renders the result well for done and failed items with singular/plural summaries', () => {

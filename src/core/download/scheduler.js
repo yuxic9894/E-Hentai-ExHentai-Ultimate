@@ -68,6 +68,7 @@ function createScheduler(deps) {
 	function failedFetching(index, nodeList, forced) {
 		var setting = getSetting();
 		if (!isActive() || !state.inFlight.has(index) || isPageDone(index)) return;
+		if (!forced && state.userAborted.has(index)) return;
 		var handle = state.fetchThread[index];
 		if (handle && typeof handle.abort === 'function') handle.abort();
 		console.log('[EHD] Index >', index + 1, ' | RealIndex >', (state.imageList[index] || {})['realIndex'], ' | Name >', (state.imageList[index] || {})['imageName'], ' | RetryCount >', state.retryCount[index], ' | DownloadedCount >', state.downloadedCount, ' | FetchCount >', state.inFlight.size, ' | FailedCount >', state.failedCount);
@@ -113,9 +114,17 @@ function createScheduler(deps) {
 				for (var i = 0; i < state.fetchThread.length; i++) {
 					if (state.fetchThread[i] && typeof state.fetchThread[i].abort === 'function') state.fetchThread[i].abort();
 				}
-				if (state.autoRetryRounds < AUTO_RETRY_ROUNDS) {
+				var retryable = [];
+				state.failed.forEach(function (index) {
+					if (!state.userAborted.has(index)) retryable.push(index);
+				});
+				if (retryable.length > 0 && state.autoRetryRounds < AUTO_RETRY_ROUNDS) {
 					state.autoRetryRounds++;
-					retryAllFailed();
+					if (retryable.length === state.failed.size) retryAllFailed();
+					else retryAllFailed(retryable);
+				}
+				else if (retryable.length === 0) {
+					updateTotalStatus();
 				}
 				else {
 					var failedPages = [];
@@ -179,14 +188,22 @@ function createScheduler(deps) {
 		});
 	}
 
-	function retryAllFailed() {
-		initProgressTable();
-		var failedIndices = Array.from(state.failed).sort(function (a, b) { return a - b; });
+	function retryAllFailed(indices) {
+		var failedIndices = (indices ? indices.slice() : Array.from(state.failed)).sort(function (a, b) { return a - b; });
 		for (var i = 0; i < failedIndices.length; i++) {
-			state.retryCount[failedIndices[i]] = 0;
+			var failedIndex = failedIndices[i];
+			state.retryCount[failedIndex] = 0;
+			state.failed.delete(failedIndex);
+			state.userAborted.delete(failedIndex);
+			if (indices && state.pageStates[failedIndex]) {
+				state.pageStates[failedIndex].state = 'waiting';
+				state.pageStates[failedIndex].progress = 0;
+				state.pageStates[failedIndex].error = '';
+				state.pageStates[failedIndex].retry = 0;
+			}
 		}
-		state.failed.clear();
-		state.failedCount = 0;
+		if (!indices) initProgressTable();
+		state.failedCount = state.failed.size;
 		state.inFlight.clear();
 		state.pendingQueue = failedIndices.map(function (index) {
 			return { index: index, mode: 'page' };

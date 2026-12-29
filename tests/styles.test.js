@@ -283,6 +283,11 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-page-row--failed \.ehD-page-track\s*\{[^}]*background:\s*var\(--danger-bg\)/);
     expect(css).toMatch(/\.ehD-page-row--failed \.ehD-page-track i\s*\{[^}]*background:\s*var\(--danger\)/);
     expect(css).toMatch(/\.ehD-page-fail-mark\s*\{[^}]*background:\s*var\(--danger\)/);
+    expect(css).toMatch(/\.ehD-page-abort,\s*\.ehD-page-retry\s*\{[^}]*position:\s*absolute/);
+    expect(css).toMatch(/\.ehD-page-abort\s*\{[^}]*color:\s*var\(--danger\)/);
+    expect(css).toMatch(/\.ehD-page-retry\s*\{[^}]*color:\s*var\(--accent\)/);
+    expect(css).toContain('.ehD-page-row:hover .ehD-page-abort, .ehD-page-row:hover .ehD-page-retry');
+    expect(css).toContain('.ehD-page-abort:focus-visible, .ehD-page-retry:focus-visible');
     expect(css).toMatch(/\.ehD-log-body\s*\{[^}]*max-height:\s*160px;[^}]*overflow-y:\s*auto/);
     expect(css).toMatch(/\.ehD-log-row--success \.ehD-log-text\s*\{[^}]*color:\s*var\(--success\)/);
     expect(css).toMatch(/\.ehD-log-row--warn \.ehD-log-text\s*\{[^}]*color:\s*var\(--warning\)/);

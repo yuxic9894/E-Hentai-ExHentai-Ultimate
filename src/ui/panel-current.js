@@ -169,7 +169,13 @@ function renderPageRows(progress, options) {
 		var state = p.state || 'waiting';
 		var pct = Math.round((state === 'done' ? 1 : (Number(p.progress) || 0)) * 100);
 		var barPct = state === 'failed' ? 100 : pct;
-		var canAbort = state !== 'done' && state !== 'waiting';
+		var rowAction = '';
+		if (state === 'failed') {
+			rowAction = '<button class="ehD-page-retry" type="button" data-action="retry-page" data-page="' + i + '">' + esc(t('progress.page.retry')) + '</button>';
+		}
+		else if (state !== 'done' && state !== 'waiting') {
+			rowAction = '<button class="ehD-page-abort" type="button" data-action="abort-page" data-page="' + i + '">' + esc(t('progress.page.abort')) + '</button>';
+		}
 		var realIndex = p.realIndex || (i + 1);
 		var name = p.name || ('#' + pad2(realIndex));
 		rows += '<div class="ehD-page-row ehD-page-row--' + esc(state) + '" data-page-row="' + i + '">' +
@@ -178,7 +184,7 @@ function renderPageRows(progress, options) {
 				'<span class="ehD-page-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
 				'<span class="ehD-page-pct">' + pct + '%</span>' +
 				'<span class="ehD-page-status">' + esc(pageStatusText({ state: state, retry: p.retry, error: p.error }, retryMax)) + '</span>' +
-				(canAbort ? '<button class="ehD-page-abort" type="button" data-action="abort-page" data-page="' + i + '">' + esc(t('progress.page.abort')) + '</button>' : '') +
+				rowAction +
 			'</span>' +
 			'<div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state === 'failed' ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : '') + '</div>' +
 		'</div>';

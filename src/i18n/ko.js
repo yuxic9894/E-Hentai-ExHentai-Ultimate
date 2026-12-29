@@ -369,6 +369,7 @@ export default {
 	'progress.page.failed': '실패! ({reason})',
 	'progress.page.waiting': '대기 중…',
 	'progress.page.abort': '강제 중단',
+	'progress.page.retry': '다운로드 계속',
 	'progress.page.abortedToast': '{n} 페이지를 강제 중단했습니다',
 	'progress.page.moreBefore': '… 앞에 {n} 페이지 더',
 	'progress.page.moreAfter': '… 뒤에 {n} 페이지 더',

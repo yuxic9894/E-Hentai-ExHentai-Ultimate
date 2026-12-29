@@ -451,6 +451,104 @@ describe('queue scheduler', () => {
     expect(state.zip.file('dir/002.jpg')).toBeNull();
   });
 
+  it('keeps user-aborted pages failed and waits for manual retry instead of auto-retrying or ending the session', () => {
+    const { scheduler, deps } = createHarness({ setting: { 'thread-count': 1, 'retry-count': 3 } });
+    state.isDownloading = true;
+    state.totalCount = 1;
+    state.downloadedCount = 0;
+    state.failedCount = 1;
+    state.failed.add(0);
+    state.userAborted.add(0);
+    state.retryCount = [0];
+    state.pageStates = [{ state: 'failed', progress: 0, name: '001.jpg', realIndex: 1, retry: 0, error: '失败！(用户中止)' }];
+
+    scheduler.checkFailed();
+
+    expect(state.autoRetryRounds).toBe(0);
+    expect(state.failedCount).toBe(1);
+    expect(state.failed.has(0)).toBe(true);
+    expect(state.userAborted.has(0)).toBe(true);
+    expect(state.isDownloading).toBe(true);
+    expect(deps.getPageData).not.toHaveBeenCalled();
+    expect(deps.pushDialog).not.toHaveBeenCalled();
+    expect(deps.saveDownloaded).not.toHaveBeenCalled();
+    expect(deps.loadImageLimits).not.toHaveBeenCalled();
+    expect(deps.updateTotalStatus).toHaveBeenCalled();
+  });
+
+  it('auto-retries only network-failed pages while preserving user-aborted failures', () => {
+    const { scheduler, deps } = createHarness({ setting: { 'thread-count': 2, 'retry-count': 1 } });
+    state.isDownloading = true;
+    state.totalCount = 3;
+    state.downloadedCount = 1;
+    state.failedCount = 2;
+    state.results.set(0, new ArrayBuffer(4));
+    state.failed.add(1);
+    state.failed.add(2);
+    state.userAborted.add(1);
+    state.retryCount = [0, 2, 3];
+    state.pageStates = [
+      { state: 'done', progress: 1, name: '001.jpg', realIndex: 1 },
+      { state: 'failed', progress: 0, name: '002.jpg', realIndex: 2, retry: 0, error: '失败！(用户中止)' },
+      { state: 'failed', progress: 0, name: '003.jpg', realIndex: 3, retry: 0, error: '失败！(网络错误)' },
+    ];
+
+    scheduler.checkFailed();
+
+    expect(state.autoRetryRounds).toBe(1);
+    expect(state.failedCount).toBe(1);
+    expect(Array.from(state.failed)).toEqual([1]);
+    expect(state.userAborted.has(1)).toBe(true);
+    expect(state.userAborted.has(2)).toBe(false);
+    expect(state.retryCount[1]).toBe(2);
+    expect(state.retryCount[2]).toBe(0);
+    expect(deps.initProgressTable).not.toHaveBeenCalled();
+    expect(state.pageStates[0].state).toBe('done');
+    expect(state.pageStates[1].state).toBe('failed');
+    expect(state.pageStates[1].error).toBe('失败！(用户中止)');
+    expect(state.pageStates[2].state).toBe('waiting');
+    expect(deps.getPageData.mock.calls.map((call) => call[0])).toEqual([2]);
+    expect(Array.from(state.inFlight)).toEqual([2]);
+    expect(deps.saveDownloaded).not.toHaveBeenCalled();
+  });
+
+  it('finishes with partial failure once only non-aborted retry rounds are exhausted', () => {
+    const { scheduler, deps } = createHarness({ setting: { 'thread-count': 2, 'retry-count': 1 } });
+    state.isDownloading = true;
+    state.autoRetryRounds = 1;
+    state.totalCount = 2;
+    state.downloadedCount = 0;
+    state.failedCount = 2;
+    state.failed.add(0);
+    state.failed.add(1);
+    state.userAborted.add(0);
+    state.retryCount = [1, 2];
+
+    scheduler.checkFailed();
+
+    expect(deps.pushDialog).toHaveBeenCalledWith(expect.stringContaining('失败页：1,2'));
+    expect(deps.saveDownloaded).toHaveBeenCalledTimes(1);
+    expect(state.isDownloading).toBe(false);
+    expect(deps.loadImageLimits).toHaveBeenCalledWith(true);
+  });
+
+  it('ignores non-forced failures for user-aborted pages', () => {
+    const { scheduler, deps } = createHarness({ setting: { 'thread-count': 1, 'retry-count': 3 } });
+    startDownload(1, []);
+    state.inFlight.add(0);
+    state.userAborted.add(0);
+    state.retryCount[0] = 0;
+    state.imageList[0] = { realIndex: 1, imageName: 'a.jpg' };
+    state.fetchThread[0] = { abort: vi.fn() };
+
+    scheduler.failedFetching(0, createNodeList(), false);
+
+    expect(state.retryCount[0]).toBe(0);
+    expect(state.failedCount).toBe(0);
+    expect(deps.getPageData).not.toHaveBeenCalled();
+    expect(deps.saveDownloaded).not.toHaveBeenCalled();
+  });
+
   it('retryFailedPages resets the auto-retry round and requeues failed indices', () => {
     const { scheduler, deps } = createHarness({ setting: { 'thread-count': 2 } });
     state.isDownloading = true;
@@ -461,10 +559,13 @@ describe('queue scheduler', () => {
     state.results.set(0, new ArrayBuffer(4));
     state.failed.add(1);
     state.failed.add(2);
+    state.userAborted.add(1);
     state.retryCount = [0, 2, 3];
     scheduler.retryFailedPages();
     expect(state.autoRetryRounds).toBe(0);
     expect(state.failedCount).toBe(0);
+    expect(state.failed.size).toBe(0);
+    expect(state.userAborted.size).toBe(0);
     expect(state.retryCount[1]).toBe(0);
     expect(state.retryCount[2]).toBe(0);
     expect(deps.getPageData.mock.calls.map((call) => call[0])).toEqual([1, 2]);

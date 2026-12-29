@@ -861,7 +861,7 @@ describe('download scheduler behavior (v2)', () => {
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
   });
 
-  it('aborts an in-flight image request through the delegated abort button', async () => {
+  it('aborts an in-flight image request through the delegated abort button and recovers via 继续下载', async () => {
     const env = createEnv({ pageCount: 1 });
     await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
     clickDownload();
@@ -875,13 +875,151 @@ describe('download scheduler behavior (v2)', () => {
     await flush();
 
     expect(firstRequest.aborted).toBe(true);
+    expect(env.imageRequests.length).toBe(1);
+    expect(rowClass(0)).toBe('ehD-page-row ehD-page-row--failed');
+    expect(rowStatus(0)).toBe('失败！(用户中止)');
+    const retryButton = rowEl(0).querySelector('[data-action="retry-page"]');
+    expect(retryButton).not.toBeNull();
+    expect(retryButton.textContent).toBe('继续下载');
+    expect(rowEl(0).querySelector('[data-action="abort-page"]')).toBeNull();
+    expect(resultPill()).toContain('下载中');
+    expect(getShadow().querySelector('[data-action="retry-current"]')).toBeNull();
+
+    retryButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    await flush();
     expect(env.imageRequests.length).toBe(2);
+    expect(rowClass(0)).not.toContain('--failed');
+    expect(rowEl(0).querySelector('[data-action="abort-page"]')).not.toBeNull();
 
     env.respondSuccess(env.imageRequests[1]);
     await flush();
     await flushAll();
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
     expect(resultPill()).toBe('已完成');
+    const zip = await loadZip(env.createdBlobs[0]);
+    expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
+  });
+
+  it('retries a network-failed page row through 继续下载 while other pages continue and completes the zip', async () => {
+    const env = createEnv({ pageCount: 2 });
+    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(2);
+
+    env.fail(env.imageRequestForPage(2));
+    await flush();
+    expect(env.imageRequests.length).toBe(3);
+    env.fail(env.imageRequestForPage(2));
+    await vi.advanceTimersByTimeAsync(120);
+    await flush();
+
+    expect(rowClass(1)).toBe('ehD-page-row ehD-page-row--failed');
+    expect(rowStatus(1)).toBe('失败！(网络错误)');
+    const retryButton = rowEl(1).querySelector('[data-action="retry-page"]');
+    expect(retryButton).not.toBeNull();
+    expect(retryButton.textContent).toBe('继续下载');
+    expect(rowEl(1).querySelector('[data-action="abort-page"]')).toBeNull();
+    expect(rowEl(0).querySelector('[data-action="abort-page"]')).not.toBeNull();
+
+    retryButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    await flush();
+    expect(rowEl(1).querySelector('[data-action="abort-page"]')).not.toBeNull();
+    expect(rowEl(1).querySelector('[data-action="retry-page"]')).toBeNull();
+    const retried = env.imageRequests.filter((record) => !record.completed && /[?&]page=2/.test(record.url));
+    expect(retried.length).toBe(1);
+
+    env.respondSuccess(env.imageRequestForPage(1));
+    await flush();
+    env.respondSuccess(retried[0]);
+    await flush();
+    await flushAll();
+    expect(resultPill()).toBe('已完成');
+    const zip = await loadZip(env.createdBlobs[0]);
+    const names = Object.keys(zip.files).filter((name) => !name.endsWith('/')).sort();
+    expect(names).toEqual(['12345_abcdef0123/page-1.jpg', '12345_abcdef0123/page-2.jpg']);
+  });
+
+  it('queues a retried page while paused and downloads it after resume', async () => {
+    const env = createEnv({ pageCount: 2 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(1);
+
+    clickAction('pause-current');
+    await flush();
+    const abortButton = rowEl(0).querySelector('[data-action="abort-page"]');
+    expect(abortButton).not.toBeNull();
+    abortButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    await flush();
+    expect(env.imageRequests[0].aborted).toBe(true);
+    expect(rowClass(0)).toBe('ehD-page-row ehD-page-row--failed');
+    expect(rowStatus(0)).toBe('失败！(用户中止)');
+
+    const retryButton = rowEl(0).querySelector('[data-action="retry-page"]');
+    expect(retryButton.textContent).toBe('继续下载');
+    retryButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    await flush();
+    expect(env.imageRequests.length).toBe(1);
+    expect(rowClass(0)).toBe('ehD-page-row ehD-page-row--waiting');
+    expect(rowStatus(0)).toBe('等待中…');
+
+    clickAction('pause-current');
+    await flush();
+    expect(env.imageRequests.length).toBe(2);
+    env.respondSuccess(env.imageRequestForPage(1));
+    await flush();
+    expect(env.imageRequests.length).toBe(3);
+    env.respondSuccess(env.imageRequestForPage(2));
+    await flush();
+    await flushAll();
+    expect(resultPill()).toBe('已完成');
+    const zip = await loadZip(env.createdBlobs[0]);
+    expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
+    expect(zip.file('12345_abcdef0123/page-2.jpg')).not.toBeNull();
+  });
+
+  it('keeps whole-download 重试失败页 working when user-aborted and network-failed pages are mixed', async () => {
+    const env = createEnv({ pageCount: 2 });
+    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(2);
+
+    const abortButton = rowEl(0).querySelector('[data-action="abort-page"]');
+    abortButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    await flush();
+    expect(rowClass(0)).toBe('ehD-page-row ehD-page-row--failed');
+    expect(rowStatus(0)).toBe('失败！(用户中止)');
+    expect(rowClass(1)).toBe('ehD-page-row ehD-page-row--downloading');
+
+    for (let i = 0; i < 10; i++) {
+      const pending = env.imageRequests.filter((record) => !record.completed && /[?&]page=2/.test(record.url));
+      if (!pending.length) break;
+      env.fail(pending[pending.length - 1]);
+      await flush();
+    }
+    await flushAll();
+    expect(resultPill()).toBe('失败');
+    expect(env.clickedDownloads.length).toBe(1);
+    const partialZip = await loadZip(env.createdBlobs[0]);
+    expect(partialZip.file('12345_abcdef0123/page-1.jpg')).toBeNull();
+    expect(partialZip.file('12345_abcdef0123/page-2.jpg')).toBeNull();
+
+    clickAction('retry-current');
+    await flush();
+    for (let round = 0; round < 10; round++) {
+      const pending = env.imageRequests.filter((record) => !record.completed);
+      for (const record of pending) env.respondSuccess(record);
+      await flush();
+      if (!pending.length && resultPill() === '已完成') break;
+    }
+    await flushAll();
+    expect(resultPill()).toBe('已完成');
+    const finalZip = await loadZip(env.createdBlobs[env.createdBlobs.length - 1]);
+    const names = Object.keys(finalZip.files).filter((name) => !name.endsWith('/')).sort();
+    expect(names).toEqual(['12345_abcdef0123/page-1.jpg', '12345_abcdef0123/page-2.jpg']);
   });
 
   it('cancels an in-flight download from the panel cancel button and saves downloaded images', async () => {

@@ -369,6 +369,7 @@ export default {
 	'progress.page.failed': '失败！({reason})',
 	'progress.page.waiting': '等待中…',
 	'progress.page.abort': '强制中止',
+	'progress.page.retry': '继续下载',
 	'progress.page.abortedToast': '已强制中止第 {n} 页',
 	'progress.page.moreBefore': '… 前面还有 {n} 页',
 	'progress.page.moreAfter': '… 后面还有 {n} 页',

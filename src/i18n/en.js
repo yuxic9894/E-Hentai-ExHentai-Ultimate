@@ -369,6 +369,7 @@ export default {
 	'progress.page.failed': 'Failed! ({reason})',
 	'progress.page.waiting': 'Waiting…',
 	'progress.page.abort': 'Force abort',
+	'progress.page.retry': 'Resume',
 	'progress.page.abortedToast': 'Aborted page {n}',
 	'progress.page.moreBefore': '… {n} earlier pages',
 	'progress.page.moreAfter': '… {n} more pages',

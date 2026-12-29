@@ -771,11 +771,13 @@ function generateZip(isRetry, forced) {
 function storeRes(res, index) {
 	if (!state.isDownloading) return;
 	if (isPageDone(index)) return;
+	if (state.userAborted.has(index) || state.failed.has(index)) return;
 	var entry = null;
 	if (!state.zipLegacy && zipSession) entry = createPageEntry(res, zipSession.compressionLevel);
 	state.results.set(index, entry || res);
 	if (entry && zipSession) zipSession.add(index, entry);
 	state.failed.delete(index);
+	state.userAborted.delete(index);
 	state.inFlight.delete(index);
 	state.downloadedCount++;
 	delete state.speeds[index];
@@ -876,13 +878,55 @@ function handleRowAbort(index, row) {
 	}
 	if (!row || row.abort.getAttribute('data-inited-abort') !== '1') return;
 	if (!state.isDownloading || isPageDone(index)) return;
+	if (!state.inFlight.has(index) || state.failed.has(index)) return;
+	state.userAborted.add(index);
 	var handle = state.fetchThread[index];
 	if (handle && typeof handle.abort === 'function') handle.abort();
 	console.log('[EHD] #' + (index + 1) + ': Force Aborted By User');
 	markFailed(row, t('progress.failed.aborted'), 'ehD-pt-warning');
-	failedFetching(index, row);
+	failedFetching(index, row, true);
 	var realIndex = state.pagesRange.length ? state.pagesRange[index] : index + 1;
 	toast(t('progress.page.abortedToast', { n: realIndex }));
+}
+
+function handleRowRetry(index) {
+	if (!state.isDownloading || !state.failed.has(index) || isPageDone(index)) return;
+	var ps = state.pageStates[index];
+	if (!ps) {
+		ps = state.pageStates[index] = {
+			state: 'waiting',
+			progress: 0,
+			name: (state.imageList[index] && state.imageList[index].imageName) || '',
+			realIndex: state.pagesRange.length ? state.pagesRange[index] : index + 1,
+			retry: 0,
+			error: ''
+		};
+	}
+	state.retryCount[index] = 0;
+	state.failed.delete(index);
+	state.failedCount = Math.max(0, state.failedCount - 1);
+	state.userAborted.delete(index);
+	state.inFlight.delete(index);
+	state.autoRetryRounds = 0;
+	ps.state = 'waiting';
+	ps.progress = 0;
+	ps.retry = 0;
+	ps.error = '';
+	var row = progressTableController.getCachedRow(index);
+	if (row) {
+		updateProgress(row, {
+			status: t('progress.waiting'),
+			progress: '0',
+			progressText: '',
+			class: '',
+			state: 'waiting',
+			retry: 0
+		});
+	}
+	requeuePage({ index: index, mode: 'page' });
+	requestDownload();
+	updateTotalStatus();
+	refreshWidget();
 }
 
 function handleRowNameClick(index, row) {
@@ -1032,7 +1076,10 @@ var imageResponseHandlers = createImageResponseHandlers({
 	getDownloadId: function () { return state.downloadId; },
 	logImage: logImage,
 	markFailed: markFailed,
-	markSucceeded: markSucceeded,
+	markSucceeded: function (nodeList, index) {
+		if (state.userAborted.has(index) || state.failed.has(index)) return;
+		markSucceeded(nodeList, index);
+	},
 	updateProgress: updateProgress,
 	releaseResponse: releaseResponse,
 	failedFetching: failedFetching,
@@ -1071,13 +1118,20 @@ function fetchOriginalImage(index, nodeList) {
 		zeroDetect: null,
 		expiredDetect: null
 	};
+	var requestHandle = null;
+	var isCurrentRequest = function () {
+		return requestHandle !== null && state.fetchThread[index] === requestHandle;
+	};
+	var isSettledPage = function () {
+		return state.userAborted.has(index) || state.failed.has(index);
+	};
 	var zeroSpeedHandler = function (res) {
 		if (myId !== state.downloadId) return;
 		if (isPageDone(index)) {
 			markSucceeded(nodeList, index);
 			return;
 		}
-		if (!state.isDownloading) return;
+		if (!state.isDownloading || !isCurrentRequest() || isSettledPage()) return;
 		var stuckItem = state.imageList[index] || {};
 		logEvent('log.page.stuck', { page: stuckItem.realIndex || (index + 1), name: stuckItem.imageName || '' }, 'warn');
 		updateProgress(nodeList, { progressText: '0 KB/s' });
@@ -1091,7 +1145,7 @@ function fetchOriginalImage(index, nodeList) {
 			markSucceeded(nodeList, index);
 			return;
 		}
-		if (!state.isDownloading) return;
+		if (!state.isDownloading || !isCurrentRequest() || isSettledPage()) return;
 		if (typeof state.fetchThread[index] !== 'undefined' && 'abort' in state.fetchThread[index]) state.fetchThread[index].abort();
 		logImage(index, 'Speed Too Low', res, requestURL);
 		markFailed(nodeList, t('progress.failed.lowSpeed'), 'ehD-pt-warning');
@@ -1117,7 +1171,7 @@ function fetchOriginalImage(index, nodeList) {
 	if (ehDownloadRegex.originalImagePattern.test(requestURL)) {
 		requestHeaders['Cache-Control'] = 'no-cache';
 	}
-	state.fetchThread[index] = gmXmlHttpRequest({
+	requestHandle = gmXmlHttpRequest({
 		method: 'GET',
 		url: requestURL,
 		responseType: 'arraybuffer',
@@ -1125,7 +1179,7 @@ function fetchOriginalImage(index, nodeList) {
 		headers: requestHeaders,
 		onprogress: function (res) {
 			if (myId !== state.downloadId) return;
-			if (!state.isDownloading) return;
+			if (!state.isDownloading || !isCurrentRequest() || isSettledPage()) return;
 			var now = new Date().getTime();
 			var elapsed = now - speedInfo.lastTimestamp;
 			var speedText;
@@ -1173,7 +1227,7 @@ function fetchOriginalImage(index, nodeList) {
 			}
 			try {
 				removeTimerHandler();
-				if (!state.isDownloading || isPageDone(index)) return;
+				if (!state.isDownloading || isPageDone(index) || !isCurrentRequest() || isSettledPage()) return;
 				var response = res.response;
 				var responseHeaders = res.responseHeaders;
 				var mimeMatch = (responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
@@ -1210,7 +1264,7 @@ function fetchOriginalImage(index, nodeList) {
 				return;
 			}
 			removeTimerHandler();
-			if (!state.isDownloading || isPageDone(index)) return;
+			if (!state.isDownloading || isPageDone(index) || !isCurrentRequest() || isSettledPage()) return;
 			logImage(index, 'Network Error', res, requestURL);
 			logEvent('log.network', { reason: t('progress.failed.network') }, 'error');
 			markFailed(nodeList, t('progress.failed.network'), 'ehD-pt-warning');
@@ -1224,7 +1278,7 @@ function fetchOriginalImage(index, nodeList) {
 				return;
 			}
 			removeTimerHandler();
-			if (!state.isDownloading || isPageDone(index)) return;
+			if (!state.isDownloading || isPageDone(index) || !isCurrentRequest() || isSettledPage()) return;
 			logImage(index, 'Timed Out', res, requestURL);
 			var timeoutItem = state.imageList[index] || {};
 			logEvent('log.page.timeout', { page: timeoutItem.realIndex || (index + 1), name: timeoutItem.imageName || '' }, 'warn');
@@ -1234,6 +1288,7 @@ function fetchOriginalImage(index, nodeList) {
 			failedFetching(index, nodeList);
 		}
 	});
+	state.fetchThread[index] = requestHandle;
 	if (nodeList.status.getAttribute('data-inited-abort') !== '2') {
 		nodeList.status.setAttribute('data-inited-abort', '2');
 	}
@@ -1490,7 +1545,16 @@ function abortAllRequests() {
 
 function initProgressTable() {
 	progressTableController.clear();
-	state.pageStates = buildInitialPageStates(state.totalCount || state.pagesRange.length || state.pageURLs.length || 0);
+	var total = state.totalCount || state.pagesRange.length || state.pageURLs.length || 0;
+	var previous = state.pageStates || [];
+	var next = buildInitialPageStates(total);
+	for (var i = 0; i < next.length; i++) {
+		var prev = previous[i];
+		if (!prev) continue;
+		if (prev.state === 'done') next[i] = prev;
+		else if (prev.state === 'failed' && state.userAborted.has(i)) next[i] = prev;
+	}
+	state.pageStates = next;
 	state.progressTable = null;
 	scheduleWidgetRefresh();
 }
@@ -1551,7 +1615,7 @@ function getPageData(index) {
 		maxRetries: remainingRetries,
 		isActive: isActive,
 		onRetry: function () {
-			if (myId !== state.downloadId) return;
+			if (myId !== state.downloadId || state.userAborted.has(index)) return;
 			retryPageFetch(nodeList, index);
 		},
 		validate: function (res) {
@@ -1575,6 +1639,7 @@ function getPageData(index) {
 	handle.promise.then(function (parsedPage) {
 		if (myId !== state.downloadId) return;
 		if (!isActive()) return;
+		if (state.fetchThread[index] !== handle || state.userAborted.has(index)) return;
 		var imageURL = parsedPage.imageURL;
 		var fileName = parsedPage.fileName;
 		var nextNL = parsedPage.nextNL;
@@ -1608,6 +1673,7 @@ function getPageData(index) {
 		if (myId !== state.downloadId) return;
 		if (!isActive()) return;
 		if (isAbortError(error)) return;
+		if (state.fetchThread[index] !== handle || state.userAborted.has(index) || state.failed.has(index)) return;
 		logEvent('log.network', { reason: (error && error.message) || t('list.error.network') }, 'error');
 		state.failedCount++;
 		state.failed.add(index);
@@ -2187,6 +2253,12 @@ function handleAction(action, payload) {
 	if (action === 'abort-page') {
 		var pageIndex = Number(payload.page);
 		if (!Number.isNaN(pageIndex)) handleRowAbort(pageIndex, progressTableController.getCachedRow(pageIndex));
+		return;
+	}
+	if (action === 'retry-page') {
+		if (payload.page === null || payload.page === undefined) return;
+		var retryIndex = Number(payload.page);
+		if (!Number.isNaN(retryIndex)) handleRowRetry(retryIndex);
 		return;
 	}
 	if (action === 'pause-continue') {

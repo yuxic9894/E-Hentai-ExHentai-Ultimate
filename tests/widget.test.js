@@ -323,7 +323,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.46');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.47');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -2093,6 +2093,36 @@ describe('tabs and actions', () => {
     expect(actions.map((entry) => entry.action)).toEqual(['pause-current', 'cancel-current', 'force-save']);
   });
 
+  it('renders state-aware page row actions and forwards retry-page clicks with the page index', () => {
+    const pageStates = [
+      { state: 'done', progress: 1, name: '001.jpg', realIndex: 1 },
+      { state: 'downloading', progress: 0.5, name: '002.jpg', realIndex: 2 },
+      { state: 'retrying', progress: 0.3, name: '003.jpg', realIndex: 3, retry: 1 },
+      { state: 'failed', progress: 0, name: '004.jpg', realIndex: 4, error: '失败！(用户中止)' },
+      { state: 'waiting', progress: 0, name: '005.jpg', realIndex: 5 },
+    ];
+    const currentItem = makeItem(1, { status: 'downloading', progress: 40, downloaded: 1, failed: 1, totalPages: 5 });
+    const { shadow, actions } = createHarness({
+      queue: [currentItem],
+      activeId: currentItem.id,
+      currentItem,
+      currentProgress: { done: 1, failed: 1, total: 5, percent: 20, speed: '', sizeMB: 1, pageStates, activity: { kind: 'downloading' } },
+    });
+    const rows = Array.from(shadow.querySelectorAll('.ehD-page-row'));
+    expect(rows[0].querySelector('button')).toBeNull();
+    expect(rows[1].querySelector('[data-action="abort-page"]').textContent).toBe('强制中止');
+    expect(rows[2].querySelector('[data-action="abort-page"]').textContent).toBe('强制中止');
+    expect(rows[3].querySelector('[data-action="retry-page"]').textContent).toBe('继续下载');
+    expect(rows[3].querySelector('[data-action="abort-page"]')).toBeNull();
+    expect(rows[4].querySelector('button')).toBeNull();
+    click(shadow, '[data-action="retry-page"]');
+    expect(actions[actions.length - 1].action).toBe('retry-page');
+    expect(actions[actions.length - 1].payload.page).toBe(3);
+    click(shadow, '[data-action="abort-page"]');
+    expect(actions[actions.length - 1].action).toBe('abort-page');
+    expect(actions[actions.length - 1].payload.page).toBe(1);
+  });
+
   it('renders the result well for done and failed items', () => {
     const doneItem = makeItem(1, { status: 'done', progress: 100, downloaded: 15, totalPages: 15, sizeMB: 86.2, startedAt: 1000, finishedAt: 61000 });
     const done = createHarness({ queue: [doneItem], currentItem: doneItem, currentResult: { durationMs: 60000, pages: 15, sizeMB: 86.2 } });
@@ -2746,7 +2776,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.46');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.47');
     widget.destroy();
   });
 

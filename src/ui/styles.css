@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.46 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.47 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -147,7 +147,7 @@
 .ehD-btn:disabled, .ehD-icon-btn:disabled { opacity: 0.42; cursor: not-allowed; }
 .ehD-btn:focus-visible, .ehD-icon-btn:focus-visible, .ehD-tab:focus-visible, .ehD-account-toggle:focus-visible, .ehD-account-refresh:focus-visible, .ehD-disclosure-trigger:focus-visible,
 .ehD-launcher:focus-visible, .ehD-seg button:focus-visible, .ehD-add-toggle:focus-visible, .ehD-subtab:focus-visible,
-.ehD-split-item:focus-visible, .ehD-split-page:focus-visible, .ehD-split-thumb-btn:focus-visible, .ehD-page-abort:focus-visible {
+.ehD-split-item:focus-visible, .ehD-split-page:focus-visible, .ehD-split-thumb-btn:focus-visible, .ehD-page-abort:focus-visible, .ehD-page-retry:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
 }
 .ehD-btn[aria-pressed="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent); }
@@ -489,19 +489,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   border-radius: 50%; background: var(--danger); color: #fff;
   font-size: 9px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 1px var(--bg-window);
 }
-.ehD-page-abort {
+.ehD-page-abort, .ehD-page-retry {
   position: absolute; right: 0; top: 50%; transform: translateY(-50%);
   height: 18px; padding: 0 6px; border-radius: 4px;
-  background: var(--bg-window); border: 1px solid var(--border); color: var(--danger);
+  background: var(--bg-window); border: 1px solid var(--border);
   font-size: 10px; font-weight: 550; line-height: 1; white-space: nowrap;
   opacity: 0; pointer-events: none; transition: opacity 120ms ease;
 }
+.ehD-page-abort { color: var(--danger); }
+.ehD-page-retry { color: var(--accent); }
 @media (hover: hover) and (pointer: fine) {
-  .ehD-page-row:hover .ehD-page-abort { opacity: 1; pointer-events: auto; }
+  .ehD-page-row:hover .ehD-page-abort, .ehD-page-row:hover .ehD-page-retry { opacity: 1; pointer-events: auto; }
 }
-.ehD-page-abort:focus-visible { opacity: 1; pointer-events: auto; }
+.ehD-page-abort:focus-visible, .ehD-page-retry:focus-visible { opacity: 1; pointer-events: auto; }
 @media (hover: none), (pointer: coarse) {
-  .ehD-page-abort { position: static; transform: none; opacity: 1; pointer-events: auto; margin-left: 4px; }
+  .ehD-page-abort, .ehD-page-retry { position: static; transform: none; opacity: 1; pointer-events: auto; margin-left: 4px; }
 }
 
 /* Options */

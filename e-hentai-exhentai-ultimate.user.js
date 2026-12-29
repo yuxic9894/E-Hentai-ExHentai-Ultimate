@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.46
+// @version      2.0.47
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -9408,6 +9408,7 @@
     "progress.page.failed": "失败！({reason})",
     "progress.page.waiting": "等待中…",
     "progress.page.abort": "强制中止",
+    "progress.page.retry": "继续下载",
     "progress.page.abortedToast": "已强制中止第 {n} 页",
     "progress.page.moreBefore": "… 前面还有 {n} 页",
     "progress.page.moreAfter": "… 后面还有 {n} 页",
@@ -9848,6 +9849,7 @@ Are you sure to continue downloading?`,
     "progress.page.failed": "Failed! ({reason})",
     "progress.page.waiting": "Waiting…",
     "progress.page.abort": "Force abort",
+    "progress.page.retry": "Resume",
     "progress.page.abortedToast": "Aborted page {n}",
     "progress.page.moreBefore": "… {n} earlier pages",
     "progress.page.moreAfter": "… {n} more pages",
@@ -10276,6 +10278,7 @@ Are you sure to continue downloading?`,
     "progress.page.failed": "失敗！({reason})",
     "progress.page.waiting": "待機中…",
     "progress.page.abort": "強制中止",
+    "progress.page.retry": "ダウンロードを再開",
     "progress.page.abortedToast": "{n} ページを強制中止しました",
     "progress.page.moreBefore": "… 前にあと {n} ページ",
     "progress.page.moreAfter": "… 後ろにあと {n} ページ",
@@ -10704,6 +10707,7 @@ Are you sure to continue downloading?`,
     "progress.page.failed": "실패! ({reason})",
     "progress.page.waiting": "대기 중…",
     "progress.page.abort": "강제 중단",
+    "progress.page.retry": "다운로드 계속",
     "progress.page.abortedToast": "{n} 페이지를 강제 중단했습니다",
     "progress.page.moreBefore": "… 앞에 {n} 페이지 더",
     "progress.page.moreAfter": "… 뒤에 {n} 페이지 더",
@@ -12981,6 +12985,7 @@ Are you sure to continue downloading?`,
     inFlight: /* @__PURE__ */ new Set(),
     retryCount: [],
     failed: /* @__PURE__ */ new Set(),
+    userAborted: /* @__PURE__ */ new Set(),
     imageList: [],
     pageURLs: [],
     pagesRange: [],
@@ -13040,6 +13045,7 @@ Are you sure to continue downloading?`,
     state.inFlight.clear();
     state.retryCount = [];
     state.failed.clear();
+    state.userAborted.clear();
     state.imageList = [];
     state.pageURLs = [];
     state.pagesRange = [];
@@ -13142,6 +13148,7 @@ Are you sure to continue downloading?`,
     function failedFetching2(index, nodeList, forced) {
       var setting2 = getSetting();
       if (!isActive() || !state.inFlight.has(index) || isPageDone(index)) return;
+      if (!forced && state.userAborted.has(index)) return;
       var handle = state.fetchThread[index];
       if (handle && typeof handle.abort === "function") handle.abort();
       console.log("[EHD] Index >", index + 1, " | RealIndex >", (state.imageList[index] || {})["realIndex"], " | Name >", (state.imageList[index] || {})["imageName"], " | RetryCount >", state.retryCount[index], " | DownloadedCount >", state.downloadedCount, " | FetchCount >", state.inFlight.size, " | FailedCount >", state.failedCount);
@@ -13183,9 +13190,16 @@ Are you sure to continue downloading?`,
           for (var i = 0; i < state.fetchThread.length; i++) {
             if (state.fetchThread[i] && typeof state.fetchThread[i].abort === "function") state.fetchThread[i].abort();
           }
-          if (state.autoRetryRounds < AUTO_RETRY_ROUNDS) {
+          var retryable = [];
+          state.failed.forEach(function(index) {
+            if (!state.userAborted.has(index)) retryable.push(index);
+          });
+          if (retryable.length > 0 && state.autoRetryRounds < AUTO_RETRY_ROUNDS) {
             state.autoRetryRounds++;
-            retryAllFailed();
+            if (retryable.length === state.failed.size) retryAllFailed();
+            else retryAllFailed(retryable);
+          } else if (retryable.length === 0) {
+            updateTotalStatus2();
           } else {
             var failedPages = [];
             for (var j = 0; j < state.totalCount; j++) {
@@ -13245,16 +13259,24 @@ Are you sure to continue downloading?`,
         state: "failed"
       });
     }
-    function retryAllFailed() {
-      initProgressTable2();
-      var failedIndices = Array.from(state.failed).sort(function(a, b) {
+    function retryAllFailed(indices) {
+      var failedIndices = (indices ? indices.slice() : Array.from(state.failed)).sort(function(a, b) {
         return a - b;
       });
       for (var i = 0; i < failedIndices.length; i++) {
-        state.retryCount[failedIndices[i]] = 0;
+        var failedIndex = failedIndices[i];
+        state.retryCount[failedIndex] = 0;
+        state.failed.delete(failedIndex);
+        state.userAborted.delete(failedIndex);
+        if (indices && state.pageStates[failedIndex]) {
+          state.pageStates[failedIndex].state = "waiting";
+          state.pageStates[failedIndex].progress = 0;
+          state.pageStates[failedIndex].error = "";
+          state.pageStates[failedIndex].retry = 0;
+        }
       }
-      state.failed.clear();
-      state.failedCount = 0;
+      if (!indices) initProgressTable2();
+      state.failedCount = state.failed.size;
       state.inFlight.clear();
       state.pendingQueue = failedIndices.map(function(index) {
         return { index, mode: "page" };
@@ -15799,10 +15821,15 @@ Are you sure to continue downloading?`,
       var state2 = p.state || "waiting";
       var pct = Math.round((state2 === "done" ? 1 : Number(p.progress) || 0) * 100);
       var barPct = state2 === "failed" ? 100 : pct;
-      var canAbort = state2 !== "done" && state2 !== "waiting";
+      var rowAction = "";
+      if (state2 === "failed") {
+        rowAction = '<button class="ehD-page-retry" type="button" data-action="retry-page" data-page="' + i + '">' + esc(t("progress.page.retry")) + "</button>";
+      } else if (state2 !== "done" && state2 !== "waiting") {
+        rowAction = '<button class="ehD-page-abort" type="button" data-action="abort-page" data-page="' + i + '">' + esc(t("progress.page.abort")) + "</button>";
+      }
       var realIndex = p.realIndex || i + 1;
       var name = p.name || "#" + pad2(realIndex);
-      rows += '<div class="ehD-page-row ehD-page-row--' + esc(state2) + '" data-page-row="' + i + '"><span class="ehD-page-line"><span class="ehD-page-idx">#' + pad2(realIndex) + '</span><span class="ehD-page-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="ehD-page-pct">' + pct + '%</span><span class="ehD-page-status">' + esc(pageStatusText({ state: state2, retry: p.retry, error: p.error }, retryMax)) + "</span>" + (canAbort ? '<button class="ehD-page-abort" type="button" data-action="abort-page" data-page="' + i + '">' + esc(t("progress.page.abort")) + "</button>" : "") + '</span><div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state2 === "failed" ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : "") + "</div></div>";
+      rows += '<div class="ehD-page-row ehD-page-row--' + esc(state2) + '" data-page-row="' + i + '"><span class="ehD-page-line"><span class="ehD-page-idx">#' + pad2(realIndex) + '</span><span class="ehD-page-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="ehD-page-pct">' + pct + '%</span><span class="ehD-page-status">' + esc(pageStatusText({ state: state2, retry: p.retry, error: p.error }, retryMax)) + "</span>" + rowAction + '</span><div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state2 === "failed" ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : "") + "</div></div>";
     }
     if (end < total) rows += '<span class="ehD-page-list-note">' + esc(t("progress.page.moreAfter", { n: fmtNum(total - end) })) + "</span>";
     return rows;
@@ -16462,7 +16489,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.46 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.47 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -16611,7 +16638,7 @@ Are you sure to continue downloading?`,
 .ehD-btn:disabled, .ehD-icon-btn:disabled { opacity: 0.42; cursor: not-allowed; }
 .ehD-btn:focus-visible, .ehD-icon-btn:focus-visible, .ehD-tab:focus-visible, .ehD-account-toggle:focus-visible, .ehD-account-refresh:focus-visible, .ehD-disclosure-trigger:focus-visible,
 .ehD-launcher:focus-visible, .ehD-seg button:focus-visible, .ehD-add-toggle:focus-visible, .ehD-subtab:focus-visible,
-.ehD-split-item:focus-visible, .ehD-split-page:focus-visible, .ehD-split-thumb-btn:focus-visible, .ehD-page-abort:focus-visible {
+.ehD-split-item:focus-visible, .ehD-split-page:focus-visible, .ehD-split-thumb-btn:focus-visible, .ehD-page-abort:focus-visible, .ehD-page-retry:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
 }
 .ehD-btn[aria-pressed="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent); }
@@ -16953,19 +16980,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   border-radius: 50%; background: var(--danger); color: #fff;
   font-size: 9px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 1px var(--bg-window);
 }
-.ehD-page-abort {
+.ehD-page-abort, .ehD-page-retry {
   position: absolute; right: 0; top: 50%; transform: translateY(-50%);
   height: 18px; padding: 0 6px; border-radius: 4px;
-  background: var(--bg-window); border: 1px solid var(--border); color: var(--danger);
+  background: var(--bg-window); border: 1px solid var(--border);
   font-size: 10px; font-weight: 550; line-height: 1; white-space: nowrap;
   opacity: 0; pointer-events: none; transition: opacity 120ms ease;
 }
+.ehD-page-abort { color: var(--danger); }
+.ehD-page-retry { color: var(--accent); }
 @media (hover: hover) and (pointer: fine) {
-  .ehD-page-row:hover .ehD-page-abort { opacity: 1; pointer-events: auto; }
+  .ehD-page-row:hover .ehD-page-abort, .ehD-page-row:hover .ehD-page-retry { opacity: 1; pointer-events: auto; }
 }
-.ehD-page-abort:focus-visible { opacity: 1; pointer-events: auto; }
+.ehD-page-abort:focus-visible, .ehD-page-retry:focus-visible { opacity: 1; pointer-events: auto; }
 @media (hover: none), (pointer: coarse) {
-  .ehD-page-abort { position: static; transform: none; opacity: 1; pointer-events: auto; margin-left: 4px; }
+  .ehD-page-abort, .ehD-page-retry { position: static; transform: none; opacity: 1; pointer-events: auto; margin-left: 4px; }
 }
 
 /* Options */
@@ -17288,7 +17317,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.46";
+  var VERSION = "2.0.47";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -20796,11 +20825,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   function storeRes(res, index) {
     if (!state.isDownloading) return;
     if (isPageDone(index)) return;
+    if (state.userAborted.has(index) || state.failed.has(index)) return;
     var entry = null;
     if (!state.zipLegacy && zipSession) entry = createPageEntry(res, zipSession.compressionLevel);
     state.results.set(index, entry || res);
     if (entry && zipSession) zipSession.add(index, entry);
     state.failed.delete(index);
+    state.userAborted.delete(index);
     state.inFlight.delete(index);
     state.downloadedCount++;
     delete state.speeds[index];
@@ -20895,13 +20926,54 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     if (!row || row.abort.getAttribute("data-inited-abort") !== "1") return;
     if (!state.isDownloading || isPageDone(index)) return;
+    if (!state.inFlight.has(index) || state.failed.has(index)) return;
+    state.userAborted.add(index);
     var handle = state.fetchThread[index];
     if (handle && typeof handle.abort === "function") handle.abort();
     console.log("[EHD] #" + (index + 1) + ": Force Aborted By User");
     markFailed(row, t("progress.failed.aborted"), "ehD-pt-warning");
-    failedFetching(index, row);
+    failedFetching(index, row, true);
     var realIndex = state.pagesRange.length ? state.pagesRange[index] : index + 1;
     toast(t("progress.page.abortedToast", { n: realIndex }));
+  }
+  function handleRowRetry(index) {
+    if (!state.isDownloading || !state.failed.has(index) || isPageDone(index)) return;
+    var ps = state.pageStates[index];
+    if (!ps) {
+      ps = state.pageStates[index] = {
+        state: "waiting",
+        progress: 0,
+        name: state.imageList[index] && state.imageList[index].imageName || "",
+        realIndex: state.pagesRange.length ? state.pagesRange[index] : index + 1,
+        retry: 0,
+        error: ""
+      };
+    }
+    state.retryCount[index] = 0;
+    state.failed.delete(index);
+    state.failedCount = Math.max(0, state.failedCount - 1);
+    state.userAborted.delete(index);
+    state.inFlight.delete(index);
+    state.autoRetryRounds = 0;
+    ps.state = "waiting";
+    ps.progress = 0;
+    ps.retry = 0;
+    ps.error = "";
+    var row = progressTableController.getCachedRow(index);
+    if (row) {
+      updateProgress(row, {
+        status: t("progress.waiting"),
+        progress: "0",
+        progressText: "",
+        class: "",
+        state: "waiting",
+        retry: 0
+      });
+    }
+    requeuePage({ index, mode: "page" });
+    requestDownload();
+    updateTotalStatus();
+    refreshWidget();
   }
   function handleRowNameClick(index, row) {
     if (!row || row.fileName.getAttribute("data-inited-click") !== "2") return;
@@ -21071,7 +21143,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     },
     logImage,
     markFailed,
-    markSucceeded,
+    markSucceeded: function(nodeList, index) {
+      if (state.userAborted.has(index) || state.failed.has(index)) return;
+      markSucceeded(nodeList, index);
+    },
     updateProgress,
     releaseResponse,
     failedFetching,
@@ -21118,13 +21193,20 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       zeroDetect: null,
       expiredDetect: null
     };
+    var requestHandle = null;
+    var isCurrentRequest = function() {
+      return requestHandle !== null && state.fetchThread[index] === requestHandle;
+    };
+    var isSettledPage = function() {
+      return state.userAborted.has(index) || state.failed.has(index);
+    };
     var zeroSpeedHandler = function(res) {
       if (myId !== state.downloadId) return;
       if (isPageDone(index)) {
         markSucceeded(nodeList, index);
         return;
       }
-      if (!state.isDownloading) return;
+      if (!state.isDownloading || !isCurrentRequest() || isSettledPage()) return;
       var stuckItem = state.imageList[index] || {};
       logEvent("log.page.stuck", { page: stuckItem.realIndex || index + 1, name: stuckItem.imageName || "" }, "warn");
       updateProgress(nodeList, { progressText: "0 KB/s" });
@@ -21138,7 +21220,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         markSucceeded(nodeList, index);
         return;
       }
-      if (!state.isDownloading) return;
+      if (!state.isDownloading || !isCurrentRequest() || isSettledPage()) return;
       if (typeof state.fetchThread[index] !== "undefined" && "abort" in state.fetchThread[index]) state.fetchThread[index].abort();
       logImage(index, "Speed Too Low", res, requestURL);
       markFailed(nodeList, t("progress.failed.lowSpeed"), "ehD-pt-warning");
@@ -21164,7 +21246,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (ehDownloadRegex.originalImagePattern.test(requestURL)) {
       requestHeaders["Cache-Control"] = "no-cache";
     }
-    state.fetchThread[index] = gmXmlHttpRequest({
+    requestHandle = gmXmlHttpRequest({
       method: "GET",
       url: requestURL,
       responseType: "arraybuffer",
@@ -21172,7 +21254,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       headers: requestHeaders,
       onprogress: function(res) {
         if (myId !== state.downloadId) return;
-        if (!state.isDownloading) return;
+        if (!state.isDownloading || !isCurrentRequest() || isSettledPage()) return;
         var now = (/* @__PURE__ */ new Date()).getTime();
         var elapsed = now - speedInfo.lastTimestamp;
         var speedText;
@@ -21217,7 +21299,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         try {
           removeTimerHandler();
-          if (!state.isDownloading || isPageDone(index)) return;
+          if (!state.isDownloading || isPageDone(index) || !isCurrentRequest() || isSettledPage()) return;
           var response = res.response;
           var responseHeaders = res.responseHeaders;
           var mimeMatch = (responseHeaders || "").match(/content-type:\s*([^\r\n;]+)/i);
@@ -21253,7 +21335,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           return;
         }
         removeTimerHandler();
-        if (!state.isDownloading || isPageDone(index)) return;
+        if (!state.isDownloading || isPageDone(index) || !isCurrentRequest() || isSettledPage()) return;
         logImage(index, "Network Error", res, requestURL);
         logEvent("log.network", { reason: t("progress.failed.network") }, "error");
         markFailed(nodeList, t("progress.failed.network"), "ehD-pt-warning");
@@ -21267,7 +21349,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           return;
         }
         removeTimerHandler();
-        if (!state.isDownloading || isPageDone(index)) return;
+        if (!state.isDownloading || isPageDone(index) || !isCurrentRequest() || isSettledPage()) return;
         logImage(index, "Timed Out", res, requestURL);
         var timeoutItem = state.imageList[index] || {};
         logEvent("log.page.timeout", { page: timeoutItem.realIndex || index + 1, name: timeoutItem.imageName || "" }, "warn");
@@ -21277,6 +21359,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         failedFetching(index, nodeList);
       }
     });
+    state.fetchThread[index] = requestHandle;
     if (nodeList.status.getAttribute("data-inited-abort") !== "2") {
       nodeList.status.setAttribute("data-inited-abort", "2");
     }
@@ -21532,7 +21615,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   function initProgressTable() {
     progressTableController.clear();
-    state.pageStates = buildInitialPageStates(state.totalCount || state.pagesRange.length || state.pageURLs.length || 0);
+    var total = state.totalCount || state.pagesRange.length || state.pageURLs.length || 0;
+    var previous = state.pageStates || [];
+    var next = buildInitialPageStates(total);
+    for (var i = 0; i < next.length; i++) {
+      var prev = previous[i];
+      if (!prev) continue;
+      if (prev.state === "done") next[i] = prev;
+      else if (prev.state === "failed" && state.userAborted.has(i)) next[i] = prev;
+    }
+    state.pageStates = next;
     state.progressTable = null;
     scheduleWidgetRefresh();
   }
@@ -21589,7 +21681,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       maxRetries: remainingRetries,
       isActive: isActive2,
       onRetry: function() {
-        if (myId !== state.downloadId) return;
+        if (myId !== state.downloadId || state.userAborted.has(index)) return;
         retryPageFetch(nodeList, index);
       },
       validate: function(res) {
@@ -21612,6 +21704,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     handle.promise.then(function(parsedPage) {
       if (myId !== state.downloadId) return;
       if (!isActive2()) return;
+      if (state.fetchThread[index] !== handle || state.userAborted.has(index)) return;
       var imageURL = parsedPage.imageURL;
       var fileName = parsedPage.fileName;
       var nextNL = parsedPage.nextNL;
@@ -21644,6 +21737,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (myId !== state.downloadId) return;
       if (!isActive2()) return;
       if (isAbortError(error)) return;
+      if (state.fetchThread[index] !== handle || state.userAborted.has(index) || state.failed.has(index)) return;
       logEvent("log.network", { reason: error && error.message || t("list.error.network") }, "error");
       state.failedCount++;
       state.failed.add(index);
@@ -22205,6 +22299,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (action === "abort-page") {
       var pageIndex = Number(payload.page);
       if (!Number.isNaN(pageIndex)) handleRowAbort(pageIndex, progressTableController.getCachedRow(pageIndex));
+      return;
+    }
+    if (action === "retry-page") {
+      if (payload.page === null || payload.page === void 0) return;
+      var retryIndex = Number(payload.page);
+      if (!Number.isNaN(retryIndex)) handleRowRetry(retryIndex);
       return;
     }
     if (action === "pause-continue") {
