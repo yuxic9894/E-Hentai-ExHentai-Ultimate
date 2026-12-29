@@ -11,7 +11,71 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.28';
+var VERSION = '2.0.29';
+var LISTING_SCROLL_PADDING = 8;
+
+function scrollIntoViewMinimal(container, target, options) {
+	if (!container || !target) return false;
+	if (typeof container.getBoundingClientRect !== 'function' || typeof target.getBoundingClientRect !== 'function') return false;
+	options = options || {};
+	var padding = typeof options.padding === 'number' && options.padding >= 0 ? options.padding : 8;
+	var canScrollY = options.vertical !== false && container.scrollHeight > container.clientHeight;
+	var canScrollX = options.horizontal !== false && container.scrollWidth > container.clientWidth;
+	if (!canScrollY && !canScrollX) return false;
+	var containerRect = container.getBoundingClientRect();
+	var targetRect = target.getBoundingClientRect();
+	if (!containerRect || !targetRect) return false;
+	var offsetHeight = Number(container.offsetHeight) || 0;
+	var offsetWidth = Number(container.offsetWidth) || 0;
+	var scaleY = offsetHeight > 0 && containerRect.height > 0 ? containerRect.height / offsetHeight : 1;
+	var scaleX = offsetWidth > 0 && containerRect.width > 0 ? containerRect.width / offsetWidth : 1;
+	if (!(scaleY > 0)) scaleY = 1;
+	if (!(scaleX > 0)) scaleX = 1;
+	var moved = false;
+	if (canScrollY) {
+		var originTop = containerRect.top + (Number(container.clientTop) || 0) * scaleY;
+		var viewHeight = Number(container.clientHeight) || 0;
+		var top = padding;
+		var bottom = viewHeight - padding;
+		if (bottom < top) {
+			top = 0;
+			bottom = viewHeight;
+		}
+		var targetTop = (targetRect.top - originTop) / scaleY;
+		var targetBottom = (targetRect.bottom - originTop) / scaleY;
+		var currentTop = Number(container.scrollTop) || 0;
+		var nextTop = currentTop;
+		if (targetTop < top) nextTop -= top - targetTop;
+		else if (targetBottom > bottom) nextTop += targetBottom - bottom;
+		nextTop = Math.max(0, nextTop);
+		if (Math.abs(nextTop - currentTop) > 0.01) {
+			container.scrollTop = nextTop;
+			moved = true;
+		}
+	}
+	if (canScrollX) {
+		var originLeft = containerRect.left + (Number(container.clientLeft) || 0) * scaleX;
+		var viewWidth = Number(container.clientWidth) || 0;
+		var left = padding;
+		var right = viewWidth - padding;
+		if (right < left) {
+			left = 0;
+			right = viewWidth;
+		}
+		var targetLeft = (targetRect.left - originLeft) / scaleX;
+		var targetRight = (targetRect.right - originLeft) / scaleX;
+		var currentLeft = Number(container.scrollLeft) || 0;
+		var nextLeft = currentLeft;
+		if (targetLeft < left) nextLeft -= left - targetLeft;
+		else if (targetRight > right) nextLeft += targetRight - right;
+		nextLeft = Math.max(0, nextLeft);
+		if (Math.abs(nextLeft - currentLeft) > 0.01) {
+			container.scrollLeft = nextLeft;
+			moved = true;
+		}
+	}
+	return moved;
+}
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -69,6 +133,7 @@ function mountWidget(deps) {
 	var stripObserver = null;
 	var stripObserverTrack = null;
 	var lastRenderedViewerKey = null;
+	var pendingListingScrollGid = null;
 	var lastLogId = null;
 	var logOpenLast = false;
 	var boundPanel = null;
@@ -288,6 +353,35 @@ function mountWidget(deps) {
 			var top = row.offsetTop || 0;
 			listEl.scrollTop = Math.max(0, top - 30);
 		}
+	}
+
+	function findListingScrollTarget(gid) {
+		if (gid === null || gid === undefined) return null;
+		var container;
+		var selector;
+		if (ui.listingSplitMode) {
+			container = shadow.querySelector('.ehD-split-list');
+			selector = '.ehD-split-item';
+		}
+		else {
+			container = shadow.querySelector('.ehD-panel-scroll');
+			selector = '.ehD-pick-item';
+		}
+		if (!container) return null;
+		var items = container.querySelectorAll(selector);
+		for (var i = 0; i < items.length; i++) {
+			if (String(items[i].getAttribute('data-gid')) !== String(gid)) continue;
+			if (ui.listingSplitMode) return { container: container, target: items[i] };
+			var row = items[i].querySelector('.ehD-pick-row');
+			return { container: container, target: row || items[i] };
+		}
+		return null;
+	}
+
+	function scrollListingItemIntoView(gid) {
+		var found = findListingScrollTarget(gid);
+		if (!found) return false;
+		return scrollIntoViewMinimal(found.container, found.target, { padding: LISTING_SCROLL_PADDING });
 	}
 
 	function renderLauncherHtml(anim, ctx) {
@@ -971,6 +1065,14 @@ function mountWidget(deps) {
 			else if (newSplitDetail) newSplitDetail.scrollTop = 0;
 			if (newSplitPages && newSplitItemId && newSplitItemId === splitScroll.itemId) newSplitPages.scrollTop = splitScroll.pagesTop;
 			else if (newSplitPages) newSplitPages.scrollTop = 0;
+			if (pendingListingScrollGid !== null) {
+				var pendingListingGid = pendingListingScrollGid;
+				pendingListingScrollGid = null;
+				if (ctx.scenario === 'listing' && ctx.tab === 'current') {
+					scrollListingItemIntoView(pendingListingGid);
+					if (newScroll) ui.scrollByTab[ctx.tab] = newScroll.scrollTop;
+				}
+			}
 		}
 		toastsEl.classList.toggle('ehD-toasts--raised', !ui.open);
 		toastsEl.classList.toggle('ehD-toasts--viewer', !!ui.viewer);
@@ -1119,6 +1221,7 @@ function mountWidget(deps) {
 		if (target.source === 'listing') {
 			if (ui.listingSplitMode) ui.listingSplitSelectedGid = String(target.id);
 			else ui.expandedListingGid = String(target.id);
+			pendingListingScrollGid = String(target.id);
 		}
 		else {
 			if (ui.splitMode) ui.splitSelectedId = target.id;
@@ -1142,6 +1245,7 @@ function mountWidget(deps) {
 		if (source === 'listing') {
 			if (ui.listingSplitMode) ui.listingSplitSelectedGid = id;
 			else ui.expandedListingGid = id;
+			pendingListingScrollGid = id;
 		}
 		else if (source === 'queue') {
 			if (ui.splitMode) ui.splitSelectedId = id;
@@ -1703,4 +1807,4 @@ function mountWidget(deps) {
 	};
 }
 
-export { mountWidget, VERSION };
+export { mountWidget, VERSION, scrollIntoViewMinimal };
