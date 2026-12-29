@@ -161,11 +161,11 @@ describe('i18n tables', () => {
 
   it('labels the viewer image source setting and image states in both languages', () => {
     setLanguage('zh-CN');
-    expect(t('s.viewer-image')).toBe('查看器图片');
+    expect(t('s.viewer-image')).toBe('图片查看器');
     expect(t('s.viewer-image.sprite')).toBe('缩略图');
     expect(t('s.viewer-image.resample')).toBe('1280x 缩放图');
     expect(t('s.viewer-image.full')).toBe('原图');
-    expect(t('viewer.imageMode', { mode: '缩略图', next: '1280x 缩放图' })).toBe('查看器图片：缩略图（点击切换为1280x 缩放图）');
+    expect(t('viewer.imageMode', { mode: '缩略图', next: '1280x 缩放图' })).toBe('图片查看器：缩略图（点击切换为1280x 缩放图）');
     expect(t('viewer.imageModeShort.resample')).toBe('1280x');
     expect(t('viewer.full.loading')).toBe('正在加载原图…');
     expect(t('viewer.resample.loading')).toBe('正在加载 1280x 缩放图…');
@@ -181,11 +181,11 @@ describe('i18n tables', () => {
     expect(t('s.download-image.resample')).toBe('1280x 缩放图');
     expect(t('account.fetchFailedCache', { time: '13:45' })).toBe('获取失败 · 显示缓存（13:45）');
     setLanguage('en');
-    expect(t('s.viewer-image')).toBe('Viewer image');
+    expect(t('s.viewer-image')).toBe('Image viewer');
     expect(t('s.viewer-image.sprite')).toBe('Thumbnail');
     expect(t('s.viewer-image.resample')).toBe('1280x resized image');
     expect(t('s.viewer-image.full')).toBe('Original image');
-    expect(t('viewer.imageMode', { mode: 'Thumbnail', next: '1280x resized image' })).toBe('Viewer image: Thumbnail (click to switch to 1280x resized image)');
+    expect(t('viewer.imageMode', { mode: 'Thumbnail', next: '1280x resized image' })).toBe('Image viewer: Thumbnail (click to switch to 1280x resized image)');
     expect(t('viewer.imageModeShort.full')).toBe('Original');
     expect(t('viewer.full.loading')).toBe('Loading original image…');
     expect(t('viewer.resample.loading')).toBe('Loading 1280x image…');

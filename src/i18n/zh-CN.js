@@ -307,7 +307,7 @@ export default {
 	'viewer.prev': '上一页',
 	'viewer.next': '下一页',
 	'viewer.close': '关闭',
-	'viewer.imageMode': '查看器图片：{mode}（点击切换为{next}）',
+	'viewer.imageMode': '图片查看器：{mode}（点击切换为{next}）',
 	'viewer.imageModeShort.sprite': '缩略图',
 	'viewer.imageModeShort.resample': '1280x',
 	'viewer.imageModeShort.full': '原图',
@@ -406,7 +406,7 @@ export default {
 	'settings.template.uploader': '<code>{uploader}</code> 上传者',
 	'settings.template.uploader.title': '可在画廊页面左侧找到。',
 
-	's.viewer-image': '查看器图片',
+	's.viewer-image': '图片查看器',
 	's.viewer-image.sprite': '缩略图',
 	's.viewer-image.resample': '1280x 缩放图',
 	's.viewer-image.full': '原图',

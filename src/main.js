@@ -130,7 +130,7 @@ var viewerImagePending = new Map();
 var viewerImageErrors = new Map();
 var viewerImageGeneration = 0;
 var viewerImageGalleryKey = '';
-var viewerImageModeState = 'resample';
+var viewerImageModeState = 'sprite';
 var viewerPrefetchTimer = null;
 var viewerPrefetchKey = null;
 var lastViewerContext = null;
@@ -447,8 +447,12 @@ function isMPVAvailable() {
 
 function getCurrentCost(ctx) {
 	if (!ctx) return null;
+	var totalPages = Number(ctx.pages) || 0;
+	var selectedPages = resolveSelectedPages(getCurrentOptions(), totalPages).length;
 	return estimateCost({
-		pages: ctx.pages,
+		pages: totalPages,
+		selectedPages: selectedPages,
+		totalPages: totalPages,
 		sizeKB: ctx.fileSizeKB,
 		posted: ctx.posted,
 		resolutionSetting: readResolutionSetting(),
@@ -459,8 +463,12 @@ function getCurrentCost(ctx) {
 
 function getItemCost(item) {
 	if (!item) return null;
+	var totalPages = Number(item.totalPages || item.pages) || 0;
+	var selectedPages = resolveSelectedPages(item.options, totalPages).length;
 	return estimateCost({
-		pages: Number(item.totalPages || item.pages) || 0,
+		pages: totalPages,
+		selectedPages: selectedPages,
+		totalPages: totalPages,
 		sizeKB: item.sizeKB,
 		posted: item.posted,
 		resolutionSetting: readResolutionSetting(),
@@ -469,10 +477,14 @@ function getItemCost(item) {
 	});
 }
 
-function getListingCost(ref) {
+function getListingCost(ref, options) {
 	if (!ref) return null;
+	var totalPages = Number(ref.pages) || 0;
+	var selectedPages = resolveSelectedPages(options || listingDraftOptions[ref.gid] || {}, totalPages).length;
 	return estimateCost({
-		pages: Number(ref.pages) || 0,
+		pages: totalPages,
+		selectedPages: selectedPages,
+		totalPages: totalPages,
 		sizeKB: ref.sizeKB,
 		posted: ref.posted,
 		resolutionSetting: readResolutionSetting(),
@@ -1916,6 +1928,7 @@ function onOptionChange(key, value) {
 	}
 	else {
 		currentDraftOptions[key] = value;
+		refreshAll();
 	}
 }
 
@@ -2434,7 +2447,8 @@ function getViewModel(ui) {
 	var listingCosts = {};
 	if (scenario === 'listing') {
 		listingRefs.forEach(function (ref) {
-			listingCosts[ref.gid] = getListingCost(ref);
+			var queuedRef = queueByGid[ref.gid];
+			listingCosts[ref.gid] = getListingCost(ref, queuedRef ? queuedRef.options : listingDraftOptions[ref.gid]);
 		});
 	}
 	var listingAdded = 0;
@@ -2478,7 +2492,7 @@ function getViewModel(ui) {
 			splitTotal = Math.max(Number(detailRef.pages) || 0, detailPageCount);
 			splitSelected = resolveSelectedPages(detailOptions, splitTotal);
 			if (!detailQueueItem) {
-				itemCosts[detailKey] = getListingCost(detailRef);
+				itemCosts[detailKey] = getListingCost(detailRef, detailOptions);
 				itemOutputs[detailKey] = computeOutputName(splitItem, detailOptions, setting);
 			}
 		}
@@ -2570,7 +2584,7 @@ function getViewModel(ui) {
 			}
 		}
 	}
-	var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting['viewer-image']) >= 0 ? setting['viewer-image'] : 'resample';
+	var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting['viewer-image']) >= 0 ? setting['viewer-image'] : 'sprite';
 	var nextViewerGalleryKey = viewer ? (viewer.source + ':' + viewer.id) : '';
 	if (viewerImageMode !== viewerImageModeState || nextViewerGalleryKey !== viewerImageGalleryKey) {
 		resetViewerImageState();

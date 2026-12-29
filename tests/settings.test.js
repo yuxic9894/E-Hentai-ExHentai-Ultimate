@@ -67,7 +67,7 @@ describe('normalizeSetting', () => {
     expect(d['store-in-fs']).toBe(false);
     expect(d['theme']).toBe('auto');
     expect(d['language']).toBe('zh-CN');
-    expect(d['viewer-image']).toBe('resample');
+    expect(d['viewer-image']).toBe('sprite');
     expect(d['viewer-batch']).toBe(5);
     expect(d['download-image']).toBe('original');
   });
@@ -76,8 +76,8 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({ 'viewer-image': 'full' })['viewer-image']).toBe('full');
     expect(normalizeSetting({ 'viewer-image': 'resample' })['viewer-image']).toBe('resample');
     expect(normalizeSetting({ 'viewer-image': 'sprite' })['viewer-image']).toBe('sprite');
-    expect(normalizeSetting({ 'viewer-image': 'bad' })['viewer-image']).toBe('resample');
-    expect(normalizeSetting({ 'viewer-image': null })['viewer-image']).toBe('resample');
+    expect(normalizeSetting({ 'viewer-image': 'bad' })['viewer-image']).toBe('sprite');
+    expect(normalizeSetting({ 'viewer-image': null })['viewer-image']).toBe('sprite');
   });
 
   it('normalizes download-image to original or resample', () => {

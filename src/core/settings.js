@@ -138,7 +138,7 @@ function normalizeSetting(raw) {
 	}
 	if (LANGUAGES.indexOf(s['language']) < 0) s['language'] = 'zh-CN';
 	if (THEMES.indexOf(s['theme']) < 0) s['theme'] = 'auto';
-	if (VIEWER_IMAGE_MODES.indexOf(s['viewer-image']) < 0) s['viewer-image'] = 'resample';
+	if (VIEWER_IMAGE_MODES.indexOf(s['viewer-image']) < 0) s['viewer-image'] = 'sprite';
 	if (DOWNLOAD_IMAGE_MODES.indexOf(s['download-image']) < 0) s['download-image'] = 'original';
 	if (typeof s['number-separator'] !== 'string') s['number-separator'] = String(s['number-separator'] == null ? '' : s['number-separator']);
 	if (typeof s['dir-name'] !== 'string') s['dir-name'] = String(s['dir-name'] == null ? '' : s['dir-name']);

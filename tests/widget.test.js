@@ -316,7 +316,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.23');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.24');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1044,12 +1044,12 @@ describe('settings tab', () => {
     const { shadow, savedSettings } = createHarness();
     click(shadow, '[data-action="tab"][data-tab="settings"]');
     const row = shadow.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
-    expect(row.textContent).toContain('查看器图片');
+    expect(row.textContent).toContain('图片查看器');
     expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
     expect(row.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
     expect(row.querySelector('[data-value="full"]').textContent).toBe('原图');
-    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
-    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
     const batch = shadow.querySelector('[data-setting="viewer-batch"]');
     expect(batch).not.toBeNull();
@@ -1058,6 +1058,7 @@ describe('settings tab', () => {
     expect(batch.value).toBe('5');
     const downloadRow = shadow.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
     expect(downloadRow.textContent).toContain('下载图片');
+    expect(Array.from(downloadRow.querySelectorAll('[data-action="set-download-image"]')).map((el) => el.dataset.value)).toEqual(['resample', 'original']);
     expect(shadow.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
     click(shadow, '[data-action="set-viewer-image"][data-value="full"]');
@@ -2453,8 +2454,8 @@ describe('viewer image mode quick toggle', () => {
     expect(button).not.toBeNull();
     expect(button.getAttribute('data-mode')).toBe('sprite');
     expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('缩略图');
-    expect(button.getAttribute('aria-label')).toBe('查看器图片：缩略图（点击切换为1280x 缩放图）');
-    expect(button.getAttribute('title')).toBe('查看器图片：缩略图（点击切换为1280x 缩放图）');
+    expect(button.getAttribute('aria-label')).toBe('图片查看器：缩略图（点击切换为1280x 缩放图）');
+    expect(button.getAttribute('title')).toBe('图片查看器：缩略图（点击切换为1280x 缩放图）');
     expect(shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
 
@@ -2464,7 +2465,7 @@ describe('viewer image mode quick toggle', () => {
     expect(ui.settingsDraft['viewer-image']).toBe('resample');
     expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('resample');
     expect(shadow.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('查看器图片：1280x 缩放图（点击切换为原图）');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片查看器：1280x 缩放图（点击切换为原图）');
     expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
     expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
 
@@ -2473,7 +2474,7 @@ describe('viewer image mode quick toggle', () => {
     expect(ui.settingsSaved['viewer-image']).toBe('full');
     expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
     expect(shadow.querySelector('.ehD-viewer-mode-label').textContent).toBe('原图');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('查看器图片：原图（点击切换为缩略图）');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片查看器：原图（点击切换为缩略图）');
     expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
 
     click(shadow, '.ehD-viewer-mode');
@@ -2484,7 +2485,7 @@ describe('viewer image mode quick toggle', () => {
     expect(shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
   });
 
-  it('cycles from the default 1280x resample mode to original, thumbnail and back', () => {
+  it('cycles from 1280x resample mode to original, thumbnail and back', () => {
     const harness = createHarness({
       queue,
       pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },

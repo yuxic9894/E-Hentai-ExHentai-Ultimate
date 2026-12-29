@@ -13,7 +13,7 @@ var DEFAULT_SETTINGS = {
 	'store-in-fs': false,
 	'theme': 'auto',
 	'language': 'zh-CN',
-	'viewer-image': 'resample',
+	'viewer-image': 'sprite',
 	'viewer-batch': 5,
 	'download-image': 'original'
 };
@@ -60,7 +60,7 @@ var VIEWER_STRIP_WINDOW = 20;
 var VIEWER_STRIP_ALL_LIMIT = 300;
 var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
 var VIEWER_IMAGE_MODES = ['sprite', 'resample', 'full'];
-var DOWNLOAD_IMAGE_MODES = ['original', 'resample'];
+var DOWNLOAD_IMAGE_MODES = ['resample', 'original'];
 var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
 var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
 var ACCOUNT_STRIP_AUTO_HIDE_MS = 5000;

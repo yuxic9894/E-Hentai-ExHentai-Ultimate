@@ -141,6 +141,9 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-account-strip\s*\{[^}]*max-height:\s*32px;[^}]*transition:\s*max-height/);
     expect(css).toMatch(/\.ehD-account-strip\.is-collapsed\s*\{[^}]*max-height:\s*0;[^}]*opacity:\s*0/);
     expect(css).toMatch(/\.ehD-account-toggle\[aria-expanded="true"\]/);
+    expect(css).toMatch(/\.ehD-account-toggle\s*\{[^}]*width:\s*34px;\s*height:\s*34px/);
+    expect(css).toMatch(/\.ehD-tab\s*\{[^}]*height:\s*28px/);
+    expect(css).toMatch(/\.ehD-tabs\s*\{[^}]*padding:\s*2px;[^}]*border:\s*1px solid/);
     expect(css).toMatch(/\.ehD-account-ip\[data-tone="ok"\]/);
     expect(css).toMatch(/\.ehD-account-ip\[data-tone="warn"\]/);
     expect(css).toMatch(/\.ehD-account-ip\[data-tone="danger"\]/);

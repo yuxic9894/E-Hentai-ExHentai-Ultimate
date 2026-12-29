@@ -124,4 +124,68 @@ describe('estimateCost', () => {
     expect(cost.normalCost).toBe(51);
     expect(cost.cost).toBe(51);
   });
+
+  it('scales the original-image cost to the selected pages', () => {
+    const cost = estimateCost({ pages: 43, sizeKB: 43530.24, selectedPages: 21, totalPages: 43, resolutionSetting: resolution, posted: '2026-12-27 14:28', now: peakMonday });
+    expect(cost).toEqual({
+      cost: 260,
+      normalCost: 260,
+      leastCost: 21,
+      perCost: 1,
+      gp: 457,
+      isUsingOriginal: true,
+      isUsingGP: false,
+      estimated: false,
+    });
+  });
+
+  it('uses the selected page count for resized least cost', () => {
+    const cost = estimateCost({ pages: 43, sizeKB: 43530.24, selectedPages: 21, totalPages: 43, resolutionSetting: resolution, posted: '2026-12-27 14:28', forceResized: true, now: peakMonday });
+    expect(cost).toEqual({
+      cost: 21,
+      normalCost: 260,
+      leastCost: 21,
+      perCost: 1,
+      gp: 457,
+      isUsingOriginal: false,
+      isUsingGP: false,
+      estimated: false,
+    });
+  });
+
+  it('estimates the size from the selected pages when sizeKB is missing', () => {
+    const cost = estimateCost({ pages: 43, selectedPages: 21, totalPages: 43, resolutionSetting: resolution, posted: '2026-12-27 14:28', now: peakMonday });
+    expect(cost).toEqual({
+      cost: 593,
+      normalCost: 593,
+      leastCost: 21,
+      perCost: 1,
+      gp: 1123,
+      isUsingOriginal: true,
+      isUsingGP: false,
+      estimated: true,
+    });
+  });
+
+  it('scales the GP cost to the selected pages', () => {
+    const cost = estimateCost({ pages: 43, selectedPages: 21, totalPages: 43, resolutionSetting: resolution, posted: '2026-09-01 00:00', now: peakMonday });
+    expect(cost.isUsingGP).toBe(true);
+    expect(cost.cost).toBe('21 + 1123 GP');
+  });
+
+  it('matches the full-gallery cost when every page is selected', () => {
+    const full = estimateCost({ pages: 43, sizeKB: 43530.24, resolutionSetting: resolution, posted: '2026-12-27 14:28', now: peakMonday });
+    const selected = estimateCost({ pages: 43, sizeKB: 43530.24, selectedPages: 43, totalPages: 43, resolutionSetting: resolution, posted: '2026-12-27 14:28', now: peakMonday });
+    expect(selected).toEqual(full);
+  });
+
+  it('returns null when no pages are selected', () => {
+    expect(estimateCost({ pages: 43, sizeKB: 43530.24, selectedPages: 0, totalPages: 43, resolutionSetting: resolution, now: peakMonday })).toBeNull();
+  });
+
+  it('keeps the full page count when selectedPages or totalPages is omitted', () => {
+    const base = estimateCost({ pages: 43, sizeKB: 43530.24, resolutionSetting: resolution, posted: '2026-12-27 14:28', now: peakMonday });
+    expect(estimateCost({ pages: 43, sizeKB: 43530.24, totalPages: 43, resolutionSetting: resolution, posted: '2026-12-27 14:28', now: peakMonday })).toEqual(base);
+    expect(estimateCost({ pages: 43, sizeKB: 43530.24, selectedPages: 21, resolutionSetting: resolution, posted: '2026-12-27 14:28', now: peakMonday })).toEqual(base);
+  });
 });

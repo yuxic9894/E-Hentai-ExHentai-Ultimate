@@ -138,7 +138,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.23');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.24');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -1270,8 +1270,31 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
     shadow.querySelector('[data-current-page="1"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   }
 
-  it('defaults to 1280x resample mode and loads the #img resample URL', async () => {
-    const { w, errors, imageRequests } = setupViewerEnv({});
+  it('defaults to thumbnail (sprite) mode without loading resized images', async () => {
+    const { w, errors, imageRequests, pageRequests } = setupViewerEnv({});
+    try {
+      await openViewerFromCurrent(w);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        return !!(shadow && shadow.querySelector('.ehD-viewer-sprite'));
+      });
+      const shadow = getShadow(w);
+      const button = shadow.querySelector('.ehD-viewer-mode');
+      expect(button.getAttribute('data-mode')).toBe('sprite');
+      expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('缩略图');
+      expect(button.getAttribute('aria-label')).toBe('图片查看器：缩略图（点击切换为1280x 缩放图）');
+      expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
+      expect(imageRequests).toEqual([]);
+      expect(pageRequests).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('loads the #img resample URL when viewer-image is resample', async () => {
+    const { w, errors, imageRequests } = setupViewerEnv({ 'viewer-image': 'resample' });
     try {
       await openViewerFromCurrent(w);
       await waitFor(() => {
@@ -1283,7 +1306,7 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       const button = shadow.querySelector('.ehD-viewer-mode');
       expect(button.getAttribute('data-mode')).toBe('resample');
       expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
-      expect(button.getAttribute('aria-label')).toContain('1280x 缩放图');
+      expect(button.getAttribute('aria-label')).toBe('图片查看器：1280x 缩放图（点击切换为原图）');
       expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
       expect(imageRequests).toEqual(['https://ehgt.org/h/resample-1.jpg']);
       expect(errors).toEqual([]);
@@ -1609,7 +1632,7 @@ describe('built userscript viewer prefetch smoke test', () => {
   }
 
   it('prefetches viewer images in batches and reuses cached pages without reloading', async () => {
-    const { w, errors, pageRequests, imageRequests } = setupPrefetchEnv({ 'viewer-batch': 3 }, { pageCount: 8 });
+    const { w, errors, pageRequests, imageRequests } = setupPrefetchEnv({ 'viewer-image': 'resample', 'viewer-batch': 3 }, { pageCount: 8 });
     try {
       await openPrefetchViewer(w);
       await waitFor(() => {
@@ -1708,7 +1731,7 @@ describe('built userscript viewer prefetch smoke test', () => {
   });
 
   it('aborts pending prefetches when switching viewer image mode', async () => {
-    const { w, errors, imageRequests, aborted } = setupPrefetchEnv({ 'viewer-batch': 3 }, { pageCount: 8, imageDelay: (url) => (url.includes('-1.jpg') ? 0 : 400) });
+    const { w, errors, imageRequests, aborted } = setupPrefetchEnv({ 'viewer-image': 'resample', 'viewer-batch': 3 }, { pageCount: 8, imageDelay: (url) => (url.includes('-1.jpg') ? 0 : 400) });
     try {
       await openPrefetchViewer(w);
       await waitFor(() => {
@@ -1747,7 +1770,7 @@ describe('built userscript viewer prefetch smoke test', () => {
     w.URL.createObjectURL = () => 'blob:prefetch-switch-' + (++blobSeq);
     w.URL.revokeObjectURL = () => {};
     w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
-    w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({ 'viewer-batch': 2 }) : stored[key]);
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({ 'viewer-image': 'resample', 'viewer-batch': 2 }) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = (details) => {
       const url = details && details.url ? String(details.url) : '';
@@ -1903,6 +1926,90 @@ describe('built userscript download-image cost smoke test', () => {
       await waitFor(() => {
         const list = getShadow(w).querySelector('.ehD-pick-list');
         return !!(list && list.textContent.includes(`预计成本: ${originalCost15}`));
+      });
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+});
+
+describe('built userscript selected page range cost smoke test', () => {
+  function fmt(n) {
+    return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  it('scales gallery, queue, split-detail and list costs to the selected page range', async () => {
+    const pageCount = 52;
+    const { w, errors } = createWindow(listingGalleryHtml('Range Cost Gallery', pageCount), 'https://e-hentai.org/g/12345/abcdef0123/');
+    const stored = {};
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.24' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+    w.GM_xmlhttpRequest = (details) => {
+      if (details.url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></body></html>' }), 0);
+      }
+      return { abort() {} };
+    };
+    w.GM = {
+      info: w.GM_info,
+      getValue: async (key) => w.GM_getValue(key),
+      setValue: async (key, value) => w.GM_setValue(key, value),
+      xmlHttpRequest: w.GM_xmlhttpRequest,
+    };
+    const fullCost = estimateCost({ pages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
+    const rangeCost = estimateCost({ pages: pageCount, selectedPages: pageCount - 8, totalPages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
+    expect(fullCost).toBe(1468);
+    expect(rangeCost).toBe(1242);
+    try {
+      w.eval(script);
+      await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
+      let shadow = getShadow(w);
+      const chipCost = () => {
+        const chip = Array.from(shadow.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
+        return chip ? chip.textContent : '';
+      };
+      expect(chipCost()).toContain('预计成本: ' + fullCost);
+
+      const rangeInput = shadow.querySelector('[data-option="range"]');
+      rangeInput.value = '9-';
+      rangeInput.dispatchEvent(new w.Event('input', { bubbles: true }));
+      await waitFor(() => chipCost().includes('预计成本: ' + rangeCost));
+
+      shadow.querySelector('[data-action="collect-current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items.length === 1);
+      });
+      expect(JSON.parse(stored['ehD-download-list']).items[0].options.range).toBe('9-');
+
+      shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !!shadow.querySelector('.ehD-queue-cost'));
+      expect(shadow.querySelector('.ehD-queue-cost').textContent).toContain('预计成本: ' + rangeCost);
+      expect(shadow.querySelector('.ehD-list-chips').textContent).toContain('预计成本: ' + fmt(rangeCost));
+
+      shadow.querySelector('[data-action="toggle-item-detail"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !!shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost'));
+      expect(shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost').textContent).toContain('预计成本: ' + rangeCost);
+
+      const splitRange = shadow.querySelector('[data-split-range]');
+      splitRange.value = '';
+      splitRange.dispatchEvent(new w.Event('input', { bubbles: true }));
+      shadow.querySelector('[data-action="split-apply-range"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-download-list']).items[0].options.range === '');
+      await waitFor(() => {
+        const cost = getShadow(w).querySelector('.ehD-queue-cost');
+        return !!(cost && cost.textContent.includes('预计成本: ' + fullCost));
+      });
+      shadow = getShadow(w);
+      expect(shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost').textContent).toContain('预计成本: ' + fullCost);
+      expect(shadow.querySelector('.ehD-list-chips').textContent).toContain('预计成本: ' + fmt(fullCost));
+
+      shadow.querySelector('[data-action="tab"][data-tab="current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const chip = Array.from(getShadow(w).querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
+        return !!(chip && chip.textContent.includes('预计成本: ' + fullCost));
       });
       expect(errors).toEqual([]);
     } finally {

@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.23';
+var VERSION = '2.0.24';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -646,7 +646,7 @@ function mountWidget(deps) {
 		var vh = (win && win.innerHeight) || 768;
 		var stageW = Math.min(720, Math.max(100, vw - 160));
 		var stageH = Math.min(720, Math.max(240, vh - 300));
-		var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : 'resample';
+		var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : 'sprite';
 		var fullImage = viewer.fullImage || null;
 		var imageHtml;
 		if (pagesState.loading && !pages.length) {
@@ -1337,7 +1337,7 @@ function mountWidget(deps) {
 			return true;
 		}
 		if (action === 'toggle-viewer-image') {
-			var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : 'resample';
+			var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : 'sprite';
 			var nextImageMode = VIEWER_IMAGE_MODES[(VIEWER_IMAGE_MODES.indexOf(currentImageMode) + 1) % VIEWER_IMAGE_MODES.length];
 			var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { 'viewer-image': nextImageMode }));
 			ui.settingsSaved = nextSaved;
@@ -1347,7 +1347,7 @@ function mountWidget(deps) {
 			return true;
 		}
 		if (action === 'set-viewer-image') {
-			var imageValue = VIEWER_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : 'resample';
+			var imageValue = VIEWER_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : 'sprite';
 			saveSettingsPatch({ 'viewer-image': imageValue }, ['viewer-image']);
 			return true;
 		}

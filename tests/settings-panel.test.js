@@ -68,8 +68,8 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelectorAll('.ehD-subtab').length).toBe(2);
     expect(panel.querySelector('[data-action="set-theme"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="zh-CN"]').getAttribute('aria-checked')).toBe('true');
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
@@ -88,7 +88,7 @@ describe('renderSettingsTab', () => {
     setLanguage('zh-CN');
     const panel = renderTab();
     const row = panel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
-    expect(row.textContent).toContain('查看器图片');
+    expect(row.textContent).toContain('图片查看器');
     expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
     expect(row.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
     expect(row.querySelector('[data-value="full"]').textContent).toBe('原图');
@@ -99,10 +99,12 @@ describe('renderSettingsTab', () => {
     expect(downloadRow.textContent).toContain('下载图片');
     expect(downloadRow.querySelector('[data-value="original"]').textContent).toBe('原图');
     expect(downloadRow.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
+    expect(Array.from(downloadRow.querySelectorAll('[data-action="set-download-image"]')).map((el) => el.dataset.value)).toEqual(['resample', 'original']);
+    expect(Array.from(row.querySelectorAll('[data-action="set-viewer-image"]')).map((el) => el.dataset.value)).toEqual(['sprite', 'resample', 'full']);
     setLanguage('en');
     const enPanel = renderTab();
     const enRow = enPanel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
-    expect(enRow.textContent).toContain('Viewer image');
+    expect(enRow.textContent).toContain('Image viewer');
     expect(enRow.querySelector('[data-value="sprite"]').textContent).toBe('Thumbnail');
     expect(enRow.querySelector('[data-value="resample"]').textContent).toBe('1280x resized image');
     expect(enRow.querySelector('[data-value="full"]').textContent).toBe('Original image');
@@ -113,6 +115,7 @@ describe('renderSettingsTab', () => {
     expect(enDownloadRow.textContent).toContain('Download image');
     expect(enDownloadRow.querySelector('[data-value="original"]').textContent).toBe('Original image');
     expect(enDownloadRow.querySelector('[data-value="resample"]').textContent).toBe('1280x resized image');
+    expect(Array.from(enDownloadRow.querySelectorAll('[data-action="set-download-image"]')).map((el) => el.dataset.value)).toEqual(['resample', 'original']);
     setLanguage('zh-CN');
   });
 

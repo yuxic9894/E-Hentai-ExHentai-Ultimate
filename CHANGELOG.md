@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.24] - 2026-12-29
+
+- **预计成本跟随所选页码范围（用户反馈：使用页码范围筛选如 `9-` 后预计成本仍按整本画廊计算）**：`src/core/cost-estimate.js` 的 `estimateCost` 新增可选 `selectedPages` / `totalPages`：按所选页数计算页数成本（1280x 缩放图 `leastCost = 所选页数 × 每页额度`），原图按所选页数 / 总页数比例折算 `sizeKB`（无 `sizeKB` 时按所选页数 × 2.5 MB 估算），所选页数为 0 时返回 `null`（隐藏成本），未传 `selectedPages` / `totalPages` 时行为与返回结构不变；`src/main.js` 的 `getCurrentCost` / `getItemCost` / `getListingCost` 通过 `resolveSelectedPages` 计算所选页数并传入，本页画廊成本 chip、下载清单条目成本、分栏 / 内联详情成本、列表行成本、下载清单合计成本与额度警告均跟随页码范围与排除页；`onOptionChange` 在本页画廊草稿范围变化时立即刷新（成本 chip 实时更新）；列表行成本优先使用已加入清单项的范围，否则使用列表草稿范围；列表详情未加入清单时使用草稿范围。
+- **查看器图片默认改为缩略图（用户反馈：全新安装默认使用缩略图）**：`src/core/constants.js` 的 `DEFAULT_SETTINGS['viewer-image']` 改为 `'sprite'`；`src/ui/panel-settings.js` 的 `viewer-image` 默认值、`src/core/settings.js` 非法值回退、`src/ui/widget.js` 与 `src/main.js` 的查看器模式回退均改为 `'sprite'`；已保存的 `viewer-image` 值保持不变（`normalizeSetting` 保留合法值），仅全新安装默认值变化；查看器三档循环顺序 `VIEWER_IMAGE_MODES = ['sprite', 'resample', 'full']` 不变。
+- **设置「下载图片」选项顺序调整（用户反馈：1280x 缩放图放前面）**：`src/ui/panel-settings.js` 的 `download-image` 分段选项顺序改为「1280x 缩放图」在前、「原图」在后；默认值仍为 `'original'`；`DOWNLOAD_IMAGE_MODES` 同步为 `['resample', 'original']`，校验逻辑不变。
+- **设置项文案「查看器图片」改为「图片查看器」（用户反馈：文案顺序反了）**：`src/i18n/zh-CN.js` 的 `s.viewer-image` 改为「图片查看器」、`viewer.imageMode` 提示改为「图片查看器：{mode}（点击切换为{next}）」；`src/i18n/en.js` 对应改为 `Image viewer` / `Image viewer: {mode} (click to switch to {next})`；README 同步。
+- **账号状态按钮与标签栏等高（用户反馈：用户图标按钮比标签栏矮）**：`src/ui/styles.css` 的 `.ehD-account-toggle` 由 30×30 改为 34×34（与 `.ehD-tabs` 的 28px 标签 + 2px 内边距 + 1px 边框 × 2 等高），保留 7px 圆角、14px 图标与状态点。
+- **工程与测试**：版本 2.0.24（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{cost-estimate,i18n,settings,settings-panel,styles,widget,userscript-smoke}.test.js`（新增所选页数成本、范围成本冒烟、默认缩略图、选项顺序、文案与 34×34 断言）；全量 49 个测试文件 / 845 项测试通过；Playwright 真实浏览器验证 26/26 项检查通过（全新安装默认缩略图查看器、已保存值保留、下载图片选项顺序、范围 `9-` / `!1` 下本页画廊 / 下载清单 / 分栏详情 / 列表行 / 合计成本与清除范围恢复、1280x 缩放图成本、账号按钮 34×34 与标签栏等高；截图见 `renders/EHEN-26/`）。
+- 版本 2.0.23 → 2.0.24。
+
 ## [2.0.23] - 2026-12-29
 
 - **EhSyringe 中文翻译兼容（用户反馈：安装 EhSyringe 自动翻译后，列表页 `52 pages` 被译成 `52 页`，页数与预计成本读不到）**：`src/core/parse/listing.js` 的 `PAGES_RE` / `PAGES_TEXT_RE` / `PAGES_LABEL_RE` 支持本地化页数单位（`页` / `頁` / `ページ` / `페이지` / `seiten` / `páginas` / `pagine` / `страниц` / `p`）与 `Pages: 52` 标签格式，`parsePagesText` 在 `allowBare` 时回退裸数字，`findPages` 保留 `.gl5t` 直接单元格回退并在无法解析时输出临时诊断日志（含 gid 与单元格文本）；`src/core/parse/file-size.js` 的 `parseFileSizeAndLength` 支持 `文件大小：` / `页数：` 等本地化标签、`GiB` / `MiB` / `KiB` 单位与 `1 - 40，共 120 张图像` 等本地化计数回退；`src/core/gallery-context.js` 的 `parsePageTitleName` 支持 `第 1 页：` / `第 1 頁：` / `1 ページ:` / `페이지 1:`；`src/core/gallery-meta.js` 的 `getPostedTime` 支持 `发布于：` 等本地化标签；`src/core/parse/limits.js` 的 `parseImageLimits` / `parseBanExpirySeconds` / `parseDonatorPower` 支持 EhSyringe 的 `当前：` / `账户限制为` / `基于 IP 的限制` / `没有任何限制` / `只能查看低分辨率图像` / `高分辨率图像可能会受到限制` / `此 IP 地址已被暂时封禁` / `封禁将在 1 小时 2 分钟后解除` / `捐赠` 等文案。

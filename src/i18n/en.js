@@ -307,7 +307,7 @@ export default {
 	'viewer.prev': 'Previous',
 	'viewer.next': 'Next',
 	'viewer.close': 'Close',
-	'viewer.imageMode': 'Viewer image: {mode} (click to switch to {next})',
+	'viewer.imageMode': 'Image viewer: {mode} (click to switch to {next})',
 	'viewer.imageModeShort.sprite': 'Thumb',
 	'viewer.imageModeShort.resample': '1280x',
 	'viewer.imageModeShort.full': 'Original',
@@ -406,7 +406,7 @@ export default {
 	'settings.template.uploader': '<code>{uploader}</code> Uploader',
 	'settings.template.uploader.title': 'Can be found on the left side of the gallery page.',
 
-	's.viewer-image': 'Viewer image',
+	's.viewer-image': 'Image viewer',
 	's.viewer-image.sprite': 'Thumbnail',
 	's.viewer-image.resample': '1280x resized image',
 	's.viewer-image.full': 'Original image',

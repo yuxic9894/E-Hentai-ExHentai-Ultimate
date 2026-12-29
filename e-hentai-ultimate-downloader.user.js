@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.23
+// @version      2.0.24
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8282,7 +8282,7 @@
     "store-in-fs": false,
     "theme": "auto",
     "language": "zh-CN",
-    "viewer-image": "resample",
+    "viewer-image": "sprite",
     "viewer-batch": 5,
     "download-image": "original"
   };
@@ -8306,7 +8306,7 @@
   var VIEWER_STRIP_ALL_LIMIT = 300;
   var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
   var VIEWER_IMAGE_MODES = ["sprite", "resample", "full"];
-  var DOWNLOAD_IMAGE_MODES = ["original", "resample"];
+  var DOWNLOAD_IMAGE_MODES = ["resample", "original"];
   var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
   var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
   var ACCOUNT_STRIP_AUTO_HIDE_MS = 5e3;
@@ -8776,7 +8776,7 @@
     "viewer.prev": "上一页",
     "viewer.next": "下一页",
     "viewer.close": "关闭",
-    "viewer.imageMode": "查看器图片：{mode}（点击切换为{next}）",
+    "viewer.imageMode": "图片查看器：{mode}（点击切换为{next}）",
     "viewer.imageModeShort.sprite": "缩略图",
     "viewer.imageModeShort.resample": "1280x",
     "viewer.imageModeShort.full": "原图",
@@ -8872,7 +8872,7 @@
     "settings.template.category.title": "画廊分类名称，输出为大写。",
     "settings.template.uploader": "<code>{uploader}</code> 上传者",
     "settings.template.uploader.title": "可在画廊页面左侧找到。",
-    "s.viewer-image": "查看器图片",
+    "s.viewer-image": "图片查看器",
     "s.viewer-image.sprite": "缩略图",
     "s.viewer-image.resample": "1280x 缩放图",
     "s.viewer-image.full": "原图",
@@ -9204,7 +9204,7 @@ Are you sure to continue downloading?`,
     "viewer.prev": "Previous",
     "viewer.next": "Next",
     "viewer.close": "Close",
-    "viewer.imageMode": "Viewer image: {mode} (click to switch to {next})",
+    "viewer.imageMode": "Image viewer: {mode} (click to switch to {next})",
     "viewer.imageModeShort.sprite": "Thumb",
     "viewer.imageModeShort.resample": "1280x",
     "viewer.imageModeShort.full": "Original",
@@ -9300,7 +9300,7 @@ Are you sure to continue downloading?`,
     "settings.template.category.title": "Gallery category name, output in uppercase.",
     "settings.template.uploader": "<code>{uploader}</code> Uploader",
     "settings.template.uploader.title": "Can be found on the left side of the gallery page.",
-    "s.viewer-image": "Viewer image",
+    "s.viewer-image": "Image viewer",
     "s.viewer-image.sprite": "Thumbnail",
     "s.viewer-image.resample": "1280x resized image",
     "s.viewer-image.full": "Original image",
@@ -9465,7 +9465,7 @@ Are you sure to continue downloading?`,
     }
     if (LANGUAGES.indexOf(s["language"]) < 0) s["language"] = "zh-CN";
     if (THEMES.indexOf(s["theme"]) < 0) s["theme"] = "auto";
-    if (VIEWER_IMAGE_MODES.indexOf(s["viewer-image"]) < 0) s["viewer-image"] = "resample";
+    if (VIEWER_IMAGE_MODES.indexOf(s["viewer-image"]) < 0) s["viewer-image"] = "sprite";
     if (DOWNLOAD_IMAGE_MODES.indexOf(s["download-image"]) < 0) s["download-image"] = "original";
     if (typeof s["number-separator"] !== "string") s["number-separator"] = String(s["number-separator"] == null ? "" : s["number-separator"]);
     if (typeof s["dir-name"] !== "string") s["dir-name"] = String(s["dir-name"] == null ? "" : s["dir-name"]);
@@ -9718,16 +9718,23 @@ Are you sure to continue downloading?`,
     input = input || {};
     var pages = Number(input.pages) || 0;
     if (pages <= 0) return null;
+    var totalPages = Number(input.totalPages) || 0;
+    var hasSelection = typeof input.selectedPages === "number" && isFinite(input.selectedPages) && totalPages > 0;
+    var effectivePages = hasSelection ? input.selectedPages : pages;
+    if (effectivePages <= 0) return null;
     var sizeKB = Number(input.sizeKB) || 0;
     var estimated = !(sizeKB > 0);
-    var size = estimated ? pages * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024 : sizeKB * 1024;
+    var size = estimated ? effectivePages * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024 : sizeKB * 1024;
+    if (!estimated && hasSelection && input.selectedPages < totalPages) {
+      size = size * input.selectedPages / totalPages;
+    }
     var now = input.now;
     var posted = input.posted || new Date(now === void 0 ? Date.now() : now).toISOString();
     var gpRequired = isGPRequired(now, posted);
     var result = preCalculateCost({
       resolutionSetting: input.resolutionSetting || {},
       size,
-      page: pages,
+      page: effectivePages,
       forceResized: !!input.forceResized,
       isTor: !!input.isTor,
       isGPRequired: gpRequired
@@ -13984,7 +13991,7 @@ Are you sure to continue downloading?`,
       key: "viewer-image",
       type: "segment",
       group: "basic",
-      default: "resample",
+      default: "sprite",
       action: "set-viewer-image",
       options: [["sprite", "s.viewer-image.sprite"], ["resample", "s.viewer-image.resample"], ["full", "s.viewer-image.full"]]
     },
@@ -14003,7 +14010,7 @@ Are you sure to continue downloading?`,
       group: "basic",
       default: "original",
       action: "set-download-image",
-      options: [["original", "s.download-image.original"], ["resample", "s.download-image.resample"]]
+      options: [["resample", "s.download-image.resample"], ["original", "s.download-image.original"]]
     },
     {
       key: "thread-count",
@@ -14201,7 +14208,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.23 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.24 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -14451,7 +14458,7 @@ Are you sure to continue downloading?`,
 .ehD-account-toggle {
   position: relative; flex: none;
   display: inline-flex; align-items: center; justify-content: center; gap: 2px;
-  width: 30px; height: 30px; padding: 0;
+  width: 34px; height: 34px; padding: 0;
   border: 1px solid var(--border); border-radius: 7px;
   background: var(--bg-inset); color: var(--text-2);
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
@@ -15010,7 +15017,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.23";
+  var VERSION = "2.0.24";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -15582,7 +15589,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var vh = win && win.innerHeight || 768;
       var stageW = Math.min(720, Math.max(100, vw - 160));
       var stageH = Math.min(720, Math.max(240, vh - 300));
-      var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : "resample";
+      var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : "sprite";
       var fullImage = viewer.fullImage || null;
       var imageHtml;
       if (pagesState.loading && !pages.length) {
@@ -16199,7 +16206,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return true;
       }
       if (action === "toggle-viewer-image") {
-        var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : "resample";
+        var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : "sprite";
         var nextImageMode = VIEWER_IMAGE_MODES[(VIEWER_IMAGE_MODES.indexOf(currentImageMode) + 1) % VIEWER_IMAGE_MODES.length];
         var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { "viewer-image": nextImageMode }));
         ui.settingsSaved = nextSaved;
@@ -16209,7 +16216,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return true;
       }
       if (action === "set-viewer-image") {
-        var imageValue = VIEWER_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : "resample";
+        var imageValue = VIEWER_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : "sprite";
         saveSettingsPatch({ "viewer-image": imageValue }, ["viewer-image"]);
         return true;
       }
@@ -16886,7 +16893,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   var viewerImageErrors = /* @__PURE__ */ new Map();
   var viewerImageGeneration = 0;
   var viewerImageGalleryKey = "";
-  var viewerImageModeState = "resample";
+  var viewerImageModeState = "sprite";
   var viewerPrefetchTimer = null;
   var viewerPrefetchKey = null;
   var lastViewerContext = null;
@@ -17173,8 +17180,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   function getCurrentCost(ctx) {
     if (!ctx) return null;
+    var totalPages = Number(ctx.pages) || 0;
+    var selectedPages = resolveSelectedPages(getCurrentOptions(), totalPages).length;
     return estimateCost({
-      pages: ctx.pages,
+      pages: totalPages,
+      selectedPages,
+      totalPages,
       sizeKB: ctx.fileSizeKB,
       posted: ctx.posted,
       resolutionSetting: readResolutionSetting(),
@@ -17184,8 +17195,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   function getItemCost(item) {
     if (!item) return null;
+    var totalPages = Number(item.totalPages || item.pages) || 0;
+    var selectedPages = resolveSelectedPages(item.options, totalPages).length;
     return estimateCost({
-      pages: Number(item.totalPages || item.pages) || 0,
+      pages: totalPages,
+      selectedPages,
+      totalPages,
       sizeKB: item.sizeKB,
       posted: item.posted,
       resolutionSetting: readResolutionSetting(),
@@ -17193,10 +17208,14 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       isTor: state.isTor
     });
   }
-  function getListingCost(ref) {
+  function getListingCost(ref, options) {
     if (!ref) return null;
+    var totalPages = Number(ref.pages) || 0;
+    var selectedPages = resolveSelectedPages(options || listingDraftOptions[ref.gid] || {}, totalPages).length;
     return estimateCost({
-      pages: Number(ref.pages) || 0,
+      pages: totalPages,
+      selectedPages,
+      totalPages,
       sizeKB: ref.sizeKB,
       posted: ref.posted,
       resolutionSetting: readResolutionSetting(),
@@ -18614,6 +18633,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       downloadList.update(item.id, { options: patch });
     } else {
       currentDraftOptions[key] = value;
+      refreshAll();
     }
   }
   function handleAction(action, payload) {
@@ -19116,7 +19136,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var listingCosts = {};
     if (scenario === "listing") {
       listingRefs.forEach(function(ref) {
-        listingCosts[ref.gid] = getListingCost(ref);
+        var queuedRef = queueByGid[ref.gid];
+        listingCosts[ref.gid] = getListingCost(ref, queuedRef ? queuedRef.options : listingDraftOptions[ref.gid]);
       });
     }
     var listingAdded = 0;
@@ -19160,7 +19181,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         splitTotal = Math.max(Number(detailRef.pages) || 0, detailPageCount);
         splitSelected = resolveSelectedPages(detailOptions, splitTotal);
         if (!detailQueueItem) {
-          itemCosts[detailKey] = getListingCost(detailRef);
+          itemCosts[detailKey] = getListingCost(detailRef, detailOptions);
           itemOutputs[detailKey] = computeOutputName(splitItem, detailOptions, setting);
         }
       }
@@ -19248,7 +19269,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
       }
     }
-    var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting["viewer-image"]) >= 0 ? setting["viewer-image"] : "resample";
+    var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting["viewer-image"]) >= 0 ? setting["viewer-image"] : "sprite";
     var nextViewerGalleryKey = viewer ? viewer.source + ":" + viewer.id : "";
     if (viewerImageMode !== viewerImageModeState || nextViewerGalleryKey !== viewerImageGalleryKey) {
       resetViewerImageState();

@@ -8,7 +8,7 @@ var SETTINGS_SCHEMA = [
 		key: 'viewer-image',
 		type: 'segment',
 		group: 'basic',
-		default: 'resample',
+		default: 'sprite',
 		action: 'set-viewer-image',
 		options: [['sprite', 's.viewer-image.sprite'], ['resample', 's.viewer-image.resample'], ['full', 's.viewer-image.full']]
 	},
@@ -27,7 +27,7 @@ var SETTINGS_SCHEMA = [
 		group: 'basic',
 		default: 'original',
 		action: 'set-download-image',
-		options: [['original', 's.download-image.original'], ['resample', 's.download-image.resample']]
+		options: [['resample', 's.download-image.resample'], ['original', 's.download-image.original']]
 	},
 	{
 		key: 'thread-count',
