@@ -12,6 +12,28 @@ function copyPage(page) {
 	return copy;
 }
 
+function normalizePageNumbers(pages) {
+	var source = Array.isArray(pages) ? pages : (pages === undefined || pages === null ? [] : [pages]);
+	var result = [];
+	var seen = {};
+	for (var i = 0; i < source.length; i++) {
+		var page = Math.round(Number(source[i]) || 0);
+		if (page < 1 || seen[page]) continue;
+		seen[page] = true;
+		result.push(page);
+	}
+	result.sort(function (a, b) { return a - b; });
+	return result;
+}
+
+function sameNumbers(a, b) {
+	if (a.length !== b.length) return false;
+	for (var i = 0; i < a.length; i++) {
+		if (a[i] !== b[i]) return false;
+	}
+	return true;
+}
+
 function createPageListLoader(ref, deps) {
 	deps = deps || {};
 	var delayMs = deps.pageDelayMs === undefined ? PAGE_THUMB_LOAD_DELAY_MS : Math.max(0, Number(deps.pageDelayMs) || 0);
@@ -35,6 +57,7 @@ function createPageListLoader(ref, deps) {
 	var startedPromise = null;
 	var baseContext = null;
 	var requestedPage = 1;
+	var visiblePages = [];
 	var basePageIndex = 0;
 	var pagesByThumb = {};
 	var loadedThumbs = {};
@@ -61,6 +84,41 @@ function createPageListLoader(ref, deps) {
 		if (state.perPage > 0) return Math.max(0, Math.floor((page - 1) / state.perPage));
 		if (state.pageCount > 1 && state.totalPages > 0) return Math.max(0, Math.floor((page - 1) / Math.ceil(state.totalPages / state.pageCount)));
 		return 0;
+	}
+
+	function visibleThumbs() {
+		var thumbs = [];
+		var seen = {};
+		for (var i = 0; i < visiblePages.length; i++) {
+			var thumb = thumbPageFor(visiblePages[i]);
+			if (seen[thumb]) continue;
+			seen[thumb] = true;
+			thumbs.push(thumb);
+		}
+		thumbs.sort(function (a, b) { return a - b; });
+		return thumbs;
+	}
+
+	function isValidThumb(thumb) {
+		return thumb >= 0 && (!state.pageCount || thumb < state.pageCount);
+	}
+
+	function isThumbPending(thumb) {
+		return !loadedThumbs[thumb] && !loadingThumbs[thumb] && !failedThumbs[thumb];
+	}
+
+	function pickNextThumb() {
+		if (stopped || !started || !state.pageCount) return null;
+		var active = thumbPageFor(requestedPage);
+		var thumbs = visibleThumbs();
+		for (var i = 0; i < thumbs.length; i++) {
+			var thumb = thumbs[i];
+			if (thumb === active || !isValidThumb(thumb) || !isThumbPending(thumb)) continue;
+			return thumb;
+		}
+		var next = active + 1;
+		if (isValidThumb(next) && isThumbPending(next)) return next;
+		return null;
 	}
 
 	function pageStart(thumb, list) {
@@ -195,10 +253,9 @@ function createPageListLoader(ref, deps) {
 		return true;
 	}
 
-	function scheduleLookahead(thumb) {
+	function scheduleThumb(thumb) {
 		if (stopped || !isActive()) return;
-		if (loadedThumbs[thumb] || loadingThumbs[thumb] || failedThumbs[thumb]) return;
-		if (thumb < 0 || (state.pageCount > 0 && thumb >= state.pageCount)) return;
+		if (!isValidThumb(thumb) || !isThumbPending(thumb)) return;
 		if (timer !== null) {
 			if (timerThumb === thumb) return;
 			clearTimer();
@@ -214,7 +271,7 @@ function createPageListLoader(ref, deps) {
 			var target = timerThumb;
 			timerThumb = -1;
 			if (stopped || !isActive()) return;
-			if (target !== thumbPageFor(requestedPage) + 1) {
+			if (target !== pickNextThumb()) {
 				update();
 				return;
 			}
@@ -225,18 +282,16 @@ function createPageListLoader(ref, deps) {
 	function update() {
 		if (stopped || !started || !state.pageCount) return;
 		var active = thumbPageFor(requestedPage);
-		if (!loadedThumbs[active] && !loadingThumbs[active] && !failedThumbs[active]) {
+		if (isThumbPending(active)) {
 			startFetch(active);
 			return;
 		}
-		var next = active + 1;
-		if (next < state.pageCount && !loadedThumbs[next] && !loadingThumbs[next]) {
-			if (!failedThumbs[next]) scheduleLookahead(next);
-			else if (timer !== null && timerThumb !== next) clearTimer();
+		var next = pickNextThumb();
+		if (next === null) {
+			if (timer !== null) clearTimer();
+			return;
 		}
-		else if (timer !== null && timerThumb !== next) {
-			clearTimer();
-		}
+		scheduleThumb(next);
 	}
 
 	function ensure(pageNumber) {
@@ -246,6 +301,20 @@ function createPageListLoader(ref, deps) {
 		if (changed) {
 			var active = thumbPageFor(page);
 			if (failedThumbs[active]) delete failedThumbs[active];
+		}
+		update();
+	}
+
+	function setVisiblePages(pages) {
+		var next = normalizePageNumbers(pages);
+		if (sameNumbers(next, visiblePages)) return;
+		var previousThumbs = visibleThumbs();
+		visiblePages = next;
+		var nextThumbs = visibleThumbs();
+		for (var i = 0; i < nextThumbs.length; i++) {
+			var thumb = nextThumbs[i];
+			if (previousThumbs.indexOf(thumb) >= 0) continue;
+			if (failedThumbs[thumb]) delete failedThumbs[thumb];
 		}
 		update();
 	}
@@ -308,6 +377,7 @@ function createPageListLoader(ref, deps) {
 	return {
 		start: start,
 		ensure: ensure,
+		setVisiblePages: setVisiblePages,
 		stop: stop,
 		getContext: function () { return baseContext; },
 		getState: function () { return state; },

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.54] - 2026-12-30
+
+- **详情列表缩略图随滚动加载 (用户 19:22)**：`src/core/page-list-loader.js` 在保留 `ensure(page)` (查看器 / 初始) 语义的基础上新增 `setVisiblePages(pages)`，把详情列表当前可见页映射为缩略图页并加入加载需求；`update()` 按「主 active 缩略图 (立即) → 可见详情缩略图页 (按序) → 主 lookahead 下一页」选择下一个待加载缩略图页，复用单一 `inFlight` 与 `timer`，继续保证一次只加载一个缩略图页、相邻请求间隔 ≥ `PAGE_THUMB_LOAD_DELAY_MS` (2 秒)；已加载 / 加载中 / 失败的缩略图页不重复请求；可见缩略图页失败沿用 lookahead 失败处理 (记录 `failedThumbs`、不清空已有页、不触发致命错误，离开可见范围后再次进入或 `ensure` 进入时清除失败标记重试)，若与主 active 缩略图页相同则沿用 active 失败行为；查看器 `ensure()` 与详情可见页同时存在时合并调度，不来回切 active 缩略图页、不重复请求、不丢弃待加载的可见页需求。
+- **详情列表上报可见页**：新增 `src/ui/detail-visibility.js` (`collectVisibleDetailPages` / `visiblePagesForList`)，通过行与滚动容器 / 裁剪祖先的 `getBoundingClientRect` 计算 `.ehD-current-pages` (本页画廊) 与 `.ehD-split-detail` (下载清单 / 列表详情，含内联展开与分栏) 当前可见的 `data-current-page` / `data-split-page` 页码；`src/ui/panel-current.js` 与 `src/ui/panel-detail.js` 为列表根节点输出 `data-page-list-key` (`current:<gid>` / 详情 key)；`src/ui/widget.js` 在渲染后及详情滚动 (rAF 合并，Shadow DOM 捕获 + 直接监听滚动容器) 时通过 `onVisiblePages(key, pages)` 上报，列表隐藏 / 切换标签 / 面板最小化时上报空数组清除需求；`src/main.js` `getViewModel` 暴露 `currentPagesKey`，`setupWidget` 接入 `onVisiblePages` 并调用对应 loader 的 `setVisiblePages`；不破坏加载更多窗口、滚动位置保持与查看器 `viewerLoader.ensure` 行为。
+- **测试与工程**：`tests/page-list-loader.test.js` 新增可见页触发对应缩略图页加载、滚动继续加载、跨缩略图页按序、2 秒限速、已加载 / 加载中不重复请求、可见页失败与恢复重试、active 共享失败报错、查看器与详情并存不抖动、查看器跳页保留可见需求、同缩略图页并发去重用例；新增 `tests/detail-visibility.test.js` 覆盖可见行计算 / 滚动容器与祖先裁剪 / 无 key / 无布局 / 重复 key 合并；`tests/widget.test.js` 新增本页画廊与下载清单分栏 / 列表详情渲染与滚动上报、隐藏清除、忽略查看器滚动用例并扩展 harness；`tests/panels.test.js` 新增 `data-page-list-key` 用例；`tests/userscript-smoke.test.js` 新增构建产物滚动详情列表加载 ?p=2 缩略图页且不打开查看器、保持 2 秒延迟用例；版本 2.0.54 (`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释 / 四个 README 版本行)；`npm run lint` 0 errors，Vitest 54 文件 / 1106 测试全部通过；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.53 → 2.0.54。
+
 ## [2.0.53] - 2026-12-30
 
 - **图片浏览加载可靠性 — 网络错误 / 超时自动重试与退避 (用户 20:10)**：`src/core/viewer-image.js` 的 `loadViewerFullImage` 对图片请求的瞬时失败 (GM 网络错误 `error` / 同步调用失败 `request`、超时 `timeout`) 增加最多 2 次自动重试 (共 3 次尝试)，退避延迟 300 ms / 600 ms (`VIEWER_IMAGE_RETRY_ATTEMPTS` / `VIEWER_IMAGE_RETRY_DELAY_MS`)，支持 `abort()` 中止退避计时器并立即以 `abort` 拒绝；`src/core/net/fetch-page.js` 的 `fetchPageWithRetry` 新增 `retryDelayMs` 指数退避选项 (默认 0，保持现有调用行为)，中止时清除退避计时器；`src/main.js` 查看器页面请求改为 `maxRetries: 2` 并传入退避延迟。HTTP / 额度 / 禁止访问 / MIME 等非瞬时错误不重试。

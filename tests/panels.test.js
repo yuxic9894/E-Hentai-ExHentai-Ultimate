@@ -70,6 +70,31 @@ afterEach(() => {
   setLanguage('zh-CN');
 });
 
+describe('detail page list keys', () => {
+  it('tags current gallery and split detail lists with their loader keys', () => {
+    const pages = [{ index: 1, name: '001.jpg', thumb: '' }];
+    const current = toDom(renderCurrentPages(baseCtx({
+      currentPagesKey: 'current:4435713',
+      currentPages: { loading: false, error: '', pages },
+    })));
+    expect(current.querySelector('.ehD-current-pages').getAttribute('data-page-list-key')).toBe('current:4435713');
+    const queue = [{
+      id: '4435713_394ebf9d8b',
+      gid: '4435713',
+      title: 'Sample',
+      pages: 1,
+      totalPages: 1,
+      options: { range: '', excludedPages: [] },
+    }];
+    const split = toDom(renderSplitDetail(baseCtx({
+      splitItem: queue[0],
+      splitPages: { loading: false, error: '', pages },
+      splitTotal: 1,
+    })));
+    expect(split.querySelector('.ehD-split-detail').getAttribute('data-page-list-key')).toBe(queue[0].id);
+  });
+});
+
 describe('panel-current', () => {
   it('renders the empty state when no gallery is detected', () => {
     const dom = toDom(renderCurrentTab(baseCtx({ gallery: null })));

@@ -384,4 +384,354 @@ describe('createPageListLoader', () => {
       vi.useRealTimers();
     }
   });
+
+  it('loads thumbnail pages for visible detail pages as they scroll and keeps the 2s rate limit', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchPage = makeFetch(10, 200);
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      loader.setVisiblePages([101]);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(fetchPage.mock.calls[1][0]).toBe(ref.url + '?p=5');
+      await flush();
+      let state = loader.getState();
+      expect(state.pages.length).toBe(40);
+      expect(state.pages[20].index).toBe(101);
+      expect(state.pages[39].index).toBe(120);
+      expect(state.loadedThumbs).toEqual({ 0: true, 5: true });
+
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage.mock.calls[2][0]).toBe(ref.url + '?p=1');
+      await flush();
+
+      loader.setVisiblePages([181]);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(4);
+      expect(fetchPage.mock.calls[3][0]).toBe(ref.url + '?p=9');
+      await flush();
+      state = loader.getState();
+      expect(state.pages.length).toBe(80);
+      expect(state.pages.some((page) => page.index === 181)).toBe(true);
+      expect(state.loadedThumbs).toEqual({ 0: true, 1: true, 5: true, 9: true });
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('loads each visible thumbnail page once in order when visible rows span thumb pages', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchPage = makeFetch(10, 200);
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      loader.setVisiblePages([19, 20, 21]);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(fetchPage.mock.calls[1][0]).toBe(ref.url + '?p=1');
+      await flush();
+      loader.setVisiblePages([39, 40, 41]);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage.mock.calls[2][0]).toBe(ref.url + '?p=2');
+      await flush();
+      const state = loader.getState();
+      expect(state.loadedThumbs).toEqual({ 0: true, 1: true, 2: true });
+      expect(state.pages.length).toBe(60);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not re-request loaded or loading visible thumbnail pages when the viewer keeps calling ensure', async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveFetch;
+      const baseFetch = makeFetch(10, 200);
+      const fetchPage = vi.fn((url) => {
+        if (url.includes('?p=3')) {
+          return {
+            promise: new Promise((resolve) => {
+              resolveFetch = () => resolve({ status: 200, responseText: thumbPageHtml(3, 10, 200), url });
+            }),
+            abort: vi.fn(),
+          };
+        }
+        return baseFetch(url);
+      });
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+
+      loader.setVisiblePages([61, 62, 80]);
+      loader.setVisiblePages([61, 62, 80]);
+      loader.ensure(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      loader.ensure(1);
+      loader.setVisiblePages([61, 62, 80]);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(fetchPage.mock.calls[1][0]).toBe(ref.url + '?p=3');
+
+      loader.setVisiblePages([61]);
+      loader.ensure(1);
+      loader.setVisiblePages([61, 62, 80]);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      resolveFetch();
+      await flush();
+      let state = loader.getState();
+      expect(state.loadedThumbs[3]).toBe(true);
+      expect(state.pages.some((page) => page.index === 61)).toBe(true);
+      loader.setVisiblePages([61, 62, 80]);
+      loader.ensure(1);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+
+      await vi.advanceTimersByTimeAsync(1499);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage.mock.calls[2][0]).toBe(ref.url + '?p=1');
+      await flush();
+      state = loader.getState();
+      expect(state.loadedThumbs[3]).toBe(true);
+      expect(fetchPage.mock.calls.filter((call) => call[0] === ref.url + '?p=3').length).toBe(1);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('handles visible thumbnail page failures like lookahead failures and retries after the page leaves and re-enters view', async () => {
+    vi.useFakeTimers();
+    try {
+      let failPage4 = true;
+      const baseFetch = makeFetch(10, 200);
+      const fetchPage = vi.fn((url) => {
+        if (url.includes('?p=4') && failPage4) {
+          return { promise: Promise.reject(Object.assign(new Error('network'), { kind: 'network' })), abort: vi.fn() };
+        }
+        return baseFetch(url);
+      });
+      const onError = vi.fn();
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null, onError });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      loader.setVisiblePages([81]);
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+      let state = loader.getState();
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(state.error).toBe('');
+      expect(onError).not.toHaveBeenCalled();
+      expect(state.pages.length).toBe(20);
+      expect(state.loadedThumbs[4]).toBeUndefined();
+
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage.mock.calls[2][0]).toBe(ref.url + '?p=1');
+      await flush();
+      await vi.advanceTimersByTimeAsync(10000);
+      loader.setVisiblePages([82]);
+      loader.ensure(1);
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+
+      loader.setVisiblePages([1]);
+      failPage4 = false;
+      loader.setVisiblePages([81]);
+      expect(fetchPage).toHaveBeenCalledTimes(4);
+      expect(fetchPage.mock.calls[3][0]).toBe(ref.url + '?p=4');
+      await flush();
+      state = loader.getState();
+      expect(state.pages.some((page) => page.index === 81)).toBe(true);
+      expect(state.error).toBe('');
+      expect(onError).not.toHaveBeenCalled();
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reports an error when the active viewer page and visible detail page share a failing thumbnail page', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchPage = vi.fn((url) => {
+        if (url.includes('?p=4')) {
+          return { promise: Promise.reject(Object.assign(new Error('page down'), { kind: 'network' })), abort: vi.fn() };
+        }
+        return makeFetch(10, 200)(url);
+      });
+      const onError = vi.fn();
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null, onError });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      loader.ensure(81);
+      loader.setVisiblePages([81]);
+      await flush();
+      const state = loader.getState();
+      expect(state.error).toBe('page down');
+      expect(state.loading).toBe(false);
+      expect(onError).toHaveBeenCalledTimes(1);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('serves viewer ensure and detail visible pages together without ping-pong or duplicate requests', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchPage = makeFetch(10, 200);
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      loader.ensure(5);
+      loader.setVisiblePages([196, 197, 198, 199, 200]);
+      expect(loader.getState().activeThumb).toBe(0);
+      loader.ensure(5);
+      loader.ensure(5);
+      loader.setVisiblePages([196, 197, 198, 199, 200]);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(fetchPage.mock.calls[1][0]).toBe(ref.url + '?p=9');
+      await flush();
+      expect(loader.getState().activeThumb).toBe(0);
+      expect(loader.getState().pages.some((page) => page.index === 200)).toBe(true);
+
+      loader.ensure(45);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage.mock.calls[2][0]).toBe(ref.url + '?p=2');
+      await flush();
+      expect(loader.getState().activeThumb).toBe(2);
+      loader.ensure(45);
+      loader.setVisiblePages([196, 197, 198, 199, 200]);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(4);
+      expect(fetchPage.mock.calls[3][0]).toBe(ref.url + '?p=3');
+      await flush();
+
+      loader.ensure(5);
+      expect(fetchPage).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+      expect(fetchPage).toHaveBeenCalledTimes(5);
+      expect(fetchPage.mock.calls[4][0]).toBe(ref.url + '?p=1');
+      expect(fetchPage.mock.calls.filter((call) => call[0] === ref.url + '?p=9').length).toBe(1);
+      expect(fetchPage.mock.calls.filter((call) => call[0] === ref.url + '?p=2').length).toBe(1);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not request the same loading thumbnail page twice when the viewer and detail list demand it', async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveFetch;
+      const baseFetch = makeFetch(10, 200);
+      const fetchPage = vi.fn((url) => {
+        if (url.includes('?p=4')) {
+          return {
+            promise: new Promise((resolve) => {
+              resolveFetch = () => resolve({ status: 200, responseText: thumbPageHtml(4, 10, 200), url });
+            }),
+            abort: vi.fn(),
+          };
+        }
+        return baseFetch(url);
+      });
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      loader.ensure(81);
+      loader.setVisiblePages([81, 82]);
+      loader.ensure(81);
+      loader.setVisiblePages([81, 82]);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(fetchPage.mock.calls[1][0]).toBe(ref.url + '?p=4');
+      resolveFetch();
+      await flush();
+      loader.setVisiblePages([81, 82]);
+      loader.ensure(81);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(loader.getState().loadedThumbs[4]).toBe(true);
+      await vi.advanceTimersByTimeAsync(1499);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage.mock.calls[2][0]).toBe(ref.url + '?p=5');
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps pending visible thumbnail demand when the viewer jumps to an unloaded page', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchPage = makeFetch(10, 200);
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.setVisiblePages([200]);
+      loader.ensure(1);
+      const started = loader.start();
+      await flush();
+      await started;
+      await vi.advanceTimersByTimeAsync(500);
+      loader.ensure(45);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(fetchPage.mock.calls[1][0]).toBe(ref.url + '?p=2');
+      await flush();
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchPage).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage.mock.calls[2][0]).toBe(ref.url + '?p=9');
+      await flush();
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+      expect(fetchPage).toHaveBeenCalledTimes(4);
+      expect(fetchPage.mock.calls[3][0]).toBe(ref.url + '?p=3');
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

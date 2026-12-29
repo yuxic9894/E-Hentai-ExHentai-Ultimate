@@ -10,8 +10,9 @@ import { normalizeSetting } from '../core/settings.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
+import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.53';
+var VERSION = '2.0.54';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function scrollIntoViewMinimal(container, target, options) {
@@ -233,6 +234,10 @@ function mountWidget(deps) {
 	var panelHover = false;
 	var accountStripFocus = false;
 	var destroyed = false;
+	var visiblePagesFrame = null;
+	var visiblePagesFrameType = '';
+	var reportedVisibleKeys = {};
+	var detailScrollNodes = new WeakSet();
 
 	var host = doc.createElement('div');
 	host.id = 'ehd-root';
@@ -470,6 +475,59 @@ function mountWidget(deps) {
 		ctx.settingsDraft = ui.settingsDraft;
 		ctx.version = VERSION;
 		return ctx;
+	}
+
+	function reportVisibleDetailPages() {
+		if (destroyed || typeof deps.onVisiblePages !== 'function') return;
+		var entries = collectVisibleDetailPages(shadow, { window: win });
+		var seen = {};
+		for (var i = 0; i < entries.length; i++) {
+			var entry = entries[i];
+			if (!entry || !entry.key) continue;
+			seen[entry.key] = true;
+			deps.onVisiblePages(entry.key, entry.pages || []);
+		}
+		var previous = Object.keys(reportedVisibleKeys);
+		for (var j = 0; j < previous.length; j++) {
+			if (seen[previous[j]]) continue;
+			deps.onVisiblePages(previous[j], []);
+		}
+		reportedVisibleKeys = seen;
+	}
+
+	function scheduleVisibleDetailPages() {
+		if (destroyed || visiblePagesFrame !== null) return;
+		if (win && typeof win.requestAnimationFrame === 'function') {
+			visiblePagesFrameType = 'raf';
+			visiblePagesFrame = win.requestAnimationFrame(function () {
+				visiblePagesFrame = null;
+				visiblePagesFrameType = '';
+				reportVisibleDetailPages();
+			});
+			return;
+		}
+		visiblePagesFrameType = 'timeout';
+		visiblePagesFrame = setTimeout(function () {
+			visiblePagesFrame = null;
+			visiblePagesFrameType = '';
+			reportVisibleDetailPages();
+		}, 16);
+	}
+
+	function onDetailScroll(event) {
+		var target = event && event.target;
+		if (target && typeof target.closest === 'function' && target.closest('.ehD-viewer')) return;
+		scheduleVisibleDetailPages();
+	}
+
+	function bindDetailScrollNodes() {
+		var nodes = shadow.querySelectorAll('.ehD-split-pages, .ehD-split-detail, .ehD-panel-scroll, .ehD-pick-list');
+		for (var i = 0; i < nodes.length; i++) {
+			var node = nodes[i];
+			if (detailScrollNodes.has(node)) continue;
+			detailScrollNodes.add(node);
+			node.addEventListener('scroll', onDetailScroll, { passive: true });
+		}
 	}
 
 	function captureFocus() {
@@ -1696,6 +1754,7 @@ function mountWidget(deps) {
 	}
 
 	function onViewerResize() {
+		scheduleVisibleDetailPages();
 		if (!ui.viewer) return;
 		if (viewerReadingMode() === 'continuous') {
 			if (flowEl) {
@@ -2151,6 +2210,8 @@ function mountWidget(deps) {
 				}
 			}
 		}
+		bindDetailScrollNodes();
+		reportVisibleDetailPages();
 		toastsEl.classList.toggle('ehD-toasts--raised', !ui.open);
 		toastsEl.classList.toggle('ehD-toasts--viewer', !!ui.viewer);
 		restoreFocus(focus);
@@ -2936,6 +2997,7 @@ function mountWidget(deps) {
 	shadow.addEventListener('input', onInput);
 	shadow.addEventListener('change', onChange);
 	shadow.addEventListener('keydown', onKeydown);
+	shadow.addEventListener('scroll', onDetailScroll, { capture: true, passive: true });
 	shadow.addEventListener('wheel', onListingUserScroll, { passive: true });
 	shadow.addEventListener('touchstart', onViewerTouchStart, { passive: true });
 	shadow.addEventListener('touchmove', onViewerTouchMove, { passive: false });
@@ -2963,10 +3025,17 @@ function mountWidget(deps) {
 		if (confirmTimer !== null) clearTimeout(confirmTimer);
 		if (closingTimer !== null) clearTimeout(closingTimer);
 		clearAccountStripTimer();
+		if (visiblePagesFrame !== null) {
+			if (visiblePagesFrameType === 'raf' && win && typeof win.cancelAnimationFrame === 'function') win.cancelAnimationFrame(visiblePagesFrame);
+			else clearTimeout(visiblePagesFrame);
+			visiblePagesFrame = null;
+			visiblePagesFrameType = '';
+		}
 		shadow.removeEventListener('click', onClick);
 		shadow.removeEventListener('input', onInput);
 		shadow.removeEventListener('change', onChange);
 		shadow.removeEventListener('keydown', onKeydown);
+		shadow.removeEventListener('scroll', onDetailScroll, { capture: true, passive: true });
 		shadow.removeEventListener('wheel', onListingUserScroll, { passive: true });
 		shadow.removeEventListener('touchstart', onViewerTouchStart, { passive: true });
 		shadow.removeEventListener('touchmove', onViewerTouchMove, { passive: false });

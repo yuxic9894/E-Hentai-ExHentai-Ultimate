@@ -133,7 +133,8 @@ function renderCurrentPages(ctx) {
 		}
 	}
 	var countText = total > 0 ? tp('listing.pages', total, { n: fmtNum(total) }) : '';
-	return '<section class="ehD-current-pages" aria-label="' + esc(t('list.split.pages')) + '">' +
+	var listKeyAttr = ctx.currentPagesKey ? ' data-page-list-key="' + esc(ctx.currentPagesKey) + '"' : '';
+	return '<section class="ehD-current-pages"' + listKeyAttr + ' aria-label="' + esc(t('list.split.pages')) + '">' +
 		'<div class="ehD-current-pages-head"><span class="ehD-section-label">' + esc(t('list.split.pages')) + '</span>' + (countText ? '<span class="ehD-helper">' + esc(countText) + '</span>' : '') + '</div>' +
 		body +
 	'</section>';

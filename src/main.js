@@ -1942,6 +1942,12 @@ function findPageListLoader(key) {
 	return loader;
 }
 
+function handlePageListVisiblePages(key, pages) {
+	if (!key) return;
+	var loader = findPageListLoader(key);
+	if (loader) loader.setVisiblePages(pages);
+}
+
 function stopPageListLoader(key) {
 	var cached = pageListCache.get(key);
 	var requestId = cached && cached.requestId;
@@ -3017,6 +3023,7 @@ function getViewModel(ui) {
 		scenario: scenario,
 		gallery: gallery,
 		currentPages: currentPagesState,
+		currentPagesKey: currentPagesKey,
 		currentPageWindow: ui.currentPageWindow,
 		currentItem: currentItem,
 		currentProgress: currentProgress,
@@ -3117,6 +3124,7 @@ function setupWidget() {
 		onPreviewLanguage: onPreviewLanguage,
 		onSplitRequest: requestSplitPages,
 		onCurrentPagesRequest: requestCurrentPages,
+		onVisiblePages: handlePageListVisiblePages,
 		onViewerFullImageRetry: retryViewerFullImage,
 		onRefreshLimits: function () { loadImageLimits(true); },
 		onSplitSelectionChange: onSplitSelectionChange,

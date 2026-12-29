@@ -137,7 +137,7 @@ function renderSplitDetail(ctx) {
 		body = '<div class="ehD-split-pages">' + rows + notes + '</div>';
 	}
 	var hint = '<p class="ehD-helper" style="margin-top:5px">' + esc(t('list.split.hint')) + '</p>';
-	return '<div class="ehD-split-detail">' + head + metaLine + rangeRow + rangeError + pageProgress + hint + body + '</div>';
+	return '<div class="ehD-split-detail" data-page-list-key="' + esc(item.id) + '">' + head + metaLine + rangeRow + rangeError + pageProgress + hint + body + '</div>';
 }
 
 export { pad2, itemCostText, itemCostTitle, renderSplitDetail };

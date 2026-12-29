@@ -4,7 +4,7 @@
 
 E-Hentai と ExHentai のためのオールインワン強化スイート。マンガリーダー、画像管理、高度なダウンロード管理をひとつにまとめました。
 
-- **バージョン：** 2.0.53
+- **バージョン：** 2.0.54
 - **スクリプトファイル：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **リポジトリ：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 

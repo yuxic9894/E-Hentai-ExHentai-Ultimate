@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.53
+// @version      2.0.54
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -14244,7 +14244,7 @@ Are you sure to continue downloading?`,
         return retryHandle.promise;
       });
     }
-    function mergePages() {
+    function mergePages2() {
       var merged = [];
       for (var p = 0; p < pageCount; p++) {
         var list = pagesByIndex[p] || [];
@@ -14278,7 +14278,7 @@ Are you sure to continue downloading?`,
         pagesByIndex[pageIndex] = parseGalleryPages(parsedDoc, pageUrl);
       });
     });
-    return chain.then(mergePages);
+    return chain.then(mergePages2);
   }
   function loadGalleryContext(ref, deps) {
     deps = deps || {};
@@ -14338,6 +14338,28 @@ Are you sure to continue downloading?`,
     if (page.sprite) copy.sprite = page.sprite;
     return copy;
   }
+  function normalizePageNumbers(pages) {
+    var source = Array.isArray(pages) ? pages : pages === void 0 || pages === null ? [] : [pages];
+    var result = [];
+    var seen = {};
+    for (var i = 0; i < source.length; i++) {
+      var page = Math.round(Number(source[i]) || 0);
+      if (page < 1 || seen[page]) continue;
+      seen[page] = true;
+      result.push(page);
+    }
+    result.sort(function(a, b) {
+      return a - b;
+    });
+    return result;
+  }
+  function sameNumbers(a, b) {
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
   function createPageListLoader(ref, deps) {
     deps = deps || {};
     var delayMs = deps.pageDelayMs === void 0 ? PAGE_THUMB_LOAD_DELAY_MS : Math.max(0, Number(deps.pageDelayMs) || 0);
@@ -14361,6 +14383,7 @@ Are you sure to continue downloading?`,
     var startedPromise = null;
     var baseContext = null;
     var requestedPage = 1;
+    var visiblePages = [];
     var basePageIndex = 0;
     var pagesByThumb = {};
     var loadedThumbs = {};
@@ -14386,6 +14409,39 @@ Are you sure to continue downloading?`,
       if (state2.perPage > 0) return Math.max(0, Math.floor((page - 1) / state2.perPage));
       if (state2.pageCount > 1 && state2.totalPages > 0) return Math.max(0, Math.floor((page - 1) / Math.ceil(state2.totalPages / state2.pageCount)));
       return 0;
+    }
+    function visibleThumbs() {
+      var thumbs = [];
+      var seen = {};
+      for (var i = 0; i < visiblePages.length; i++) {
+        var thumb = thumbPageFor(visiblePages[i]);
+        if (seen[thumb]) continue;
+        seen[thumb] = true;
+        thumbs.push(thumb);
+      }
+      thumbs.sort(function(a, b) {
+        return a - b;
+      });
+      return thumbs;
+    }
+    function isValidThumb(thumb) {
+      return thumb >= 0 && (!state2.pageCount || thumb < state2.pageCount);
+    }
+    function isThumbPending(thumb) {
+      return !loadedThumbs[thumb] && !loadingThumbs[thumb] && !failedThumbs[thumb];
+    }
+    function pickNextThumb() {
+      if (stopped || !started || !state2.pageCount) return null;
+      var active = thumbPageFor(requestedPage);
+      var thumbs = visibleThumbs();
+      for (var i = 0; i < thumbs.length; i++) {
+        var thumb = thumbs[i];
+        if (thumb === active || !isValidThumb(thumb) || !isThumbPending(thumb)) continue;
+        return thumb;
+      }
+      var next = active + 1;
+      if (isValidThumb(next) && isThumbPending(next)) return next;
+      return null;
     }
     function pageStart(thumb, list) {
       if (state2.pageCount > 1 && thumb === state2.pageCount - 1 && state2.totalPages > 0) {
@@ -14516,10 +14572,9 @@ Are you sure to continue downloading?`,
       });
       return true;
     }
-    function scheduleLookahead(thumb) {
+    function scheduleThumb(thumb) {
       if (stopped || !isActive2()) return;
-      if (loadedThumbs[thumb] || loadingThumbs[thumb] || failedThumbs[thumb]) return;
-      if (thumb < 0 || state2.pageCount > 0 && thumb >= state2.pageCount) return;
+      if (!isValidThumb(thumb) || !isThumbPending(thumb)) return;
       if (timer !== null) {
         if (timerThumb === thumb) return;
         clearTimer();
@@ -14535,7 +14590,7 @@ Are you sure to continue downloading?`,
         var target = timerThumb;
         timerThumb = -1;
         if (stopped || !isActive2()) return;
-        if (target !== thumbPageFor(requestedPage) + 1) {
+        if (target !== pickNextThumb()) {
           update();
           return;
         }
@@ -14545,17 +14600,16 @@ Are you sure to continue downloading?`,
     function update() {
       if (stopped || !started || !state2.pageCount) return;
       var active = thumbPageFor(requestedPage);
-      if (!loadedThumbs[active] && !loadingThumbs[active] && !failedThumbs[active]) {
+      if (isThumbPending(active)) {
         startFetch(active);
         return;
       }
-      var next = active + 1;
-      if (next < state2.pageCount && !loadedThumbs[next] && !loadingThumbs[next]) {
-        if (!failedThumbs[next]) scheduleLookahead(next);
-        else if (timer !== null && timerThumb !== next) clearTimer();
-      } else if (timer !== null && timerThumb !== next) {
-        clearTimer();
+      var next = pickNextThumb();
+      if (next === null) {
+        if (timer !== null) clearTimer();
+        return;
       }
+      scheduleThumb(next);
     }
     function ensure(pageNumber) {
       var page = Math.max(1, Math.round(Number(pageNumber) || 1));
@@ -14564,6 +14618,19 @@ Are you sure to continue downloading?`,
       if (changed) {
         var active = thumbPageFor(page);
         if (failedThumbs[active]) delete failedThumbs[active];
+      }
+      update();
+    }
+    function setVisiblePages(pages) {
+      var next = normalizePageNumbers(pages);
+      if (sameNumbers(next, visiblePages)) return;
+      var previousThumbs = visibleThumbs();
+      visiblePages = next;
+      var nextThumbs = visibleThumbs();
+      for (var i = 0; i < nextThumbs.length; i++) {
+        var thumb = nextThumbs[i];
+        if (previousThumbs.indexOf(thumb) >= 0) continue;
+        if (failedThumbs[thumb]) delete failedThumbs[thumb];
       }
       update();
     }
@@ -14632,6 +14699,7 @@ Are you sure to continue downloading?`,
     return {
       start,
       ensure,
+      setVisiblePages,
       stop,
       getContext: function() {
         return baseContext;
@@ -16027,7 +16095,8 @@ Are you sure to continue downloading?`,
       }
     }
     var countText = total > 0 ? tp("listing.pages", total, { n: fmtNum(total) }) : "";
-    return '<section class="ehD-current-pages" aria-label="' + esc(t("list.split.pages")) + '"><div class="ehD-current-pages-head"><span class="ehD-section-label">' + esc(t("list.split.pages")) + "</span>" + (countText ? '<span class="ehD-helper">' + esc(countText) + "</span>" : "") + "</div>" + body + "</section>";
+    var listKeyAttr = ctx.currentPagesKey ? ' data-page-list-key="' + esc(ctx.currentPagesKey) + '"' : "";
+    return '<section class="ehD-current-pages"' + listKeyAttr + ' aria-label="' + esc(t("list.split.pages")) + '"><div class="ehD-current-pages-head"><span class="ehD-section-label">' + esc(t("list.split.pages")) + "</span>" + (countText ? '<span class="ehD-helper">' + esc(countText) + "</span>" : "") + "</div>" + body + "</section>";
   }
   function pageStatusText(p, retryMax) {
     if (p.state === "done") return t("progress.page.done");
@@ -16286,7 +16355,7 @@ Are you sure to continue downloading?`,
       body = '<div class="ehD-split-pages">' + rows + notes + "</div>";
     }
     var hint = '<p class="ehD-helper" style="margin-top:5px">' + esc(t("list.split.hint")) + "</p>";
-    return '<div class="ehD-split-detail">' + head + metaLine + rangeRow + rangeError + pageProgress + hint + body + "</div>";
+    return '<div class="ehD-split-detail" data-page-list-key="' + esc(item.id) + '">' + head + metaLine + rangeRow + rangeError + pageProgress + hint + body + "</div>";
   }
 
   // src/ui/panel-listing.js
@@ -16732,7 +16801,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.53 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.54 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17568,8 +17637,140 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 
 `;
 
+  // src/ui/detail-visibility.js
+  function toRect(rect) {
+    if (!rect) return null;
+    var top = Number(rect.top) || 0;
+    var bottom = Number(rect.bottom) || 0;
+    var left = Number(rect.left) || 0;
+    var right = Number(rect.right) || 0;
+    var height = Number(rect.height) || 0;
+    var width = Number(rect.width) || 0;
+    if (bottom <= top && height > 0) bottom = top + height;
+    if (right <= left && width > 0) right = left + width;
+    return { top, bottom, left, right };
+  }
+  function hasArea(rect) {
+    return !!rect && rect.bottom > rect.top && rect.right > rect.left;
+  }
+  function intersectRects(a, b) {
+    return {
+      top: Math.max(a.top, b.top),
+      bottom: Math.min(a.bottom, b.bottom),
+      left: Math.max(a.left, b.left),
+      right: Math.min(a.right, b.right)
+    };
+  }
+  function rectOf(el) {
+    if (!el || typeof el.getBoundingClientRect !== "function") return null;
+    try {
+      return toRect(el.getBoundingClientRect());
+    } catch (e) {
+      return null;
+    }
+  }
+  function clipsOverflow(el, win) {
+    if (!el || typeof win === "undefined" || !win || typeof win.getComputedStyle !== "function") return false;
+    var style;
+    try {
+      style = win.getComputedStyle(el);
+    } catch (e) {
+      return false;
+    }
+    if (!style) return false;
+    var overflow = style.overflow || "visible";
+    var overflowX = style.overflowX || overflow;
+    var overflowY = style.overflowY || overflow;
+    return overflowX && overflowX !== "visible" || overflowY && overflowY !== "visible";
+  }
+  function rowPageNumber(row) {
+    if (!row || typeof row.hasAttribute !== "function") return 0;
+    if (row.hasAttribute("data-current-page")) return Math.round(Number(row.getAttribute("data-current-page")) || 0);
+    if (row.hasAttribute("data-split-page")) return Math.round(Number(row.getAttribute("data-split-page")) || 0);
+    return 0;
+  }
+  function visiblePagesForList(listRoot, win) {
+    var pagesEl = null;
+    if (listRoot && listRoot.classList && listRoot.classList.contains("ehD-split-pages")) pagesEl = listRoot;
+    else if (listRoot && typeof listRoot.querySelector === "function") pagesEl = listRoot.querySelector(".ehD-split-pages");
+    if (!pagesEl) return [];
+    var rows = pagesEl.querySelectorAll("[data-current-page], [data-split-page]");
+    if (!rows.length) return [];
+    var clip = rectOf(pagesEl);
+    if (!hasArea(clip)) return [];
+    var node = pagesEl.parentElement;
+    while (node) {
+      if (clipsOverflow(node, win)) {
+        var ancestorRect = rectOf(node);
+        if (hasArea(ancestorRect)) clip = intersectRects(clip, ancestorRect);
+      }
+      node = node.parentElement || node.parentNode && node.parentNode.host || null;
+    }
+    if (!hasArea(clip)) return [];
+    var pages = [];
+    var seen = {};
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var rect = rectOf(row);
+      if (!hasArea(rect)) continue;
+      if (rect.bottom <= clip.top || rect.top >= clip.bottom || rect.right <= clip.left || rect.left >= clip.right) continue;
+      var page = rowPageNumber(row);
+      if (page < 1 || seen[page]) continue;
+      seen[page] = true;
+      pages.push(page);
+    }
+    pages.sort(function(a, b) {
+      return a - b;
+    });
+    return pages;
+  }
+  function mergePages(a, b) {
+    var seen = {};
+    var merged = [];
+    for (var i = 0; i < a.length; i++) {
+      if (seen[a[i]]) continue;
+      seen[a[i]] = true;
+      merged.push(a[i]);
+    }
+    for (var j = 0; j < b.length; j++) {
+      if (seen[b[j]]) continue;
+      seen[b[j]] = true;
+      merged.push(b[j]);
+    }
+    merged.sort(function(x, y) {
+      return x - y;
+    });
+    return merged;
+  }
+  function collectVisibleDetailPages(root, options) {
+    options = options || {};
+    var entries = [];
+    if (!root || typeof root.querySelectorAll !== "function") return entries;
+    var win = options.window || root.ownerDocument && root.ownerDocument.defaultView || (typeof window !== "undefined" ? window : null);
+    var lists = [];
+    if (typeof root.matches === "function" && root.matches("[data-page-list-key]")) lists.push(root);
+    var found = root.querySelectorAll("[data-page-list-key]");
+    for (var i = 0; i < found.length; i++) lists.push(found[i]);
+    var byKey = {};
+    var order = [];
+    for (var j = 0; j < lists.length; j++) {
+      var listRoot = lists[j];
+      var key = listRoot.getAttribute ? listRoot.getAttribute("data-page-list-key") || "" : "";
+      if (!key) continue;
+      var pages = visiblePagesForList(listRoot, win);
+      if (!Object.prototype.hasOwnProperty.call(byKey, key)) {
+        byKey[key] = pages;
+        order.push(key);
+      } else {
+        byKey[key] = mergePages(byKey[key], pages);
+      }
+    }
+    for (var k = 0; k < order.length; k++) entries.push({ key: order[k], pages: byKey[order[k]] });
+    return entries;
+  }
+
   // src/ui/widget.js
-  var VERSION = "2.0.53";
+  var VERSION = "2.0.54";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -17720,6 +17921,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var panelHover = false;
     var accountStripFocus = false;
     var destroyed = false;
+    var visiblePagesFrame = null;
+    var visiblePagesFrameType = "";
+    var reportedVisibleKeys = {};
+    var detailScrollNodes = /* @__PURE__ */ new WeakSet();
     var host = doc.createElement("div");
     host.id = "ehd-root";
     host.setAttribute("data-theme", "light");
@@ -17938,6 +18143,55 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ctx.settingsDraft = ui.settingsDraft;
       ctx.version = VERSION;
       return ctx;
+    }
+    function reportVisibleDetailPages() {
+      if (destroyed || typeof deps.onVisiblePages !== "function") return;
+      var entries = collectVisibleDetailPages(shadow, { window: win });
+      var seen = {};
+      for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i];
+        if (!entry || !entry.key) continue;
+        seen[entry.key] = true;
+        deps.onVisiblePages(entry.key, entry.pages || []);
+      }
+      var previous = Object.keys(reportedVisibleKeys);
+      for (var j = 0; j < previous.length; j++) {
+        if (seen[previous[j]]) continue;
+        deps.onVisiblePages(previous[j], []);
+      }
+      reportedVisibleKeys = seen;
+    }
+    function scheduleVisibleDetailPages() {
+      if (destroyed || visiblePagesFrame !== null) return;
+      if (win && typeof win.requestAnimationFrame === "function") {
+        visiblePagesFrameType = "raf";
+        visiblePagesFrame = win.requestAnimationFrame(function() {
+          visiblePagesFrame = null;
+          visiblePagesFrameType = "";
+          reportVisibleDetailPages();
+        });
+        return;
+      }
+      visiblePagesFrameType = "timeout";
+      visiblePagesFrame = setTimeout(function() {
+        visiblePagesFrame = null;
+        visiblePagesFrameType = "";
+        reportVisibleDetailPages();
+      }, 16);
+    }
+    function onDetailScroll(event) {
+      var target = event && event.target;
+      if (target && typeof target.closest === "function" && target.closest(".ehD-viewer")) return;
+      scheduleVisibleDetailPages();
+    }
+    function bindDetailScrollNodes() {
+      var nodes = shadow.querySelectorAll(".ehD-split-pages, .ehD-split-detail, .ehD-panel-scroll, .ehD-pick-list");
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        if (detailScrollNodes.has(node)) continue;
+        detailScrollNodes.add(node);
+        node.addEventListener("scroll", onDetailScroll, { passive: true });
+      }
     }
     function captureFocus() {
       var el = shadow.activeElement;
@@ -19048,6 +19302,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       setViewerZoom(viewerZoomToggleOut(current2) ? VIEWER_ZOOM_MIN : VIEWER_ZOOM_TOGGLE, { reset: true });
     }
     function onViewerResize() {
+      scheduleVisibleDetailPages();
       if (!ui.viewer) return;
       if (viewerReadingMode() === "continuous") {
         if (flowEl) {
@@ -19437,6 +19692,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           }
         }
       }
+      bindDetailScrollNodes();
+      reportVisibleDetailPages();
       toastsEl.classList.toggle("ehD-toasts--raised", !ui.open);
       toastsEl.classList.toggle("ehD-toasts--viewer", !!ui.viewer);
       restoreFocus(focus);
@@ -20198,6 +20455,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     shadow.addEventListener("input", onInput);
     shadow.addEventListener("change", onChange);
     shadow.addEventListener("keydown", onKeydown);
+    shadow.addEventListener("scroll", onDetailScroll, { capture: true, passive: true });
     shadow.addEventListener("wheel", onListingUserScroll, { passive: true });
     shadow.addEventListener("touchstart", onViewerTouchStart, { passive: true });
     shadow.addEventListener("touchmove", onViewerTouchMove, { passive: false });
@@ -20224,10 +20482,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (confirmTimer !== null) clearTimeout(confirmTimer);
       if (closingTimer !== null) clearTimeout(closingTimer);
       clearAccountStripTimer();
+      if (visiblePagesFrame !== null) {
+        if (visiblePagesFrameType === "raf" && win && typeof win.cancelAnimationFrame === "function") win.cancelAnimationFrame(visiblePagesFrame);
+        else clearTimeout(visiblePagesFrame);
+        visiblePagesFrame = null;
+        visiblePagesFrameType = "";
+      }
       shadow.removeEventListener("click", onClick);
       shadow.removeEventListener("input", onInput);
       shadow.removeEventListener("change", onChange);
       shadow.removeEventListener("keydown", onKeydown);
+      shadow.removeEventListener("scroll", onDetailScroll, { capture: true, passive: true });
       shadow.removeEventListener("wheel", onListingUserScroll, { passive: true });
       shadow.removeEventListener("touchstart", onViewerTouchStart, { passive: true });
       shadow.removeEventListener("touchmove", onViewerTouchMove, { passive: false });
@@ -22380,6 +22645,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (!loader || loader.isStopped()) return null;
     return loader;
   }
+  function handlePageListVisiblePages(key, pages) {
+    if (!key) return;
+    var loader = findPageListLoader(key);
+    if (loader) loader.setVisiblePages(pages);
+  }
   function stopPageListLoader(key) {
     var cached = pageListCache.get(key);
     var requestId = cached && cached.requestId;
@@ -23418,6 +23688,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       scenario,
       gallery,
       currentPages: currentPagesState,
+      currentPagesKey,
       currentPageWindow: ui.currentPageWindow,
       currentItem,
       currentProgress,
@@ -23519,6 +23790,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       onPreviewLanguage,
       onSplitRequest: requestSplitPages,
       onCurrentPagesRequest: requestCurrentPages,
+      onVisiblePages: handlePageListVisiblePages,
       onViewerFullImageRetry: retryViewerFullImage,
       onRefreshLimits: function() {
         loadImageLimits(true);

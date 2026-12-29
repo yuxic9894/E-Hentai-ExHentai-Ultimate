@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.53');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.54');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -695,6 +695,103 @@ describe('built userscript smoke test', () => {
       expect(detail.querySelectorAll('.ehD-split-page').length).toBe(25);
       expect(detail.querySelector('[data-split-page="21"] [data-action="open-page-viewer"]')).not.toBeNull();
       expect(requested.some((url) => url.includes('?p=1'))).toBe(true);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('loads detail list thumbnails for scrolled-visible pages without opening the viewer, keeping the 2s delay', async () => {
+    const makePageHtml = (start, count) => {
+      let gdt = '';
+      for (let i = 0; i < count; i++) {
+        const n = start + i;
+        gdt += `<a href="https://e-hentai.org/s/x/${n}"><div title="Page ${n}: ${String(n).padStart(3, '0')}.jpg" style="width:100px;height:140px;background:transparent url(https://ehgt.org/w/sprite.webp) -${i * 200}px 0 no-repeat"></div></a>`;
+      }
+      return `<!DOCTYPE html><html><head><title>Scrolling Gallery</title></head><body>
+<div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>
+<div id="gdd"><table><tr><td class="gdt1">Length:</td><td class="gdt2">60 pages</td></tr></table></div>
+<div class="gpc">Showing ${start} - ${start + count - 1} of 60 images</div>
+<h1 id="gn">Scrolling Gallery</h1>
+<div id="gdc"><div class="cs">Doujinshi</div></div>
+<div id="gdn">uploader</div>
+<div id="gdt" class="gt200">${gdt}</div>
+<table class="ptt"><tr><td><a href="?p=0">1</a></td><td><a href="?p=1">2</a></td><td><a href="?p=2">3</a></td></tr></table>
+</body></html>`;
+    };
+    const page0Html = makePageHtml(1, 20);
+    const page1Html = makePageHtml(21, 20);
+    const page2Html = makePageHtml(41, 20);
+    const { w, errors } = createWindow(page0Html, 'https://e-hentai.org/g/12345/abcdef0123/');
+    const requested = [];
+    class ScrollXHR {
+      constructor() {
+        this.status = 0;
+        this.responseText = '';
+        this.timeout = 0;
+        this.onload = null;
+        this.onerror = null;
+        this.ontimeout = null;
+        this.onabort = null;
+      }
+      open(method, url) {
+        this.method = method;
+        this.url = url;
+      }
+      send() {
+        if (!this.url.includes('?p=')) return;
+        requested.push({ url: this.url, at: Date.now() });
+        const body = this.url.includes('?p=2') ? page2Html : (this.url.includes('?p=1') ? page1Html : page0Html);
+        setTimeout(() => {
+          this.status = 200;
+          this.responseText = body;
+          if (typeof this.onload === 'function') this.onload();
+        }, 0);
+      }
+      abort() {}
+    }
+    w.XMLHttpRequest = ScrollXHR;
+    const makeRect = (top, bottom) => ({ top, bottom, left: 0, right: 300, width: 300, height: bottom - top });
+    w.Element.prototype.getBoundingClientRect = function () {
+      if (this.classList && this.classList.contains('ehD-panel')) return makeRect(0, 600);
+      if (this.classList && this.classList.contains('ehD-panel-scroll')) return makeRect(60, 600);
+      if (this.classList && this.classList.contains('ehD-split-pages')) return makeRect(100, 300);
+      if (this.hasAttribute && (this.hasAttribute('data-current-page') || this.hasAttribute('data-split-page'))) {
+        const list = this.closest('.ehD-split-pages');
+        const page = Number(this.getAttribute('data-current-page') || this.getAttribute('data-split-page')) || 0;
+        const top = 100 - (list ? Number(list.scrollTop) || 0 : 0) + (page - 1) * 40;
+        return makeRect(top, top + 40);
+      }
+      return makeRect(0, 0);
+    };
+    const stored = {};
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+    w.GM_xmlhttpRequest = () => ({ abort() {} });
+    const startedAt = Date.now();
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        return !!(shadow && shadow.querySelectorAll('.ehD-current-page').length === 60 && shadow.querySelector('[data-current-page="1"] .ehD-sprite-inner'));
+      }, 2000);
+      let shadow = getShadow(w);
+      expect(requested.length).toBe(0);
+      const list = shadow.querySelector('.ehD-current-pages .ehD-split-pages');
+      list.scrollTop = 1600;
+      list.dispatchEvent(new w.Event('scroll'));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        return !!(sr && sr.querySelector('[data-current-page="41"] .ehD-sprite-inner') && sr.querySelector('[data-current-page="45"] .ehD-sprite-inner'));
+      }, 4500);
+      shadow = getShadow(w);
+      expect(shadow.querySelector('.ehD-viewer')).toBeNull();
+      const page2 = requested.find((entry) => entry.url.includes('?p=2'));
+      expect(page2).toBeDefined();
+      expect(page2.at - startedAt).toBeGreaterThanOrEqual(1900);
+      expect(requested.some((entry) => entry.url.includes('?p=1'))).toBe(false);
+      expect(shadow.querySelector('[data-current-page="41"] .ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/sprite.webp")');
       expect(errors).toEqual([]);
     } finally {
       w.close();

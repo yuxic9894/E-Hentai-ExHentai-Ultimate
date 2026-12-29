@@ -78,6 +78,7 @@ function createHarness(overrides = {}) {
   const optionChanges = [];
   const splitRequests = [];
   const currentPageRequests = [];
+  const visiblePageReports = [];
   const splitSelections = [];
   const fullImageRetries = [];
   const refreshLimits = [];
@@ -185,6 +186,7 @@ function createHarness(overrides = {}) {
         scenario: state.scenario,
         gallery: state.scenario === 'gallery' ? state.gallery : null,
         currentPages: state.currentPages,
+        currentPagesKey: state.scenario === 'gallery' && state.gallery ? `current:${state.gallery.gid}` : null,
         currentPageWindow: ui.currentPageWindow,
         currentItem: state.currentItem,
         currentProgress: state.currentProgress,
@@ -229,6 +231,7 @@ function createHarness(overrides = {}) {
     onPreviewLanguage: (lang) => previewLanguages.push(lang),
     onSplitRequest: (id, opts) => splitRequests.push({ id, opts }),
     onCurrentPagesRequest: (force) => currentPageRequests.push({ force }),
+    onVisiblePages: (key, pages) => visiblePageReports.push({ key, pages: [...pages] }),
     onViewerFullImageRetry: (page) => fullImageRetries.push(page),
     onRefreshLimits: () => refreshLimits.push(true),
     onSplitSelectionChange: (id, patch) => {
@@ -251,6 +254,7 @@ function createHarness(overrides = {}) {
     optionChanges,
     splitRequests,
     currentPageRequests,
+    visiblePageReports,
     splitSelections,
     fullImageRetries,
     refreshLimits,
@@ -334,7 +338,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.53');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.54');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -3006,7 +3010,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.53');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.54');
     widget.destroy();
   });
 
@@ -4808,5 +4812,143 @@ describe('viewer continuous reading mode', () => {
     flow.dispatchEvent(ctrl);
     expect(ctrl.defaultPrevented).toBe(false);
     expect(ui.viewerZoom.scale).toBe(1);
+  });
+});
+
+describe('detail list visible pages', () => {
+  function rectObj(top, bottom, left = 0, right = 400) {
+    return { top, bottom, left, right, width: right - left, height: bottom - top };
+  }
+
+  function stubDetailGeometry(shadow, options = {}) {
+    const listTop = 100;
+    const listHeight = 200;
+    const rowHeight = 40;
+    const list = shadow.querySelector(options.listSelector);
+    const scrollEl = options.scrollEl || list;
+    const panel = shadow.querySelector('.ehD-panel');
+    const panelScroll = shadow.querySelector('.ehD-panel-scroll');
+    if (panel) panel.getBoundingClientRect = () => rectObj(0, 600, 0, 480);
+    if (panelScroll) panelScroll.getBoundingClientRect = () => rectObj(60, 600, 0, 480);
+    const rows = Array.from(list.querySelectorAll('[data-current-page], [data-split-page]'));
+    const detail = list.closest('.ehD-split-detail');
+    if (detail) detail.getBoundingClientRect = () => rectObj(listTop, listTop + rows.length * rowHeight, 0, 400);
+    list.getBoundingClientRect = () => rectObj(listTop, listTop + listHeight, 0, 400);
+    rows.forEach((row, index) => {
+      row.getBoundingClientRect = () => {
+        const offset = Number(scrollEl.scrollTop) || 0;
+        const top = listTop - offset + index * rowHeight;
+        return rectObj(top, top + rowHeight, 0, 400);
+      };
+    });
+    return { list, scrollEl, rows };
+  }
+
+  it('reports visible pages for the current gallery list on render and scroll and clears demand when hidden', () => {
+    const pages = Array.from({ length: 150 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: '' }));
+    const gallery = {
+      gid: '12345',
+      token: 'abcdef0123',
+      url: 'https://e-hentai.org/g/12345/abcdef0123/',
+      title: 'Sample Gallery Title',
+      subtitle: '',
+      category: 'Doujinshi',
+      uploader: 'uploader',
+      pages: 200,
+      thumb: '',
+    };
+    const { shadow, widget, visiblePageReports } = createHarness({
+      scenario: 'gallery',
+      gallery,
+      currentPages: { loading: false, error: '', pages },
+    });
+    expect(shadow.querySelector('.ehD-current-pages').getAttribute('data-page-list-key')).toBe('current:12345');
+    visiblePageReports.length = 0;
+    const { scrollEl, rows } = stubDetailGeometry(shadow, { listSelector: '.ehD-current-pages .ehD-split-pages' });
+    expect(rows.length).toBe(150);
+    widget.refresh();
+    expect(visiblePageReports[visiblePageReports.length - 1]).toEqual({ key: 'current:12345', pages: [1, 2, 3, 4, 5] });
+
+    scrollEl.scrollTop = 4000;
+    scrollEl.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(50);
+    expect(visiblePageReports[visiblePageReports.length - 1]).toEqual({ key: 'current:12345', pages: [101, 102, 103, 104, 105] });
+
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    expect(visiblePageReports[visiblePageReports.length - 1]).toEqual({ key: 'current:12345', pages: [] });
+  });
+
+  it('reports visible pages for the download list split detail on scroll', () => {
+    const item = makeItem(1, { totalPages: 200, pages: 200 });
+    const pages = Array.from({ length: 150 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: '' }));
+    const { shadow, widget, visiblePageReports } = createHarness({
+      scenario: 'gallery',
+      queue: [item],
+      splitPages: { loading: false, error: '', pages },
+      splitTotal: 200,
+    });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    const detail = shadow.querySelector('.ehD-split-detail');
+    expect(detail.getAttribute('data-page-list-key')).toBe(item.id);
+    visiblePageReports.length = 0;
+    const { rows } = stubDetailGeometry(shadow, {
+      listSelector: '.ehD-split-detail .ehD-split-pages',
+      scrollEl: detail,
+    });
+    expect(rows.length).toBe(150);
+    widget.refresh();
+    expect(visiblePageReports[visiblePageReports.length - 1]).toEqual({ key: item.id, pages: [1, 2, 3, 4, 5] });
+
+    detail.scrollTop = 3600;
+    detail.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(50);
+    expect(visiblePageReports[visiblePageReports.length - 1]).toEqual({ key: item.id, pages: [91, 92, 93, 94, 95] });
+  });
+
+  it('reports visible pages for the listing detail key and ignores viewer scroll events', () => {
+    const ref = {
+      gid: '4435713',
+      token: '394ebf9d8b',
+      url: 'https://e-hentai.org/g/4435713/394ebf9d8b/',
+      host: 'e-hentai.org',
+      title: 'Listing Gallery',
+      subtitle: '',
+      category: 'Doujinshi',
+      uploader: 'uploader',
+      pages: 200,
+      thumb: '',
+      addedAt: 1,
+    };
+    const pages = Array.from({ length: 150 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: '' }));
+    const { shadow, widget, visiblePageReports } = createHarness({
+      scenario: 'listing',
+      listing: [ref],
+      pagesByKey: { [`listing:${ref.gid}`]: { loading: false, error: '', pages } },
+    });
+    click(shadow, '[data-action="toggle-listing-detail"]');
+    const detail = shadow.querySelector('.ehD-split-detail');
+    expect(detail.getAttribute('data-page-list-key')).toBe(`listing:${ref.gid}`);
+    visiblePageReports.length = 0;
+    const { scrollEl, rows } = stubDetailGeometry(shadow, {
+      listSelector: '.ehD-split-detail .ehD-split-pages',
+    });
+    expect(rows.length).toBe(150);
+    widget.refresh();
+    expect(visiblePageReports[visiblePageReports.length - 1]).toEqual({ key: `listing:${ref.gid}`, pages: [1, 2, 3, 4, 5] });
+    scrollEl.scrollTop = 3600;
+    scrollEl.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(50);
+    expect(visiblePageReports[visiblePageReports.length - 1]).toEqual({ key: `listing:${ref.gid}`, pages: [91, 92, 93, 94, 95] });
+    const countBefore = visiblePageReports.length;
+    const viewerScroller = document.createElement('div');
+    viewerScroller.className = 'ehD-viewer';
+    const flow = document.createElement('div');
+    flow.className = 'ehD-viewer-flow';
+    viewerScroller.appendChild(flow);
+    shadow.appendChild(viewerScroller);
+    flow.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(50);
+    expect(visiblePageReports.length).toBe(countBefore);
   });
 });
