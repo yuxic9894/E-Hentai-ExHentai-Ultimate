@@ -88,7 +88,7 @@ function normalizeSetting(raw) {
 	}
 	if (LANGUAGES.indexOf(s['language']) < 0 && s['language'] !== AUTO_LANGUAGE) s['language'] = DEFAULT_SETTINGS['language'];
 	if (THEMES.indexOf(s['theme']) < 0) s['theme'] = 'auto';
-	if (VIEWER_IMAGE_MODES.indexOf(s['viewer-image']) < 0) s['viewer-image'] = 'sprite';
+	if (VIEWER_IMAGE_MODES.indexOf(s['viewer-image']) < 0) s['viewer-image'] = DEFAULT_SETTINGS['viewer-image'];
 	if (VIEWER_READING_MODES.indexOf(s['viewer-reading']) < 0) s['viewer-reading'] = 'single';
 	if (typeof s['viewer-zoom'] !== 'boolean') s['viewer-zoom'] = DEFAULT_SETTINGS['viewer-zoom'];
 	if (DOWNLOAD_IMAGE_MODES.indexOf(s['download-image']) < 0) s['download-image'] = 'original';

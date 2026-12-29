@@ -13,7 +13,7 @@ var DEFAULT_SETTINGS = {
 	'store-in-fs': false,
 	'theme': 'auto',
 	'language': 'auto',
-	'viewer-image': 'sprite',
+	'viewer-image': 'resample',
 	'viewer-batch': 5,
 	'viewer-zoom': false,
 	'viewer-reading': 'single',

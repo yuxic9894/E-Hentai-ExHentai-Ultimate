@@ -4,7 +4,7 @@
 
 An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.48
+- **Version:** 2.0.49
 - **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -22,22 +22,22 @@ Unlike a simple downloader script, the three modules share the same gallery list
 
 Read directly on the gallery page, listing pages and download list without opening each original image page.
 
-- **In-page viewer overlay**: a modal overlay covering the page (Esc or clicking the backdrop closes it), opened from page thumbnails (current gallery, listing detail or download-list detail) or the eye button on listing pages.
+- **In-page browsing overlay**: a modal overlay covering the page (Esc or clicking the backdrop closes it), opened from page thumbnails (current gallery, listing detail or download-list detail) or the eye button on listing pages.
 - **Page navigation**: ←/→ keys, side and footer buttons, page counter, and click-to-jump from the bottom filmstrip.
-- **Image zoom**: two-finger pinch zoom (1×–5×), a footer zoom button that toggles between 100% and 150% with a live percentage, and a reset button; drag to pan when zoomed, reset to 100% on page change in single-page mode, and off by default; enable it in Settings → Viewer.
-- **Waterfall continuous reading**: single-page paging by default; switch to continuous scroll in Settings → Viewer to read pages vertically. Only pages near the viewport are loaded (reusing the viewer image loader and the 40-entry / 100 MB LRU cache) with aspect-ratio placeholders for stable scrolling; the page counter and filmstrip follow the scroll position, and ←/→ keys or filmstrip clicks jump to the previous/next page.
-- **Three image modes**: thumbnail (CSS sprite), 1280x resample, and original image — cycle with one button; originals fall back to 1280x when quota is exhausted; loaded resample/original images use a 40-entry / 100 MB LRU cache.
-- **Preloading**: 1–10 pages before and after the current page (default 5, adjustable in Settings → Viewer) in resample and original modes.
+- **Image zoom**: two-finger pinch zoom (1×–5×); double-click the image to toggle between 100% and 150% (below 150% zooms to 150% centered, otherwise returns to 100% and resets pan); drag to pan when zoomed, reset to 100% on page change in Single Page mode, and off by default; enable it in Settings → Browse.
+- **Continuous mode**: Single Page by default; switch to Continuous in Settings → Browse to read pages vertically. Only pages near the viewport are loaded (reusing the browsing image loader and the 40-entry / 100 MB LRU cache) with aspect-ratio placeholders for stable scrolling; the page counter and filmstrip follow the scroll position, and ←/→ keys or filmstrip clicks jump to the previous/next page.
+- **Three image modes**: 1280x resample by default — cycle thumbnail (CSS sprite), 1280x resample, and original image with one button; originals fall back to 1280x when quota is exhausted; loaded resample/original images use a 40-entry / 100 MB LRU cache.
+- **Preloading**: 1–10 pages before and after the current page (default 5, adjustable in Settings → Browse) in resample and original modes.
 - **Thumbnail filmstrip**: lazy-loaded page thumbnails (windowed for very large galleries) with prev/next gallery cover buttons; the current page stays centered.
 - **Cross-gallery switching**: ↑/↓ keys or filmstrip covers move between galleries in "This page" or the download list; ←/→ at the first/last page continues into the adjacent gallery; the header shows the gallery position, page n / total and the file name.
-- **Error handling**: failed resample/original loads show the reason and a retry button; the current gallery can be added to the download list from the viewer.
+- **Error handling**: failed resample/original loads show the reason and a retry button; the current gallery can be added to the download list from the browsing overlay.
 
 ### Image Browser & Manager
 
 Browse the galleries on the current page and the pages of each gallery, choose pages, and manage the download list from one panel.
 
 - **Current gallery tab**: cover, title, category, page count, selected pages and estimated cost, a page range input, and a page thumbnail list (click a page to open the reader; "Show more" for large galleries).
-- **This page tab** (front page, search and tag listings): every detected gallery with cover, title, category, page count and estimated cost; add one gallery or "Add all on this page"; expand a gallery to see its page thumbnails, checkboxes, range input, estimated cost and output file name preview; split view for quick switching. On-page "＋", eye viewer and add-all buttons are injected into the Thumbnail / Extended / Compact / Minimal listing views.
+- **This page tab** (front page, search and tag listings): every detected gallery with cover, title, category, page count and estimated cost; add one gallery or "Add all on this page"; expand a gallery to see its page thumbnails, checkboxes, range input, estimated cost and output file name preview; split view for quick switching. On-page "＋", eye browsing and add-all buttons are injected into the Thumbnail / Extended / Compact / Minimal listing views.
 - **Download list tab**: persistent queue with per-item status, progress, page counts, estimated cost and output preview; expand an item or use split view to see page thumbnails, checkboxes, range input and per-page progress; start / pause / resume / retry / remove items, or start all / pause all / resume all / clear completed / clear all.
 - **Page selection**: per-page checkboxes plus range syntax (`-10`, `14-20`, `!8`, `30-40/2`, `70-`, ordered ranges with exclusions); the selection is saved per gallery and the estimated cost follows the selected pages.
 - **Estimated cost & warnings**: shows Image Limits / GP estimates, plus peak-hour, old-gallery, quota, large-gallery and account-status warnings.
@@ -83,7 +83,7 @@ You can also drag [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultim
 
 1. **Gallery page**: the "Current gallery" tab shows the cover, category, page count, estimated cost and page range; click "Download Archive" to start immediately or "Add to list" to queue it, and click any page thumbnail to open the reader.
 2. **Front page / search / tag listings**: each gallery gets "＋" and eye buttons; the eye opens the reader and centers the matching entry in "This page"; "Add all on this page" queues every gallery on the page.
-3. **Download list**: start, pause, resume, retry or remove items; expand an item or switch to split view to tick pages, enter a page range, and check estimated cost and output file name. Adjust viewer, concurrency, retry, naming, compression, theme and language in Settings.
+3. **Download list**: start, pause, resume, retry or remove items; expand an item or switch to split view to tick pages, enter a page range, and check estimated cost and output file name. Adjust Browse, concurrency, retry, naming, compression, theme and language in Settings.
 
 ## Development
 
@@ -107,7 +107,7 @@ src/
   meta.js              Userscript metadata block
   main.js              Entry point, page detection and queue orchestration
   core/                Parsing, scheduling, networking, Zip / streaming save, download list, settings, naming, etc.
-  ui/                  Shadow DOM panel, listing injection, viewer, thumbnails and styles
+  ui/                  Shadow DOM panel, listing injection, browsing, thumbnails and styles
   i18n/                zh-CN / en / ja / ko language tables
   vendor/              Tampermonkey request patch
 tests/                 Vitest (jsdom) unit and smoke tests

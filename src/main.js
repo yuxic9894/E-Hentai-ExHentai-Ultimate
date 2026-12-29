@@ -113,7 +113,7 @@ var viewerImagePending = new Map();
 var viewerImageErrors = new Map();
 var viewerImageGeneration = 0;
 var viewerImageGalleryKey = '';
-var viewerImageModeState = 'sprite';
+var viewerImageModeState = 'resample';
 var viewerPrefetchTimer = null;
 var viewerPrefetchKey = null;
 var lastViewerContext = null;
@@ -2870,7 +2870,7 @@ function getViewModel(ui) {
 			}
 		}
 	}
-	var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting['viewer-image']) >= 0 ? setting['viewer-image'] : 'sprite';
+	var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting['viewer-image']) >= 0 ? setting['viewer-image'] : 'resample';
 	var nextViewerGalleryKey = viewer ? (viewer.source + ':' + viewer.id) : '';
 	if (viewerImageMode !== viewerImageModeState || nextViewerGalleryKey !== viewerImageGalleryKey) {
 		resetViewerImageState();

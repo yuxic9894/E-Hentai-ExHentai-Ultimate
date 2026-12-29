@@ -8,7 +8,7 @@ var SETTINGS_SCHEMA = [
 		key: 'viewer-image',
 		type: 'segment',
 		group: 'viewer',
-		default: 'sprite',
+		default: 'resample',
 		action: 'set-viewer-image',
 		options: [['sprite', 's.viewer-image.sprite'], ['resample', 's.viewer-image.resample'], ['full', 's.viewer-image.full']]
 	},

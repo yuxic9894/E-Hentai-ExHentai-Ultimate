@@ -323,7 +323,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.48');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.49');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1087,12 +1087,12 @@ describe('settings tab', () => {
     expect(shadow.querySelector('[data-action="set-viewer-image"]')).toBeNull();
     click(shadow, '[data-action="settings-tab"][data-subtab="viewer"]');
     const row = shadow.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
-    expect(row.textContent).toContain('图片查看器');
+    expect(row.textContent).toContain('图片浏览');
     expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
     expect(row.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
     expect(row.querySelector('[data-value="full"]').textContent).toBe('原图');
-    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
-    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
     const batch = shadow.querySelector('[data-setting="viewer-batch"]');
     expect(batch).not.toBeNull();
@@ -1141,7 +1141,7 @@ describe('settings tab', () => {
     expect(shadow.querySelector('[data-setting="thread-count"]')).not.toBeNull();
     expect(shadow.querySelector('[data-setting="viewer-batch"]')).toBeNull();
     expect(shadow.querySelector('.ehD-log')).toBeNull();
-    expect(Array.from(shadow.querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['基础', '查看器', '高级']);
+    expect(Array.from(shadow.querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['基础', '浏览', '高级']);
     click(shadow, '[data-action="settings-tab"][data-subtab="viewer"]');
     expect(shadow.querySelector('[data-action="set-viewer-image"]')).not.toBeNull();
     expect(shadow.querySelector('[data-action="set-viewer-reading"]')).not.toBeNull();
@@ -2544,8 +2544,8 @@ describe('viewer image mode quick toggle', () => {
     expect(button).not.toBeNull();
     expect(button.getAttribute('data-mode')).toBe('sprite');
     expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('缩略图');
-    expect(button.getAttribute('aria-label')).toBe('图片查看器：缩略图 (点击切换为1280x 缩放图)');
-    expect(button.getAttribute('title')).toBe('图片查看器：缩略图 (点击切换为1280x 缩放图)');
+    expect(button.getAttribute('aria-label')).toBe('图片浏览：缩略图 (点击切换为1280x 缩放图)');
+    expect(button.getAttribute('title')).toBe('图片浏览：缩略图 (点击切换为1280x 缩放图)');
     expect(shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
 
@@ -2555,7 +2555,7 @@ describe('viewer image mode quick toggle', () => {
     expect(ui.settingsDraft['viewer-image']).toBe('resample');
     expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('resample');
     expect(shadow.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片查看器：1280x 缩放图 (点击切换为原图)');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片浏览：1280x 缩放图 (点击切换为原图)');
     expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
     expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
 
@@ -2564,7 +2564,7 @@ describe('viewer image mode quick toggle', () => {
     expect(ui.settingsSaved['viewer-image']).toBe('full');
     expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
     expect(shadow.querySelector('.ehD-viewer-mode-label').textContent).toBe('原图');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片查看器：原图 (点击切换为缩略图)');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片浏览：原图 (点击切换为缩略图)');
     expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
 
     click(shadow, '.ehD-viewer-mode');
@@ -2776,7 +2776,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.48');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.49');
     widget.destroy();
   });
 
@@ -4003,7 +4003,11 @@ function scrollFlow(shadow, top) {
   flow.dispatchEvent(new Event('scroll', { bubbles: false }));
 }
 
-describe('viewer zoom controls', () => {
+function dblclickEvent() {
+  return new MouseEvent('dblclick', { bubbles: true, cancelable: true });
+}
+
+describe('viewer zoom via double-click', () => {
   const queue = [makeItem(1, { totalPages: 3, pages: 3 })];
   const pages = {
     loading: false,
@@ -4026,7 +4030,7 @@ describe('viewer zoom controls', () => {
     return harness;
   }
 
-  it('hides zoom controls by default on a fresh install', () => {
+  it('has no zoom buttons and ignores double-click and pinch by default on a fresh install', () => {
     const harness = createHarness({
       queue,
       pagesByKey: { [queue[0].id]: pages },
@@ -4036,7 +4040,15 @@ describe('viewer zoom controls', () => {
     expect(harness.ui.settingsSaved['viewer-zoom']).toBe(false);
     expect(harness.shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
     expect(harness.shadow.querySelector('[data-action="viewer-zoom-toggle"]')).toBeNull();
+    expect(harness.shadow.querySelector('[data-action="viewer-zoom-reset"]')).toBeNull();
+    expect(harness.shadow.querySelector('.ehD-viewer-zoom-value')).toBeNull();
+    expect(harness.shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭');
     const stage = harness.shadow.querySelector('.ehD-viewer-stage');
+    const dbl = dblclickEvent();
+    stage.dispatchEvent(dbl);
+    expect(dbl.defaultPrevented).toBe(false);
+    expect(harness.ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
+    expect(harness.shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
     const move = touchEvent('touchmove', [[50, 100], [250, 100]]);
     stage.dispatchEvent(touchEvent('touchstart', [[100, 100], [200, 100]]));
     stage.dispatchEvent(move);
@@ -4044,24 +4056,19 @@ describe('viewer zoom controls', () => {
     expect(harness.ui.viewerZoom.scale).toBe(1);
   });
 
-  it('renders a single zoom toggle at 100% and a disabled reset button', () => {
+  it('renders the zoom layer at 100% without zoom controls and hints double-click zoom', () => {
     const { shadow, ui } = openSingle();
     const root = shadow.querySelector('.ehD-viewer');
     expect(root.getAttribute('data-reading')).toBe('single');
     expect(root.getAttribute('data-zoom')).toBe('1');
-    const zoom = shadow.querySelector('.ehD-viewer-zoom');
-    expect(zoom).not.toBeNull();
-    expect(zoom.getAttribute('aria-label')).toBe('缩放');
-    const toggle = shadow.querySelector('[data-action="viewer-zoom-toggle"]');
-    expect(toggle).not.toBeNull();
-    expect(toggle.getAttribute('aria-label')).toBe('放大');
-    expect(toggle.getAttribute('title')).toBe('放大');
-    expect(toggle.disabled).toBe(false);
-    expect(toggle.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
+    expect(root.getAttribute('aria-label')).toBe('图片浏览');
+    expect(shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
+    expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]')).toBeNull();
+    expect(shadow.querySelector('[data-action="viewer-zoom-reset"]')).toBeNull();
     expect(shadow.querySelector('[data-action="viewer-zoom-in"]')).toBeNull();
     expect(shadow.querySelector('[data-action="viewer-zoom-out"]')).toBeNull();
-    expect(shadow.querySelector('[data-action="viewer-zoom-reset"]').getAttribute('aria-label')).toBe('重置缩放');
-    expect(shadow.querySelector('[data-action="viewer-zoom-reset"]').disabled).toBe(true);
+    expect(shadow.querySelector('.ehD-viewer-zoom-value')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭 · 双击缩放');
     const layer = shadow.querySelector('.ehD-viewer-zoom-layer');
     expect(layer).not.toBeNull();
     expect(layer.querySelector('.ehD-viewer-img').getAttribute('src')).toBe('https://ehgt.org/t/1.jpg');
@@ -4069,27 +4076,33 @@ describe('viewer zoom controls', () => {
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
   });
 
-  it('toggles between 100% and 150% only with the zoom button', () => {
+  it('toggles between 100% and 150% on double-click of the stage or image', () => {
     const { shadow, ui } = openSingle();
-    const toggle = () => shadow.querySelector('[data-action="viewer-zoom-toggle"]');
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
-    expect(ui.viewerZoom.scale).toBe(1.5);
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('150%');
+    const root = shadow.querySelector('.ehD-viewer');
+    const stage = shadow.querySelector('.ehD-viewer-stage');
+    const img = shadow.querySelector('.ehD-viewer-zoom-layer .ehD-viewer-img');
+    const dblStage = dblclickEvent();
+    stage.dispatchEvent(dblStage);
+    expect(dblStage.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom).toEqual({ scale: 1.5, tx: 0, ty: 0 });
+    expect(root.getAttribute('data-zoom')).toBe('1.5');
     expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('scale(1.5)');
-    expect(toggle().getAttribute('aria-label')).toBe('缩小');
-    expect(toggle().getAttribute('title')).toBe('缩小');
-    expect(shadow.querySelector('[data-action="viewer-zoom-reset"]').disabled).toBe(false);
-    for (let i = 0; i < 6; i++) {
-      click(shadow, '[data-action="viewer-zoom-toggle"]');
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').classList.contains('is-zoomed')).toBe(true);
+    const dblImg = dblclickEvent();
+    img.dispatchEvent(dblImg);
+    expect(dblImg.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
+    expect(root.getAttribute('data-zoom')).toBe('1');
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').classList.contains('is-zoomed')).toBe(false);
+    for (let i = 0; i < 5; i++) {
+      stage.dispatchEvent(dblclickEvent());
       expect([1, 1.5]).toContain(ui.viewerZoom.scale);
     }
     expect(ui.viewerZoom.scale).toBe(1.5);
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
-    expect(ui.viewerZoom.scale).toBe(1);
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
-    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
-    expect(toggle().getAttribute('aria-label')).toBe('放大');
-    expect(shadow.querySelector('[data-action="viewer-zoom-reset"]').disabled).toBe(true);
+    shadow.querySelector('.ehD-viewer-hint').dispatchEvent(dblclickEvent());
+    expect(ui.viewerZoom.scale).toBe(1.5);
+    stage.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
   });
 
@@ -4100,7 +4113,7 @@ describe('viewer zoom controls', () => {
     stage.dispatchEvent(wheelIn);
     expect(wheelIn.defaultPrevented).toBe(false);
     expect(ui.viewerZoom.scale).toBe(1);
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-zoom')).toBe('1');
     const wheelOut = wheelEvent(500);
     stage.dispatchEvent(wheelOut);
     expect(wheelOut.defaultPrevented).toBe(false);
@@ -4108,7 +4121,7 @@ describe('viewer zoom controls', () => {
     expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
   });
 
-  it('supports two-finger pinch zoom via touch events up to 5x', () => {
+  it('supports two-finger pinch zoom via touch events up to 5x and double-click reset', () => {
     const { shadow, ui } = openSingle();
     const stage = shadow.querySelector('.ehD-viewer-stage');
     stage.dispatchEvent(touchEvent('touchstart', [[100, 100], [200, 100]]));
@@ -4116,8 +4129,7 @@ describe('viewer zoom controls', () => {
     stage.dispatchEvent(move);
     expect(move.defaultPrevented).toBe(true);
     expect(ui.viewerZoom.scale).toBeCloseTo(1.5, 4);
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('150%');
-    expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]').getAttribute('aria-label')).toBe('缩小');
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-zoom')).toBe('1.5');
     const move2 = touchEvent('touchmove', [[0, 100], [300, 100]]);
     stage.dispatchEvent(move2);
     expect(ui.viewerZoom.scale).toBeCloseTo(3, 4);
@@ -4127,14 +4139,21 @@ describe('viewer zoom controls', () => {
     stage.dispatchEvent(touchEvent('touchend', [], false));
     stage.dispatchEvent(touchEvent('touchmove', [[0, 100], [50, 100]]));
     expect(ui.viewerZoom.scale).toBe(5);
-    click(shadow, '[data-action="viewer-zoom-reset"]');
+    stage.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
+    stage.dispatchEvent(touchEvent('touchstart', [[100, 100], [200, 100]]));
+    stage.dispatchEvent(touchEvent('touchmove', [[90, 100], [210, 100]]));
+    expect(ui.viewerZoom.scale).toBeCloseTo(1.2, 4);
+    stage.dispatchEvent(touchEvent('touchend', [], false));
+    stage.dispatchEvent(dblclickEvent());
+    expect(ui.viewerZoom).toEqual({ scale: 1.5, tx: 0, ty: 0 });
   });
 
-  it('pans a zoomed image with pointer drag and clamps inside the stage', () => {
+  it('pans a zoomed image with pointer drag, clamps inside the stage and resets on double-click', () => {
     const { shadow, ui } = openSingle();
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
     const stage = shadow.querySelector('.ehD-viewer-stage');
+    stage.dispatchEvent(dblclickEvent());
+    expect(ui.viewerZoom).toEqual({ scale: 1.5, tx: 0, ty: 0 });
     stage.dispatchEvent(pointerEvent('pointerdown', 100, 100));
     stage.dispatchEvent(pointerEvent('pointermove', 160, 130));
     stage.dispatchEvent(pointerEvent('pointerup', 160, 130));
@@ -4151,30 +4170,38 @@ describe('viewer zoom controls', () => {
     const maxTx = (stageW * ui.viewerZoom.scale - stageW) / 2;
     expect(ui.viewerZoom.tx).toBeCloseTo(maxTx, 4);
     expect(ui.viewerZoom.ty).toBeCloseTo((stageH * ui.viewerZoom.scale - stageH) / 2, 4);
-    click(shadow, '[data-action="viewer-zoom-reset"]');
+    stage.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
   });
 
   it('resets zoom on page change and keeps it across refreshes of the same page', () => {
     const { shadow, ui, widget } = openSingle();
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    const stage = shadow.querySelector('.ehD-viewer-stage');
+    stage.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom.scale).toBe(1.5);
     widget.refresh();
     expect(ui.viewerZoom.scale).toBe(1.5);
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('150%');
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-zoom')).toBe('1.5');
     expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('scale(1.5)');
     click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
     expect(ui.viewer.page).toBe(2);
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-zoom')).toBe('1');
     expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
   });
 
-  it('hides zoom controls and ignores wheel and pinch when viewer-zoom is disabled', () => {
+  it('has no zoom controls and ignores double-click, wheel and pinch when viewer-zoom is disabled', () => {
     const { shadow, ui } = openSingle({ 'viewer-zoom': false });
     expect(shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
     expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]')).toBeNull();
+    expect(shadow.querySelector('[data-action="viewer-zoom-reset"]')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭');
     const stage = shadow.querySelector('.ehD-viewer-stage');
+    const dbl = dblclickEvent();
+    stage.dispatchEvent(dbl);
+    expect(dbl.defaultPrevented).toBe(false);
+    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
     const wheel = wheelEvent(-200);
     stage.dispatchEvent(wheel);
     expect(wheel.defaultPrevented).toBe(false);
@@ -4184,15 +4211,15 @@ describe('viewer zoom controls', () => {
     expect(ui.viewerZoom.scale).toBe(1);
   });
 
-  it('localizes zoom control labels in English', () => {
-    const { shadow, widget } = openSingle();
+  it('localizes the viewer title and double-click zoom hint in English', () => {
+    const { shadow, widget, ui } = openSingle();
     setLanguage('en');
     widget.refresh();
-    expect(shadow.querySelector('.ehD-viewer-zoom').getAttribute('aria-label')).toBe('Zoom');
-    expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]').getAttribute('aria-label')).toBe('Zoom in');
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
-    expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]').getAttribute('aria-label')).toBe('Zoom out');
-    expect(shadow.querySelector('[data-action="viewer-zoom-reset"]').getAttribute('aria-label')).toBe('Reset zoom');
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('aria-label')).toBe('Image browsing');
+    expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ flip pages · ↑/↓ previous/next manga · Esc to close · double-click to zoom');
+    shadow.querySelector('.ehD-viewer-stage').dispatchEvent(dblclickEvent());
+    expect(ui.viewerZoom.scale).toBe(1.5);
+    expect(shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
     setLanguage('zh-CN');
   });
 });
@@ -4275,7 +4302,7 @@ describe('viewer stage sizing', () => {
     expect(sprite.style.width).toBe('752px');
     expect(sprite.style.height).toBe('592px');
 
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    stage.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom.scale).toBe(1.5);
     stage.dispatchEvent(pointerEvent('pointerdown', 100, 100));
     stage.dispatchEvent(pointerEvent('pointermove', 5000, 5000));
@@ -4337,7 +4364,8 @@ describe('viewer continuous reading mode', () => {
     expect(shadow.querySelector('.ehD-viewer-flow')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer-stage')).toBeNull();
     expect(shadow.querySelector('.ehD-viewer-nav')).toBeNull();
-    expect(shadow.querySelector('.ehD-viewer-zoom')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-flow').getAttribute('data-zoom')).toBe('1');
     const pages = flowPagesOf(shadow);
     expect(pages.length).toBe(8);
     expect(pages.map((node) => node.getAttribute('data-flow-page'))).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
@@ -4455,13 +4483,18 @@ describe('viewer continuous reading mode', () => {
     expect(shadow.querySelector('.ehD-viewer-strip-page.is-current').dataset.page).toBe('5');
   });
 
-  it('toggles the flow between 100% and 150% with the zoom button and ignores wheel zoom', () => {
+  it('toggles the flow between 100% and 150% on double-click and ignores wheel zoom', () => {
     const { shadow, ui } = openFlow();
     const { flow } = stubFlowGeometry(shadow);
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    const root = shadow.querySelector('.ehD-viewer');
+    expect(root.getAttribute('data-zoom')).toBe('1');
+    expect(flow.getAttribute('data-zoom')).toBe('1');
+    expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1');
+    expect(shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
+    expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]')).toBeNull();
+    shadow.querySelector('.ehD-viewer-flow-page').dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom.scale).toBe(1.5);
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('150%');
+    expect(root.getAttribute('data-zoom')).toBe('1.5');
     expect(flow.getAttribute('data-zoom')).toBe('1.5');
     expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1.5');
     const plain = wheelEvent(-120);
@@ -4476,29 +4509,27 @@ describe('viewer continuous reading mode', () => {
     flow.dispatchEvent(meta);
     expect(meta.defaultPrevented).toBe(false);
     expect(ui.viewerZoom.scale).toBe(1.5);
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    flow.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom.scale).toBe(1);
     expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1');
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    flow.dispatchEvent(dblclickEvent());
+    expect(ui.viewerZoom.scale).toBe(1.5);
     const pinchStart = touchEvent('touchstart', [[100, 100], [200, 100]]);
     flow.dispatchEvent(pinchStart);
     const pinchMove = touchEvent('touchmove', [[50, 100], [250, 100]]);
     flow.dispatchEvent(pinchMove);
     expect(pinchMove.defaultPrevented).toBe(true);
     expect(ui.viewerZoom.scale).toBeCloseTo(3, 4);
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
-    expect(ui.viewerZoom.scale).toBe(1);
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
-    click(shadow, '[data-action="viewer-zoom-reset"]');
+    flow.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom.scale).toBe(1);
     expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1');
+    expect(root.getAttribute('data-zoom')).toBe('1');
   });
 
   it('keeps flow zoom across scroll page changes but resets it when switching galleries', () => {
     const { shadow, ui } = openFlow();
     const { flow } = stubFlowGeometry(shadow);
-    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    flow.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom.scale).toBe(1.5);
     scrollFlow(shadow, 2000);
     vi.advanceTimersByTime(50);
@@ -4528,13 +4559,18 @@ describe('viewer continuous reading mode', () => {
     widget.refresh();
     expect(shadow.querySelector('.ehD-viewer-stage')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer-flow')).toBeNull();
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-zoom')).toBe('1');
   });
 
-  it('hides zoom controls and ignores wheel when viewer-zoom is disabled in continuous mode', () => {
+  it('has no zoom controls and ignores double-click and wheel when viewer-zoom is disabled in continuous mode', () => {
     const { shadow, ui } = openFlow({ settings: { 'viewer-zoom': false } });
     const { flow } = stubFlowGeometry(shadow);
     expect(shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
+    expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]')).toBeNull();
+    const dbl = dblclickEvent();
+    flow.dispatchEvent(dbl);
+    expect(dbl.defaultPrevented).toBe(false);
+    expect(ui.viewerZoom.scale).toBe(1);
     const plain = wheelEvent(-120);
     flow.dispatchEvent(plain);
     expect(plain.defaultPrevented).toBe(false);

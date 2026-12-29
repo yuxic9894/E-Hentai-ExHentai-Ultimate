@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.48
+// @version      2.0.49
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8041,7 +8041,7 @@
     "store-in-fs": false,
     "theme": "auto",
     "language": "auto",
-    "viewer-image": "sprite",
+    "viewer-image": "resample",
     "viewer-batch": 5,
     "viewer-zoom": false,
     "viewer-reading": "single",
@@ -9342,20 +9342,17 @@
     "log.zip.start": "正在生成 Zip…",
     "log.zip.done": "Zip 已保存：{name}",
     "log.zip.failed": "Zip 生成失败：{reason}",
-    "viewer.title": "图片查看器",
+    "viewer.title": "图片浏览",
     "viewer.page": "第 {n} / {total} 页",
     "viewer.prev": "上一页",
     "viewer.next": "下一页",
     "viewer.close": "关闭",
-    "viewer.imageMode": "图片查看器：{mode} (点击切换为{next})",
+    "viewer.imageMode": "图片浏览：{mode} (点击切换为{next})",
     "viewer.imageModeShort.sprite": "缩略图",
     "viewer.imageModeShort.resample": "1280x",
     "viewer.imageModeShort.full": "原图",
     "viewer.hint": "←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭",
-    "viewer.zoom": "缩放",
-    "viewer.zoomIn": "放大",
-    "viewer.zoomOut": "缩小",
-    "viewer.zoomReset": "重置缩放",
+    "viewer.zoomHint": "双击缩放",
     "viewer.loadingSwitch": "加载中…",
     "viewer.full.loading": "正在加载原图…",
     "viewer.resample.loading": "正在加载 1280x 缩放图…",
@@ -9423,7 +9420,7 @@
     "progress.result.viewList": "查看清单",
     "progress.result.dismiss": "关闭",
     "settings.tab.basic": "基础",
-    "settings.tab.viewer": "查看器",
+    "settings.tab.viewer": "浏览",
     "settings.tab.advanced": "高级",
     "settings.notes": "说明",
     "settings.savedToast": "设置已保存",
@@ -9452,15 +9449,15 @@
     "settings.template.category.title": "画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写。",
     "settings.template.uploader": "<code>{uploader}</code> 上传者",
     "settings.template.uploader.title": "可在画廊页面左侧找到。",
-    "s.viewer-image": "图片查看器",
+    "s.viewer-image": "图片浏览",
     "s.viewer-image.sprite": "缩略图",
     "s.viewer-image.resample": "1280x 缩放图",
     "s.viewer-image.full": "原图",
-    "s.viewer-batch": "查看器前后各预加载 {input} 张图片 (1–10)",
-    "s.viewer-zoom": "启用图片缩放 (双指捏合 / 缩放按钮 100% ↔ 150%)",
-    "s.viewer-reading": "阅读方式",
-    "s.viewer-reading.single": "单页翻页",
-    "s.viewer-reading.continuous": "瀑布式连续阅读",
+    "s.viewer-batch": "浏览前后各预加载 {input} 张图片 (1–10)",
+    "s.viewer-zoom": "启用图片缩放 (双指捏合 / 双击切换 100% ↔ 150%)",
+    "s.viewer-reading": "阅读模式",
+    "s.viewer-reading.single": "单页模式",
+    "s.viewer-reading.continuous": "连续模式",
     "s.download-image": "下载图片",
     "s.download-image.original": "原图",
     "s.download-image.resample": "1280x 缩放图",
@@ -9783,20 +9780,17 @@ Are you sure to continue downloading?`,
     "log.zip.start": "Generating Zip…",
     "log.zip.done": "Zip saved: {name}",
     "log.zip.failed": "Zip generation failed: {reason}",
-    "viewer.title": "Image viewer",
+    "viewer.title": "Image browsing",
     "viewer.page": "Page {n} / {total}",
     "viewer.prev": "Previous",
     "viewer.next": "Next",
     "viewer.close": "Close",
-    "viewer.imageMode": "Image viewer: {mode} (click to switch to {next})",
+    "viewer.imageMode": "Image browsing: {mode} (click to switch to {next})",
     "viewer.imageModeShort.sprite": "Thumb",
     "viewer.imageModeShort.resample": "1280x",
     "viewer.imageModeShort.full": "Original",
     "viewer.hint": "←/→ flip pages · ↑/↓ previous/next manga · Esc to close",
-    "viewer.zoom": "Zoom",
-    "viewer.zoomIn": "Zoom in",
-    "viewer.zoomOut": "Zoom out",
-    "viewer.zoomReset": "Reset zoom",
+    "viewer.zoomHint": "double-click to zoom",
     "viewer.loadingSwitch": "Loading…",
     "viewer.full.loading": "Loading original image…",
     "viewer.resample.loading": "Loading 1280x image…",
@@ -9864,7 +9858,7 @@ Are you sure to continue downloading?`,
     "progress.result.viewList": "View list",
     "progress.result.dismiss": "Close",
     "settings.tab.basic": "Basic",
-    "settings.tab.viewer": "Viewer",
+    "settings.tab.viewer": "Browse",
     "settings.tab.advanced": "Advanced",
     "settings.notes": "Notes",
     "settings.savedToast": "Settings saved",
@@ -9893,15 +9887,15 @@ Are you sure to continue downloading?`,
     "settings.template.category.title": "Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase.",
     "settings.template.uploader": "<code>{uploader}</code> Uploader",
     "settings.template.uploader.title": "Can be found on the left side of the gallery page.",
-    "s.viewer-image": "Image viewer",
+    "s.viewer-image": "Image browsing",
     "s.viewer-image.sprite": "Thumbnail",
     "s.viewer-image.resample": "1280x resized image",
     "s.viewer-image.full": "Original image",
-    "s.viewer-batch": "Prefetch {input} viewer image(s) ahead and behind (1–10)",
-    "s.viewer-zoom": "Enable image zoom (two-finger pinch / zoom button 100% ↔ 150%)",
+    "s.viewer-batch": "Prefetch {input} image(s) ahead and behind in Browse (1–10)",
+    "s.viewer-zoom": "Enable image zoom (two-finger pinch / double-click toggles 100% ↔ 150%)",
     "s.viewer-reading": "Reading mode",
-    "s.viewer-reading.single": "Single page",
-    "s.viewer-reading.continuous": "Continuous scroll",
+    "s.viewer-reading.single": "Single Page",
+    "s.viewer-reading.continuous": "Continuous",
     "s.download-image": "Download image",
     "s.download-image.original": "Original image",
     "s.download-image.resample": "1280x resized image",
@@ -10212,20 +10206,17 @@ Are you sure to continue downloading?`,
     "log.zip.start": "Zip を生成中…",
     "log.zip.done": "Zip を保存しました：{name}",
     "log.zip.failed": "Zip の生成に失敗：{reason}",
-    "viewer.title": "画像ビューア",
+    "viewer.title": "画像閲覧",
     "viewer.page": "{n} / {total} ページ",
     "viewer.prev": "前のページ",
     "viewer.next": "次のページ",
     "viewer.close": "閉じる",
-    "viewer.imageMode": "画像ビューア：{mode}（クリックで{next}に切り替え）",
+    "viewer.imageMode": "画像閲覧：{mode}（クリックで{next}に切り替え）",
     "viewer.imageModeShort.sprite": "サムネイル",
     "viewer.imageModeShort.resample": "1280x",
     "viewer.imageModeShort.full": "原画像",
     "viewer.hint": "←/→ ページ送り · ↑/↓ 前後の漫画 · Esc で閉じる",
-    "viewer.zoom": "ズーム",
-    "viewer.zoomIn": "拡大",
-    "viewer.zoomOut": "縮小",
-    "viewer.zoomReset": "ズームをリセット",
+    "viewer.zoomHint": "ダブルクリックでズーム",
     "viewer.loadingSwitch": "読み込み中…",
     "viewer.full.loading": "原画像を読み込み中…",
     "viewer.resample.loading": "1280x リサイズ画像を読み込み中…",
@@ -10293,7 +10284,7 @@ Are you sure to continue downloading?`,
     "progress.result.viewList": "リストを表示",
     "progress.result.dismiss": "閉じる",
     "settings.tab.basic": "基本",
-    "settings.tab.viewer": "ビューアー",
+    "settings.tab.viewer": "閲覧",
     "settings.tab.advanced": "詳細",
     "settings.notes": "説明",
     "settings.savedToast": "設定を保存しました",
@@ -10322,15 +10313,15 @@ Are you sure to continue downloading?`,
     "settings.template.category.title": "ギャラリーのカテゴリ名。例：Doujinshi、Manga、Non-H。大文字で出力されます。",
     "settings.template.uploader": "<code>{uploader}</code> アップロード者",
     "settings.template.uploader.title": "ギャラリーページの左側で確認できます。",
-    "s.viewer-image": "画像ビューア",
+    "s.viewer-image": "画像閲覧",
     "s.viewer-image.sprite": "サムネイル",
     "s.viewer-image.resample": "1280x リサイズ画像",
     "s.viewer-image.full": "原画像",
-    "s.viewer-batch": "ビューアの前後で {input} 枚の画像を先読み（1–10）",
-    "s.viewer-zoom": "画像ズームを有効にする（2 本指ピンチ / ズームボタン 100% ↔ 150%）",
-    "s.viewer-reading": "閲覧方式",
-    "s.viewer-reading.single": "単ページ",
-    "s.viewer-reading.continuous": "連続スクロール",
+    "s.viewer-batch": "閲覧の前後で {input} 枚の画像を先読み（1–10）",
+    "s.viewer-zoom": "画像ズームを有効にする（2 本指ピンチ / ダブルクリックで 100% ↔ 150% 切替）",
+    "s.viewer-reading": "閲覧モード",
+    "s.viewer-reading.single": "単ページモード",
+    "s.viewer-reading.continuous": "連続モード",
     "s.download-image": "ダウンロードする画像",
     "s.download-image.original": "原画像",
     "s.download-image.resample": "1280x リサイズ画像",
@@ -10641,20 +10632,17 @@ Are you sure to continue downloading?`,
     "log.zip.start": "Zip 생성 중…",
     "log.zip.done": "Zip 저장됨: {name}",
     "log.zip.failed": "Zip 생성 실패: {reason}",
-    "viewer.title": "이미지 뷰어",
+    "viewer.title": "이미지 탐색",
     "viewer.page": "{n} / {total} 페이지",
     "viewer.prev": "이전 페이지",
     "viewer.next": "다음 페이지",
     "viewer.close": "닫기",
-    "viewer.imageMode": "이미지 뷰어: {mode} (클릭하여 전환: {next})",
+    "viewer.imageMode": "이미지 탐색: {mode} (클릭하여 전환: {next})",
     "viewer.imageModeShort.sprite": "썸네일",
     "viewer.imageModeShort.resample": "1280x",
     "viewer.imageModeShort.full": "원본",
     "viewer.hint": "←/→ 페이지 넘김 · ↑/↓ 이전/다음 만화 · Esc 닫기",
-    "viewer.zoom": "확대/축소",
-    "viewer.zoomIn": "확대",
-    "viewer.zoomOut": "축소",
-    "viewer.zoomReset": "확대/축소 초기화",
+    "viewer.zoomHint": "더블 클릭으로 확대/축소",
     "viewer.loadingSwitch": "불러오는 중…",
     "viewer.full.loading": "원본 이미지 불러오는 중…",
     "viewer.resample.loading": "1280x 리사이즈 이미지 불러오는 중…",
@@ -10722,7 +10710,7 @@ Are you sure to continue downloading?`,
     "progress.result.viewList": "목록 보기",
     "progress.result.dismiss": "닫기",
     "settings.tab.basic": "기본",
-    "settings.tab.viewer": "뷰어",
+    "settings.tab.viewer": "탐색",
     "settings.tab.advanced": "고급",
     "settings.notes": "설명",
     "settings.savedToast": "설정이 저장되었습니다",
@@ -10751,15 +10739,15 @@ Are you sure to continue downloading?`,
     "settings.template.category.title": "갤러리 카테고리 이름입니다. 예: Doujinshi, Manga, Non-H. 대문자로 출력됩니다.",
     "settings.template.uploader": "<code>{uploader}</code> 업로더",
     "settings.template.uploader.title": "갤러리 페이지 왼쪽에서 찾을 수 있습니다.",
-    "s.viewer-image": "이미지 뷰어",
+    "s.viewer-image": "이미지 탐색",
     "s.viewer-image.sprite": "썸네일",
     "s.viewer-image.resample": "1280x 리사이즈 이미지",
     "s.viewer-image.full": "원본 이미지",
-    "s.viewer-batch": "뷰어 앞뒤로 이미지 {input}장 미리 불러오기 (1–10)",
-    "s.viewer-zoom": "이미지 확대/축소 사용 (두 손가락 핀치 / 확대 버튼 100% ↔ 150%)",
-    "s.viewer-reading": "읽기 방식",
-    "s.viewer-reading.single": "단일 페이지",
-    "s.viewer-reading.continuous": "연속 스크롤",
+    "s.viewer-batch": "탐색 앞뒤로 이미지 {input}장 미리 불러오기 (1–10)",
+    "s.viewer-zoom": "이미지 확대/축소 사용 (두 손가락 핀치 / 더블 클릭으로 100% ↔ 150% 전환)",
+    "s.viewer-reading": "읽기 모드",
+    "s.viewer-reading.single": "단일 페이지 모드",
+    "s.viewer-reading.continuous": "연속 모드",
     "s.download-image": "다운로드할 이미지",
     "s.download-image.original": "원본 이미지",
     "s.download-image.resample": "1280x 리사이즈 이미지",
@@ -10899,7 +10887,7 @@ Are you sure to continue downloading?`,
     }
     if (LANGUAGES.indexOf(s["language"]) < 0 && s["language"] !== AUTO_LANGUAGE) s["language"] = DEFAULT_SETTINGS["language"];
     if (THEMES.indexOf(s["theme"]) < 0) s["theme"] = "auto";
-    if (VIEWER_IMAGE_MODES.indexOf(s["viewer-image"]) < 0) s["viewer-image"] = "sprite";
+    if (VIEWER_IMAGE_MODES.indexOf(s["viewer-image"]) < 0) s["viewer-image"] = DEFAULT_SETTINGS["viewer-image"];
     if (VIEWER_READING_MODES.indexOf(s["viewer-reading"]) < 0) s["viewer-reading"] = "single";
     if (typeof s["viewer-zoom"] !== "boolean") s["viewer-zoom"] = DEFAULT_SETTINGS["viewer-zoom"];
     if (DOWNLOAD_IMAGE_MODES.indexOf(s["download-image"]) < 0) s["download-image"] = "original";
@@ -16249,7 +16237,7 @@ Are you sure to continue downloading?`,
       key: "viewer-image",
       type: "segment",
       group: "viewer",
-      default: "sprite",
+      default: "resample",
       action: "set-viewer-image",
       options: [["sprite", "s.viewer-image.sprite"], ["resample", "s.viewer-image.resample"], ["full", "s.viewer-image.full"]]
     },
@@ -16489,7 +16477,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.48 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.49 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17206,15 +17194,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-foot { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 8px; padding: 8px 14px 10px; border-top: 1px solid var(--border-subtle); }
 .ehD-viewer-step { min-width: 84px; }
 .ehD-viewer-foot-center { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
-.ehD-viewer-zoom { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-window); }
-.ehD-viewer-zoom-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: transparent; color: var(--text-2); }
-.ehD-viewer-zoom-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
-.ehD-viewer-zoom-btn:disabled { opacity: 0.4; cursor: default; }
-.ehD-viewer-zoom-btn .ehD-icon { width: 13px; height: 13px; }
-.ehD-viewer-zoom-toggle { width: auto; gap: 4px; padding: 0 8px; border-radius: 999px; }
-.ehD-viewer-zoom-toggle-icon { display: inline-flex; align-items: center; }
-.ehD-viewer-zoom-value { min-width: 40px; color: var(--text-2); font-size: 10.5px; font-weight: 600; line-height: 24px; text-align: center; font-variant-numeric: tabular-nums; }
-.ehD-viewer-zoom-toggle .ehD-viewer-zoom-value { min-width: 34px; }
 .ehD-viewer-hint { color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
 .ehD-viewer-strip { display: flex; align-items: center; flex: none; gap: 8px; padding: 6px 10px 4px; border-top: 1px solid var(--border-subtle); background: var(--bg-window); }
 .ehD-viewer-strip-track { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 4px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
@@ -17317,7 +17296,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.48";
+  var VERSION = "2.0.49";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -18177,9 +18156,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     function viewerZoomEnabled() {
       return !!(ui.settingsSaved && ui.settingsSaved["viewer-zoom"] === true);
     }
-    function viewerZoomPercent() {
-      return Math.round((Number(ui.viewerZoom.scale) || 1) * 100) + "%";
-    }
     function clampViewerZoom(scale) {
       var value = Number(scale);
       if (!isFinite(value)) value = VIEWER_ZOOM_MIN;
@@ -18487,19 +18463,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var scale = Number(zoom.scale) || 1;
       var tx = Number(zoom.tx) || 0;
       var ty = Number(zoom.ty) || 0;
-      var valueEl = root.querySelector(".ehD-viewer-zoom-value");
-      if (valueEl) valueEl.textContent = viewerZoomPercent();
-      var toggleBtn = root.querySelector('[data-action="viewer-zoom-toggle"]');
-      if (toggleBtn) {
-        var toggleOut = viewerZoomToggleOut(scale);
-        var toggleLabel = t(toggleOut ? "viewer.zoomOut" : "viewer.zoomIn");
-        toggleBtn.setAttribute("aria-label", toggleLabel);
-        toggleBtn.setAttribute("title", toggleLabel);
-        var toggleIcon = toggleBtn.querySelector(".ehD-viewer-zoom-toggle-icon");
-        if (toggleIcon) toggleIcon.innerHTML = icon(toggleOut ? "minus" : "plus");
-      }
-      var resetBtn = root.querySelector('[data-action="viewer-zoom-reset"]');
-      if (resetBtn) resetBtn.disabled = scale <= VIEWER_ZOOM_MIN + 1e-4 && Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01;
       root.setAttribute("data-zoom", String(scale));
       var layer = root.querySelector(".ehD-viewer-zoom-layer");
       if (layer) {
@@ -18644,7 +18607,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var pagesState = viewer.pages || {};
       var pages = pagesState.pages || [];
       var total = Math.max(Number(viewer.total) || 0, pages.length);
-      var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : "sprite";
+      var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : "resample";
       var key = ui.viewer.source + ":" + ui.viewer.id + ":" + imageMode + ":" + total;
       var rebuilt = false;
       if (flowEl !== flow || flowKey !== key) {
@@ -18798,6 +18761,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       viewerDrag = null;
     }
+    function onViewerDblClick(event) {
+      if (!ui.viewer || !viewerZoomEnabled()) return;
+      var target = event.target;
+      if (!target || typeof target.closest !== "function") return;
+      if (!target.closest(".ehD-viewer-stage") && !target.closest(".ehD-viewer-flow")) return;
+      if (event.cancelable) event.preventDefault();
+      var current2 = Number(ui.viewerZoom.scale) || 1;
+      setViewerZoom(viewerZoomToggleOut(current2) ? VIEWER_ZOOM_MIN : VIEWER_ZOOM_TOGGLE, { reset: true });
+    }
     function onViewerResize() {
       if (!ui.viewer) return;
       if (viewerReadingMode() === "continuous") {
@@ -18835,7 +18807,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var stageBox = estimateViewerStageSize();
       var stageW = stageBox.width;
       var stageH = stageBox.height;
-      var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : "sprite";
+      var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : "resample";
       var readingMode = viewerReadingMode();
       var zoomEnabled = viewerZoomEnabled();
       var zoom = ui.viewerZoom;
@@ -18937,14 +18909,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       } else {
         bodyHtml = '<div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage" style="width:' + stageW + "px;height:" + stageH + 'px">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + "</button></div>";
       }
-      var zoomControlsHtml = "";
-      if (zoomEnabled) {
-        var zoomAtFit = zoomScale <= VIEWER_ZOOM_MIN + 1e-4 && Math.abs(zoomTx) < 0.01 && Math.abs(zoomTy) < 0.01;
-        var zoomToggleOut = viewerZoomToggleOut(zoomScale);
-        var zoomToggleLabel = t(zoomToggleOut ? "viewer.zoomOut" : "viewer.zoomIn");
-        zoomControlsHtml = '<div class="ehD-viewer-zoom" role="group" aria-label="' + esc(t("viewer.zoom")) + '"><button class="ehD-viewer-zoom-btn ehD-viewer-zoom-toggle" type="button" data-action="viewer-zoom-toggle" aria-label="' + esc(zoomToggleLabel) + '" title="' + esc(zoomToggleLabel) + '"><span class="ehD-viewer-zoom-toggle-icon">' + icon(zoomToggleOut ? "minus" : "plus") + '</span><span class="ehD-viewer-zoom-value" aria-live="polite">' + esc(viewerZoomPercent()) + '</span></button><button class="ehD-viewer-zoom-btn ehD-viewer-zoom-reset" type="button" data-action="viewer-zoom-reset" aria-label="' + esc(t("viewer.zoomReset")) + '" title="' + esc(t("viewer.zoomReset")) + '"' + (zoomAtFit ? " disabled" : "") + ">" + icon("restore") + "</button></div>";
-      }
-      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '" data-reading="' + readingMode + '" data-zoom="' + zoomScale + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><span class="ehD-viewer-info"><span class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</span><span class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></span></span><div class="ehD-viewer-actions">' + viewerModeButton + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + "</button></div></div>" + bodyHtml + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><div class="ehD-viewer-foot-center">' + zoomControlsHtml + '<span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span></div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
+      var viewerHint = zoomEnabled ? t("viewer.hint") + " · " + t("viewer.zoomHint") : t("viewer.hint");
+      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '" data-reading="' + readingMode + '" data-zoom="' + zoomScale + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><span class="ehD-viewer-info"><span class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</span><span class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></span></span><div class="ehD-viewer-actions">' + viewerModeButton + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + "</button></div></div>" + bodyHtml + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><div class="ehD-viewer-foot-center"><span class="ehD-viewer-hint">' + esc(viewerHint) + '</span></div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
     }
     function centerViewerStrip() {
       var track = shadow.querySelector(".ehD-viewer-strip-track");
@@ -19086,7 +19052,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (ui.viewer && ctx.viewer) {
         var zoomReadingMode = viewerReadingMode();
-        var zoomImageMode = VIEWER_IMAGE_MODES.indexOf(ctx.viewer.imageMode) >= 0 ? ctx.viewer.imageMode : "sprite";
+        var zoomImageMode = VIEWER_IMAGE_MODES.indexOf(ctx.viewer.imageMode) >= 0 ? ctx.viewer.imageMode : "resample";
         var zoomPageKey = zoomReadingMode === "single" ? ":" + ui.viewer.page : "";
         var nextZoomContextKey = ui.viewer.source + ":" + ui.viewer.id + ":" + zoomReadingMode + ":" + zoomImageMode + zoomPageKey;
         if (nextZoomContextKey !== lastZoomContextKey) {
@@ -19508,17 +19474,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         closeViewer();
         return true;
       }
-      if (action === "viewer-zoom-toggle") {
-        if (viewerZoomEnabled()) {
-          var zoomCurrent = Number(ui.viewerZoom.scale) || 1;
-          setViewerZoom(viewerZoomToggleOut(zoomCurrent) ? VIEWER_ZOOM_MIN : VIEWER_ZOOM_TOGGLE);
-        }
-        return true;
-      }
-      if (action === "viewer-zoom-reset") {
-        if (viewerZoomEnabled()) setViewerZoom(VIEWER_ZOOM_MIN, { reset: true });
-        return true;
-      }
       if (action === "viewer-prev") {
         stepViewer(-1);
         return true;
@@ -19608,7 +19563,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return true;
       }
       if (action === "toggle-viewer-image") {
-        var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : "sprite";
+        var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : "resample";
         var nextImageMode = VIEWER_IMAGE_MODES[(VIEWER_IMAGE_MODES.indexOf(currentImageMode) + 1) % VIEWER_IMAGE_MODES.length];
         var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { "viewer-image": nextImageMode }));
         ui.settingsSaved = nextSaved;
@@ -19618,7 +19573,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return true;
       }
       if (action === "set-viewer-image") {
-        var imageValue = VIEWER_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : "sprite";
+        var imageValue = VIEWER_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : "resample";
         saveSettingsPatch({ "viewer-image": imageValue }, ["viewer-image"]);
         return true;
       }
@@ -19923,6 +19878,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     shadow.addEventListener("pointermove", onViewerPointerMove);
     shadow.addEventListener("pointerup", onViewerPointerUp);
     shadow.addEventListener("pointercancel", onViewerPointerUp);
+    shadow.addEventListener("dblclick", onViewerDblClick);
     shadow.addEventListener("keydown", onListingScrollKeydown);
     doc.addEventListener("keydown", onKeydown);
     if (win && typeof win.addEventListener === "function") win.addEventListener("resize", onViewerResize);
@@ -19951,6 +19907,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       shadow.removeEventListener("pointermove", onViewerPointerMove);
       shadow.removeEventListener("pointerup", onViewerPointerUp);
       shadow.removeEventListener("pointercancel", onViewerPointerUp);
+      shadow.removeEventListener("dblclick", onViewerDblClick);
       shadow.removeEventListener("keydown", onListingScrollKeydown);
       doc.removeEventListener("keydown", onKeydown);
       if (win && typeof win.removeEventListener === "function") win.removeEventListener("resize", onViewerResize);
@@ -20324,7 +20281,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   var viewerImageErrors = /* @__PURE__ */ new Map();
   var viewerImageGeneration = 0;
   var viewerImageGalleryKey = "";
-  var viewerImageModeState = "sprite";
+  var viewerImageModeState = "resample";
   var viewerPrefetchTimer = null;
   var viewerPrefetchKey = null;
   var lastViewerContext = null;
@@ -22998,7 +22955,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
       }
     }
-    var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting["viewer-image"]) >= 0 ? setting["viewer-image"] : "sprite";
+    var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting["viewer-image"]) >= 0 ? setting["viewer-image"] : "resample";
     var nextViewerGalleryKey = viewer ? viewer.source + ":" + viewer.id : "";
     if (viewerImageMode !== viewerImageModeState || nextViewerGalleryKey !== viewerImageGalleryKey) {
       resetViewerImageState();

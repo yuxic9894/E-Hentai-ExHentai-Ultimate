@@ -92,6 +92,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain('data-action="viewer-full-retry"');
     expect(panelSettingsSource).toContain("action: 'set-viewer-image'");
     expect(panelSettingsSource).toContain("key: 'viewer-image'");
+    expect(panelSettingsSource).toContain("default: 'resample'");
     expect(widgetSource).toContain("t('viewer.loadingSwitch')");
     expect(widgetSource).toContain("'viewer.full.loading'");
     expect(widgetSource).toContain("'viewer.resample.loading'");
@@ -140,8 +141,8 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain("(ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx)");
   });
 
-  it('styles viewer zoom controls and the continuous flow reader', () => {
-    for (const selector of ['.ehD-viewer-zoom-layer', '.ehD-viewer-foot-center', '.ehD-viewer-zoom', '.ehD-viewer-zoom-btn', '.ehD-viewer-zoom-toggle', '.ehD-viewer-zoom-value', '.ehD-viewer-body--flow', '.ehD-viewer-flow', '.ehD-viewer-flow-page', '.ehD-viewer-flow-placeholder', '.ehD-viewer-flow-sprite', '.ehD-viewer-flow-img']) {
+  it('styles the double-click zoom layer and the continuous flow reader without zoom buttons', () => {
+    for (const selector of ['.ehD-viewer-zoom-layer', '.ehD-viewer-foot-center', '.ehD-viewer-body--flow', '.ehD-viewer-flow', '.ehD-viewer-flow-page', '.ehD-viewer-flow-placeholder', '.ehD-viewer-flow-sprite', '.ehD-viewer-flow-img']) {
       expect(css, selector).toContain(selector);
     }
     expect(css).toMatch(/\.ehD-viewer-zoom-layer\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0/);
@@ -152,13 +153,20 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-viewer-flow-page\s*\{[^}]*width:\s*calc\(100% \* var\(--ehd-viewer-zoom,\s*1\)\)/);
     expect(css).toMatch(/\.ehD-viewer-flow-img\s*\{[^}]*object-fit:\s*contain/);
     expect(css).toMatch(/\.ehD-viewer-body--flow\s*\{[^}]*padding:\s*0/);
-    expect(css).toMatch(/\.ehD-viewer-zoom\s*\{[^}]*border:\s*1px solid var\(--border\);[^}]*border-radius:\s*999px/);
+    for (const selector of ['.ehD-viewer-zoom {', '.ehD-viewer-zoom-btn', '.ehD-viewer-zoom-toggle', '.ehD-viewer-zoom-value']) {
+      expect(css, selector).not.toContain(selector);
+    }
     expect(widgetSource).toContain('ehD-viewer-zoom-layer');
-    expect(widgetSource).toContain('data-action="viewer-zoom-toggle"');
-    expect(widgetSource).toContain('data-action="viewer-zoom-reset"');
+    expect(widgetSource).not.toContain('data-action="viewer-zoom-toggle"');
+    expect(widgetSource).not.toContain('data-action="viewer-zoom-reset"');
     expect(widgetSource).not.toContain('data-action="viewer-zoom-in"');
     expect(widgetSource).not.toContain('data-action="viewer-zoom-out"');
-    expect(widgetSource).toContain('ehD-viewer-zoom-value');
+    expect(widgetSource).not.toContain('ehD-viewer-zoom-value');
+    expect(widgetSource).not.toContain('viewerZoomPercent');
+    expect(widgetSource).toContain('function onViewerDblClick(event)');
+    expect(widgetSource).toContain("shadow.addEventListener('dblclick', onViewerDblClick)");
+    expect(widgetSource).toContain("shadow.removeEventListener('dblclick', onViewerDblClick)");
+    expect(widgetSource).toContain("t('viewer.zoomHint')");
     expect(widgetSource).toContain('ehD-viewer-flow');
     expect(widgetSource).toContain('ehD-viewer-flow-page');
     expect(widgetSource).toContain('ehD-viewer-foot-center');
@@ -167,7 +175,6 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain('VIEWER_ZOOM_TOGGLE');
     expect(widgetSource).not.toContain('VIEWER_ZOOM_STEP');
     expect(widgetSource).not.toContain('onViewerWheel');
-    expect(css).toMatch(/\.ehD-viewer-zoom-toggle\s*\{[^}]*width:\s*auto/);
     expect(widgetSource).toContain('onViewerTouchStart');
     expect(widgetSource).toContain('onViewerPointerDown');
     expect(widgetSource).toContain('syncViewerFlow');

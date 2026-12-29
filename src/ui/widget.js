@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.48';
+var VERSION = '2.0.49';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function scrollIntoViewMinimal(container, target, options) {
@@ -1027,10 +1027,6 @@ function mountWidget(deps) {
 		return !!(ui.settingsSaved && ui.settingsSaved['viewer-zoom'] === true);
 	}
 
-	function viewerZoomPercent() {
-		return Math.round((Number(ui.viewerZoom.scale) || 1) * 100) + '%';
-	}
-
 	function clampViewerZoom(scale) {
 		var value = Number(scale);
 		if (!isFinite(value)) value = VIEWER_ZOOM_MIN;
@@ -1367,19 +1363,6 @@ function mountWidget(deps) {
 		var scale = Number(zoom.scale) || 1;
 		var tx = Number(zoom.tx) || 0;
 		var ty = Number(zoom.ty) || 0;
-		var valueEl = root.querySelector('.ehD-viewer-zoom-value');
-		if (valueEl) valueEl.textContent = viewerZoomPercent();
-		var toggleBtn = root.querySelector('[data-action="viewer-zoom-toggle"]');
-		if (toggleBtn) {
-			var toggleOut = viewerZoomToggleOut(scale);
-			var toggleLabel = t(toggleOut ? 'viewer.zoomOut' : 'viewer.zoomIn');
-			toggleBtn.setAttribute('aria-label', toggleLabel);
-			toggleBtn.setAttribute('title', toggleLabel);
-			var toggleIcon = toggleBtn.querySelector('.ehD-viewer-zoom-toggle-icon');
-			if (toggleIcon) toggleIcon.innerHTML = icon(toggleOut ? 'minus' : 'plus');
-		}
-		var resetBtn = root.querySelector('[data-action="viewer-zoom-reset"]');
-		if (resetBtn) resetBtn.disabled = scale <= VIEWER_ZOOM_MIN + 0.0001 && Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01;
 		root.setAttribute('data-zoom', String(scale));
 		var layer = root.querySelector('.ehD-viewer-zoom-layer');
 		if (layer) {
@@ -1532,7 +1515,7 @@ function mountWidget(deps) {
 		var pagesState = viewer.pages || {};
 		var pages = pagesState.pages || [];
 		var total = Math.max(Number(viewer.total) || 0, pages.length);
-		var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : 'sprite';
+		var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : 'resample';
 		var key = ui.viewer.source + ':' + ui.viewer.id + ':' + imageMode + ':' + total;
 		var rebuilt = false;
 		if (flowEl !== flow || flowKey !== key) {
@@ -1698,6 +1681,16 @@ function mountWidget(deps) {
 		viewerDrag = null;
 	}
 
+	function onViewerDblClick(event) {
+		if (!ui.viewer || !viewerZoomEnabled()) return;
+		var target = event.target;
+		if (!target || typeof target.closest !== 'function') return;
+		if (!target.closest('.ehD-viewer-stage') && !target.closest('.ehD-viewer-flow')) return;
+		if (event.cancelable) event.preventDefault();
+		var current = Number(ui.viewerZoom.scale) || 1;
+		setViewerZoom(viewerZoomToggleOut(current) ? VIEWER_ZOOM_MIN : VIEWER_ZOOM_TOGGLE, { reset: true });
+	}
+
 	function onViewerResize() {
 		if (!ui.viewer) return;
 		if (viewerReadingMode() === 'continuous') {
@@ -1735,7 +1728,7 @@ function mountWidget(deps) {
 		var stageBox = estimateViewerStageSize();
 		var stageW = stageBox.width;
 		var stageH = stageBox.height;
-		var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : 'sprite';
+		var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : 'resample';
 		var readingMode = viewerReadingMode();
 		var zoomEnabled = viewerZoomEnabled();
 		var zoom = ui.viewerZoom;
@@ -1863,16 +1856,7 @@ function mountWidget(deps) {
 				'<button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? ' disabled' : '') + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon('chevronRight') + '</button>' +
 			'</div>';
 		}
-		var zoomControlsHtml = '';
-		if (zoomEnabled) {
-			var zoomAtFit = zoomScale <= VIEWER_ZOOM_MIN + 0.0001 && Math.abs(zoomTx) < 0.01 && Math.abs(zoomTy) < 0.01;
-			var zoomToggleOut = viewerZoomToggleOut(zoomScale);
-			var zoomToggleLabel = t(zoomToggleOut ? 'viewer.zoomOut' : 'viewer.zoomIn');
-			zoomControlsHtml = '<div class="ehD-viewer-zoom" role="group" aria-label="' + esc(t('viewer.zoom')) + '">' +
-				'<button class="ehD-viewer-zoom-btn ehD-viewer-zoom-toggle" type="button" data-action="viewer-zoom-toggle" aria-label="' + esc(zoomToggleLabel) + '" title="' + esc(zoomToggleLabel) + '"><span class="ehD-viewer-zoom-toggle-icon">' + icon(zoomToggleOut ? 'minus' : 'plus') + '</span><span class="ehD-viewer-zoom-value" aria-live="polite">' + esc(viewerZoomPercent()) + '</span></button>' +
-				'<button class="ehD-viewer-zoom-btn ehD-viewer-zoom-reset" type="button" data-action="viewer-zoom-reset" aria-label="' + esc(t('viewer.zoomReset')) + '" title="' + esc(t('viewer.zoomReset')) + '"' + (zoomAtFit ? ' disabled' : '') + '>' + icon('restore') + '</button>' +
-			'</div>';
-		}
+		var viewerHint = zoomEnabled ? (t('viewer.hint') + ' · ' + t('viewer.zoomHint')) : t('viewer.hint');
 		return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t('viewer.title')) + '" data-reading="' + readingMode + '" data-zoom="' + zoomScale + '">' +
 			'<div class="ehD-viewer-backdrop" data-action="close-viewer"></div>' +
 			'<div class="ehD-viewer-panel">' +
@@ -1892,7 +1876,7 @@ function mountWidget(deps) {
 				stripHtml +
 				'<div class="ehD-viewer-foot">' +
 					'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? ' disabled' : '') + '>' + icon('chevronLeft') + '<span>' + esc(prevLabel) + '</span></button>' +
-					'<div class="ehD-viewer-foot-center">' + zoomControlsHtml + '<span class="ehD-viewer-hint">' + esc(t('viewer.hint')) + '</span></div>' +
+					'<div class="ehD-viewer-foot-center"><span class="ehD-viewer-hint">' + esc(viewerHint) + '</span></div>' +
 					'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? ' disabled' : '') + '>' + icon('chevronRight') + '<span>' + esc(nextLabel) + '</span></button>' +
 				'</div>' +
 			'</div>' +
@@ -2053,7 +2037,7 @@ function mountWidget(deps) {
 		}
 		if (ui.viewer && ctx.viewer) {
 			var zoomReadingMode = viewerReadingMode();
-			var zoomImageMode = VIEWER_IMAGE_MODES.indexOf(ctx.viewer.imageMode) >= 0 ? ctx.viewer.imageMode : 'sprite';
+			var zoomImageMode = VIEWER_IMAGE_MODES.indexOf(ctx.viewer.imageMode) >= 0 ? ctx.viewer.imageMode : 'resample';
 			var zoomPageKey = zoomReadingMode === 'single' ? (':' + ui.viewer.page) : '';
 			var nextZoomContextKey = ui.viewer.source + ':' + ui.viewer.id + ':' + zoomReadingMode + ':' + zoomImageMode + zoomPageKey;
 			if (nextZoomContextKey !== lastZoomContextKey) {
@@ -2491,17 +2475,6 @@ function mountWidget(deps) {
 			closeViewer();
 			return true;
 		}
-		if (action === 'viewer-zoom-toggle') {
-			if (viewerZoomEnabled()) {
-				var zoomCurrent = Number(ui.viewerZoom.scale) || 1;
-				setViewerZoom(viewerZoomToggleOut(zoomCurrent) ? VIEWER_ZOOM_MIN : VIEWER_ZOOM_TOGGLE);
-			}
-			return true;
-		}
-		if (action === 'viewer-zoom-reset') {
-			if (viewerZoomEnabled()) setViewerZoom(VIEWER_ZOOM_MIN, { reset: true });
-			return true;
-		}
 		if (action === 'viewer-prev') {
 			stepViewer(-1);
 			return true;
@@ -2592,7 +2565,7 @@ function mountWidget(deps) {
 			return true;
 		}
 		if (action === 'toggle-viewer-image') {
-			var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : 'sprite';
+			var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : 'resample';
 			var nextImageMode = VIEWER_IMAGE_MODES[(VIEWER_IMAGE_MODES.indexOf(currentImageMode) + 1) % VIEWER_IMAGE_MODES.length];
 			var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { 'viewer-image': nextImageMode }));
 			ui.settingsSaved = nextSaved;
@@ -2602,7 +2575,7 @@ function mountWidget(deps) {
 			return true;
 		}
 		if (action === 'set-viewer-image') {
-			var imageValue = VIEWER_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : 'sprite';
+			var imageValue = VIEWER_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : 'resample';
 			saveSettingsPatch({ 'viewer-image': imageValue }, ['viewer-image']);
 			return true;
 		}
@@ -2913,6 +2886,7 @@ function mountWidget(deps) {
 	shadow.addEventListener('pointermove', onViewerPointerMove);
 	shadow.addEventListener('pointerup', onViewerPointerUp);
 	shadow.addEventListener('pointercancel', onViewerPointerUp);
+	shadow.addEventListener('dblclick', onViewerDblClick);
 	shadow.addEventListener('keydown', onListingScrollKeydown);
 	doc.addEventListener('keydown', onKeydown);
 	if (win && typeof win.addEventListener === 'function') win.addEventListener('resize', onViewerResize);
@@ -2942,6 +2916,7 @@ function mountWidget(deps) {
 		shadow.removeEventListener('pointermove', onViewerPointerMove);
 		shadow.removeEventListener('pointerup', onViewerPointerUp);
 		shadow.removeEventListener('pointercancel', onViewerPointerUp);
+		shadow.removeEventListener('dblclick', onViewerDblClick);
 		shadow.removeEventListener('keydown', onListingScrollKeydown);
 		doc.removeEventListener('keydown', onKeydown);
 		if (win && typeof win.removeEventListener === 'function') win.removeEventListener('resize', onViewerResize);

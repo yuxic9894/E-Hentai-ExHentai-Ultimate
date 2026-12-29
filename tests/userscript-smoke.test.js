@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.48');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.49');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -193,7 +193,7 @@ describe('built userscript smoke test', () => {
       const viewButtons = w.document.querySelectorAll('.ehD-view-btn');
       expect(viewButtons.length).toBe(2);
       expect(viewButtons[0].getAttribute('data-ehd-view')).toBe('4435713');
-      expect(viewButtons[0].getAttribute('aria-label')).toBe('图片查看器');
+      expect(viewButtons[0].getAttribute('aria-label')).toBe('图片浏览');
       expect(viewButtons[0].previousElementSibling).toBe(buttons[0]);
       expect(viewButtons[0].closest('a')).toBeNull();
       expect(viewButtons[0].innerHTML).toContain('<circle cx="12" cy="12" r="3"');
@@ -1167,8 +1167,31 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
     shadow.querySelector('[data-current-page="1"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   }
 
-  it('defaults to thumbnail (sprite) mode without loading resized images', async () => {
+  it('defaults to 1280x resample mode and loads resized images', async () => {
     const { w, errors, imageRequests, pageRequests } = setupViewerEnv({});
+    try {
+      await openViewerFromCurrent(w);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        const img = shadow && shadow.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src').startsWith('blob:'));
+      });
+      const shadow = getShadow(w);
+      const button = shadow.querySelector('.ehD-viewer-mode');
+      expect(button.getAttribute('data-mode')).toBe('resample');
+      expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
+      expect(button.getAttribute('aria-label')).toBe('图片浏览：1280x 缩放图 (点击切换为原图)');
+      expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
+      expect(imageRequests).toEqual(['https://ehgt.org/h/resample-1.jpg']);
+      expect(pageRequests.length).toBe(1);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('keeps thumbnail (sprite) mode without loading resized images when selected', async () => {
+    const { w, errors, imageRequests, pageRequests } = setupViewerEnv({ 'viewer-image': 'sprite' });
     try {
       await openViewerFromCurrent(w);
       await waitFor(() => {
@@ -1179,7 +1202,7 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       const button = shadow.querySelector('.ehD-viewer-mode');
       expect(button.getAttribute('data-mode')).toBe('sprite');
       expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('缩略图');
-      expect(button.getAttribute('aria-label')).toBe('图片查看器：缩略图 (点击切换为1280x 缩放图)');
+      expect(button.getAttribute('aria-label')).toBe('图片浏览：缩略图 (点击切换为1280x 缩放图)');
       expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
       expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
       expect(imageRequests).toEqual([]);
@@ -1203,7 +1226,7 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       const button = shadow.querySelector('.ehD-viewer-mode');
       expect(button.getAttribute('data-mode')).toBe('resample');
       expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
-      expect(button.getAttribute('aria-label')).toBe('图片查看器：1280x 缩放图 (点击切换为原图)');
+      expect(button.getAttribute('aria-label')).toBe('图片浏览：1280x 缩放图 (点击切换为原图)');
       expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
       expect(imageRequests).toEqual(['https://ehgt.org/h/resample-1.jpg']);
       expect(errors).toEqual([]);

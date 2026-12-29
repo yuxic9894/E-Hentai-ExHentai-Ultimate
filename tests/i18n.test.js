@@ -74,7 +74,7 @@ describe('i18n tables', () => {
       'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
       'account.toggle', 'account.quotaLabel', 'account.quotaValue', 'account.quota.ip', 'account.quota.loading', 'account.quota.empty', 'account.ip', 'account.ip.normal', 'account.ip.banned', 'account.ip.bannedRemaining', 'account.ip.restricted', 'account.ip.suspended', 'account.ip.loading', 'account.ip.unknown', 'account.ip.fetchFailed', 'account.fetchFailed', 'account.fetchFailedCache', 'account.updated', 'account.updated.never', 'account.refresh', 'account.duration.hm', 'account.duration.h', 'account.duration.m', 'account.duration.s',
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.imageMode', 'viewer.imageModeShort.sprite', 'viewer.imageModeShort.resample', 'viewer.imageModeShort.full', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
-      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoom', 'viewer.zoomIn', 'viewer.zoomOut', 'viewer.zoomReset', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample',
+      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoomHint', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample',
       'log.title', 'log.empty', 'log.clear', 'log.gallery.start', 'log.gallery.pause', 'log.gallery.resume', 'log.gallery.done', 'log.gallery.failed', 'log.page.start', 'log.page.done', 'log.page.failed', 'log.page.retry', 'log.quota', 'log.network',
       'launcher.label', 'launcher.open', 'launcher.aria', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.cost', 'gallery.quotaShort', 'gallery.large.note', 'gallery.large.batchNote',
@@ -91,6 +91,7 @@ describe('i18n tables', () => {
       expect(en[key], `en ${key}`).toBeDefined();
     }
     for (const key of [
+      'viewer.zoom', 'viewer.zoomIn', 'viewer.zoomOut', 'viewer.zoomReset',
       's.delay-request', 's.number-real-index', 's.number-auto-retry', 's.auto-download-cancel',
       's.recheck-file-name', 's.ignore-torrent', 's.status-in-title', 's.hide-image-limits',
       's.hide-estimated-cost', 's.force-resized', 's.never-new-url', 's.never-send-nl',
@@ -221,11 +222,12 @@ describe('i18n tables', () => {
 
   it('labels the viewer image source setting and image states in both languages', () => {
     setLanguage('zh-CN');
-    expect(t('s.viewer-image')).toBe('图片查看器');
+    expect(t('s.viewer-image')).toBe('图片浏览');
     expect(t('s.viewer-image.sprite')).toBe('缩略图');
     expect(t('s.viewer-image.resample')).toBe('1280x 缩放图');
     expect(t('s.viewer-image.full')).toBe('原图');
-    expect(t('viewer.imageMode', { mode: '缩略图', next: '1280x 缩放图' })).toBe('图片查看器：缩略图 (点击切换为1280x 缩放图)');
+    expect(t('viewer.title')).toBe('图片浏览');
+    expect(t('viewer.imageMode', { mode: '缩略图', next: '1280x 缩放图' })).toBe('图片浏览：缩略图 (点击切换为1280x 缩放图)');
     expect(t('viewer.imageModeShort.resample')).toBe('1280x');
     expect(t('viewer.full.loading')).toBe('正在加载原图…');
     expect(t('viewer.resample.loading')).toBe('正在加载 1280x 缩放图…');
@@ -235,17 +237,18 @@ describe('i18n tables', () => {
     expect(t('viewer.full.error.quota')).toContain('共享 IP 节点');
     expect(t('viewer.full.error.quota')).toContain('1280x');
     expect(t('viewer.full.error.http', { status: 403 })).toBe('HTTP 403');
-    expect(t('s.viewer-batch', { input: '5' })).toBe('查看器前后各预加载 5 张图片 (1–10)');
+    expect(t('s.viewer-batch', { input: '5' })).toBe('浏览前后各预加载 5 张图片 (1–10)');
     expect(t('s.download-image')).toBe('下载图片');
     expect(t('s.download-image.original')).toBe('原图');
     expect(t('s.download-image.resample')).toBe('1280x 缩放图');
     expect(t('account.fetchFailedCache', { time: '13:45' })).toBe('获取失败 · 显示缓存 (13:45)');
     setLanguage('en');
-    expect(t('s.viewer-image')).toBe('Image viewer');
+    expect(t('s.viewer-image')).toBe('Image browsing');
     expect(t('s.viewer-image.sprite')).toBe('Thumbnail');
     expect(t('s.viewer-image.resample')).toBe('1280x resized image');
     expect(t('s.viewer-image.full')).toBe('Original image');
-    expect(t('viewer.imageMode', { mode: 'Thumbnail', next: '1280x resized image' })).toBe('Image viewer: Thumbnail (click to switch to 1280x resized image)');
+    expect(t('viewer.title')).toBe('Image browsing');
+    expect(t('viewer.imageMode', { mode: 'Thumbnail', next: '1280x resized image' })).toBe('Image browsing: Thumbnail (click to switch to 1280x resized image)');
     expect(t('viewer.imageModeShort.full')).toBe('Original');
     expect(t('viewer.full.loading')).toBe('Loading original image…');
     expect(t('viewer.resample.loading')).toBe('Loading 1280x image…');
@@ -253,7 +256,7 @@ describe('i18n tables', () => {
     expect(t('viewer.resample.error', { reason: 'Network error' })).toBe('Failed to load 1280x image: Network error');
     expect(t('viewer.full.fallback')).toBe('Fell back to 1280x image');
     expect(t('viewer.full.error.quota')).toContain('shared IP node');
-    expect(t('s.viewer-batch', { input: '5' })).toBe('Prefetch 5 viewer image(s) ahead and behind (1–10)');
+    expect(t('s.viewer-batch', { input: '5' })).toBe('Prefetch 5 image(s) ahead and behind in Browse (1–10)');
     expect(t('s.download-image')).toBe('Download image');
     expect(t('s.download-image.original')).toBe('Original image');
     expect(t('s.download-image.resample')).toBe('1280x resized image');
@@ -268,25 +271,29 @@ describe('i18n tables', () => {
     expect(ko['progress.page.retry']).toBe('다운로드 계속');
   });
 
-  it('labels viewer zoom and reading mode controls in all four languages', () => {
+  it('labels browse, double-click zoom and reading mode controls in all four languages', () => {
     const expected = {
-      'zh-CN': { zoom: '缩放', zoomIn: '放大', zoomOut: '缩小', zoomReset: '重置缩放', tab: '查看器', reading: '阅读方式', single: '单页翻页', continuous: '瀑布式连续阅读' },
-      en: { zoom: 'Zoom', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomReset: 'Reset zoom', tab: 'Viewer', reading: 'Reading mode', single: 'Single page', continuous: 'Continuous scroll' },
-      ja: { zoom: 'ズーム', zoomIn: '拡大', zoomOut: '縮小', zoomReset: 'ズームをリセット', tab: 'ビューアー', reading: '閲覧方式', single: '単ページ', continuous: '連続スクロール' },
-      ko: { zoom: '확대/축소', zoomIn: '확대', zoomOut: '축소', zoomReset: '확대/축소 초기화', tab: '뷰어', reading: '읽기 방식', single: '단일 페이지', continuous: '연속 스크롤' },
+      'zh-CN': { zoomHint: '双击缩放', tab: '浏览', reading: '阅读模式', single: '单页模式', continuous: '连续模式', browse: '图片浏览' },
+      en: { zoomHint: 'double-click to zoom', tab: 'Browse', reading: 'Reading mode', single: 'Single Page', continuous: 'Continuous', browse: 'Image browsing' },
+      ja: { zoomHint: 'ダブルクリックでズーム', tab: '閲覧', reading: '閲覧モード', single: '単ページモード', continuous: '連続モード', browse: '画像閲覧' },
+      ko: { zoomHint: '더블 클릭으로 확대/축소', tab: '탐색', reading: '읽기 모드', single: '단일 페이지 모드', continuous: '연속 모드', browse: '이미지 탐색' },
     };
     for (const [lang, labels] of Object.entries(expected)) {
       setLanguage(lang);
-      expect(t('viewer.zoom'), lang).toBe(labels.zoom);
-      expect(t('viewer.zoomIn'), lang).toBe(labels.zoomIn);
-      expect(t('viewer.zoomOut'), lang).toBe(labels.zoomOut);
-      expect(t('viewer.zoomReset'), lang).toBe(labels.zoomReset);
+      expect(t('viewer.zoomHint'), lang).toBe(labels.zoomHint);
+      expect(t('viewer.title'), lang).toBe(labels.browse);
+      expect(t('s.viewer-image'), lang).toBe(labels.browse);
       expect(t('settings.tab.viewer'), lang).toBe(labels.tab);
       expect(t('s.viewer-reading'), lang).toBe(labels.reading);
       expect(t('s.viewer-reading.single'), lang).toBe(labels.single);
       expect(t('s.viewer-reading.continuous'), lang).toBe(labels.continuous);
       expect(t('s.viewer-zoom'), lang).toContain('100% ↔ 150%');
+      expect(t('s.viewer-zoom'), lang).toMatch(/双击|double-click|ダブルクリック|더블 클릭/i);
       expect(t('s.viewer-zoom'), lang).not.toMatch(/滚轮|wheel|ホイール|휠/i);
+      expect(t('s.viewer-zoom'), lang).not.toMatch(/缩放按钮|zoom button|ズームボタン|확대 버튼/i);
+      for (const key of ['viewer.zoom', 'viewer.zoomIn', 'viewer.zoomOut', 'viewer.zoomReset']) {
+        expect(tables[lang][key], `${lang} ${key}`).toBeUndefined();
+      }
     }
     setLanguage('zh-CN');
   });
@@ -294,9 +301,11 @@ describe('i18n tables', () => {
   it('documents viewer keyboard hints in both languages', () => {
     setLanguage('zh-CN');
     expect(t('viewer.hint')).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭');
+    expect(t('viewer.zoomHint')).toBe('双击缩放');
     expect(t('viewer.strip')).toBe('页面缩略图');
     setLanguage('en');
     expect(t('viewer.hint')).toBe('←/→ flip pages · ↑/↓ previous/next manga · Esc to close');
+    expect(t('viewer.zoomHint')).toBe('double-click to zoom');
     expect(t('viewer.strip')).toBe('Page thumbnails');
   });
 
@@ -417,7 +426,7 @@ describe('t()', () => {
     expect(getLanguage()).toBe('ja');
     expect(t('tab.settings')).toBe('設定');
     expect(t('list.heading')).toBe('ダウンロードリスト');
-    expect(t('viewer.title')).toBe('画像ビューア');
+    expect(t('viewer.title')).toBe('画像閲覧');
     expect(t('status.total', { total: 3, fetching: 1, success: 2, failed: 0 })).toBe(
       '合計：3 | ダウンロード中：1 | 成功：2 | 失敗：0'
     );
@@ -425,7 +434,7 @@ describe('t()', () => {
     expect(getLanguage()).toBe('ko');
     expect(t('tab.settings')).toBe('설정');
     expect(t('list.heading')).toBe('다운로드 목록');
-    expect(t('viewer.title')).toBe('이미지 뷰어');
+    expect(t('viewer.title')).toBe('이미지 탐색');
     expect(t('status.total', { total: 3, fetching: 1, success: 2, failed: 0 })).toBe(
       '총계: 3 | 다운로드 중: 1 | 성공: 2 | 실패: 0'
     );

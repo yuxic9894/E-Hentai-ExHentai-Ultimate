@@ -80,8 +80,8 @@ describe('listing buttons', () => {
       expect(add.getAttribute('data-ehd-add')).toBe('4436004');
       expect(viewBtn.getAttribute('data-ehd-view')).toBe('4436004');
       expect(add.nextElementSibling).toBe(viewBtn);
-      expect(viewBtn.getAttribute('aria-label')).toBe('图片查看器');
-      expect(viewBtn.getAttribute('title')).toBe('图片查看器');
+      expect(viewBtn.getAttribute('aria-label')).toBe('图片浏览');
+      expect(viewBtn.getAttribute('title')).toBe('图片浏览');
       expect(viewBtn.querySelector('svg')).not.toBeNull();
       expect(viewBtn.innerHTML).toContain('<circle cx="12" cy="12" r="3"');
       expect(add.closest('a')).toBeNull();
@@ -168,7 +168,7 @@ describe('listing buttons', () => {
     api.refresh();
     expect(add.getAttribute('aria-pressed')).toBe('true');
     expect(add.getAttribute('aria-label')).toBe('已加入清单');
-    expect(viewBtn.getAttribute('aria-label')).toBe('图片查看器');
+    expect(viewBtn.getAttribute('aria-label')).toBe('图片浏览');
     api.destroy();
   });
 });

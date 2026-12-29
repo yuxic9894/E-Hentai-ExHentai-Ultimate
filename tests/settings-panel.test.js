@@ -50,6 +50,7 @@ describe('v2 settings schema', () => {
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'viewer').map((entry) => entry.key)).toEqual(['viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['download-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['compression-level', 'store-in-fs']);
+    expect(getSchemaEntry('viewer-image').default).toBe('resample');
     expect(getSchemaEntry('viewer-reading').default).toBe('single');
     expect(getSchemaEntry('viewer-zoom').default).toBe(false);
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
@@ -77,11 +78,11 @@ describe('v2 settings schema', () => {
 });
 
 describe('renderSettingsTab', () => {
-  it('renders theme and language segments plus basic rows, with 基础 / 查看器 / 高级 subtabs', () => {
+  it('renders theme and language segments plus basic rows, with 基础 / 浏览 / 高级 subtabs', () => {
     const panel = renderTab();
     const subtabs = Array.from(panel.querySelectorAll('.ehD-subtab'));
     expect(subtabs.map((el) => el.dataset.subtab)).toEqual(['basic', 'viewer', 'advanced']);
-    expect(subtabs.map((el) => el.textContent)).toEqual(['基础', '查看器', '高级']);
+    expect(subtabs.map((el) => el.textContent)).toEqual(['基础', '浏览', '高级']);
     expect(subtabs.map((el) => el.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
     expect(panel.querySelector('[data-action="set-theme"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
@@ -103,24 +104,26 @@ describe('renderSettingsTab', () => {
     expect(control(panel, 'compression-level')).toBeNull();
   });
 
-  it('renders the 查看器 subtab with the moved and new viewer settings', () => {
+  it('renders the 浏览 subtab with the moved and new viewer settings', () => {
     setLanguage('zh-CN');
     const panel = renderTab({ settingsTab: 'viewer' });
     expect(Array.from(panel.querySelectorAll('.ehD-subtab')).map((el) => el.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('false');
     const zoomRow = control(panel, 'viewer-zoom').closest('.ehD-setting-row');
     expect(zoomRow.textContent).toContain('启用图片缩放');
     expect(zoomRow.textContent).toContain('100% ↔ 150%');
+    expect(zoomRow.textContent).toContain('双击');
+    expect(zoomRow.textContent).not.toContain('缩放按钮');
     expect(zoomRow.textContent).not.toContain('滚轮');
     expect(control(panel, 'viewer-zoom').checked).toBe(false);
     const readingRow = panel.querySelector('[data-action="set-viewer-reading"]').closest('.ehD-setting-row');
-    expect(readingRow.textContent).toContain('阅读方式');
-    expect(readingRow.querySelector('[data-value="single"]').textContent).toBe('单页翻页');
-    expect(readingRow.querySelector('[data-value="continuous"]').textContent).toBe('瀑布式连续阅读');
+    expect(readingRow.textContent).toContain('阅读模式');
+    expect(readingRow.querySelector('[data-value="single"]').textContent).toBe('单页模式');
+    expect(readingRow.querySelector('[data-value="continuous"]').textContent).toBe('连续模式');
     expect(control(panel, 'viewer-batch').getAttribute('min')).toBe('1');
     expect(control(panel, 'viewer-batch').getAttribute('max')).toBe('10');
     expect(control(panel, 'viewer-batch').value).toBe('5');
@@ -129,11 +132,12 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('[data-action="set-theme"]')).toBeNull();
     setLanguage('en');
     const enPanel = renderTab({ settingsTab: 'viewer' });
-    expect(Array.from(enPanel.querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['Basic', 'Viewer', 'Advanced']);
+    expect(Array.from(enPanel.querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['Basic', 'Browse', 'Advanced']);
     expect(enPanel.querySelector('[data-action="set-viewer-reading"]').closest('.ehD-setting-row').textContent).toContain('Reading mode');
-    expect(enPanel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').textContent).toBe('Single page');
-    expect(enPanel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').textContent).toBe('Continuous scroll');
+    expect(enPanel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').textContent).toBe('Single Page');
+    expect(enPanel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').textContent).toBe('Continuous');
     expect(control(enPanel, 'viewer-zoom').closest('.ehD-setting-row').textContent).toContain('Enable image zoom');
+    expect(control(enPanel, 'viewer-zoom').closest('.ehD-setting-row').textContent).toContain('double-click');
     setLanguage('zh-CN');
   });
 
@@ -159,12 +163,12 @@ describe('renderSettingsTab', () => {
     setLanguage('zh-CN');
     const panel = renderTab({ settingsTab: 'viewer' });
     const row = panel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
-    expect(row.textContent).toContain('图片查看器');
+    expect(row.textContent).toContain('图片浏览');
     expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
     expect(row.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
     expect(row.querySelector('[data-value="full"]').textContent).toBe('原图');
     const batchRow = control(panel, 'viewer-batch').closest('.ehD-setting-row');
-    expect(batchRow.textContent).toContain('查看器前后各预加载');
+    expect(batchRow.textContent).toContain('浏览前后各预加载');
     expect(batchRow.textContent).toContain('1–10');
     expect(Array.from(row.querySelectorAll('[data-action="set-viewer-image"]')).map((el) => el.dataset.value)).toEqual(['sprite', 'resample', 'full']);
     const basicPanel = renderTab();
@@ -176,7 +180,7 @@ describe('renderSettingsTab', () => {
     setLanguage('en');
     const enPanel = renderTab({ settingsTab: 'viewer' });
     const enRow = enPanel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
-    expect(enRow.textContent).toContain('Image viewer');
+    expect(enRow.textContent).toContain('Image browsing');
     expect(enRow.querySelector('[data-value="sprite"]').textContent).toBe('Thumbnail');
     expect(enRow.querySelector('[data-value="resample"]').textContent).toBe('1280x resized image');
     expect(enRow.querySelector('[data-value="full"]').textContent).toBe('Original image');
