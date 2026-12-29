@@ -7,7 +7,7 @@ await build({
   bundle: true,
   format: 'iife',
   target: ['es2018'],
-  outfile: new URL('./e-hentai-ultimate-downloader.user.js', import.meta.url).pathname,
+  outfile: new URL('./e-hentai-exhentai-ultimate.user.js', import.meta.url).pathname,
   banner: { js: meta },
   // Bundle the unminified JSZip dist so the artifact stays readable and keeps its license header.
   alias: { jszip: 'jszip/dist/jszip.js' },

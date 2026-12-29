@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
 import JSZip from 'jszip';
 
-const script = readFileSync(resolve(process.cwd(), 'e-hentai-ultimate-downloader.user.js'), 'utf8');
+const script = readFileSync(resolve(process.cwd(), 'e-hentai-exhentai-ultimate.user.js'), 'utf8');
 
 const galleryHtml = `<!DOCTYPE html><html><head><title>Gallery</title></head><body>
 <div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>

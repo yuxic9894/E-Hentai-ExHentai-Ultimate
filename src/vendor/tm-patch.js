@@ -1,7 +1,7 @@
 /*!
  * Tampermonkey gh_2215_make_GM_xhr_more_parallel_again.js
  * Source: https://github.com/Tampermonkey/utils/blob/main/requires/gh_2215_make_GM_xhr_more_parallel_again.js
- * Synced: 2026-12-27 (from E-Hentai Ultimate Downloader 1.36.2.2 inline copy)
+ * Synced: 2026-12-27 (from the 1.36.2.2 inline copy)
  */
 // see https://github.com/Tampermonkey/utils/blob/main/requires/gh_2215_make_GM_xhr_more_parallel_again.js
 // the patch also converts all ES2015+ to ES5 by using Babel in case of really old browsers

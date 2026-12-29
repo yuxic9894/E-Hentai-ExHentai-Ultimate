@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = process.cwd();
-const artifactPath = resolve(root, 'e-hentai-ultimate-downloader.user.js');
+const artifactPath = resolve(root, 'e-hentai-exhentai-ultimate.user.js');
 const metaPath = resolve(root, 'src/meta.js');
 const packagePath = resolve(root, 'package.json');
 
@@ -70,7 +70,7 @@ check(
 );
 
 const rawMainUrl =
-  'https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js';
+  'https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js';
 check(
   artifactMeta.updateURL && artifactMeta.updateURL[0] === rawMainUrl,
   `artifact @updateURL must be ${rawMainUrl}`

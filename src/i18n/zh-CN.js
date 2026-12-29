@@ -111,14 +111,14 @@ export default {
 	'dialog.beforeUnload': 'E-Hentai 下载器仍在运行，请等下载完成后再关闭此标签页。',
 
 	'info.page': '\n\n页面 {index}：{url}\n图片 {index}：{name}',
-	'info.downloadedAt': '\n\n下载时间：{time}\n\n由 E-Hentai Ultimate Downloader 生成。https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader（基于 ccloli/E-Hentai-Downloader）',
+	'info.downloadedAt': '\n\n下载时间：{time}\n\n由 E-Hentai / ExHentai Ultimate 生成。https://github.com/yuxic9894/e-hentai-exhentai-ultimate（基于 ccloli/E-Hentai-Downloader）',
 	'info.category': '分类：',
 	'info.uploader': '上传者：',
 	'info.rating': '评分：',
 	'info.tags': '标签：\n',
 	'info.uploaderComment': '上传者评论：\n',
 
-	'panel.title': 'E-Hentai Ultimate Downloader',
+	'panel.title': 'E-Hentai / ExHentai Ultimate',
 	'panel.minimize': '缩小到右下角',
 	'panel.expand': '放大面板',
 	'panel.restore': '还原面板',

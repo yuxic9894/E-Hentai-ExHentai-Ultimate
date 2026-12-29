@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { LIMITS_MAX_RETRIES, RESOLUTION_MAX_RETRIES } from '../src/core/constants.js';
 
-const script = readFileSync(resolve(process.cwd(), 'e-hentai-ultimate-downloader.user.js'), 'utf8');
+const script = readFileSync(resolve(process.cwd(), 'e-hentai-exhentai-ultimate.user.js'), 'utf8');
 const uconfigHtml = readFileSync(resolve(process.cwd(), 'tests/fixtures/uconfig.html'), 'utf8');
 const homeLimitsHtml = readFileSync(resolve(process.cwd(), 'tests/fixtures/home-limits.html'), 'utf8');
 

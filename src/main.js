@@ -45,8 +45,8 @@ import { fmtNum, formatSize, tp, launcherInfo } from './ui/format.js';
 
 window.JSZip = JSZip;
 
-console.log('[EHD] E-Hentai Ultimate Downloader is running.');
-console.log('[EHD] Bugs Report >', 'https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues');
+console.log('[EHD] E-Hentai / ExHentai Ultimate is running.');
+console.log('[EHD] Bugs Report >', 'https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues');
 console.log('[EHD] To report a bug, it\'s recommended to provide the logs started with "[EHD]", thanks. =w=');
 
 var gmInfo = (typeof GM_info !== 'undefined' && GM_info) || (typeof GM !== 'undefined' && GM.info) || {};
@@ -54,11 +54,11 @@ var gmScript = gmInfo.script && typeof gmInfo.script === 'object' ? gmInfo.scrip
 
 if (navigator.userAgent.indexOf('Presto') >= 0) {
 	alert(t('alert.opera'));
-	console.error('[EHD] Opera 12- (Presto) doesn\'t support E-Hentai Ultimate Downloader. UserAgent > ' + navigator.userAgent);
+	console.error('[EHD] Opera 12- (Presto) doesn\'t support E-Hentai / ExHentai Ultimate. UserAgent > ' + navigator.userAgent);
 }
 else if (navigator.userAgent.indexOf('Trident') >= 0) {
 	alert(t('alert.ie'));
-	console.error('[EHD] IE doesn\'t support E-Hentai Ultimate Downloader. UserAgent > ' + navigator.userAgent);
+	console.error('[EHD] IE doesn\'t support E-Hentai / ExHentai Ultimate. UserAgent > ' + navigator.userAgent);
 }
 else if (
 	(!gmInfo.scriptHandler || String(gmInfo.scriptHandler).indexOf('GreaseMonkey') >= 0) &&
@@ -73,7 +73,7 @@ else if (
 	)
 ) {
 	alert(t('alert.greasemonkey'));
-	console.error('[EHD] GreaseMonkey doesn\'t support E-Hentai Ultimate Downloader. GreaseMonkey Version > ' + gmInfo.version);
+	console.error('[EHD] GreaseMonkey doesn\'t support E-Hentai / ExHentai Ultimate. GreaseMonkey Version > ' + gmInfo.version);
 }
 
 function parseJson(text, fallback) {
@@ -2905,7 +2905,7 @@ function initSetting() {
 		setLanguage(setting['language']);
 		if (localStorage.getItem('ehd-image-limits-g.e-hentai.org')) localStorage.removeItem('ehd-image-limits-g.e-hentai.org');
 		if (localStorage.getItem('ehd-image-limits-r.e-hentai.org')) localStorage.removeItem('ehd-image-limits-r.e-hentai.org');
-		console.log('[EHD] E-Hentai Ultimate Downloader Setting >', res, '-->', JSON.stringify(setting));
+		console.log('[EHD] E-Hentai / ExHentai Ultimate Setting >', res, '-->', JSON.stringify(setting));
 		if (migrated.legacy.singleThread) alert(t('alert.singleThread'));
 		if (migrated.changed || migrated.versionChanged) saveSetting(JSON.stringify(setting));
 		state.needNumberImages = !!setting['number-images'];
@@ -2984,7 +2984,7 @@ function initApp() {
 	console.log('[EHD] UserAgent >', navigator.userAgent);
 	console.log('[EHD] Script Handler >', gmInfo.scriptHandler || 'Unknown');
 	console.log('[EHD] Script Handler Version >', gmInfo.version || 'Unknown');
-	console.log('[EHD] E-Hentai Ultimate Downloader Version >', gmScript.version || 'Unknown');
+	console.log('[EHD] E-Hentai / ExHentai Ultimate Version >', gmScript.version || 'Unknown');
 	console.log('[EHD] Current URL >', window.location.href);
 	console.log('[EHD] Is Logged In >', readGalleryMeta().loggedIn);
 

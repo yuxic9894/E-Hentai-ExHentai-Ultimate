@@ -111,14 +111,14 @@ export default {
 	'dialog.beforeUnload': 'E-Hentai ダウンローダーがまだ実行中です。ダウンロードが完了するまでこのタブを閉じないでください。',
 
 	'info.page': '\n\nページ {index}：{url}\n画像 {index}：{name}',
-	'info.downloadedAt': '\n\nダウンロード日時：{time}\n\nE-Hentai Ultimate Downloader により生成。https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader（ccloli/E-Hentai-Downloader ベース）',
+	'info.downloadedAt': '\n\nダウンロード日時：{time}\n\nE-Hentai / ExHentai Ultimate により生成。https://github.com/yuxic9894/e-hentai-exhentai-ultimate（ccloli/E-Hentai-Downloader ベース）',
 	'info.category': 'カテゴリ：',
 	'info.uploader': 'アップロード者：',
 	'info.rating': '評価：',
 	'info.tags': 'タグ：\n',
 	'info.uploaderComment': 'アップロード者のコメント：\n',
 
-	'panel.title': 'E-Hentai Ultimate Downloader',
+	'panel.title': 'E-Hentai / ExHentai Ultimate',
 	'panel.minimize': '右下に最小化',
 	'panel.expand': 'パネルを拡大',
 	'panel.restore': 'パネルを元に戻す',

@@ -27,7 +27,7 @@ export default [
       'node_modules/**',
       'coverage/**',
       '.vitest/**',
-      'e-hentai-ultimate-downloader.user.js',
+      'e-hentai-exhentai-ultimate.user.js',
       'src/vendor/**',
     ],
   },

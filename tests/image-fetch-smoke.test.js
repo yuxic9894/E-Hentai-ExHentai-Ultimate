@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import JSZip from 'jszip';
 
-const script = readFileSync(resolve(process.cwd(), 'e-hentai-ultimate-downloader.user.js'), 'utf8');
+const script = readFileSync(resolve(process.cwd(), 'e-hentai-exhentai-ultimate.user.js'), 'utf8');
 const ipBanText = readFileSync(resolve(process.cwd(), 'tests/fixtures/response-ip-ban.txt'), 'utf8');
 const suspendedText = readFileSync(resolve(process.cwd(), 'tests/fixtures/response-suspended.txt'), 'utf8');
 

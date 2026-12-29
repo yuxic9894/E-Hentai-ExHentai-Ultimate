@@ -111,14 +111,14 @@ export default {
 	'dialog.beforeUnload': 'E-Hentai 다운로더가 아직 실행 중입니다. 다운로드가 완료될 때까지 이 탭을 닫지 마세요.',
 
 	'info.page': '\n\n페이지 {index}: {url}\n이미지 {index}: {name}',
-	'info.downloadedAt': '\n\n다운로드 시간: {time}\n\nE-Hentai Ultimate Downloader에서 생성. https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader (ccloli/E-Hentai-Downloader 기반)',
+	'info.downloadedAt': '\n\n다운로드 시간: {time}\n\nE-Hentai / ExHentai Ultimate에서 생성. https://github.com/yuxic9894/e-hentai-exhentai-ultimate (ccloli/E-Hentai-Downloader 기반)',
 	'info.category': '카테고리: ',
 	'info.uploader': '업로더: ',
 	'info.rating': '평점: ',
 	'info.tags': '태그:\n',
 	'info.uploaderComment': '업로더 코멘트:\n',
 
-	'panel.title': 'E-Hentai Ultimate Downloader',
+	'panel.title': 'E-Hentai / ExHentai Ultimate',
 	'panel.minimize': '오른쪽 아래로 최소화',
 	'panel.expand': '패널 확대',
 	'panel.restore': '패널 복원',

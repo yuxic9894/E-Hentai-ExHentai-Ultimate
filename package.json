@@ -1,16 +1,16 @@
 {
-  "name": "e-hentai-ultimate-downloader",
-  "version": "2.0.39",
+  "name": "e-hentai-exhentai-ultimate",
+  "version": "2.0.40",
   "private": true,
   "type": "module",
-  "description": "E-Hentai Ultimate Downloader userscript (Chinese localization based on ccloli/E-Hentai-Downloader)",
+  "description": "An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.",
   "license": "GPL-3.0",
   "scripts": {
     "build": "node esbuild.config.mjs",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run lint && npm test && npm run build && node scripts/check-userscript.mjs && git diff --exit-code -- e-hentai-ultimate-downloader.user.js"
+    "check": "npm run lint && npm test && npm run build && node scripts/check-userscript.mjs && git diff --exit-code -- e-hentai-exhentai-ultimate.user.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

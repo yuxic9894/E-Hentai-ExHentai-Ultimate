@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.39';
+var VERSION = '2.0.40';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function scrollIntoViewMinimal(container, target, options) {
@@ -1780,7 +1780,7 @@ function mountWidget(deps) {
 		}
 		if (action === 'feedback') {
 			if (win && typeof win.open === 'function') {
-				try { win.open('https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues', '_blank'); } catch (e) {}
+				try { win.open('https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues', '_blank'); } catch (e) {}
 			}
 			return true;
 		}

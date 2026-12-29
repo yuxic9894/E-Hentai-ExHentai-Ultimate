@@ -1,53 +1,87 @@
-# E-Hentai Ultimate Downloader
+# E-Hentai / ExHentai Ultimate
 
 [简体中文](./README.md) | **English** | [日本語](./README.ja.md) | [한국어](./README.ko.md)
 
-Userscript for downloading E-Hentai / ExHentai galleries as Zip archives (Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts).
+An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.39
-- **Script file:** [e-hentai-ultimate-downloader.user.js](./e-hentai-ultimate-downloader.user.js)
-- **Repository:** [yuxic9894/E-Hentai-Ultimate-Downloader](https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader)
+- **Version:** 2.0.40
+- **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
+- **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
 ## Overview
 
-Adds a floating launcher and panel to the bottom-right corner of E-Hentai / ExHentai gallery pages, the front page and listing pages: add galleries to the download list, then download and package them into a Zip archive in order; listing pages can add a single gallery or every gallery on the page. Includes four UI languages, an image viewer, an account status strip, split view and streaming save; see [CHANGELOG.md](./CHANGELOG.md) for details.
+Native E-Hentai / ExHentai browsing is page-by-page: reading means opening each image page, and managing a large gallery or a batch of galleries means jumping between tabs and tools. Traditional downloader scripts only cover the last step — downloading images.
+
+E-Hentai / ExHentai Ultimate is a complete browser-side enhancement suite that adds a modern floating panel to gallery pages, the front page and listing pages. It integrates three modules in one interface: a **manga reader** for reading directly on the gallery page, an **image browser and manager** for browsing galleries and pages and choosing what to download, and a **smart download manager** for single-gallery and multi-gallery batch downloads with a persistent queue and streaming Zip output.
+
+Unlike a simple downloader script, the three modules share the same gallery list, page selection and settings: browse a listing, preview pages in the reader, fine-tune the page range, then queue one gallery or every gallery on the page and follow the download progress in the same panel.
+
+## Core Features
+
+### Manga Reader
+
+Read directly on the gallery page, listing pages and download list without opening each original image page.
+
+- **In-page viewer overlay**: a modal overlay covering the page (Esc or clicking the backdrop closes it), opened from page thumbnails (current gallery, listing detail or download-list detail) or the eye button on listing pages.
+- **Page navigation**: ←/→ keys, side and footer buttons, page counter, and click-to-jump from the bottom filmstrip.
+- **Three image modes**: thumbnail (CSS sprite), 1280x resample, and original image — cycle with one button; originals fall back to 1280x when quota is exhausted; loaded resample/original images use a 40-entry / 100 MB LRU cache.
+- **Preloading**: 1–10 pages before and after the current page (default 5, adjustable in Settings) in resample and original modes.
+- **Thumbnail filmstrip**: lazy-loaded page thumbnails (windowed for very large galleries) with prev/next gallery cover buttons; the current page stays centered.
+- **Cross-gallery switching**: ↑/↓ keys or filmstrip covers move between galleries in "This page" or the download list; ←/→ at the first/last page continues into the adjacent gallery; the header shows the gallery position, page n / total and the file name.
+- **Error handling**: failed resample/original loads show the reason and a retry button; the current gallery can be added to the download list from the viewer.
+
+### Image Browser & Manager
+
+Browse the galleries on the current page and the pages of each gallery, choose pages, and manage the download list from one panel.
+
+- **Current gallery tab**: cover, title, category, page count, selected pages and estimated cost, a page range input, and a page thumbnail list (click a page to open the reader; "Show more" for large galleries).
+- **This page tab** (front page, search and tag listings): every detected gallery with cover, title, category, page count and estimated cost; add one gallery or "Add all on this page"; expand a gallery to see its page thumbnails, checkboxes, range input, estimated cost and output file name preview; split view for quick switching. On-page "＋", eye viewer and add-all buttons are injected into the Thumbnail / Extended / Compact / Minimal listing views.
+- **Download list tab**: persistent queue with per-item status, progress, page counts, estimated cost and output preview; expand an item or use split view to see page thumbnails, checkboxes, range input and per-page progress; start / pause / resume / retry / remove items, or start all / pause all / resume all / clear completed / clear all.
+- **Page selection**: per-page checkboxes plus range syntax (`-10`, `14-20`, `!8`, `30-40/2`, `70-`, ordered ranges with exclusions); the selection is saved per gallery and the estimated cost follows the selected pages.
+- **Estimated cost & warnings**: shows Image Limits / GP estimates, plus peak-hour, old-gallery, quota, large-gallery and account-status warnings.
+- **Account status strip**: image quota, IP status and cache update time with manual refresh; expanded by default and auto-collapses after 5 seconds.
+
+### Smart Download Manager
+
+Single-gallery and multi-gallery batch downloads with a persistent queue, precise page selection, retries and streaming Zip output.
+
+- **Queue & persistence**: start a gallery directly or add galleries from gallery and listing pages (up to 200 items, processed in order); the list survives reloads, page changes and tabs through userscript storage.
+- **Progress & control**: active task panel with percentage, speed, downloaded size, success / failed / pending counts and a per-page list; queue item statuses; the launcher shows current progress, queue size and failures; pause (in-flight images finish, no new images start) and resume, cancel (saves already-downloaded pages as a partial archive when present), force save downloaded images, retry failed pages, per-page abort, and a log in Settings → Advanced.
+- **Reliability**: configurable concurrency (default 5), timeout, slow-speed abort and retry count (default 3); one automatic retry round for failed pages plus manual "retry failed pages"; page/node re-fetch on network errors; built-in SHA-1 checksum verification; quota, IP-ban and suspended-account prompts.
+- **Zip packaging**: pages are streamed into a STORE Zip as they arrive (peak memory ≈ 1×, no full-archive JSZip copy); compression level 0–9 (0 = store, > 0 uses per-part JSZip DEFLATE); Blob download, plus File System Access streaming save where supported (Chrome / Edge; unavailable in Safari); output file and folder templates `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}` (default `{subtitle} `); optional image numbering with separator; download original or 1280x resample images.
+- **Very large galleries**: when the estimated size exceeds the per-archive budget (768 MB by default; 384 MB on ≤2 GB devices, 512 MB on ≤4 GB, 1024 MB on ≥8 GB), the archive splits automatically into `name.part1.zip`, `name.part2.zip`…; each part is saved and released before the next, file names stay unique across parts, and the output preview shows the part range.
+
+### Experience & Performance
+
+- Modern Shadow DOM panel with light / dark / follow-system themes and four UI languages (简体中文 / English / 日本語 / 한국어) plus Auto (follow browser); settings save automatically on change.
+- Large-gallery handling: page thumbnails load page by page with a 2-second lookahead, page lists are windowed, and panel refreshes are coalesced.
+- Verified on a 3000-page gallery (~900 MB): streaming Zip writing kept peak memory around 63 MB (vs ~1.8 GB for a full-archive JSZip copy) and split the output into two parts automatically.
 
 ## Installation
 
-1. Install any userscript manager:
-   - [Tampermonkey](https://www.tampermonkey.net/) (Chrome / Edge / Firefox / Safari)
-   - [Violentmonkey](https://violentmonkey.github.io/) (Chrome / Edge / Firefox)
-   - GreaseMonkey (Firefox)
-   - [Safari Userscripts](https://github.com/quoid/userscripts) (Safari)
+**Safari + Tampermonkey is the only officially supported environment.**
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) in Safari.
 2. Open the script install URL and confirm installation when prompted:
 
-   https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
+   https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 
 3. Open any E-Hentai / ExHentai page (gallery page, front page or listing page); the "EH Downloader" launcher / floating panel appears in the bottom-right corner.
 
-You can also drag [e-hentai-ultimate-downloader.user.js](./e-hentai-ultimate-downloader.user.js) from this repository into the extension's management page, or import it via "Utilities → Import File".
+You can also drag [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js) into Tampermonkey's management page, or import it via "Utilities → Import File".
 
-### Safari Userscripts Notes
+### Safari Notes
 
-- Feature-detects Safari Userscripts' async `GM.getValue` / `GM.setValue` / `GM.xmlHttpRequest` / `GM.info`; does not rely on `unsafeWindow` or sync `GM_*`.
-- Allow the extension to access `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network` and the Tor onion site in its settings; re-authorize after upgrading if content fails to load.
+- Allow Tampermonkey to access `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network` and the Tor onion site in its settings; re-authorize after upgrading if content fails to load.
+- The script feature-detects async `GM.getValue` / `GM.setValue` / `GM.xmlHttpRequest` / `GM.info`; it does not rely on `unsafeWindow` or sync `GM_*`.
 - `@connect` is limited to those specific domains and never requests cross-origin access to arbitrary domains.
+- Existing installations from the old repository name or script name do not update automatically — install once from the new URL above.
 
-## Features
+## Usage
 
-- **Floating launcher and panel**: the bottom-right launcher shows download progress / queue / failure status and opens the panel on click. Four tabs — Current gallery / This page / Download list / Settings — with the first tab adapting to the page type; open / minimized and expanded states persist across pages.
-- **Persistent download list**: survives reloads, pages and tabs (up to 200 items); start / pause / resume / retry / remove / clear completed / clear all. Each status line shows category, total pages, filtered pages and estimated cost; supports split view and inline per-item details.
-- **Page ranges**: supports `-10`, `14-20`, `!8`, `30-40/2`, `70-` and per-page exclusions; selection is saved per list item, only selected pages are downloaded, and the estimated cost follows the selection.
-- **Listing pages**: injects "＋", an eye viewer button and "Add all on this page" into the Thumbnail / Extended / Compact / Minimal views of the front page, search and tag listings; clicking the eye opens the viewer and smoothly scrolls "This page" to center the whole viewed entry (the first and last entries stop at the edge without overscrolling).
-- **Thumbnails and paginated lookahead**: parses CSS sprite covers and page thumbnails and scales them to the display box; large galleries load the current page of thumbnails first, then look ahead to the next page every 2 seconds, loading on demand when paging or jumping.
-- **Image viewer**: open the full-screen viewer from a thumbnail or a listing eye button; three modes (Thumbnail / 1280x resample / Original), a bottom filmstrip, gallery switching (`↑/↓` and filmstrip covers), 1–10 images preloaded before and after (default 5), and a 40-entry / 100 MB LRU cache for originals.
-- **Account status strip**: shows image quota, IP status and cache update time with a refresh button; expanded by default and auto-collapses after 5 seconds, reopenable via the status button on the right of the tab bar.
-- **Zip download**: downloads all or selected images concurrently and packages them into a Zip; pages are streamed into a STORE Zip as they arrive (peak memory ≈ 1×, no full-archive JSZip copy), and galleries above the per-archive safety limit (768 MB by default, scaled by device memory) are split automatically into `name.part1.zip`, `name.part2.zip`… with each part released after saving; Blob output and File System Access streaming save are supported (compression level > 0 uses per-part JSZip DEFLATE).
-- **Concurrency and retries**: configurable concurrent downloads, timeout, slow-speed abort and retry count; failed pages retry automatically and network errors re-fetch the node.
-- **Numbering and naming**: optionally number images with a separator; folder and Zip file names support `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}`, with `{subtitle} ` as the default template.
-- **Progress and recovery**: shows progress, speed, downloaded size, success / failed / pending counts and a per-page list; supports pause / resume, cancel while saving downloaded images, retry failed pages and abort a single image.
-- **Settings and language**: concurrency, timeout, retry, numbering, naming, compression level, streaming save, theme, language, viewer and download-image options save automatically on change; UI languages include Auto (follow browser) / 简体中文 / English / 日本語 / 한국어.
-- **Theme and compatibility**: light / dark / follow-system themes with Shadow DOM style isolation; works with Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts.
+1. **Gallery page**: the "Current gallery" tab shows the cover, category, page count, estimated cost and page range; click "Download Archive" to start immediately or "Add to list" to queue it, and click any page thumbnail to open the reader.
+2. **Front page / search / tag listings**: each gallery gets "＋" and eye buttons; the eye opens the reader and centers the matching entry in "This page"; "Add all on this page" queues every gallery on the page.
+3. **Download list**: start, pause, resume, retry or remove items; expand an item or switch to split view to tick pages, enter a page range, and check estimated cost and output file name. Adjust viewer, concurrency, retry, naming, compression, theme and language in Settings.
 
 ## Development
 
@@ -55,7 +89,7 @@ Requires Node.js (CI uses Node 24).
 
 ```bash
 npm install
-npm run build   # esbuild generates e-hentai-ultimate-downloader.user.js
+npm run build   # esbuild generates e-hentai-exhentai-ultimate.user.js
 npm test        # Vitest (jsdom)
 npm run lint    # ESLint
 npm run check   # lint + test + build + metadata check + artifact consistency check

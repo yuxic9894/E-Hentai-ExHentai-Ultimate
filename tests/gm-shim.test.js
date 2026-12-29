@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
 
-const script = readFileSync(resolve(process.cwd(), 'e-hentai-ultimate-downloader.user.js'), 'utf8');
+const script = readFileSync(resolve(process.cwd(), 'e-hentai-exhentai-ultimate.user.js'), 'utf8');
 
 const galleryHtml = `<!DOCTYPE html><html><head><title>Gallery</title></head><body>
 <div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>
@@ -102,7 +102,7 @@ describe('GM API compatibility shim', () => {
 
       expect(logs.log.some((line) => line.includes('Script Handler > GreaseMonkey'))).toBe(true);
       expect(logs.log.some((line) => line.includes('Script Handler Version > 4.13'))).toBe(true);
-      expect(logs.log.some((line) => line.includes('E-Hentai Ultimate Downloader Version > 1.36.2.4'))).toBe(true);
+      expect(logs.log.some((line) => line.includes('E-Hentai / ExHentai Ultimate Version > 1.36.2.4'))).toBe(true);
       expect(logs.error).toEqual([]);
     } finally {
       dom.window.close();
@@ -168,7 +168,7 @@ describe('GM API compatibility shim', () => {
       expect(saved['number-images']).toBe(true);
 
       expect(logs.log.some((line) => line.includes('Script Handler > Tampermonkey'))).toBe(true);
-      expect(logs.log.some((line) => line.includes('E-Hentai Ultimate Downloader Version > Unknown'))).toBe(true);
+      expect(logs.log.some((line) => line.includes('E-Hentai / ExHentai Ultimate Version > Unknown'))).toBe(true);
       expect(logs.error).toEqual([]);
     } finally {
       dom.window.close();
@@ -196,7 +196,7 @@ describe('GM API compatibility shim', () => {
 
       expect(logs.log.some((line) => line.includes('Script Handler > Unknown'))).toBe(true);
       expect(logs.log.some((line) => line.includes('Script Handler Version > Unknown'))).toBe(true);
-      expect(logs.log.some((line) => line.includes('E-Hentai Ultimate Downloader Version > Unknown'))).toBe(true);
+      expect(logs.log.some((line) => line.includes('E-Hentai / ExHentai Ultimate Version > Unknown'))).toBe(true);
       expect(logs.error.length).toBe(1);
       expect(logs.error[0]).toContain('GM_xmlhttpRequest is not available');
       expect(logs.warn.some((line) => line.includes('Failed to load image limits'))).toBe(true);
