@@ -34,7 +34,7 @@ import { createProgressTable, updateProgress } from './ui/progress-table.js';
 import { createVisibilityHandler } from './ui/visibility.js';
 import { createDownloadList, resolveSelectedPages } from './core/download-list.js';
 import { createDownloadLog } from './core/download-log.js';
-import { createQueueRunner } from './core/queue-runner.js';
+import { createQueueRunner, isProgressPatch } from './core/queue-runner.js';
 import { parseListingRows, parseGalleryRefFromUrl, isGalleryUrl, isListingDoc } from './core/parse/listing.js';
 import { createGalleryContext, loadGalleryContext, getPageIndexFromLocation } from './core/gallery-context.js';
 import { mountWidget } from './ui/widget.js';
@@ -758,13 +758,14 @@ function buildInitialPageStates(total) {
 	return out;
 }
 
-function updateTotalStatus() {
+function updateTotalStatus(immediate) {
 	if (!state.isDownloading && !state.isPausing) {
 		scheduleWidgetRefresh();
 		return;
 	}
 	if (runner) runner.reportProgress(getCurrentProgress());
-	scheduleWidgetRefresh();
+	if (immediate) refreshWidget();
+	else scheduleWidgetRefresh();
 }
 
 var fetchCleanups = new Map();
@@ -1195,7 +1196,7 @@ function finalizePages() {
 	state.pendingQueue = createPendingQueue(state.totalCount);
 	state.activity = { kind: 'downloading' };
 	requestDownload();
-	updateTotalStatus();
+	updateTotalStatus(true);
 }
 
 function handlePagesFetchFailure(error) {
@@ -1555,7 +1556,7 @@ function startGalleryDownload(item, opts) {
 		state.cancelRequested = false;
 		state.activity = { kind: 'downloading' };
 		scheduler.retryFailedPages();
-		updateTotalStatus();
+		updateTotalStatus(true);
 		return Promise.resolve(true);
 	}
 	var ref = { gid: item.gid, token: item.token, url: item.url, host: item.host };
@@ -1629,6 +1630,10 @@ var engine = {
 
 function handleRunnerEvent(event) {
 	var item = event.item;
+	if (event.type === 'item:progress') {
+		scheduleWidgetRefresh();
+		return;
+	}
 	if (event.type === 'busy') {
 		toast(t('list.busyToast'));
 	}
@@ -2868,7 +2873,11 @@ function initApp() {
 	}).then(function () {
 		runner = createQueueRunner({ list: downloadList, engine: engine });
 		runner.subscribe(handleRunnerEvent);
-		downloadList.subscribe(function () {
+		downloadList.subscribe(function (event) {
+			if (event && event.type === 'item:updated' && isProgressPatch(event.patch)) {
+				scheduleWidgetRefresh();
+				return;
+			}
 			refreshAll();
 		});
 		setupWidget();

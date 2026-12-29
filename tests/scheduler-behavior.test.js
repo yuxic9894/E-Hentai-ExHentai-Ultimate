@@ -280,6 +280,23 @@ function settingsFor(overrides = {}) {
 
 const realSetTimeout = globalThis.setTimeout;
 const frames = [];
+let renderCount = 0;
+const elementProto = window.Element.prototype;
+const originalInnerHTML = Object.getOwnPropertyDescriptor(elementProto, 'innerHTML');
+
+function installRenderCounter() {
+  Object.defineProperty(elementProto, 'innerHTML', {
+    configurable: true,
+    enumerable: originalInnerHTML.enumerable,
+    get() {
+      return originalInnerHTML.get.call(this);
+    },
+    set(value) {
+      if (this.tagName === 'TEMPLATE' && typeof value === 'string' && (value.indexOf('ehD-panel') >= 0 || value.indexOf('ehD-launcher') >= 0)) renderCount++;
+      originalInnerHTML.set.call(this, value);
+    },
+  });
+}
 
 function flushFrames() {
   let guard = 0;
@@ -307,6 +324,17 @@ async function flushAll() {
     flushFrames();
   }
   await Promise.resolve();
+}
+
+async function waitForReal(predicate, rounds = 40) {
+  for (let i = 0; i < rounds; i++) {
+    if (predicate()) return true;
+    await vi.advanceTimersByTimeAsync(1);
+    await new Promise((resolve) => realSetTimeout(resolve, 0));
+    await Promise.resolve();
+    flushFrames();
+  }
+  return predicate();
 }
 
 function getShadow() {
@@ -409,6 +437,8 @@ async function loadApp(env, options = {}) {
 describe('download scheduler behavior (v2)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    renderCount = 0;
+    installRenderCounter();
     frames.length = 0;
     globalThis.requestAnimationFrame = (callback) => {
       frames.push(callback);
@@ -430,6 +460,7 @@ describe('download scheduler behavior (v2)', () => {
   });
 
   afterEach(() => {
+    Object.defineProperty(elementProto, 'innerHTML', originalInnerHTML);
     vi.useRealTimers();
     document.body.innerHTML = '';
     const host = document.getElementById('ehd-root');
@@ -882,6 +913,66 @@ describe('download scheduler behavior (v2)', () => {
     expect(zip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
     expect(zip.file('12345_abcdef0123/page-2.jpg')).toBeNull();
     expect(resultPill()).toBe('失败');
+  });
+
+  it('coalesces progress-driven renders into the 120 ms refresh while keeping completion immediate', async () => {
+    const env = createEnv({ pageCount: 4 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(rowEl(0)).not.toBeNull();
+    expect(rowEl(3)).not.toBeNull();
+    const before = renderCount;
+
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    expect(renderCount).toBe(before);
+    expect(rowClass(0)).toBe('ehD-page-row ehD-page-row--downloading');
+
+    env.respondSuccess(env.imageRequestForPage(2));
+    await flush();
+    expect(renderCount).toBe(before);
+
+    await vi.advanceTimersByTimeAsync(120);
+    await Promise.resolve();
+    flushFrames();
+    expect(renderCount).toBe(before + 1);
+    expect(rowClass(0)).toBe('ehD-page-row ehD-page-row--done');
+    expect(rowStatus(0)).toBe('成功！');
+    expect(rowClass(1)).toBe('ehD-page-row ehD-page-row--done');
+    expect(rowClass(2)).toBe('ehD-page-row ehD-page-row--downloading');
+
+    const beforeDone = renderCount;
+    const doneFakeTime = Date.now();
+    env.respondSuccess(env.imageRequestForPage(3));
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(4));
+    await flush();
+    expect(await waitForReal(() => resultPill() === '已完成')).toBe(true);
+    expect(Date.now() - doneFakeTime).toBeLessThan(120);
+    expect(renderCount).toBeGreaterThan(beforeDone);
+    expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    const zip = await loadZip(env.createdBlobs[0]);
+    expect(zip.file('12345_abcdef0123/page-4.jpg')).not.toBeNull();
+  });
+
+  it('renders a failed item immediately after its final failure', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    const failFakeTime = Date.now();
+    const beforeFail = renderCount;
+    for (let i = 0; i < 6; i++) {
+      const pending = env.imageRequests.filter((record) => !record.completed);
+      if (!pending.length) break;
+      env.fail(pending[pending.length - 1]);
+      await flush();
+    }
+    expect(await waitForReal(() => resultPill() === '失败')).toBe(true);
+    expect(Date.now() - failFakeTime).toBeLessThan(120);
+    expect(renderCount).toBeGreaterThan(beforeFail);
+    expect(panelText()).toContain('失败');
   });
 
   it('cancels without saving when no page has been downloaded yet', async () => {

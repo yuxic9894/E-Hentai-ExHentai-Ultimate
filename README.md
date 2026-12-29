@@ -4,7 +4,7 @@
 
 E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts）。
 
-- **版本：** 2.0.35
+- **版本：** 2.0.36
 - **脚本文件：** [e-hentai-ultimate-downloader.user.js](./e-hentai-ultimate-downloader.user.js)
 - **仓库：** [yuxic9894/E-Hentai-Ultimate-Downloader](https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader)
 

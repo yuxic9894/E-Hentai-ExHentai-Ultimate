@@ -1,4 +1,24 @@
 var FAILURE_REASONS = ['network', 'cancelled', 'partial'];
+var PROGRESS_PATCH_FIELDS = {
+	progress: true,
+	downloaded: true,
+	failed: true,
+	totalPages: true,
+	selectedPages: true,
+	speed: true,
+	sizeMB: true,
+	pages: true
+};
+
+function isProgressPatch(patch) {
+	if (!patch || typeof patch !== 'object') return false;
+	if (!Object.prototype.hasOwnProperty.call(patch, 'progress')) return false;
+	var keys = Object.keys(patch);
+	for (var i = 0; i < keys.length; i++) {
+		if (!PROGRESS_PATCH_FIELDS[keys[i]]) return false;
+	}
+	return true;
+}
 
 function createQueueRunner(deps) {
 	deps = deps || {};
@@ -327,4 +347,4 @@ function createQueueRunner(deps) {
 	};
 }
 
-export { FAILURE_REASONS, createQueueRunner };
+export { FAILURE_REASONS, isProgressPatch, createQueueRunner };

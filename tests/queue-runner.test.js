@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createDownloadList } from '../src/core/download-list.js';
-import { createQueueRunner } from '../src/core/queue-runner.js';
+import { createQueueRunner, isProgressPatch } from '../src/core/queue-runner.js';
 
 function createMemoryStorage() {
   const data = {};
@@ -266,6 +266,51 @@ describe('queue runner', () => {
     }), { immediate: false });
     expect(list.getItem(a.id).progress).toBe(50);
     expect(events.some((event) => event.type === 'item:progress')).toBe(true);
+  });
+
+  it('classifies progress-only patches so progress refreshes can be coalesced', () => {
+    expect(isProgressPatch({
+      progress: 50,
+      downloaded: 4,
+      failed: 1,
+      totalPages: 10,
+      selectedPages: 10,
+      speed: '1.2 MB/s',
+      sizeMB: 3.5,
+    })).toBe(true);
+    expect(isProgressPatch({
+      progress: 0,
+      downloaded: 0,
+      failed: 0,
+      totalPages: 27,
+      selectedPages: 14,
+      speed: '',
+      sizeMB: 0,
+      pages: 27,
+    })).toBe(true);
+    expect(isProgressPatch({ status: 'done', progress: 100, downloaded: 10, failed: 0, totalPages: 10 })).toBe(false);
+    expect(isProgressPatch({ status: 'failed', error: 'network', speed: '' })).toBe(false);
+    expect(isProgressPatch({ status: 'paused', speed: '' })).toBe(false);
+    expect(isProgressPatch({ selectedPages: 14 })).toBe(false);
+    expect(isProgressPatch({ pages: 27, totalPages: 27 })).toBe(false);
+    expect(isProgressPatch({ options: { range: '1-2' } })).toBe(false);
+    expect(isProgressPatch(null)).toBe(false);
+    expect(isProgressPatch(undefined)).toBe(false);
+  });
+
+  it('emits a progress-only item:updated patch and item:progress for reportProgress', () => {
+    const { list, runner } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    runner.startItem(a.id);
+    const listEvents = [];
+    list.subscribe((event) => listEvents.push(event));
+    runner.reportProgress({ done: 4, failed: 1, total: 10, speed: '1.2 MB/s', sizeMB: 3.5 });
+    expect(listEvents).toHaveLength(1);
+    expect(listEvents[0].type).toBe('item:updated');
+    expect(isProgressPatch(listEvents[0].patch)).toBe(true);
+    listEvents.length = 0;
+    runner.reportDone({ sizeMB: 1 });
+    expect(listEvents.some((event) => event.type === 'item:updated' && !isProgressPatch(event.patch))).toBe(true);
   });
 
   it('keeps the gallery totalPages when reporting progress for a ranged selection', () => {

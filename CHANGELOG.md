@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.36] - 2026-12-29
+
+- **下载进度渲染合并（性能审计 P0-1）**：`src/core/queue-runner.js` 新增并导出 `isProgressPatch(patch)`，用于识别 `reportProgress` 产生的仅进度补丁（`progress`、`downloaded`、`failed`、`totalPages`、`selectedPages`、`speed`、`sizeMB`、`pages`）；`src/main.js` 的 `downloadList.subscribe` 对仅进度 `item:updated` 改走 `scheduleWidgetRefresh()`（复用现有 120 ms 节流），`handleRunnerEvent` 对 `item:progress` 同样走节流刷新，不再每次进度上报同步 `refreshAll()`；`updateTotalStatus(immediate)` 在页面列表初始化（`finalizePages`）与失败页重试（`startGalleryDownload` 的 `retryFailed` 分支）时立即刷新。条目完成 / 失败 / 暂停 / 恢复 / 取消、队列开始 / 切换下一项等非进度状态变更与交互操作仍立即刷新；下载完成 / 失败结果的最终渲染不受合并影响。
+- **实测（Playwright Chromium，1 KB 假图即时响应）**：3000 页下载渲染次数 12,017 → 25（4.01 → 0.01 次/页），墙钟 27.4 s → 1.67 s，DOM 解析 + morph 8.39 s → 23.9 ms；清单 tab（200 项）下 300 页下载墙钟 15.5 s → 0.51 s，清单渲染 1,233 → 35（其中下载阶段约 5 次，其余为测试夹具中后续排队条目）；隔离后续队列（200 项全部 done）时 14.56 s → 0.59 s、渲染 1,218 → 17（清单 1,194 → 8）。
+- **工程与测试**：版本 2.0.36（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释 / 四个 README 版本行）；`tests/queue-runner.test.js` 新增 `isProgressPatch` 与 `reportProgress` 事件载荷用例；`tests/scheduler-behavior.test.js` 新增进度刷新合并（120 ms 节流、单窗口多次进度只渲染一次）与条目完成 / 失败立即渲染用例；更新版本断言；重建 `e-hentai-ultimate-downloader.user.js`。
+- 版本 2.0.35 → 2.0.36。
+
 ## [2.0.35] - 2026-12-29
 
 - **本页画廊居中滚动（用户 12:23–12:29 需求）**：查看器打开 / 切换画廊时，将正在查看的整条 `.ehD-pick-item[data-gid]`（行 + 展开详情）垂直居中到 `.ehD-panel-scroll` 视口中央；条目高于视口时按条目中心对齐（上下等量裁切）；即使条目已在视口内也重新居中。分栏模式居中选中的 `.ehD-split-item[data-gid]`（桌面垂直、≤520px 窄屏水平）。居中位置夹紧到 `[0, scrollHeight - clientHeight]`（水平为 `[0, scrollWidth - clientWidth]`），首尾条目贴边停靠、不越界。使用平滑滚动（`scrollTo({ behavior: 'smooth' })`，`prefers-reduced-motion` 时改为 `auto`；无 `scrollTo` 时回退为直接设置 `scrollTop`/`scrollLeft`），目标已在 0.5px 内时跳过。保留 v2.0.30 行为：最小化不强制打开（重新打开时应用待处理滚动）、详情异步加载变高后重新居中、页面翻页 / 高度不变的刷新不滚动、用户滚轮 / 触摸 / 点击 / 滚动键交互停止跟随；查看器 `↑/↓` 保持跟随。平滑滚动进行中若发生重新渲染，保留正在进行的动画不回退（滚动记忆保持目标值，详情变高时从当前位置平滑改道），仅当滚动容器被重建时才直接恢复到目标位置；通过 `scrollend`（校验已到达目标）+ 700ms 兜底定时器结束跟踪，用户交互时立即停止动画。`scrollIntoViewMinimal` 保留导出与测试但不再用于本页画廊。

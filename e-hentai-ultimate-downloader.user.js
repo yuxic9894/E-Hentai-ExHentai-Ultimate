@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.35
+// @version      2.0.36
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -14287,6 +14287,25 @@ Are you sure to continue downloading?`,
 
   // src/core/queue-runner.js
   var FAILURE_REASONS = ["network", "cancelled", "partial"];
+  var PROGRESS_PATCH_FIELDS = {
+    progress: true,
+    downloaded: true,
+    failed: true,
+    totalPages: true,
+    selectedPages: true,
+    speed: true,
+    sizeMB: true,
+    pages: true
+  };
+  function isProgressPatch(patch) {
+    if (!patch || typeof patch !== "object") return false;
+    if (!Object.prototype.hasOwnProperty.call(patch, "progress")) return false;
+    var keys = Object.keys(patch);
+    for (var i = 0; i < keys.length; i++) {
+      if (!PROGRESS_PATCH_FIELDS[keys[i]]) return false;
+    }
+    return true;
+  }
   function createQueueRunner(deps) {
     deps = deps || {};
     var list = deps.list;
@@ -15653,7 +15672,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.35 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.36 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -16459,7 +16478,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.35";
+  var VERSION = "2.0.36";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -19159,13 +19178,14 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     return out;
   }
-  function updateTotalStatus() {
+  function updateTotalStatus(immediate) {
     if (!state.isDownloading && !state.isPausing) {
       scheduleWidgetRefresh();
       return;
     }
     if (runner) runner.reportProgress(getCurrentProgress());
-    scheduleWidgetRefresh();
+    if (immediate) refreshWidget();
+    else scheduleWidgetRefresh();
   }
   var fetchCleanups = /* @__PURE__ */ new Map();
   var progressTableController = createProgressTable({
@@ -19618,7 +19638,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     state.pendingQueue = createPendingQueue(state.totalCount);
     state.activity = { kind: "downloading" };
     requestDownload();
-    updateTotalStatus();
+    updateTotalStatus(true);
   }
   function handlePagesFetchFailure(error) {
     if (!state.isDownloading) return;
@@ -19968,7 +19988,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       state.cancelRequested = false;
       state.activity = { kind: "downloading" };
       scheduler.retryFailedPages();
-      updateTotalStatus();
+      updateTotalStatus(true);
       return Promise.resolve(true);
     }
     var ref = { gid: item.gid, token: item.token, url: item.url, host: item.host };
@@ -20044,6 +20064,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   };
   function handleRunnerEvent(event) {
     var item = event.item;
+    if (event.type === "item:progress") {
+      scheduleWidgetRefresh();
+      return;
+    }
     if (event.type === "busy") {
       toast(t("list.busyToast"));
     } else if (event.type === "item:started") {
@@ -21244,7 +21268,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }).then(function() {
       runner = createQueueRunner({ list: downloadList, engine });
       runner.subscribe(handleRunnerEvent);
-      downloadList.subscribe(function() {
+      downloadList.subscribe(function(event) {
+        if (event && event.type === "item:updated" && isProgressPatch(event.patch)) {
+          scheduleWidgetRefresh();
+          return;
+        }
         refreshAll();
       });
       setupWidget();
