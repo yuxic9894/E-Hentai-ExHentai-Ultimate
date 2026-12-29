@@ -268,6 +268,7 @@ function createEnv(options = {}) {
 
 function settingsFor(overrides = {}) {
   return {
+    language: 'zh-CN',
     'thread-count': 1,
     'retry-count': 1,
     'store-in-fs': false,

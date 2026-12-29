@@ -51,7 +51,7 @@ describe('v2 settings schema', () => {
       expect(getSchemaEntry(key), key).not.toBeNull();
     }
     expect(THEME_OPTIONS).toEqual(['auto', 'light', 'dark']);
-    expect(LANGUAGE_OPTIONS.map((option) => option[0])).toEqual(['zh-CN', 'en']);
+    expect(LANGUAGE_OPTIONS.map((option) => option[0])).toEqual(['auto', 'zh-CN', 'en', 'ja', 'ko']);
     expect(TEMPLATE_KEYS).toEqual(['gid', 'token', 'title', 'subtitle', 'category', 'uploader']);
   });
 
@@ -74,7 +74,8 @@ describe('renderSettingsTab', () => {
     const panel = renderTab();
     expect(panel.querySelectorAll('.ehD-subtab').length).toBe(2);
     expect(panel.querySelector('[data-action="set-theme"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
-    expect(panel.querySelector('[data-action="set-lang"][data-value="zh-CN"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-lang"][data-value="zh-CN"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
@@ -91,6 +92,24 @@ describe('renderSettingsTab', () => {
     expect(control(panel, 'dir-name').value).toBe('{subtitle} ');
     expect(control(panel, 'file-name').value).toBe('{subtitle} ');
     expect(control(panel, 'compression-level')).toBeNull();
+  });
+
+  it('renders the language segment with a localized auto label and native language names', () => {
+    const expected = {
+      'zh-CN': ['自动', '简体中文', 'English', '日本語', '한국어'],
+      en: ['Auto', '简体中文', 'English', '日本語', '한국어'],
+      ja: ['自動', '简体中文', 'English', '日本語', '한국어'],
+      ko: ['자동', '简体中文', 'English', '日本語', '한국어'],
+    };
+    for (const [lang, labels] of Object.entries(expected)) {
+      setLanguage(lang);
+      const panel = renderTab();
+      const buttons = Array.from(panel.querySelectorAll('[data-action="set-lang"]'));
+      expect(buttons.map((el) => el.dataset.value), lang).toEqual(['auto', 'zh-CN', 'en', 'ja', 'ko']);
+      expect(buttons.map((el) => el.textContent), lang).toEqual(labels);
+      expect(buttons[0].getAttribute('aria-checked'), lang).toBe('true');
+    }
+    setLanguage('zh-CN');
   });
 
   it('renders the viewer image source segment with zh-CN and en labels', () => {

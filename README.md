@@ -2,7 +2,7 @@
 
 E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts）。
 
-- **版本：** 2.0.32
+- **版本：** 2.0.33
 - **脚本文件：** `e-hentai-ultimate-downloader.user.js`
 - **仓库：** 中文本地化与持续维护版本，项目信息与发布地址为 yuxic9894
 
@@ -52,12 +52,12 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
 - **流式保存**：支持 File System Access API（`showSaveFilePicker` + 分块写入，Chrome / Edge），≥ 200MB 的大画廊无需在内存中拼出完整 Blob；不支持时自动回退到 Blob 下载（Firefox / Safari），并在大画廊（估算 ≥ 300 MB 或 > 500 页）时提示分批下载。
 - **进度与恢复**：任务区显示进度、速度、已下载大小、成功/失败/待处理计数与逐页列表（> 60 页窗口化）；支持暂停 / 继续、取消下载（自动保存已下载图片）、强制保存已下载图片、失败重试与强制中止单张图片。
 - **设置裁剪与自动保存**：只保留必要设置（并发、超时、低速中止、重试次数、编号与分隔符、文件夹/文件名、压缩级别、流式保存、主题、语言、图片查看器与预加载数量、下载图片）；自动重试、取消自动保存、校验和、文件名可编辑、静音音频、额度/消耗/高峰/大型画廊提示均内置。设置改动即时自动保存（分段 / 复选框点击即存，数字 / 文本输入在 change / 失焦 / 回车时保存），不再有保存 / 取消底栏与未保存标记；「反馈」按钮与下载日志位于设置 → 高级；预计成本随「下载图片」设置更新。
-- **界面语言与主题**：简体中文（默认）/ English；浅色 / 深色 / 跟随系统，Shadow DOM 隔离样式，不污染 E-Hentai 页面。
+- **界面语言与主题**：简体中文 / English / 日本語 / 한국어，默认「自动」按浏览器语言；浅色 / 深色 / 跟随系统，Shadow DOM 隔离样式，不污染 E-Hentai 页面。
 - **脚本管理器兼容**：Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts；GM API 按异步 `GM.*` → 同步 `GM_*` → `localStorage` 顺序回退，不依赖 `unsafeWindow`。
 
 ## 界面与主题
 
-- **悬浮组件**：右下角 40px 启动器胶囊（`EH 下载器` + 状态 meta）与 480px 悬浮面板（`right:16px; bottom:16px; width:min(480px, calc(100% - 32px))`；高度固定 `height:min(680px, calc(100% - 32px))`，≤ 520px 时 `calc(100% - 16px)`）；面板头部 48px（品牌标 + 标题 + `v2.0.32` + 放大 / 还原按钮 + `−`）、分段标签栏、可滚动内容区与固定页脚（下载清单控制栏）；放大状态 `.ehD-panel--expanded` 为 `width:min(800px, calc(100% - 32px))` × `height:min(85vh, calc(100% - 32px))`，移动端仍全屏。组件挂载在 `#ehd-root` 的 Shadow DOM 中，样式完全隔离；列表页注入的「＋」/ 眼睛查看器 /「添加本页全部」在 light DOM 中通过 `.ehD-page-scope` 作用域隔离（样式位于 `src/ui/listing-style.css`）。
+- **悬浮组件**：右下角 40px 启动器胶囊（`EH 下载器` + 状态 meta）与 480px 悬浮面板（`right:16px; bottom:16px; width:min(480px, calc(100% - 32px))`；高度固定 `height:min(680px, calc(100% - 32px))`，≤ 520px 时 `calc(100% - 16px)`）；面板头部 48px（品牌标 + 标题 + `v2.0.33` + 放大 / 还原按钮 + `−`）、分段标签栏、可滚动内容区与固定页脚（下载清单控制栏）；放大状态 `.ehD-panel--expanded` 为 `width:min(800px, calc(100% - 32px))` × `height:min(85vh, calc(100% - 32px))`，移动端仍全屏。组件挂载在 `#ehd-root` 的 Shadow DOM 中，样式完全隔离；列表页注入的「＋」/ 眼睛查看器 /「添加本页全部」在 light DOM 中通过 `.ehD-page-scope` 作用域隔离（样式位于 `src/ui/listing-style.css`）。
 - **下载清单固定控制栏**：下载清单的「清除已完成 / 清空清单」位于面板底部固定 footer（不随列表滚动，不再显示底部说明文字）；重渲染时保留面板与逐页列表的滚动位置，点击清单操作不会让长清单跳回顶部。
 - **浅色 / 深色主题**：`theme` 设置支持 `auto`（跟随系统 `prefers-color-scheme`）、`light`、`dark`；`html[data-ehd-theme]` 控制列表页注入控件，Shadow host 的 `data-theme` 控制面板。
 - **动效**：面板进入 200ms / 退出 160ms、启动器 180ms、Toast 220ms（`@starting-style` + `.is-leaving`）、按钮按压 `scale(0.97)`；悬停位移仅在 `@media (hover: hover) and (pointer: fine)` 下生效；`prefers-reduced-motion` 下仅保留透明度过渡。

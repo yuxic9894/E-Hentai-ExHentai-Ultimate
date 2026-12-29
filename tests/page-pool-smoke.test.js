@@ -64,6 +64,10 @@ function createPoolEnv(options = {}) {
     url: 'https://e-hentai.org/g/12345/abcdef0123/',
     runScripts: 'dangerously',
     pretendToBeVisual: true,
+    beforeParse(window) {
+      Object.defineProperty(window.navigator, 'language', { value: 'zh-CN', configurable: true });
+      Object.defineProperty(window.navigator, 'languages', { value: ['zh-CN'], configurable: true });
+    },
   });
   const w = dom.window;
   const logs = { log: [], warn: [], error: [], info: [] };

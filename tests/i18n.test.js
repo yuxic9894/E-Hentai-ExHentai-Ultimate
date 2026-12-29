@@ -1,38 +1,56 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import zhCN from '../src/i18n/zh-CN.js';
 import en from '../src/i18n/en.js';
-import { t, setLanguage, getLanguage, LANGUAGES } from '../src/i18n/index.js';
+import ja from '../src/i18n/ja.js';
+import ko from '../src/i18n/ko.js';
+import { t, setLanguage, getLanguage, LANGUAGES, AUTO_LANGUAGE, detectLanguage } from '../src/i18n/index.js';
+
+const tables = { 'zh-CN': zhCN, en, ja, ko };
 
 function placeholders(str) {
   return Array.from(new Set(String(str).match(/\{(\w+)\}/g) || [])).sort();
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   setLanguage('zh-CN');
 });
 
 describe('i18n tables', () => {
-  it('has identical key sets in zh-CN and en', () => {
-    expect(Object.keys(en).sort()).toEqual(Object.keys(zhCN).sort());
-  });
-
-  it('has identical placeholders for every key', () => {
-    for (const key of Object.keys(zhCN)) {
-      expect(placeholders(en[key]), `placeholders for ${key}`).toEqual(placeholders(zhCN[key]));
+  it('has identical key sets in all four languages', () => {
+    for (const [name, table] of Object.entries(tables)) {
+      expect(Object.keys(table).sort(), name).toEqual(Object.keys(zhCN).sort());
     }
   });
 
-  it('has no empty strings', () => {
+  it('has identical placeholders for every key in all four languages', () => {
     for (const key of Object.keys(zhCN)) {
-      expect(zhCN[key], `zh-CN ${key}`).not.toBe('');
-      expect(en[key], `en ${key}`).not.toBe('');
+      for (const [name, table] of Object.entries(tables)) {
+        expect(placeholders(table[key]), `${name} placeholders for ${key}`).toEqual(placeholders(zhCN[key]));
+      }
     }
   });
 
-  it('supports zh-CN and en languages', () => {
-    expect(LANGUAGES).toEqual(['zh-CN', 'en']);
+  it('has no empty strings in all four languages', () => {
+    for (const key of Object.keys(zhCN)) {
+      for (const [name, table] of Object.entries(tables)) {
+        expect(table[key], `${name} ${key}`).not.toBe('');
+      }
+    }
+  });
+
+  it('supports zh-CN, en, ja and ko languages', () => {
+    expect(LANGUAGES).toEqual(['zh-CN', 'en', 'ja', 'ko']);
+  });
+
+  it('defines the auto language option in all four languages', () => {
+    expect(AUTO_LANGUAGE).toBe('auto');
+    expect(zhCN['settings.language.auto']).toBe('自动');
+    expect(en['settings.language.auto']).toBe('Auto');
+    expect(ja['settings.language.auto']).toBe('自動');
+    expect(ko['settings.language.auto']).toBe('자동');
   });
 
   it('includes the v2 product keys and drops removed settings keys', () => {
@@ -236,6 +254,74 @@ describe('i18n tables', () => {
   });
 });
 
+describe('language detection', () => {
+  it('detects supported browser languages in order', () => {
+    expect(detectLanguage('zh-CN')).toBe('zh-CN');
+    expect(detectLanguage('zh-TW')).toBe('zh-CN');
+    expect(detectLanguage('zh')).toBe('zh-CN');
+    expect(detectLanguage('ja')).toBe('ja');
+    expect(detectLanguage('ja-JP')).toBe('ja');
+    expect(detectLanguage('ko')).toBe('ko');
+    expect(detectLanguage('ko-KR')).toBe('ko');
+    expect(detectLanguage('en-US')).toBe('en');
+    expect(detectLanguage('fr-FR')).toBe('en');
+    expect(detectLanguage('de')).toBe('en');
+    expect(detectLanguage('')).toBe('en');
+    expect(detectLanguage(null)).toBe('en');
+    expect(detectLanguage(undefined)).toBe('en');
+    expect(detectLanguage(['fr-FR', 'ja-JP'])).toBe('ja');
+    expect(detectLanguage(['fr-FR', 'de', 'ko-KR', 'ja-JP'])).toBe('ko');
+    expect(detectLanguage(['fr-FR', 'de'])).toBe('en');
+  });
+
+  it('resolves setLanguage(auto) from navigator.languages', () => {
+    vi.stubGlobal('navigator', { languages: ['zh-TW', 'en-US'], language: 'zh-TW' });
+    expect(setLanguage('auto')).toBe('zh-CN');
+    expect(getLanguage()).toBe('zh-CN');
+    expect(t('tab.settings')).toBe('设置');
+
+    vi.stubGlobal('navigator', { languages: ['ja-JP', 'en-US'], language: 'ja-JP' });
+    expect(setLanguage('auto')).toBe('ja');
+    expect(getLanguage()).toBe('ja');
+    expect(t('tab.settings')).toBe('設定');
+
+    vi.stubGlobal('navigator', { languages: ['ko-KR', 'en-US'], language: 'ko-KR' });
+    expect(setLanguage('auto')).toBe('ko');
+    expect(getLanguage()).toBe('ko');
+    expect(t('tab.settings')).toBe('설정');
+
+    vi.stubGlobal('navigator', { languages: ['en-US'], language: 'en-US' });
+    expect(setLanguage('auto')).toBe('en');
+    expect(getLanguage()).toBe('en');
+    expect(t('tab.settings')).toBe('Settings');
+
+    vi.stubGlobal('navigator', { languages: ['fr-FR'], language: 'fr-FR' });
+    expect(setLanguage('auto')).toBe('en');
+    expect(getLanguage()).toBe('en');
+  });
+
+  it('resolves setLanguage(auto) from navigator.language when languages is missing', () => {
+    vi.stubGlobal('navigator', { language: 'ja-JP' });
+    expect(setLanguage('auto')).toBe('ja');
+    expect(getLanguage()).toBe('ja');
+    vi.stubGlobal('navigator', { language: 'ko-KR' });
+    expect(setLanguage('auto')).toBe('ko');
+    expect(getLanguage()).toBe('ko');
+  });
+
+  it('falls back to en for auto when navigator is missing', () => {
+    vi.stubGlobal('navigator', undefined);
+    expect(setLanguage('auto')).toBe('en');
+    expect(getLanguage()).toBe('en');
+    expect(t('tab.settings')).toBe('Settings');
+  });
+
+  it('keeps the zh-CN fallback for unknown non-auto languages', () => {
+    expect(setLanguage('fr')).toBe('zh-CN');
+    expect(getLanguage()).toBe('zh-CN');
+  });
+});
+
 describe('t()', () => {
   it('defaults to zh-CN', () => {
     expect(getLanguage()).toBe('zh-CN');
@@ -268,6 +354,25 @@ describe('t()', () => {
     setLanguage('fr');
     expect(getLanguage()).toBe('zh-CN');
     expect(t('box.title')).toBe('E-Hentai 下载器');
+  });
+
+  it('translates Japanese and Korean UI strings', () => {
+    setLanguage('ja');
+    expect(getLanguage()).toBe('ja');
+    expect(t('tab.settings')).toBe('設定');
+    expect(t('list.heading')).toBe('ダウンロードリスト');
+    expect(t('viewer.title')).toBe('画像ビューア');
+    expect(t('status.total', { total: 3, fetching: 1, success: 2, failed: 0 })).toBe(
+      '合計：3 | ダウンロード中：1 | 成功：2 | 失敗：0'
+    );
+    setLanguage('ko');
+    expect(getLanguage()).toBe('ko');
+    expect(t('tab.settings')).toBe('설정');
+    expect(t('list.heading')).toBe('다운로드 목록');
+    expect(t('viewer.title')).toBe('이미지 뷰어');
+    expect(t('status.total', { total: 3, fetching: 1, success: 2, failed: 0 })).toBe(
+      '총계: 3 | 다운로드 중: 1 | 성공: 2 | 실패: 0'
+    );
   });
 
   it('does not interpolate when params are omitted', () => {

@@ -12,7 +12,7 @@ var DEFAULT_SETTINGS = {
 	'compression-level': 0,
 	'store-in-fs': false,
 	'theme': 'auto',
-	'language': 'zh-CN',
+	'language': 'auto',
 	'viewer-image': 'sprite',
 	'viewer-batch': 5,
 	'download-image': 'original'

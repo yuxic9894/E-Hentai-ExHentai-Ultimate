@@ -66,7 +66,7 @@ describe('normalizeSetting', () => {
     expect(d['file-name']).toBe('{subtitle} ');
     expect(d['store-in-fs']).toBe(false);
     expect(d['theme']).toBe('auto');
-    expect(d['language']).toBe('zh-CN');
+    expect(d['language']).toBe('auto');
     expect(d['viewer-image']).toBe('sprite');
     expect(d['viewer-batch']).toBe(5);
     expect(d['download-image']).toBe('original');
@@ -126,7 +126,7 @@ describe('normalizeSetting', () => {
       timeout: '',
     });
     expect(s.theme).toBe('auto');
-    expect(s.language).toBe('zh-CN');
+    expect(s.language).toBe('auto');
     expect(s['number-separator']).toBe('');
     expect(s['thread-count']).toBe(5);
     expect(s.timeout).toBe(300);
@@ -135,7 +135,21 @@ describe('normalizeSetting', () => {
   it('keeps valid enum values', () => {
     expect(normalizeSetting({ theme: 'light' }).theme).toBe('light');
     expect(normalizeSetting({ theme: 'dark' }).theme).toBe('dark');
+    for (const language of ['auto', 'zh-CN', 'en', 'ja', 'ko']) {
+      expect(normalizeSetting({ language }).language, language).toBe(language);
+    }
+  });
+
+  it('preserves stored language values and normalizes invalid ones to auto', () => {
+    expect(normalizeSetting({ language: 'zh-CN' }).language).toBe('zh-CN');
+    expect(normalizeSetting({ language: 'ja' }).language).toBe('ja');
+    expect(normalizeSetting({ language: 'ko' }).language).toBe('ko');
     expect(normalizeSetting({ language: 'en' }).language).toBe('en');
+    expect(normalizeSetting({ language: 'auto' }).language).toBe('auto');
+    expect(normalizeSetting({ language: 'fr' }).language).toBe('auto');
+    expect(normalizeSetting({ language: '' }).language).toBe('auto');
+    expect(normalizeSetting({ language: null }).language).toBe('auto');
+    expect(normalizeSetting({}).language).toBe('auto');
   });
 
   it('parses numeric strings', () => {
@@ -328,6 +342,14 @@ describe('theme helpers', () => {
     expect(derived.needNumberImages).toBe(true);
     expect(derived.theme).toBe('dark');
     expect(refreshUiText).toHaveBeenCalledWith(derived);
+  });
+
+  it('resolves auto language from navigator in applySetting', () => {
+    vi.stubGlobal('navigator', { languages: ['ko-KR', 'en-US'], language: 'ko-KR' });
+    applySetting({ language: 'auto' });
+    expect(getLanguage()).toBe('ko');
+    vi.unstubAllGlobals();
+    setLanguage('zh-CN');
   });
 
   it('works without deps', () => {

@@ -108,7 +108,13 @@ var SETTINGS_SCHEMA = [
 ];
 
 var THEME_OPTIONS = ['auto', 'light', 'dark'];
-var LANGUAGE_OPTIONS = [['zh-CN', '简体中文'], ['en', 'English']];
+var LANGUAGE_OPTIONS = [
+	['auto', 'settings.language.auto'],
+	['zh-CN', '简体中文'],
+	['en', 'English'],
+	['ja', '日本語'],
+	['ko', '한국어']
+];
 var TEMPLATE_KEYS = ['gid', 'token', 'title', 'subtitle', 'category', 'uploader'];
 
 function getSchemaEntry(key) {
@@ -185,6 +191,14 @@ function renderSettingRow(entry, ctx) {
 	return '<div class="ehD-setting-row' + disabledClass + '"' + disabledTitle + '>' + content + '</div>';
 }
 
+function resolveLanguageOptions() {
+	return LANGUAGE_OPTIONS.map(function (option) {
+		var label = option[1];
+		if (label.indexOf('settings.') === 0) label = t(label);
+		return [option[0], label];
+	});
+}
+
 function renderSegment(label, action, options, current) {
 	return '<div class="ehD-setting-row ehD-setting-row--stack">' +
 		'<span class="ehD-setting-label">' + esc(label) + '</span>' +
@@ -222,7 +236,7 @@ function renderSettingsTab(ctx) {
 	}
 	else {
 		html += renderSegment(t('settings.theme'), 'set-theme', THEME_OPTIONS.map(function (value) { return [value, t('settings.theme.' + value)]; }), setting.theme);
-		html += renderSegment(t('settings.language'), 'set-lang', LANGUAGE_OPTIONS, setting.language);
+		html += renderSegment(t('settings.language'), 'set-lang', resolveLanguageOptions(), setting.language);
 		SETTINGS_SCHEMA.filter(function (entry) { return entry.group === 'basic'; }).forEach(function (entry) {
 			html += renderSettingRow(entry, ctx);
 		});

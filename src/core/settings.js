@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, SETTINGS_VERSION, NUMERIC_SETTING_LIMITS, VIEWER_IMAGE_MODES, DOWNLOAD_IMAGE_MODES } from './constants.js';
-import { setLanguage, LANGUAGES } from '../i18n/index.js';
+import { setLanguage, LANGUAGES, AUTO_LANGUAGE } from '../i18n/index.js';
 
 var SETTING_KEY = 'ehD-setting';
 var THEMES = ['auto', 'light', 'dark'];
@@ -136,7 +136,7 @@ function normalizeSetting(raw) {
 			s[key] = value;
 		});
 	}
-	if (LANGUAGES.indexOf(s['language']) < 0) s['language'] = 'zh-CN';
+	if (LANGUAGES.indexOf(s['language']) < 0 && s['language'] !== AUTO_LANGUAGE) s['language'] = DEFAULT_SETTINGS['language'];
 	if (THEMES.indexOf(s['theme']) < 0) s['theme'] = 'auto';
 	if (VIEWER_IMAGE_MODES.indexOf(s['viewer-image']) < 0) s['viewer-image'] = 'sprite';
 	if (DOWNLOAD_IMAGE_MODES.indexOf(s['download-image']) < 0) s['download-image'] = 'original';

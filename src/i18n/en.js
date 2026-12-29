@@ -394,6 +394,7 @@ export default {
 	'settings.theme.light': 'Light',
 	'settings.theme.dark': 'Dark',
 	'settings.language': 'Language',
+	'settings.language.auto': 'Auto',
 	'settings.builtin.title': 'Built in (no toggle)',
 	'settings.builtin.list': 'Auto-retry failed images · Save downloaded images on cancel · Checksum verification · File & folder names always editable · Silent audio to avoid background freeze · Image limits & estimated cost always shown · Peak / limits / large-gallery warnings',
 	'settings.template.note': '* Available templates: ',

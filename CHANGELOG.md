@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.33] - 2026-12-29
+
+- **新增「自动」界面语言与日文 / 韩文界面（用户 11:17 需求）**：`src/i18n/index.js` 的 `LANGUAGES` 扩展为 `['zh-CN', 'en', 'ja', 'ko']`，新增 `AUTO_LANGUAGE = 'auto'` 与 `detectLanguage(navLangs)`（按 `navigator.languages` 顺序匹配 `zh*` → `zh-CN`、`ja*` → `ja`、`ko*` → `ko`、`en*` → `en`，无匹配回退 `en`）；`setLanguage('auto')` 读取浏览器语言并解析为具体语言，`getLanguage()` 仍返回解析后的具体语言代码，未知的非 auto 值保持回退 `zh-CN`。新增 `src/i18n/ja.js` 与 `src/i18n/ko.js` 完整翻译（各 417 个 key，与 `zh-CN.js` / `en.js` 键集、占位符、内联 HTML 一致）；`zh-CN.js` / `en.js` 新增 `settings.language.auto`（自动 / Auto / 自動 / 자동）。
+- **默认语言与设置项**：`src/core/constants.js` 的 `DEFAULT_SETTINGS['language']` 改为 `'auto'`（新安装按浏览器语言显示，已保存的语言设置保持不变）；`src/core/settings.js` 的 `normalizeSetting` 接受 `'auto'` 与四种语言，非法值归一化为默认值 `'auto'`；`src/ui/panel-settings.js` 的 `LANGUAGE_OPTIONS` 扩展为 `auto`、`zh-CN`、`en`、`ja`、`ko`（「自动」标签在渲染时按当前界面语言解析，语言名称保持各自语言写法：简体中文 / English / 日本語 / 한국어）。
+- **工程与测试**：版本 2.0.33（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释 / `README.md` 版本与「界面语言与主题」说明）；`tests/i18n.test.js` 增加四种语言键集 / 占位符 / 非空 / `settings.language.auto` 断言及 `detectLanguage` / `setLanguage('auto')` 用例；`tests/settings.test.js` 更新默认语言为 `'auto'`，覆盖各语言值保留、非法值归一化与 `applySetting` 自动解析；`tests/settings-panel.test.js` 更新语言分段为 5 个选项并断言各界面语言下的「自动」标签；`tests/widget.test.js` 增加选择「自动」并保存的断言；更新 `tests/widget.test.js` 与 `tests/userscript-smoke.test.js` 版本断言；JSDOM 冒烟测试夹具（`userscript-smoke`、`scheduler-behavior`、`image-fetch-smoke`、`net-limits`、`page-pool-smoke`、`streaming-save-smoke`）显式使用中文浏览器语言 / `language: 'zh-CN'` 以保留原有中文界面断言；重建 `e-hentai-ultimate-downloader.user.js`。
+- 版本 2.0.32 → 2.0.33。
+
 ## [2.0.32] - 2026-12-29
 
 - **模板变量只保留 `{category}`，`{tag}` 彻底移除（用户 11:24 / 11:32 需求）**：`src/i18n/zh-CN.js` 与 `src/i18n/en.js` 的 `settings.template.category` 改为 `<code>{category}</code> 画廊分类（输出大写，如 DOUJINSHI）` / `<code>{category}</code> Gallery category (uppercase, e.g. DOUJINSHI)`，`settings.template.category.title` 改为 `画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写。` / `Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase.`；设置页模板变量列表不再显示 `{tag}`（仍为 6 项：`{gid}`、`{token}`、`{title}`、`{subtitle}`、`{category}`、`{uploader}`）；`README.md` 模板列表同步只列 `{category}`。`src/core/filename.js` 删除 `tag: category` 替换项并从模板正则中移除 `tag`，模板现在只支持 `{gid}`、`{token}`、`{title}`、`{subtitle}`、`{category}`、`{uploader}`；模板中残留的字面 `{tag}` 不再被替换（按字面保留，与其它未知占位符一致），取代 2.0.31 引入的别名说明。

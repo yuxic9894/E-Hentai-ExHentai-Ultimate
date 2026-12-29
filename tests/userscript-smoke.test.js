@@ -63,6 +63,10 @@ function createWindow(html, url) {
     url,
     runScripts: 'dangerously',
     pretendToBeVisual: true,
+    beforeParse(window) {
+      Object.defineProperty(window.navigator, 'language', { value: 'zh-CN', configurable: true });
+      Object.defineProperty(window.navigator, 'languages', { value: ['zh-CN'], configurable: true });
+    },
   });
   const w = dom.window;
   const errors = [];
@@ -138,7 +142,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.32');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.33');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
