@@ -66,9 +66,9 @@ describe('getReplacedName', () => {
     expect(getReplacedName('{subtitle}', meta)).toBe('副标题');
   });
 
-  it('uppercases and trims category', () => {
-    expect(getReplacedName('{tag}', meta)).toBe('DOUJINSHI');
+  it('uppercases and trims category and leaves removed {tag} literal', () => {
     expect(getReplacedName('{category}', meta)).toBe('DOUJINSHI');
+    expect(getReplacedName('{tag}', meta)).toBe('{tag}');
   });
 
   it('sanitizes uploader', () => {
@@ -88,7 +88,7 @@ describe('getReplacedName', () => {
   });
 
   it('falls back to empty strings for missing meta fields', () => {
-    expect(getReplacedName('{title}-{subtitle}-{tag}-{uploader}', {})).toBe('---');
+    expect(getReplacedName('{title}-{subtitle}-{tag}-{uploader}', {})).toBe('--{tag}-');
   });
 
   it('supports full-width replacement via meta.useFullWidth', () => {

@@ -162,7 +162,7 @@ describe('renderSettingsTab', () => {
     expect(text).toContain('{token}');
     expect(text).toContain('{title}');
     expect(text).toContain('{subtitle}');
-    expect(text).toContain('{tag}');
+    expect(text).not.toContain('{tag}');
     expect(text).toContain('{category}');
     expect(text).toContain('{uploader}');
     expect(text).toContain('画廊 GID');
@@ -171,14 +171,15 @@ describe('renderSettingsTab', () => {
     expect(text).toContain('画廊副标题');
     expect(text).toContain('画廊分类');
     expect(text).toContain('上传者');
-    expect(text).toContain('画廊分类（两者相同，如 DOUJINSHI）');
+    expect(text).toContain('画廊分类（输出大写，如 DOUJINSHI）');
     for (const token of tokens) {
       expect(token.getAttribute('title')).toBeTruthy();
       expect(token.getAttribute('title')).not.toContain('settings.');
+      expect(token.getAttribute('title')).not.toContain('{tag}');
     }
     const category = Array.from(tokens).find((token) => token.textContent.includes('画廊分类'));
     expect(category.getAttribute('title')).toContain('Doujinshi、Manga、Non-H');
-    expect(category.getAttribute('title')).toContain('{tag} 与 {category} 完全等效');
+    expect(category.getAttribute('title')).toBe('画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写。');
     const tokenChip = Array.from(tokens).find((token) => token.textContent.includes('{token}'));
     expect(tokenChip.getAttribute('title')).toBe('画廊 token，可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/');
   });

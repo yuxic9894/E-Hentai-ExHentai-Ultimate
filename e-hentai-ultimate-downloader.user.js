@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.31
+// @version      2.0.32
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8062,11 +8062,10 @@
       token: meta.token || "",
       title: safeTitle,
       subtitle: subtitle ? getSafeName(subtitle, false, meta.useFullWidth) : safeTitle,
-      tag: category,
       category,
       uploader: getSafeName(meta.uploader || "", false, meta.useFullWidth)
     };
-    return replaceHTMLEntites(String(str || "").replace(/\{(gid|token|title|subtitle|tag|category|uploader)\}/gi, function(match, key) {
+    return replaceHTMLEntites(String(str || "").replace(/\{(gid|token|title|subtitle|category|uploader)\}/gi, function(match, key) {
       return replacements[key.toLowerCase()];
     }));
   }
@@ -8872,8 +8871,8 @@
     "settings.template.title.title": "英文标题或拉丁转写，通常是标题第一行。",
     "settings.template.subtitle": "<code>{subtitle}</code> 画廊副标题",
     "settings.template.subtitle.title": "原语言标题，通常是标题第二行。",
-    "settings.template.category": "<code>{tag}</code>、<code>{category}</code> 画廊分类（两者相同，如 DOUJINSHI）",
-    "settings.template.category.title": "画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写；{tag} 与 {category} 完全等效。",
+    "settings.template.category": "<code>{category}</code> 画廊分类（输出大写，如 DOUJINSHI）",
+    "settings.template.category.title": "画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写。",
     "settings.template.uploader": "<code>{uploader}</code> 上传者",
     "settings.template.uploader.title": "可在画廊页面左侧找到。",
     "s.viewer-image": "图片查看器",
@@ -9304,8 +9303,8 @@ Are you sure to continue downloading?`,
     "settings.template.title.title": "English title or romanized title, usually the first line of the title.",
     "settings.template.subtitle": "<code>{subtitle}</code> Gallery subtitle",
     "settings.template.subtitle.title": "Original language title, usually the second line of the title.",
-    "settings.template.category": "<code>{tag}</code>, <code>{category}</code> Gallery category (identical, e.g. DOUJINSHI)",
-    "settings.template.category.title": "Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase; {tag} and {category} are interchangeable.",
+    "settings.template.category": "<code>{category}</code> Gallery category (uppercase, e.g. DOUJINSHI)",
+    "settings.template.category.title": "Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase.",
     "settings.template.uploader": "<code>{uploader}</code> Uploader",
     "settings.template.uploader.title": "Can be found on the left side of the gallery page.",
     "s.viewer-image": "Image viewer",
@@ -14774,7 +14773,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.31 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.32 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -15021,8 +15020,17 @@ Are you sure to continue downloading?`,
   background: var(--bg-inset); color: var(--text-2);
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
-.ehD-account-toggle:hover { background: var(--bg-hover); color: var(--text); }
-.ehD-account-toggle[aria-expanded="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent); }
+.ehD-account-toggle::before {
+  content: ''; position: absolute; inset: 2px; border-radius: 5px;
+  background: transparent; pointer-events: none;
+  transition: background-color 140ms ease;
+}
+.ehD-account-toggle > * { position: relative; }
+.ehD-account-toggle:hover { color: var(--text); }
+.ehD-account-toggle:hover::before { background: var(--bg-hover); }
+.ehD-account-toggle[aria-expanded="true"] { border-color: var(--accent-soft-border); background: var(--bg-inset); color: var(--accent); }
+.ehD-account-toggle[aria-expanded="true"]::before { background: var(--accent-soft); }
+.ehD-account-toggle[aria-expanded="true"]:hover::before { background: var(--accent-soft); }
 .ehD-account-toggle .ehD-icon { width: 14px; height: 14px; }
 .ehD-account-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--text-3); }
 .ehD-account-dot[data-tone="ok"] { background: var(--success); }
@@ -15571,7 +15579,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.31";
+  var VERSION = "2.0.32";
   var LISTING_SCROLL_PADDING = 8;
   function scrollIntoViewMinimal(container, target, options) {
     if (!container || !target) return false;

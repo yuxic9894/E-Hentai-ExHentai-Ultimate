@@ -1,4 +1,4 @@
-/* E-Hentai Ultimate Downloader v2.0.31 — floating widget styles (Shadow DOM) */
+/* E-Hentai Ultimate Downloader v2.0.32 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -245,8 +245,17 @@
   background: var(--bg-inset); color: var(--text-2);
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
-.ehD-account-toggle:hover { background: var(--bg-hover); color: var(--text); }
-.ehD-account-toggle[aria-expanded="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent); }
+.ehD-account-toggle::before {
+  content: ''; position: absolute; inset: 2px; border-radius: 5px;
+  background: transparent; pointer-events: none;
+  transition: background-color 140ms ease;
+}
+.ehD-account-toggle > * { position: relative; }
+.ehD-account-toggle:hover { color: var(--text); }
+.ehD-account-toggle:hover::before { background: var(--bg-hover); }
+.ehD-account-toggle[aria-expanded="true"] { border-color: var(--accent-soft-border); background: var(--bg-inset); color: var(--accent); }
+.ehD-account-toggle[aria-expanded="true"]::before { background: var(--accent-soft); }
+.ehD-account-toggle[aria-expanded="true"]:hover::before { background: var(--accent-soft); }
 .ehD-account-toggle .ehD-icon { width: 14px; height: 14px; }
 .ehD-account-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--text-3); }
 .ehD-account-dot[data-tone="ok"] { background: var(--success); }

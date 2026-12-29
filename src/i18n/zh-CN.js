@@ -405,8 +405,8 @@ export default {
 	'settings.template.title.title': '英文标题或拉丁转写，通常是标题第一行。',
 	'settings.template.subtitle': '<code>{subtitle}</code> 画廊副标题',
 	'settings.template.subtitle.title': '原语言标题，通常是标题第二行。',
-	'settings.template.category': '<code>{tag}</code>、<code>{category}</code> 画廊分类（两者相同，如 DOUJINSHI）',
-	'settings.template.category.title': '画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写；{tag} 与 {category} 完全等效。',
+	'settings.template.category': '<code>{category}</code> 画廊分类（输出大写，如 DOUJINSHI）',
+	'settings.template.category.title': '画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写。',
 	'settings.template.uploader': '<code>{uploader}</code> 上传者',
 	'settings.template.uploader.title': '可在画廊页面左侧找到。',
 

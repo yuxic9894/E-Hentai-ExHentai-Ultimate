@@ -36,11 +36,10 @@ function getReplacedName(str, meta) {
 		token: meta.token || '',
 		title: safeTitle,
 		subtitle: subtitle ? getSafeName(subtitle, false, meta.useFullWidth) : safeTitle,
-		tag: category,
 		category: category,
 		uploader: getSafeName(meta.uploader || '', false, meta.useFullWidth)
 	};
-	return replaceHTMLEntites(String(str || '').replace(/\{(gid|token|title|subtitle|tag|category|uploader)\}/gi, function(match, key) {
+	return replaceHTMLEntites(String(str || '').replace(/\{(gid|token|title|subtitle|category|uploader)\}/gi, function(match, key) {
 		return replacements[key.toLowerCase()];
 	}));
 }

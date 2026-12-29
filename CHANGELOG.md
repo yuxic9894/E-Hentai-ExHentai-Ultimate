@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.32] - 2026-12-29
+
+- **模板变量只保留 `{category}`，`{tag}` 彻底移除（用户 11:24 / 11:32 需求）**：`src/i18n/zh-CN.js` 与 `src/i18n/en.js` 的 `settings.template.category` 改为 `<code>{category}</code> 画廊分类（输出大写，如 DOUJINSHI）` / `<code>{category}</code> Gallery category (uppercase, e.g. DOUJINSHI)`，`settings.template.category.title` 改为 `画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写。` / `Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase.`；设置页模板变量列表不再显示 `{tag}`（仍为 6 项：`{gid}`、`{token}`、`{title}`、`{subtitle}`、`{category}`、`{uploader}`）；`README.md` 模板列表同步只列 `{category}`。`src/core/filename.js` 删除 `tag: category` 替换项并从模板正则中移除 `tag`，模板现在只支持 `{gid}`、`{token}`、`{title}`、`{subtitle}`、`{category}`、`{uploader}`；模板中残留的字面 `{tag}` 不再被替换（按字面保留，与其它未知占位符一致），取代 2.0.31 引入的别名说明。
+- **账号状态按钮悬停填充改为内缩（用户 11:27 需求）**：`src/ui/styles.css` 的 `.ehD-account-toggle` 外框保持 34×34、1px 边框、7px 圆角与 `--bg-inset` 背景；悬停灰色（`--bg-hover`）改由 `::before` 伪元素绘制（`inset: 2px; border-radius: 5px`，即距外缘 3px），与 `.ehD-tabs` 内 `.ehD-tab` 的悬停填充（1px 边框 + 2px 内边距 + 5px 圆角）保持同样的间距；`[aria-expanded="true"]` 状态同样以 `::before` 绘制 `--accent-soft` 填充、按钮背景保持 `--bg-inset` 并保留强调色边框，悬停时保持强调色填充不变灰；`.ehD-account-toggle > * { position: relative; }` 保证图标与状态点绘制在伪元素之上；`--bg-hover` 颜色过渡移至伪元素；无 DOM / JS 改动。
+- **工程与测试**：版本 2.0.32（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释 / `README.md`）；`tests/i18n.test.js` 与 `tests/settings-panel.test.js` 更新为仅 `{category}` 的文案断言并断言模板列表不含 `{tag}`；`tests/filename.test.js` 更新为断言 `{tag}` 不再被替换（`getReplacedName('{tag}', meta) === '{tag}'`、`getReplacedName('{title}-{subtitle}-{tag}-{uploader}', {}) === '--{tag}-'`）并保留 `{category}` 覆盖；`tests/styles.test.js` 新增账号按钮 `::before` 内缩填充（`inset: 2px`、`border-radius: 5px`、悬停 `--bg-hover`、展开 `--accent-soft`）断言；更新版本断言；重建 `e-hentai-ultimate-downloader.user.js`。
+- 版本 2.0.31 → 2.0.32。
+
 ## [2.0.31] - 2026-12-29
 
 - **默认文件夹 / Zip 名称改为 `{subtitle} `（用户 11:12 需求）**：`src/core/constants.js` 的 `DEFAULT_SETTINGS` 与 `src/ui/panel-settings.js` 的 `dir-name` / `file-name` 默认值由空字符串改为 `'{subtitle} '`（保留尾部空格，与用户已保存设置一致；`getSafeName` / `sanitizeZipPath` / `sanitizeZipFileName` 会去除首尾空格，输出文件名不受影响）；占位符 `{gid}_{token}` / `{title}` 不变；`src/core/filename.js` 的 `computeOutputName` 与 `src/main.js` 的回退值仍保留，仅在用户显式清空设置时生效；已保存的用户设置保持不变。

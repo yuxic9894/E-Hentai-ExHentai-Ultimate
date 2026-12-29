@@ -74,14 +74,18 @@ describe('i18n tables', () => {
     }
   });
 
-  it('explains {tag} as an alias of {category} and documents the token tooltip', () => {
+  it('lists only {category} for the gallery category template and documents the token tooltip', () => {
     setLanguage('zh-CN');
-    expect(t('settings.template.category')).toBe('<code>{tag}</code>、<code>{category}</code> 画廊分类（两者相同，如 DOUJINSHI）');
-    expect(t('settings.template.category.title')).toBe('画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写；{tag} 与 {category} 完全等效。');
+    expect(t('settings.template.category')).toBe('<code>{category}</code> 画廊分类（输出大写，如 DOUJINSHI）');
+    expect(t('settings.template.category')).not.toContain('{tag}');
+    expect(t('settings.template.category.title')).toBe('画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写。');
+    expect(t('settings.template.category.title')).not.toContain('{tag}');
     expect(t('settings.template.token.title')).toBe('画廊 token，可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/');
     setLanguage('en');
-    expect(t('settings.template.category')).toBe('<code>{tag}</code>, <code>{category}</code> Gallery category (identical, e.g. DOUJINSHI)');
-    expect(t('settings.template.category.title')).toBe('Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase; {tag} and {category} are interchangeable.');
+    expect(t('settings.template.category')).toBe('<code>{category}</code> Gallery category (uppercase, e.g. DOUJINSHI)');
+    expect(t('settings.template.category')).not.toContain('{tag}');
+    expect(t('settings.template.category.title')).toBe('Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase.');
+    expect(t('settings.template.category.title')).not.toContain('{tag}');
     expect(t('settings.template.token.title')).toBe('Gallery token, found in the address bar like exhentai.org/g/[GID]/[Token]/');
   });
 

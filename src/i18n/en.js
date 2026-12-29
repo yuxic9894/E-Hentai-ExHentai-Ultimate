@@ -405,8 +405,8 @@ export default {
 	'settings.template.title.title': 'English title or romanized title, usually the first line of the title.',
 	'settings.template.subtitle': '<code>{subtitle}</code> Gallery subtitle',
 	'settings.template.subtitle.title': 'Original language title, usually the second line of the title.',
-	'settings.template.category': '<code>{tag}</code>, <code>{category}</code> Gallery category (identical, e.g. DOUJINSHI)',
-	'settings.template.category.title': 'Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase; {tag} and {category} are interchangeable.',
+	'settings.template.category': '<code>{category}</code> Gallery category (uppercase, e.g. DOUJINSHI)',
+	'settings.template.category.title': 'Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase.',
 	'settings.template.uploader': '<code>{uploader}</code> Uploader',
 	'settings.template.uploader.title': 'Can be found on the left side of the gallery page.',
 

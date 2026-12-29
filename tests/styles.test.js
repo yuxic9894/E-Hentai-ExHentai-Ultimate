@@ -142,6 +142,12 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-account-strip\.is-collapsed\s*\{[^}]*max-height:\s*0;[^}]*opacity:\s*0/);
     expect(css).toMatch(/\.ehD-account-toggle\[aria-expanded="true"\]/);
     expect(css).toMatch(/\.ehD-account-toggle\s*\{[^}]*width:\s*34px;\s*height:\s*34px/);
+    expect(css).toMatch(/\.ehD-account-toggle::before\s*\{[^}]*content:\s*'';[^}]*position:\s*absolute;[^}]*inset:\s*2px;[^}]*border-radius:\s*5px/);
+    expect(css).toMatch(/\.ehD-account-toggle > \*\s*\{[^}]*position:\s*relative/);
+    expect(css).toMatch(/\.ehD-account-toggle:hover::before\s*\{[^}]*background:\s*var\(--bg-hover\)/);
+    expect(css).toMatch(/\.ehD-account-toggle\[aria-expanded="true"\]::before\s*\{[^}]*background:\s*var\(--accent-soft\)/);
+    expect(css).toMatch(/\.ehD-account-toggle\[aria-expanded="true"\]:hover::before\s*\{[^}]*background:\s*var\(--accent-soft\)/);
+    expect(css).not.toMatch(/\.ehD-account-toggle:hover\s*\{[^}]*background:\s*var\(--bg-hover\)/);
     expect(css).toMatch(/\.ehD-tab\s*\{[^}]*height:\s*28px/);
     expect(css).toMatch(/\.ehD-tabs\s*\{[^}]*padding:\s*2px;[^}]*border:\s*1px solid/);
     expect(css).toMatch(/\.ehD-account-ip\[data-tone="ok"\]/);
