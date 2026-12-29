@@ -109,6 +109,11 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-viewer-stage\s*\{[^}]*flex:\s*none;[^}]*max-width:\s*100%;[^}]*max-height:\s*100%/);
     expect(css).toMatch(/\.ehD-viewer-full-img\s*\{[^}]*max-width:\s*100%;[^}]*max-height:\s*100%/);
     expect(widgetSource).toContain('<div class="ehD-viewer-stage" style="width:\' + stageW + \'px;height:\' + stageH + \'px">');
+    expect(widgetSource).toContain('function estimateViewerStageSize()');
+    expect(widgetSource).toContain('function measureViewerStageSize()');
+    expect(widgetSource).toContain('function syncViewerStageSize()');
+    expect(widgetSource).toContain('syncViewerStageSize();');
+    expect(widgetSource).not.toContain('Math.min(720');
     expect(widgetSource).toContain('data-action="toggle-viewer-image"');
     expect(widgetSource).toContain("t('viewer.imageMode'");
     expect(widgetSource).toContain('VIEWER_IMAGE_MODES');

@@ -323,7 +323,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.47');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.48');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -2776,7 +2776,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.47');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.48');
     widget.destroy();
   });
 
@@ -4144,9 +4144,13 @@ describe('viewer zoom controls', () => {
     stage.dispatchEvent(pointerEvent('pointerdown', 100, 100));
     stage.dispatchEvent(pointerEvent('pointermove', 5000, 5000));
     stage.dispatchEvent(pointerEvent('pointerup', 5000, 5000));
-    const maxTx = (720 * ui.viewerZoom.scale - 720) / 2;
+    const stageW = parseFloat(stage.style.width);
+    const stageH = parseFloat(stage.style.height);
+    expect(stageW).toBe(752);
+    expect(stageH).toBeCloseTo(473.2, 4);
+    const maxTx = (stageW * ui.viewerZoom.scale - stageW) / 2;
     expect(ui.viewerZoom.tx).toBeCloseTo(maxTx, 4);
-    expect(ui.viewerZoom.ty).toBeCloseTo((468 * ui.viewerZoom.scale - 468) / 2, 4);
+    expect(ui.viewerZoom.ty).toBeCloseTo((stageH * ui.viewerZoom.scale - stageH) / 2, 4);
     click(shadow, '[data-action="viewer-zoom-reset"]');
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
   });
@@ -4190,6 +4194,118 @@ describe('viewer zoom controls', () => {
     expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]').getAttribute('aria-label')).toBe('Zoom out');
     expect(shadow.querySelector('[data-action="viewer-zoom-reset"]').getAttribute('aria-label')).toBe('Reset zoom');
     setLanguage('zh-CN');
+  });
+});
+
+describe('viewer stage sizing', () => {
+  const queue = [makeItem(1, { totalPages: 3, pages: 3 })];
+  const spritePages = {
+    loading: false,
+    error: '',
+    pages: [
+      { index: 1, name: '001.jpg', thumb: 'https://ehgt.org/w/sprite.webp', sprite: { x: 0, y: 0, w: 200, h: 280 } },
+      { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/w/sprite.webp', sprite: { x: 200, y: 0, w: 200, h: 280 } },
+      { index: 3, name: '003.jpg', thumb: 'https://ehgt.org/w/sprite.webp', sprite: { x: 400, y: 0, w: 200, h: 280 } },
+    ],
+  };
+
+  function setViewport(width, height) {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+  }
+
+  function openSpriteViewer(overrides = {}) {
+    const harness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: spritePages },
+      splitTotal: 3,
+      settings: { 'viewer-zoom': true, ...overrides },
+    });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    return harness;
+  }
+
+  afterEach(() => {
+    setViewport(1024, 768);
+  });
+
+  it('sizes the stage to the viewer body inner box and scales the sprite to match', () => {
+    const { shadow, ui, widget } = openSpriteViewer();
+    const stage = shadow.querySelector('.ehD-viewer-stage');
+    const sprite = shadow.querySelector('.ehD-viewer-sprite');
+    expect(stage.style.width).toBe('752px');
+    expect(stage.style.height).toBe('473.2px');
+    expect(sprite.style.width).toBe('752px');
+    expect(sprite.style.height).toBe('473.2px');
+    let innerStyle = sprite.querySelector('.ehD-sprite-inner').getAttribute('style');
+    expect(innerStyle).toContain('left:207px;top:0px');
+    expect(innerStyle).toContain('transform:scale(1.69)');
+
+    const body = shadow.querySelector('.ehD-viewer-body');
+    body.getBoundingClientRect = () => ({ width: 860, height: 612, left: 0, top: 0, right: 860, bottom: 612, x: 0, y: 0 });
+    widget.refresh();
+    expect(stage.style.width).toBe('752px');
+    expect(stage.style.height).toBe('592px');
+    expect(sprite.style.width).toBe('752px');
+    expect(sprite.style.height).toBe('592px');
+    innerStyle = sprite.querySelector('.ehD-sprite-inner').getAttribute('style');
+    expect(innerStyle).toContain('left:164.57px;top:0px');
+    expect(innerStyle).toContain('transform:scale(2.1143)');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+
+    body.getBoundingClientRect = () => ({ width: 700, height: 500, left: 0, top: 0, right: 700, bottom: 500, x: 0, y: 0 });
+    window.dispatchEvent(new Event('resize'));
+    expect(stage.style.width).toBe('592px');
+    expect(stage.style.height).toBe('480px');
+    expect(sprite.style.width).toBe('592px');
+    expect(sprite.style.height).toBe('480px');
+    innerStyle = sprite.querySelector('.ehD-sprite-inner').getAttribute('style');
+    expect(innerStyle).toContain('left:124.57px;top:0px');
+    expect(innerStyle).toContain('transform:scale(1.7143)');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+  });
+
+  it('recomputes the stage and clamps zoom pan on window resize without resetting the viewer', () => {
+    setViewport(1440, 900);
+    const { shadow, ui } = openSpriteViewer();
+    const stage = shadow.querySelector('.ehD-viewer-stage');
+    const sprite = shadow.querySelector('.ehD-viewer-sprite');
+    expect(stage.style.width).toBe('752px');
+    expect(stage.style.height).toBe('592px');
+    expect(sprite.style.width).toBe('752px');
+    expect(sprite.style.height).toBe('592px');
+
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    expect(ui.viewerZoom.scale).toBe(1.5);
+    stage.dispatchEvent(pointerEvent('pointerdown', 100, 100));
+    stage.dispatchEvent(pointerEvent('pointermove', 5000, 5000));
+    stage.dispatchEvent(pointerEvent('pointerup', 5000, 5000));
+    expect(ui.viewerZoom.tx).toBeCloseTo(188, 4);
+    expect(ui.viewerZoom.ty).toBeCloseTo(148, 4);
+
+    setViewport(1280, 800);
+    window.dispatchEvent(new Event('resize'));
+    expect(stage.style.width).toBe('752px');
+    expect(stage.style.height).toBe('502px');
+    expect(sprite.style.width).toBe('752px');
+    expect(sprite.style.height).toBe('502px');
+    expect(sprite.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('transform:scale(1.7929)');
+    expect(ui.viewerZoom.scale).toBe(1.5);
+    expect(ui.viewerZoom.tx).toBeCloseTo(188, 4);
+    expect(ui.viewerZoom.ty).toBeCloseTo(125.5, 4);
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('translate(188px, 125.5px) scale(1.5)');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+
+    setViewport(390, 844);
+    window.dispatchEvent(new Event('resize'));
+    expect(stage.style.width).toBe('266px');
+    expect(stage.style.height).toBe('630px');
+    expect(sprite.style.width).toBe('266px');
+    expect(sprite.style.height).toBe('630px');
+    expect(sprite.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('transform:scale(1.33)');
+    expect(ui.viewerZoom.tx).toBeCloseTo(66.5, 4);
+    expect(ui.viewerZoom.ty).toBeCloseTo(125.5, 4);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
   });
 });
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.48] - 2026-12-30
+
+- **单页查看器舞台填满父容器可用高度与宽度 (用户 18:05 反馈「高度是不是太低了，漫画都是竖条形状的……应该让可显示高度和父级一样」)**：移除 `src/ui/widget.js` 中 `renderViewerHtml` 的 720×720 正方形上限 (`stageW = Math.min(720, ...)` / `stageH = Math.min(720, ...)`)；新增 `estimateViewerStageSize()` 在首次渲染前按面板 CSS 几何 (桌面 860px 面板 / `min(90vh, 100% - 32px)` 高度、窄屏 ≤520px 全屏；扣除头部 49px、胶片条 82/80px、底部 67/49px、主体内边距 20px、两个 36px 导航按钮与两处 8px 间距) 估算舞台尺寸；新增 `measureViewerStageSize()` 在每次渲染后与窗口 resize 时用 `getBoundingClientRect()` 实测 `.ehD-viewer-body` 盒模型 (减去计算后的 padding、导航按钮宽度与 gap)，`syncViewerStageSize()` 将实际尺寸写入 `.ehD-viewer-stage` 内联 width/height，并同步 `.ehD-viewer-sprite` 容器宽高与 `.ehD-sprite-inner` 的 contain 缩放/居中位置 (sprite 容器携带 `data-sprite-url` / `data-sprite-x` / `data-sprite-y` / `data-sprite-w` / `data-sprite-h`)；`render()` 在 DOM patch 后调用 `syncViewerStageSize()`，`onViewerResize()` 在单页模式下重新计算舞台与 sprite 缩放并保持当前查看器状态/页码，同时按新舞台尺寸重新夹紧缩放平移；`singleZoomBounds()` 继续读取舞台内联尺寸，全图/1280x 缩放图 `<img>` (max-width/max-height 100%) 自动适配新舞台；导航按钮、胶片条、头部/底部、缩放 (捏合 1×–5×、按钮 1×/1.5×、重置、拖拽平移) 与连续阅读模式保持不变。
+- **实测舞台尺寸 (Chromium，sprite 模式，竖条页 200×284)**：1920×1080 由 720×720 增至 **752×754** (突破原 720px 高度上限，主体内高 754)；1440×900 由 720×600 内联/720×592 实际渲染 (sprite 600 高被裁剪 8px) 改为 **752×592** (主体内高 592)；1280×800 由 720×500 改为 **752×502**；1024×768 由 720×468 改为 **752×473.19**；390×844 窄屏由 230×544 改为 **266×630**；sprite 容器与舞台盒完全一致，sprite 裁剪按舞台 contain 缩放并居中。
+- **测试与工程**：`tests/widget.test.js` 更新拖拽平移边界断言为读取新舞台尺寸，并新增「viewer stage sizing」两项测试 (实测主体盒后舞台/sprite 同步缩放、窗口 resize 重新计算舞台并夹紧缩放平移且保留页码)；`tests/styles.test.js` 新增舞台尺寸估算/实测/同步函数与移除 720 上限断言；更新 `tests/widget.test.js` 与 `tests/userscript-smoke.test.js` 版本断言为 v2.0.48；版本 2.0.48 (`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释 / 四个 README 版本行)；`npm run lint` 0 errors，Vitest 53 文件 / 1043 测试全部通过；Playwright 无头验证 Chromium 135/135、WebKit 135/135；重建 `e-hentai-exhentai-ultimate.user.js` (1,050,004 字节)。
+- 版本 2.0.47 → 2.0.48。
+
 ## [2.0.47] - 2026-12-30
 
 - **失败页行操作改为「继续下载」(用户 17:50–18:00 反馈)**：页面行按钮按状态渲染：`downloading` / `retrying` 显示「强制中止」(`abort-page`)，`failed` 显示「继续下载」(`retry-page`)，`done` / `waiting` 不显示按钮；新增四语言 i18n key `progress.page.retry` (zh-CN「继续下载」/ en `Resume` / ja「ダウンロードを再開」/ ko「다운로드 계속」)；`src/ui/styles.css` 新增 `.ehD-page-retry`，与 `.ehD-page-abort` 共用行内定位、尺寸、悬停与聚焦显示规则，颜色使用 `var(--accent)`。
