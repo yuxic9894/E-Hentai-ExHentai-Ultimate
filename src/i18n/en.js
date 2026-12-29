@@ -1,7 +1,4 @@
 export default {
-	'alert.opera': 'Your Opera doesn\'t support E-Hentai Downloader. You need to upgrade it to Opera 15+.',
-	'alert.ie': 'Your browser doesn\'t support E-Hentai Downloader. You need to switch to other browsers.',
-	'alert.greasemonkey': 'Your GreaseMonkey doesn\'t support E-Hentai Downloader. The first supported version is GreaseMonkey 3.2 beta 2. Please update your GreaseMonkey to enjoy. =w=',
 	'alert.singleThread': 'Single-thread download is unavailable now, because its code is too old and it\'s hard to add new features on it.\n\nIf you still need it, please roll back to the last-supported version (1.17.4).\n\nYou can get it at:\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions (requires log in and enable Adult content)\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions',
 	'alert.pagesRangeInvalid': 'The format of Pages Range is incorrect.',
 

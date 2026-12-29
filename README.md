@@ -4,7 +4,7 @@
 
 面向 E-Hentai 与 ExHentai 的一站式增强套件，集漫画阅读器、图片管理与高级下载管理于一体。
 
-- **版本：** 2.0.41
+- **版本：** 2.0.42
 - **脚本文件：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **仓库：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -73,7 +73,7 @@ E-Hentai / ExHentai Ultimate 是一个完整的浏览器端增强套件，在画
 ### Safari 说明
 
 - 需在 Tampermonkey 设置中允许访问 `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` 与 Tor onion 站点；升级后如无法加载请重新授权。
-- 通过特性检测兼容异步 `GM.getValue` / `GM.setValue` / `GM.xmlHttpRequest` / `GM.info`，不依赖 `unsafeWindow` 或同步 `GM_*`。
+- 仅使用 Tampermonkey 同步 API（`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`，即全部 `@grant`），不依赖 `unsafeWindow`。
 - `@connect` 仅包含上述具体域名，不请求任意域名的跨域权限。
 - 旧仓库名或旧脚本名下的已安装版本不会自动更新，请使用上面的新地址重新安装一次。
 

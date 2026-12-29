@@ -31,33 +31,10 @@ function applyTheme(theme, doc, host) {
 	return resolved;
 }
 
-function hasAsyncGmApi() {
-	return typeof GM !== 'undefined' && GM && typeof GM.getValue === 'function' && typeof GM.setValue === 'function' && typeof GM.xmlHttpRequest === 'function';
-}
-
-function hasLegacyGmApi() {
-	return typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
-}
-
 function loadSetting() {
-	if (hasLegacyGmApi()) {
-		return new Promise(function (resolve, reject) {
-			try {
-				resolve(GM_getValue(SETTING_KEY));
-			}
-			catch (e) {
-				reject(e);
-			}
-		});
-	}
-	if (hasAsyncGmApi()) {
-		return Promise.resolve().then(function () {
-			return GM.getValue(SETTING_KEY);
-		});
-	}
 	return new Promise(function (resolve, reject) {
 		try {
-			resolve(localStorage.getItem(SETTING_KEY));
+			resolve(GM_getValue(SETTING_KEY));
 		}
 		catch (e) {
 			reject(e);
@@ -70,16 +47,7 @@ var pendingSettingValue = null;
 function saveSetting(value) {
 	pendingSettingValue = value;
 	try {
-		var result;
-		if (hasLegacyGmApi()) {
-			result = GM_setValue(SETTING_KEY, value);
-		}
-		else if (hasAsyncGmApi()) {
-			result = GM.setValue(SETTING_KEY, value);
-		}
-		else {
-			result = localStorage.setItem(SETTING_KEY, value);
-		}
+		var result = GM_setValue(SETTING_KEY, value);
 		return Promise.resolve(result).then(function () {
 			if (pendingSettingValue === value) pendingSettingValue = null;
 		}, function (e) {
@@ -97,25 +65,7 @@ function flushSetting() {
 	var value = pendingSettingValue;
 	pendingSettingValue = null;
 	try {
-		if (hasLegacyGmApi()) {
-			GM_setValue(SETTING_KEY, value);
-			return Promise.resolve();
-		}
-		if (hasAsyncGmApi()) {
-			try {
-				var result = GM.setValue(SETTING_KEY, value);
-				if (result && typeof result.catch === 'function') {
-					result.catch(function (e) {
-						console.error('[EHD] Failed to flush setting.', e);
-					});
-				}
-			}
-			catch (e) {
-				console.error('[EHD] Failed to flush setting.', e);
-			}
-			return Promise.resolve();
-		}
-		localStorage.setItem(SETTING_KEY, value);
+		GM_setValue(SETTING_KEY, value);
 	}
 	catch (e) {
 		console.error('[EHD] Failed to flush setting.', e);

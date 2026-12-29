@@ -361,91 +361,51 @@ describe('theme helpers', () => {
 });
 
 describe('loadSetting / saveSetting', () => {
-  const originalGM = globalThis.GM;
   const originalGetValue = globalThis.GM_getValue;
   const originalSetValue = globalThis.GM_setValue;
 
   afterEach(() => {
-    globalThis.GM = originalGM;
     globalThis.GM_getValue = originalGetValue;
     globalThis.GM_setValue = originalSetValue;
-    localStorage.clear();
   });
 
-  it('uses async GM.* API when available', async () => {
-    delete globalThis.GM_getValue;
-    delete globalThis.GM_setValue;
-    const getValue = vi.fn(async () => 'stored');
-    const setValue = vi.fn(async () => {});
-    globalThis.GM = { getValue, setValue, xmlHttpRequest: vi.fn() };
-    await expect(loadSetting()).resolves.toBe('stored');
-    expect(getValue).toHaveBeenCalledWith(SETTING_KEY);
-    await saveSetting('value');
-    expect(setValue).toHaveBeenCalledWith(SETTING_KEY, 'value');
-  });
-
-  it('prefers synchronous GM_getValue/GM_setValue when both APIs exist and flushes pending writes', async () => {
-    const legacyGet = vi.fn(() => 'stored');
-    const legacySet = vi.fn();
-    const asyncGet = vi.fn(async () => 'stored');
-    const asyncSet = vi.fn(async () => {});
-    globalThis.GM_getValue = legacyGet;
-    globalThis.GM_setValue = legacySet;
-    globalThis.GM = { getValue: asyncGet, setValue: asyncSet, xmlHttpRequest: vi.fn() };
-    await expect(loadSetting()).resolves.toBe('stored');
-    expect(legacyGet).toHaveBeenCalledWith(SETTING_KEY);
-    expect(asyncGet).not.toHaveBeenCalled();
-    await saveSetting('sync-value');
-    expect(legacySet).toHaveBeenCalledWith(SETTING_KEY, 'sync-value');
-    expect(asyncSet).not.toHaveBeenCalled();
-
-    delete globalThis.GM_getValue;
-    delete globalThis.GM_setValue;
-    let resolveSet;
-    const pendingPromise = new Promise((resolve) => { resolveSet = resolve; });
-    const pendingSet = vi.fn(() => pendingPromise);
-    globalThis.GM = { getValue: vi.fn(async () => 'stored'), setValue: pendingSet, xmlHttpRequest: vi.fn() };
-    const saving = saveSetting('pending-value');
-    expect(pendingSet).toHaveBeenCalledTimes(1);
-    await flushSetting();
-    expect(pendingSet).toHaveBeenCalledTimes(2);
-    expect(pendingSet).toHaveBeenLastCalledWith(SETTING_KEY, 'pending-value');
-    resolveSet();
-    await saving;
-  });
-
-  it('catches rejected GM.setValue promises', async () => {
-    delete globalThis.GM_getValue;
-    delete globalThis.GM_setValue;
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    globalThis.GM = {
-      getValue: vi.fn(async () => undefined),
-      setValue: vi.fn(() => Promise.reject(new Error('storage full'))),
-      xmlHttpRequest: vi.fn(),
-    };
-    await expect(saveSetting('value')).resolves.toBeUndefined();
-    expect(errorSpy).toHaveBeenCalled();
-  });
-
-  it('falls back to legacy GM_getValue/GM_setValue', async () => {
-    delete globalThis.GM;
-    const getValue = vi.fn(() => 'legacy');
+  it('loads and saves via synchronous GM_getValue/GM_setValue', async () => {
+    const getValue = vi.fn(() => 'stored');
     const setValue = vi.fn();
     globalThis.GM_getValue = getValue;
     globalThis.GM_setValue = setValue;
-    await expect(loadSetting()).resolves.toBe('legacy');
+    await expect(loadSetting()).resolves.toBe('stored');
     expect(getValue).toHaveBeenCalledWith(SETTING_KEY);
-    await saveSetting('legacy-value');
-    expect(setValue).toHaveBeenCalledWith(SETTING_KEY, 'legacy-value');
+    await saveSetting('sync-value');
+    expect(setValue).toHaveBeenCalledWith(SETTING_KEY, 'sync-value');
   });
 
-  it('falls back to localStorage', async () => {
-    delete globalThis.GM;
-    delete globalThis.GM_getValue;
-    delete globalThis.GM_setValue;
-    localStorage.setItem(SETTING_KEY, 'local');
-    await expect(loadSetting()).resolves.toBe('local');
-    await saveSetting('local-value');
-    expect(localStorage.getItem(SETTING_KEY)).toBe('local-value');
+  it('re-writes a pending value when flushed before the save promise settles', async () => {
+    const setValue = vi.fn();
+    globalThis.GM_getValue = vi.fn(() => 'stored');
+    globalThis.GM_setValue = setValue;
+    const saving = saveSetting('pending-value');
+    expect(setValue).toHaveBeenCalledTimes(1);
+    await flushSetting();
+    expect(setValue).toHaveBeenCalledTimes(2);
+    expect(setValue).toHaveBeenLastCalledWith(SETTING_KEY, 'pending-value');
+    await saving;
+    await flushSetting();
+    expect(setValue).toHaveBeenCalledTimes(2);
+  });
+
+  it('logs and resolves when GM_setValue throws', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    globalThis.GM_getValue = vi.fn(() => undefined);
+    globalThis.GM_setValue = vi.fn(() => { throw new Error('storage full'); });
+    await expect(saveSetting('value')).resolves.toBeUndefined();
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('rejects when GM_getValue throws', async () => {
+    globalThis.GM_getValue = vi.fn(() => { throw new Error('blocked'); });
+    globalThis.GM_setValue = vi.fn();
+    await expect(loadSetting()).rejects.toThrow('blocked');
   });
 });

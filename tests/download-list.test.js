@@ -45,8 +45,6 @@ function makeRef(overrides = {}) {
 
 afterEach(() => {
   vi.useRealTimers();
-  localStorage.clear();
-  delete globalThis.GM;
   delete globalThis.GM_getValue;
   delete globalThis.GM_setValue;
 });
@@ -382,43 +380,27 @@ describe('download list store', () => {
   });
 });
 
-describe('default storage fallbacks', () => {
-  it('prefers legacy GM_getValue/GM_setValue', () => {
-    globalThis.GM_getValue = vi.fn(() => 'legacy');
+describe('default GM storage', () => {
+  it('uses synchronous GM_getValue/GM_setValue', () => {
+    globalThis.GM_getValue = vi.fn(() => 'stored');
     globalThis.GM_setValue = vi.fn();
     const storage = createDefaultStorage();
-    expect(storage.get('k')).toBe('legacy');
+    expect(storage.get('k')).toBe('stored');
+    expect(globalThis.GM_getValue).toHaveBeenCalledWith('k');
     storage.set('k', 'v');
     expect(globalThis.GM_setValue).toHaveBeenCalledWith('k', 'v');
   });
 
-  it('falls back to async GM.getValue/GM.setValue', async () => {
-    delete globalThis.GM_getValue;
-    delete globalThis.GM_setValue;
-    globalThis.GM = {
-      getValue: vi.fn(async () => 'async'),
-      setValue: vi.fn(async () => {}),
-      xmlHttpRequest: vi.fn()
-    };
-    const storage = createDefaultStorage();
-    await expect(storage.get('k')).resolves.toBe('async');
-    storage.set('k', 'v');
-    expect(globalThis.GM.setValue).toHaveBeenCalledWith('k', 'v');
-  });
-
-  it('falls back to localStorage and swallows errors', () => {
-    const storage = createDefaultStorage();
-    storage.set('k', 'v');
-    expect(localStorage.getItem('k')).toBe('v');
-    expect(storage.get('k')).toBe('v');
-    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+  it('swallows GM storage errors', () => {
+    globalThis.GM_getValue = vi.fn(() => {
       throw new Error('blocked');
     });
-    try {
-      expect(storage.get('k')).toBeNull();
-    } finally {
-      spy.mockRestore();
-    }
+    globalThis.GM_setValue = vi.fn(() => {
+      throw new Error('blocked');
+    });
+    const storage = createDefaultStorage();
+    expect(storage.get('k')).toBeNull();
+    expect(storage.set('k', 'v')).toBeNull();
   });
 });
 

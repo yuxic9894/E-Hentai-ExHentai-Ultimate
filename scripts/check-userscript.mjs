@@ -165,17 +165,18 @@ check(
   sourceMeta.compatible && sourceMeta.compatible.some((value) => value.toLowerCase() === 'safari'),
   'src/meta.js: missing @compatible safari'
 );
-for (const grant of [
-  'GM_getValue',
-  'GM_setValue',
-  'GM_xmlhttpRequest',
-  'GM_info',
-  'GM.getValue',
-  'GM.setValue',
-  'GM.xmlHttpRequest',
-  'GM.info',
-]) {
+const expectedGrants = ['GM_getValue', 'GM_setValue', 'GM_xmlhttpRequest', 'GM_info'];
+for (const grant of expectedGrants) {
   check(artifactMeta.grant && artifactMeta.grant.includes(grant), `artifact: missing @grant ${grant}`);
+  check(sourceMeta.grant && sourceMeta.grant.includes(grant), `src/meta.js: missing @grant ${grant}`);
+}
+for (const [label, fields] of [['artifact', artifactMeta], ['src/meta.js', sourceMeta]]) {
+  check(
+    fields.grant &&
+      fields.grant.length === expectedGrants.length &&
+      fields.grant.every((grant) => expectedGrants.includes(grant)),
+    `${label}: expected only ${expectedGrants.join(', ')} @grant entries`
+  );
 }
 
 check(

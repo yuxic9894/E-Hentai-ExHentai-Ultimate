@@ -9,12 +9,6 @@ globalThis.GM_info = {
 globalThis.GM_getValue = vi.fn((key, fallback) => fallback);
 globalThis.GM_setValue = vi.fn();
 globalThis.GM_xmlhttpRequest = vi.fn(() => ({ abort: vi.fn() }));
-globalThis.GM = {
-  info: globalThis.GM_info,
-  getValue: vi.fn(async (key, fallback) => fallback),
-  setValue: vi.fn(async () => {}),
-  xmlHttpRequest: globalThis.GM_xmlhttpRequest,
-};
 globalThis.unsafeWindow = globalThis.window;
 
 if (typeof URL.createObjectURL !== 'function') {

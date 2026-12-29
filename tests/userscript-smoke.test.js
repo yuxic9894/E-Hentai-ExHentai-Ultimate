@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
@@ -121,12 +121,6 @@ describe('built userscript smoke test', () => {
     w.GM_xmlhttpRequest = function () {
       return { abort() {} };
     };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async () => JSON.stringify({ 'thread-count': 3 }),
-      setValue: async () => {},
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
 
     try {
       w.eval(script);
@@ -142,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.41');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.42');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -152,42 +146,7 @@ describe('built userscript smoke test', () => {
       expect(w.document.querySelector('.ehD-dialog')).toBeNull();
       expect(w.document.querySelector('.ehD-setting')).toBeNull();
       expect(typeof w.GM_xmlhttpRequestOrig).toBe('function');
-      expect(typeof w.GM.xmlHttpRequestOrig).toBe('function');
       expect(w.GM_xmlhttpRequest).not.toBe(w.GM_xmlhttpRequestOrig);
-      expect(w.GM.xmlHttpRequest).not.toBe(w.GM.xmlHttpRequestOrig);
-      expect(errors).toEqual([]);
-    } finally {
-      w.close();
-    }
-  });
-
-  it('initializes with only async GM.* API (Safari Userscripts)', async () => {
-    const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
-    const getValue = vi.fn(async (key) => (key === 'ehD-setting' ? JSON.stringify({ 'number-images': true, theme: 'dark' }) : undefined));
-    const setValue = vi.fn(async () => {});
-    const xmlHttpRequest = vi.fn(() => ({ abort() {} }));
-    w.GM = {
-      info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '2.0.23' } },
-      getValue,
-      setValue,
-      xmlHttpRequest,
-    };
-
-    try {
-      w.eval(script);
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 60));
-
-      expect(getValue).toHaveBeenCalledWith('ehD-setting');
-      const host = w.document.getElementById('ehd-root');
-      expect(host).not.toBeNull();
-      expect(host.getAttribute('data-theme')).toBe('dark');
-      const shadow = host.shadowRoot;
-      expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      expect(shadow.querySelector('[data-setting="number-images"]').checked).toBe(true);
-      expect(w.document.documentElement.getAttribute('data-ehd-theme')).toBe('dark');
-      expect(xmlHttpRequest).toHaveBeenCalled();
-      expect(xmlHttpRequest.mock.calls.some(([details]) => /\/home\.php$/.test(details.url))).toBe(true);
       expect(errors).toEqual([]);
     } finally {
       w.close();
@@ -200,12 +159,6 @@ describe('built userscript smoke test', () => {
     w.GM_getValue = () => undefined;
     w.GM_setValue = () => {};
     w.GM_xmlhttpRequest = () => ({ abort() {} });
-    w.GM = {
-      info: w.GM_info,
-      getValue: async () => undefined,
-      setValue: async () => {},
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
     try {
       w.eval(script);
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 40));
@@ -225,12 +178,6 @@ describe('built userscript smoke test', () => {
       stored[key] = value;
     };
     w.GM_xmlhttpRequest = () => ({ abort() {} });
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
 
     try {
       w.eval(script);
@@ -316,12 +263,6 @@ describe('built userscript smoke test', () => {
         }, 0);
       }
       return { abort() {} };
-    };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
     };
 
     try {
@@ -432,12 +373,6 @@ describe('built userscript smoke test', () => {
         }, 0);
       }
       return { abort() {} };
-    };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
     };
 
     try {
@@ -575,12 +510,6 @@ describe('built userscript smoke test', () => {
       }, delay);
       return { abort() { clearTimeout(timer); } };
     };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlHttpRequest,
-    };
 
     try {
       w.eval(script);
@@ -699,12 +628,6 @@ describe('built userscript smoke test', () => {
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = () => ({ abort() {} });
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
 
     try {
       w.eval(script);
@@ -779,12 +702,6 @@ describe('built userscript smoke test', () => {
       stored[key] = value;
     };
     w.GM_xmlhttpRequest = () => ({ abort() {} });
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
 
     try {
       w.eval(script);
@@ -897,12 +814,6 @@ describe('built userscript account status strip smoke test', () => {
       }
       return { abort() {} };
     };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async () => w.GM_getValue(),
-      setValue: async () => {},
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
 
     try {
       w.eval(script);
@@ -970,12 +881,6 @@ describe('built userscript account status strip smoke test', () => {
         return { abort() {} };
       }
       return { abort() {} };
-    };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async () => w.GM_getValue(),
-      setValue: async () => {},
-      xmlHttpRequest: w.GM_xmlhttpRequest,
     };
 
     try {
@@ -1103,12 +1008,6 @@ describe('built userscript full-resolution viewer smoke test', () => {
         return { abort() {} };
       }
       return { abort() {} };
-    };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
     };
 
     try {
@@ -1254,12 +1153,6 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
         return { abort() {} };
       }
       return { abort() {} };
-    };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
     };
     return { w, errors, stored, pageRequests, imageRequests };
   }
@@ -1446,12 +1339,6 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       }
       return { abort() {} };
     };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
     try {
       w.eval(script);
       await waitFor(() => {
@@ -1474,12 +1361,6 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
     second.w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     second.w.GM_setValue = (key, value) => { stored[key] = value; };
     second.w.GM_xmlhttpRequest = () => ({ abort() {} });
-    second.w.GM = {
-      info: second.w.GM_info,
-      getValue: async (key) => second.w.GM_getValue(key),
-      setValue: async (key, value) => second.w.GM_setValue(key, value),
-      xmlHttpRequest: second.w.GM_xmlhttpRequest,
-    };
     try {
       second.w.eval(script);
       await waitFor(() => !!getShadow(second.w) && !!getShadow(second.w).querySelector('.ehD-panel'));
@@ -1490,38 +1371,6 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       expect(second.errors).toEqual([]);
     } finally {
       second.w.close();
-    }
-  });
-
-  it('flushes pending async setting writes on pagehide', async () => {
-    const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
-    const setValue = vi.fn(() => new Promise(() => {}));
-    w.GM_info = { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '2.0.23' } };
-    w.GM_getValue = undefined;
-    w.GM_setValue = undefined;
-    w.GM = {
-      info: w.GM_info,
-      getValue: vi.fn(async () => JSON.stringify({})),
-      setValue,
-      xmlHttpRequest: vi.fn(() => ({ abort() {} })),
-    };
-    try {
-      w.eval(script);
-      await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
-      const shadow = getShadow(w);
-      shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      await waitFor(() => setValue.mock.calls.some((call) => {
-        try { return JSON.parse(call[1])['viewer-image'] === 'full'; } catch (e) { return false; }
-      }));
-      const before = setValue.mock.calls.length;
-      w.dispatchEvent(new w.Event('pagehide'));
-      await waitFor(() => setValue.mock.calls.length > before);
-      expect(setValue.mock.calls[setValue.mock.calls.length - 1][0]).toBe('ehD-setting');
-      expect(JSON.parse(setValue.mock.calls[setValue.mock.calls.length - 1][1])['viewer-image']).toBe('full');
-      expect(errors).toEqual([]);
-    } finally {
-      w.close();
     }
   });
 });
@@ -1612,12 +1461,6 @@ describe('built userscript viewer prefetch smoke test', () => {
         return { abort() { clearTimeout(timer); aborted.push(url); } };
       }
       return { abort() {} };
-    };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
     };
     return { w, errors, stored, pageRequests, imageRequests, aborted };
   }
@@ -1810,12 +1653,6 @@ describe('built userscript viewer prefetch smoke test', () => {
       }
       return { abort() {} };
     };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
     try {
       w.eval(script);
       await waitFor(() => w.document.querySelectorAll('.ehD-view-btn').length === 2);
@@ -1862,12 +1699,6 @@ describe('built userscript download-image cost smoke test', () => {
       }
       return { abort() {} };
     };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
     try {
       w.eval(script);
       await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
@@ -1912,12 +1743,6 @@ describe('built userscript download-image cost smoke test', () => {
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({ 'download-image': 'resample' }) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = () => ({ abort() {} });
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
     try {
       w.eval(script);
       await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-pick-list'));
@@ -1955,12 +1780,6 @@ describe('built userscript selected page range cost smoke test', () => {
         setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></body></html>' }), 0);
       }
       return { abort() {} };
-    };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
     };
     const fullCost = estimateCost({ pages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
     const rangeCost = estimateCost({ pages: pageCount, selectedPages: pageCount - 8, totalPages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
@@ -2036,12 +1855,6 @@ describe('built userscript queue selected page count smoke test', () => {
       }
       return { abort() {} };
     };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
     const rangeCost = estimateCost({ pages: pageCount, selectedPages: 14, totalPages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
     const fullCost = estimateCost({ pages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
     expect(rangeCost).not.toBe(fullCost);
@@ -2101,12 +1914,6 @@ describe('built userscript listing page count smoke test', () => {
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = () => ({ abort() {} });
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
     try {
       w.eval(script);
       await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-pick-list'));
@@ -2138,12 +1945,6 @@ describe('built userscript split range sync smoke test', () => {
         if (html) setTimeout(() => details.onload && details.onload({ status: 200, responseText: html, finalUrl: url }), 0);
       }
       return { abort() {} };
-    };
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
     };
   }
 
@@ -2259,12 +2060,6 @@ describe('built userscript translation-proof smoke test', () => {
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = () => ({ abort() {} });
-    w.GM = {
-      info: w.GM_info,
-      getValue: async (key) => w.GM_getValue(key),
-      setValue: async (key, value) => w.GM_setValue(key, value),
-      xmlHttpRequest: w.GM_xmlhttpRequest,
-    };
   }
 
   it('reads translated listing page counts and mounts when the listing DOM arrives late', async () => {

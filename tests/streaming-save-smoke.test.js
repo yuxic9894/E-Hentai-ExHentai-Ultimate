@@ -152,12 +152,6 @@ async function setupGallery(options = {}) {
     }, 0);
     return { abort() {} };
   });
-  w.GM = {
-    info: w.GM_info,
-    getValue: async () => settingsJson,
-    setValue: async () => {},
-    xmlHttpRequest,
-  };
   w.GM_xmlhttpRequest = xmlHttpRequest;
 
   w.alert = () => {};

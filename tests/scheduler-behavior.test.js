@@ -392,15 +392,11 @@ async function loadApp(env, options = {}) {
   document.title = 'Gallery';
   localStorage.clear();
   env.storedList = null;
-  globalThis.GM.getValue.mockImplementation(async () => settingsJson);
   globalThis.GM_getValue.mockImplementation((key) => {
     if (key === 'ehD-download-list') return env.storedList;
     return settingsJson;
   });
   globalThis.GM_setValue.mockImplementation((key, value) => {
-    if (key === 'ehD-download-list') env.storedList = value;
-  });
-  globalThis.GM.setValue.mockImplementation(async (key, value) => {
     if (key === 'ehD-download-list') env.storedList = value;
   });
   window.alert = vi.fn((message) => env.alerts.push(String(message)));

@@ -398,14 +398,11 @@ describe('fetchPagesPool', () => {
 
 
 describe('fetchPage transport: gm', () => {
-  const originalGM = globalThis.GM;
   const originalLegacy = globalThis.GM_xmlhttpRequest;
   function setGmImpl(impl) {
     globalThis.GM_xmlhttpRequest = impl;
-    globalThis.GM = { ...(originalGM || {}), xmlHttpRequest: impl };
   }
   afterEach(() => {
-    globalThis.GM = originalGM;
     globalThis.GM_xmlhttpRequest = originalLegacy;
   });
 

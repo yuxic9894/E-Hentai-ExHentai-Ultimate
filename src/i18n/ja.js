@@ -1,7 +1,4 @@
 export default {
-	'alert.opera': '現在の Opera は E-Hentai ダウンローダーに対応していません。Opera 15 以降にアップグレードしてください。',
-	'alert.ie': '現在のブラウザは E-Hentai ダウンローダーに対応していません。別のブラウザに切り替えてください。',
-	'alert.greasemonkey': '現在の GreaseMonkey は E-Hentai ダウンローダーに対応していません。対応する最低バージョンは GreaseMonkey 3.2 beta 2 です。先にアップグレードしてください。',
 	'alert.singleThread': 'シングルスレッドダウンロードは利用できなくなりました。関連コードが古く、新機能の追加と保守が難しいためです。\n\n引き続き必要な場合は、最後に対応していたバージョン 1.17.4 に戻してください。\n\n入手先：\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions（ログインして成人向けコンテンツを有効にする必要があります）\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions',
 	'alert.pagesRangeInvalid': 'ページ範囲の形式が正しくありません。',
 

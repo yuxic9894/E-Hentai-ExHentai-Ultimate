@@ -225,9 +225,7 @@ function createDefaultStorage() {
 	return {
 		get: function (key) {
 			try {
-				if (typeof GM_getValue === 'function') return GM_getValue(key);
-				if (typeof GM !== 'undefined' && GM && typeof GM.getValue === 'function') return GM.getValue(key);
-				return localStorage.getItem(key);
+				return GM_getValue(key);
 			}
 			catch (e) {
 				return null;
@@ -235,9 +233,7 @@ function createDefaultStorage() {
 		},
 		set: function (key, value) {
 			try {
-				if (typeof GM_setValue === 'function') return GM_setValue(key, value);
-				if (typeof GM !== 'undefined' && GM && typeof GM.setValue === 'function') return GM.setValue(key, value);
-				localStorage.setItem(key, value);
+				return GM_setValue(key, value);
 			}
 			catch (e) {
 				return null;

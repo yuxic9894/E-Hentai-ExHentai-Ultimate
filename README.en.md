@@ -4,7 +4,7 @@
 
 An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.41
+- **Version:** 2.0.42
 - **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -73,7 +73,7 @@ You can also drag [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultim
 ### Safari Notes
 
 - Allow Tampermonkey to access `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network` and the Tor onion site in its settings; re-authorize after upgrading if content fails to load.
-- The script feature-detects async `GM.getValue` / `GM.setValue` / `GM.xmlHttpRequest` / `GM.info`; it does not rely on `unsafeWindow` or sync `GM_*`.
+- Uses only Tampermonkey's synchronous APIs (`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`, the complete `@grant` list); it does not rely on `unsafeWindow`.
 - `@connect` is limited to those specific domains and never requests cross-origin access to arbitrary domains.
 - Existing installations from the old repository name or script name do not update automatically — install once from the new URL above.
 

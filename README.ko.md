@@ -4,7 +4,7 @@
 
 E-Hentai와 ExHentai를 위한 올인원 강화 제품군으로, 만화 리더, 이미지 관리, 고급 다운로드 관리를 하나로 통합했습니다.
 
-- **버전:** 2.0.41
+- **버전:** 2.0.42
 - **스크립트 파일:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **저장소:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -73,7 +73,7 @@ E-Hentai / ExHentai Ultimate는 갤러리 페이지, 첫 페이지, 목록 페�
 ### Safari 참고
 
 - Tampermonkey 설정에서 `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network` 및 Tor onion 사이트에 대한 접근을 허용해야 합니다. 업그레이드 후 로드되지 않으면 다시 허용하세요.
-- 비동기 `GM.getValue` / `GM.setValue` / `GM.xmlHttpRequest` / `GM.info`를 기능 감지로 사용하며 `unsafeWindow`나 동기 `GM_*`에 의존하지 않습니다.
+- Tampermonkey의 동기 API(`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`, `@grant` 전체 목록)만 사용하며 `unsafeWindow`에 의존하지 않습니다.
 - `@connect`는 위의 특정 도메인으로만 제한되며 임의 도메인에 대한 교차 출처 권한을 요청하지 않습니다.
 - 이전 저장소 이름이나 이전 스크립트 이름으로 설치한 환경은 자동 업데이트되지 않습니다. 위의 새 URL에서 한 번 다시 설치하세요.
 

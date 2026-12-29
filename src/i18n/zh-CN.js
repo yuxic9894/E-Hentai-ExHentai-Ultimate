@@ -1,7 +1,4 @@
 export default {
-	'alert.opera': '当前 Opera 不支持 E-Hentai 下载器，请升级到 Opera 15 或更高版本。',
-	'alert.ie': '当前浏览器不支持 E-Hentai 下载器，请换用其他浏览器。',
-	'alert.greasemonkey': '当前 GreaseMonkey 不支持 E-Hentai 下载器。最低支持版本为 GreaseMonkey 3.2 beta 2，请先升级。',
 	'alert.singleThread': '单线程下载已不可用，相关代码过旧，难以继续维护新功能。\n\n如果仍需要该功能，请回退到最后支持的版本 1.17.4。\n\n获取地址：\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions（需登录并开启成人内容）\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions',
 	'alert.pagesRangeInvalid': '页码范围格式不正确。',
 

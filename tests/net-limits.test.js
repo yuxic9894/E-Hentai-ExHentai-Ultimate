@@ -98,12 +98,6 @@ function createEnv(options = {}) {
   w.GM_getValue = vi.fn(() => settingsJson);
   w.GM_setValue = vi.fn();
   w.GM_xmlhttpRequest = gmXmlHttpRequest;
-  w.GM = {
-    info: w.GM_info,
-    getValue: vi.fn(async () => settingsJson),
-    setValue: vi.fn(async () => {}),
-    xmlHttpRequest: gmXmlHttpRequest,
-  };
 
   const xhrInstances = [];
   class FakeXHR {

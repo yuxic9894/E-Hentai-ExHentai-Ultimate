@@ -1,16 +1,5 @@
-function resolveGmXmlHttpRequest() {
-	if (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') {
-		return function (details) { return GM.xmlHttpRequest(details); };
-	}
-	if (typeof GM_xmlhttpRequest === 'function') {
-		return function (details) { return GM_xmlhttpRequest(details); };
-	}
-	return null;
-}
-
 function gmXmlHttpRequest(details) {
-	var impl = resolveGmXmlHttpRequest();
-	if (!impl) {
+	if (typeof GM_xmlhttpRequest !== 'function') {
 		console.error('[EHD] GM_xmlhttpRequest is not available in this userscript manager.');
 		if (details && typeof details.onerror === 'function') {
 			setTimeout(function () {
@@ -24,7 +13,7 @@ function gmXmlHttpRequest(details) {
 		}
 		return { abort: function () {} };
 	}
-	return impl(details);
+	return GM_xmlhttpRequest(details);
 }
 
 function createRequestError(message, kind, extra) {

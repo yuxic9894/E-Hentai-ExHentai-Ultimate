@@ -144,12 +144,6 @@ function createEnv(options = {}) {
   w.GM_getValue = vi.fn(() => settingsJson);
   w.GM_setValue = vi.fn();
   w.GM_xmlhttpRequest = xmlHttpRequest;
-  w.GM = {
-    info: w.GM_info,
-    getValue: vi.fn(async () => settingsJson),
-    setValue: vi.fn(async () => {}),
-    xmlHttpRequest,
-  };
 
   const imagePageRequests = [];
   const galleryRequests = [];

@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.41
+// @version      2.0.42
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -33,10 +33,6 @@
 // @grant        GM_setValue
 // @grant        GM_xmlhttpRequest
 // @grant        GM_info
-// @grant        GM.getValue
-// @grant        GM.setValue
-// @grant        GM.xmlHttpRequest
-// @grant        GM.info
 // ==/UserScript==
 
 // Based on E-Hentai Downloader by 864907600cc (https://github.com/ccloli/E-Hentai-Downloader), licensed under GPL-3.0.
@@ -8349,18 +8345,14 @@
     return {
       get: function(key) {
         try {
-          if (typeof GM_getValue === "function") return GM_getValue(key);
-          if (typeof GM !== "undefined" && GM && typeof GM.getValue === "function") return GM.getValue(key);
-          return localStorage.getItem(key);
+          return GM_getValue(key);
         } catch (e) {
           return null;
         }
       },
       set: function(key, value) {
         try {
-          if (typeof GM_setValue === "function") return GM_setValue(key, value);
-          if (typeof GM !== "undefined" && GM && typeof GM.setValue === "function") return GM.setValue(key, value);
-          localStorage.setItem(key, value);
+          return GM_setValue(key, value);
         } catch (e) {
           return null;
         }
@@ -9053,9 +9045,6 @@
 
   // src/i18n/zh-CN.js
   var zh_CN_default = {
-    "alert.opera": "当前 Opera 不支持 E-Hentai 下载器，请升级到 Opera 15 或更高版本。",
-    "alert.ie": "当前浏览器不支持 E-Hentai 下载器，请换用其他浏览器。",
-    "alert.greasemonkey": "当前 GreaseMonkey 不支持 E-Hentai 下载器。最低支持版本为 GreaseMonkey 3.2 beta 2，请先升级。",
     "alert.singleThread": "单线程下载已不可用，相关代码过旧，难以继续维护新功能。\n\n如果仍需要该功能，请回退到最后支持的版本 1.17.4。\n\n获取地址：\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions（需登录并开启成人内容）\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions",
     "alert.pagesRangeInvalid": "页码范围格式不正确。",
     "box.title": "E-Hentai 下载器",
@@ -9475,9 +9464,6 @@
 
   // src/i18n/en.js
   var en_default = {
-    "alert.opera": "Your Opera doesn't support E-Hentai Downloader. You need to upgrade it to Opera 15+.",
-    "alert.ie": "Your browser doesn't support E-Hentai Downloader. You need to switch to other browsers.",
-    "alert.greasemonkey": "Your GreaseMonkey doesn't support E-Hentai Downloader. The first supported version is GreaseMonkey 3.2 beta 2. Please update your GreaseMonkey to enjoy. =w=",
     "alert.singleThread": "Single-thread download is unavailable now, because its code is too old and it's hard to add new features on it.\n\nIf you still need it, please roll back to the last-supported version (1.17.4).\n\nYou can get it at:\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions (requires log in and enable Adult content)\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions",
     "alert.pagesRangeInvalid": "The format of Pages Range is incorrect.",
     "box.title": "E-Hentai Downloader",
@@ -9909,9 +9895,6 @@ Are you sure to continue downloading?`,
 
   // src/i18n/ja.js
   var ja_default = {
-    "alert.opera": "現在の Opera は E-Hentai ダウンローダーに対応していません。Opera 15 以降にアップグレードしてください。",
-    "alert.ie": "現在のブラウザは E-Hentai ダウンローダーに対応していません。別のブラウザに切り替えてください。",
-    "alert.greasemonkey": "現在の GreaseMonkey は E-Hentai ダウンローダーに対応していません。対応する最低バージョンは GreaseMonkey 3.2 beta 2 です。先にアップグレードしてください。",
     "alert.singleThread": "シングルスレッドダウンロードは利用できなくなりました。関連コードが古く、新機能の追加と保守が難しいためです。\n\n引き続き必要な場合は、最後に対応していたバージョン 1.17.4 に戻してください。\n\n入手先：\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions（ログインして成人向けコンテンツを有効にする必要があります）\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions",
     "alert.pagesRangeInvalid": "ページ範囲の形式が正しくありません。",
     "box.title": "E-Hentai ダウンローダー",
@@ -10331,9 +10314,6 @@ Are you sure to continue downloading?`,
 
   // src/i18n/ko.js
   var ko_default = {
-    "alert.opera": "현재 Opera는 E-Hentai 다운로더를 지원하지 않습니다. Opera 15 이상으로 업그레이드하세요.",
-    "alert.ie": "현재 브라우저는 E-Hentai 다운로더를 지원하지 않습니다. 다른 브라우저로 전환하세요.",
-    "alert.greasemonkey": "현재 GreaseMonkey는 E-Hentai 다운로더를 지원하지 않습니다. 최소 지원 버전은 GreaseMonkey 3.2 beta 2이므로 먼저 업그레이드하세요.",
     "alert.singleThread": "싱글 스레드 다운로드는 더 이상 사용할 수 없습니다. 관련 코드가 오래되어 새 기능을 추가하고 유지보수하기 어렵기 때문입니다.\n\n여전히 필요하다면 마지막으로 지원된 버전 1.17.4로 되돌리세요.\n\n다운로드 주소:\n- GitHub: https://github.com/ccloli/E-Hentai-Downloader/releases\n- GreasyFork: https://greasyfork.org/scripts/10379-e-hentai-downloader/versions (로그인 후 성인 콘텐츠를 활성화해야 합니다)\n- SleazyFork: https://sleazyfork.org/scripts/10379-e-hentai-downloader/versions",
     "alert.pagesRangeInvalid": "페이지 범위 형식이 올바르지 않습니다.",
     "box.title": "E-Hentai 다운로더",
@@ -10823,30 +10803,10 @@ Are you sure to continue downloading?`,
     }
     return resolved;
   }
-  function hasAsyncGmApi() {
-    return typeof GM !== "undefined" && GM && typeof GM.getValue === "function" && typeof GM.setValue === "function" && typeof GM.xmlHttpRequest === "function";
-  }
-  function hasLegacyGmApi() {
-    return typeof GM_getValue === "function" && typeof GM_setValue === "function";
-  }
   function loadSetting() {
-    if (hasLegacyGmApi()) {
-      return new Promise(function(resolve, reject) {
-        try {
-          resolve(GM_getValue(SETTING_KEY));
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }
-    if (hasAsyncGmApi()) {
-      return Promise.resolve().then(function() {
-        return GM.getValue(SETTING_KEY);
-      });
-    }
     return new Promise(function(resolve, reject) {
       try {
-        resolve(localStorage.getItem(SETTING_KEY));
+        resolve(GM_getValue(SETTING_KEY));
       } catch (e) {
         reject(e);
       }
@@ -10856,14 +10816,7 @@ Are you sure to continue downloading?`,
   function saveSetting(value) {
     pendingSettingValue = value;
     try {
-      var result;
-      if (hasLegacyGmApi()) {
-        result = GM_setValue(SETTING_KEY, value);
-      } else if (hasAsyncGmApi()) {
-        result = GM.setValue(SETTING_KEY, value);
-      } else {
-        result = localStorage.setItem(SETTING_KEY, value);
-      }
+      var result = GM_setValue(SETTING_KEY, value);
       return Promise.resolve(result).then(function() {
         if (pendingSettingValue === value) pendingSettingValue = null;
       }, function(e) {
@@ -10879,24 +10832,7 @@ Are you sure to continue downloading?`,
     var value = pendingSettingValue;
     pendingSettingValue = null;
     try {
-      if (hasLegacyGmApi()) {
-        GM_setValue(SETTING_KEY, value);
-        return Promise.resolve();
-      }
-      if (hasAsyncGmApi()) {
-        try {
-          var result = GM.setValue(SETTING_KEY, value);
-          if (result && typeof result.catch === "function") {
-            result.catch(function(e) {
-              console.error("[EHD] Failed to flush setting.", e);
-            });
-          }
-        } catch (e) {
-          console.error("[EHD] Failed to flush setting.", e);
-        }
-        return Promise.resolve();
-      }
-      localStorage.setItem(SETTING_KEY, value);
+      GM_setValue(SETTING_KEY, value);
     } catch (e) {
       console.error("[EHD] Failed to flush setting.", e);
     }
@@ -11882,22 +11818,8 @@ Are you sure to continue downloading?`,
   }
 
   // src/core/net/gm-request.js
-  function resolveGmXmlHttpRequest() {
-    if (typeof GM !== "undefined" && GM && typeof GM.xmlHttpRequest === "function") {
-      return function(details) {
-        return GM.xmlHttpRequest(details);
-      };
-    }
-    if (typeof GM_xmlhttpRequest === "function") {
-      return function(details) {
-        return GM_xmlhttpRequest(details);
-      };
-    }
-    return null;
-  }
   function gmXmlHttpRequest(details) {
-    var impl = resolveGmXmlHttpRequest();
-    if (!impl) {
+    if (typeof GM_xmlhttpRequest !== "function") {
       console.error("[EHD] GM_xmlhttpRequest is not available in this userscript manager.");
       if (details && typeof details.onerror === "function") {
         setTimeout(function() {
@@ -11911,7 +11833,7 @@ Are you sure to continue downloading?`,
       return { abort: function() {
       } };
     }
-    return impl(details);
+    return GM_xmlhttpRequest(details);
   }
   function createRequestError(message, kind, extra) {
     var error = new Error(message);
@@ -16473,7 +16395,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.41 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.42 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17279,7 +17201,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.41";
+  var VERSION = "2.0.42";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -19435,18 +19357,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   console.log("[EHD] E-Hentai / ExHentai Ultimate is running.");
   console.log("[EHD] Bugs Report >", "https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues");
   console.log(`[EHD] To report a bug, it's recommended to provide the logs started with "[EHD]", thanks. =w=`);
-  var gmInfo = typeof GM_info !== "undefined" && GM_info || typeof GM !== "undefined" && GM.info || {};
+  var gmInfo = typeof GM_info !== "undefined" && GM_info || {};
   var gmScript = gmInfo.script && typeof gmInfo.script === "object" ? gmInfo.script : {};
-  if (navigator.userAgent.indexOf("Presto") >= 0) {
-    alert(t("alert.opera"));
-    console.error("[EHD] Opera 12- (Presto) doesn't support E-Hentai / ExHentai Ultimate. UserAgent > " + navigator.userAgent);
-  } else if (navigator.userAgent.indexOf("Trident") >= 0) {
-    alert(t("alert.ie"));
-    console.error("[EHD] IE doesn't support E-Hentai / ExHentai Ultimate. UserAgent > " + navigator.userAgent);
-  } else if ((!gmInfo.scriptHandler || String(gmInfo.scriptHandler).indexOf("GreaseMonkey") >= 0) && typeof gmInfo.version === "string" && (gmInfo.version.split(".")[0] - 0 < 3 || gmInfo.version.split(".")[0] - 0 == 3 && ((gmInfo.version.split(".")[1] || "").split("beta")[0] - 0 <= 2 && gmInfo.version.indexOf("beta") >= 0 && gmInfo.version.split("beta")[1] - 0 < 2))) {
-    alert(t("alert.greasemonkey"));
-    console.error("[EHD] GreaseMonkey doesn't support E-Hentai / ExHentai Ultimate. GreaseMonkey Version > " + gmInfo.version);
-  }
   function parseJson(text, fallback) {
     try {
       if (!text) return fallback;

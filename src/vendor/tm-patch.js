@@ -25,8 +25,7 @@ function compareVersions(v1, v2) {
 
 var patchTMSerializedGMXhr = (function() {
 
-// only very old GreaseMonkey (or newer 4.x?) may not have GM_info,
-// since it's GM (and of course it's not MV3), it doesn't need a patch.
+// GM_info is a granted API in Tampermonkey; skip the patch safely if it is missing.
 if (typeof GM_info === 'undefined') {
 	return true;
 }

@@ -49,32 +49,8 @@ console.log('[EHD] E-Hentai / ExHentai Ultimate is running.');
 console.log('[EHD] Bugs Report >', 'https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues');
 console.log('[EHD] To report a bug, it\'s recommended to provide the logs started with "[EHD]", thanks. =w=');
 
-var gmInfo = (typeof GM_info !== 'undefined' && GM_info) || (typeof GM !== 'undefined' && GM.info) || {};
+var gmInfo = (typeof GM_info !== 'undefined' && GM_info) || {};
 var gmScript = gmInfo.script && typeof gmInfo.script === 'object' ? gmInfo.script : {};
-
-if (navigator.userAgent.indexOf('Presto') >= 0) {
-	alert(t('alert.opera'));
-	console.error('[EHD] Opera 12- (Presto) doesn\'t support E-Hentai / ExHentai Ultimate. UserAgent > ' + navigator.userAgent);
-}
-else if (navigator.userAgent.indexOf('Trident') >= 0) {
-	alert(t('alert.ie'));
-	console.error('[EHD] IE doesn\'t support E-Hentai / ExHentai Ultimate. UserAgent > ' + navigator.userAgent);
-}
-else if (
-	(!gmInfo.scriptHandler || String(gmInfo.scriptHandler).indexOf('GreaseMonkey') >= 0) &&
-	typeof gmInfo.version === 'string' && (
-		gmInfo.version.split('.')[0] - 0 < 3 || (
-			gmInfo.version.split('.')[0] - 0 == 3 && (
-				(gmInfo.version.split('.')[1] || '').split('beta')[0] - 0 <= 2 &&
-				gmInfo.version.indexOf('beta') >= 0 &&
-				gmInfo.version.split('beta')[1] - 0 < 2
-			)
-		)
-	)
-) {
-	alert(t('alert.greasemonkey'));
-	console.error('[EHD] GreaseMonkey doesn\'t support E-Hentai / ExHentai Ultimate. GreaseMonkey Version > ' + gmInfo.version);
-}
 
 function parseJson(text, fallback) {
 	try {

@@ -4,7 +4,7 @@
 
 E-Hentai と ExHentai のためのオールインワン強化スイート。マンガリーダー、画像管理、高度なダウンロード管理をひとつにまとめました。
 
-- **バージョン：** 2.0.41
+- **バージョン：** 2.0.42
 - **スクリプトファイル：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **リポジトリ：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -73,7 +73,7 @@ E-Hentai / ExHentai Ultimate は、ギャラリーページ・トップページ
 ### Safari に関する注意
 
 - Tampermonkey の設定で `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` および Tor onion サイトへのアクセスを許可してください。アップグレード後に読み込めない場合は再許可が必要です。
-- 非同期の `GM.getValue` / `GM.setValue` / `GM.xmlHttpRequest` / `GM.info` を機能検出で利用し、`unsafeWindow` や同期の `GM_*` には依存しません。
+- Tampermonkey の同期 API（`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`、`@grant` はこの 4 つのみ）のみを使用し、`unsafeWindow` には依存しません。
 - `@connect` は上記の特定ドメインのみに限定され、任意のドメインへのクロスオリジンアクセスは要求しません。
 - 旧リポジトリ名・旧スクリプト名でインストール済みの環境は自動更新されません。上記の新しい URL から一度再インストールしてください。
 

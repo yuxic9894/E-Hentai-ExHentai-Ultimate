@@ -64,79 +64,8 @@ function wait(ms = 40) {
   return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 }
 
-describe('GM API compatibility shim', () => {
-  it('uses async GM.* API when available (GreaseMonkey 4 / Safari Userscripts)', async () => {
-    const { dom, w, logs } = createWindow();
-    const stored = JSON.stringify({ 'number-images': true, 'image-limits-both': true });
-    const getValue = vi.fn(async (key) => (key === 'ehD-setting' ? stored : undefined));
-    const setValue = vi.fn(async () => {});
-    const xmlHttpRequest = vi.fn(() => ({ abort() {} }));
-    w.GM = {
-      info: { scriptHandler: 'GreaseMonkey', version: '4.13', script: { version: '1.36.2.4' } },
-      getValue,
-      setValue,
-      xmlHttpRequest,
-    };
-
-    try {
-      w.eval(script);
-      await wait();
-
-      expect(getValue).toHaveBeenCalledWith('ehD-setting');
-      const host = w.document.getElementById('ehd-root');
-      expect(host).not.toBeNull();
-      const shadow = host.shadowRoot;
-      expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      expect(shadow.querySelector('[data-setting="number-images"]').checked).toBe(true);
-
-      expect(xmlHttpRequest).toHaveBeenCalled();
-      const limitsCall = xmlHttpRequest.mock.calls.find(([details]) => /\/home\.php$/.test(details.url));
-      expect(limitsCall).toBeTruthy();
-      expect(limitsCall[0].method).toBe('GET');
-
-      expect(setValue).toHaveBeenCalledWith('ehD-setting', expect.any(String));
-      const saved = JSON.parse(setValue.mock.calls[0][1]);
-      expect(saved['image-limits-both']).toBeUndefined();
-      expect(saved['number-images']).toBe(true);
-
-      expect(logs.log.some((line) => line.includes('Script Handler > GreaseMonkey'))).toBe(true);
-      expect(logs.log.some((line) => line.includes('Script Handler Version > 4.13'))).toBe(true);
-      expect(logs.log.some((line) => line.includes('E-Hentai / ExHentai Ultimate Version > 1.36.2.4'))).toBe(true);
-      expect(logs.error).toEqual([]);
-    } finally {
-      dom.window.close();
-    }
-  });
-
-  it('catches rejected GM.setValue promises without unhandled rejections', async () => {
-    const unhandled = [];
-    const onUnhandled = (reason) => unhandled.push(reason);
-    process.on('unhandledRejection', onUnhandled);
-    const { dom, w, logs } = createWindow();
-    try {
-      const setValue = vi.fn(() => w.Promise.reject(new w.Error('storage full')));
-      w.GM = {
-        info: { scriptHandler: 'Userscripts', version: '1.5.0', script: { version: '1.36.2.4' } },
-        getValue: vi.fn(async () => JSON.stringify({ 'image-limits-both': true })),
-        setValue,
-        xmlHttpRequest: vi.fn(() => ({ abort() {} })),
-      };
-
-      w.eval(script);
-      await wait(60);
-
-      expect(setValue).toHaveBeenCalledWith('ehD-setting', expect.any(String));
-      expect(logs.error.some((line) => line.includes('Failed to save setting'))).toBe(true);
-      await wait(20);
-      expect(unhandled).toEqual([]);
-    } finally {
-      process.off('unhandledRejection', onUnhandled);
-      dom.window.close();
-    }
-  });
-
-  it('falls back to legacy GM_getValue/GM_setValue/GM_xmlhttpRequest when GM.* is absent', async () => {
+describe('Tampermonkey sync GM API shim', () => {
+  it('uses GM_getValue/GM_setValue/GM_xmlhttpRequest and GM_info', async () => {
     const { dom, w, logs } = createWindow();
     const stored = JSON.stringify({ 'number-images': true, 'image-limits-both': true });
     const getValue = vi.fn(() => stored);
@@ -160,7 +89,9 @@ describe('GM API compatibility shim', () => {
       expect(shadow.querySelector('[data-setting="number-images"]').checked).toBe(true);
 
       expect(xmlHttpRequest).toHaveBeenCalled();
-      expect(xmlHttpRequest.mock.calls.some(([details]) => /\/home\.php$/.test(details.url))).toBe(true);
+      const limitsCall = xmlHttpRequest.mock.calls.find(([details]) => /\/home\.php$/.test(details.url));
+      expect(limitsCall).toBeTruthy();
+      expect(limitsCall[0].method).toBe('GET');
 
       expect(setValue).toHaveBeenCalledWith('ehD-setting', expect.any(String));
       const saved = JSON.parse(setValue.mock.calls[0][1]);
@@ -168,6 +99,7 @@ describe('GM API compatibility shim', () => {
       expect(saved['number-images']).toBe(true);
 
       expect(logs.log.some((line) => line.includes('Script Handler > Tampermonkey'))).toBe(true);
+      expect(logs.log.some((line) => line.includes('Script Handler Version > 5.3.2'))).toBe(true);
       expect(logs.log.some((line) => line.includes('E-Hentai / ExHentai Ultimate Version > Unknown'))).toBe(true);
       expect(logs.error).toEqual([]);
     } finally {
@@ -175,9 +107,35 @@ describe('GM API compatibility shim', () => {
     }
   });
 
-  it('falls back to localStorage and fails gracefully without GM_xmlhttpRequest', async () => {
+  it('logs GM_setValue errors and keeps the widget mounted', async () => {
     const { dom, w, logs } = createWindow();
-    w.localStorage.setItem('ehD-setting', JSON.stringify({ 'number-images': true, 'image-limits-both': true }));
+    const setValue = vi.fn(() => {
+      throw new w.Error('storage full');
+    });
+    w.GM_getValue = vi.fn(() => JSON.stringify({ 'image-limits-both': true }));
+    w.GM_setValue = setValue;
+    w.GM_xmlhttpRequest = vi.fn(() => ({ abort() {} }));
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2' };
+
+    try {
+      w.eval(script);
+      await wait(60);
+
+      expect(setValue).toHaveBeenCalledWith('ehD-setting', expect.any(String));
+      expect(logs.error.some((line) => line.includes('Failed to save setting'))).toBe(true);
+      const host = w.document.getElementById('ehd-root');
+      expect(host).not.toBeNull();
+      expect(host.shadowRoot.querySelector('.ehD-panel')).not.toBeNull();
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  it('fails gracefully without GM_xmlhttpRequest', async () => {
+    const { dom, w, logs } = createWindow();
+    w.GM_getValue = vi.fn(() => JSON.stringify({ 'number-images': true, 'image-limits-both': true }));
+    w.GM_setValue = vi.fn();
+    w.GM_xmlhttpRequest = undefined;
 
     try {
       w.eval(script);
@@ -189,10 +147,6 @@ describe('GM API compatibility shim', () => {
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
       shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       expect(shadow.querySelector('[data-setting="number-images"]').checked).toBe(true);
-
-      const saved = JSON.parse(w.localStorage.getItem('ehD-setting'));
-      expect(saved['image-limits-both']).toBeUndefined();
-      expect(saved['number-images']).toBe(true);
 
       expect(logs.log.some((line) => line.includes('Script Handler > Unknown'))).toBe(true);
       expect(logs.log.some((line) => line.includes('Script Handler Version > Unknown'))).toBe(true);
