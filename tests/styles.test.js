@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 const css = readFileSync(resolve(process.cwd(), 'src/ui/styles.css'), 'utf8');
 const listingCss = readFileSync(resolve(process.cwd(), 'src/ui/listing-style.css'), 'utf8');
 const widgetSource = readFileSync(resolve(process.cwd(), 'src/ui/widget.js'), 'utf8');
+const constantsSource = readFileSync(resolve(process.cwd(), 'src/core/constants.js'), 'utf8');
 const mainSource = readFileSync(resolve(process.cwd(), 'src/main.js'), 'utf8');
 const listingButtonsSource = readFileSync(resolve(process.cwd(), 'src/ui/listing-buttons.js'), 'utf8');
 const panelSettingsSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-settings.js'), 'utf8');
@@ -196,6 +197,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-account-ip\[data-tone="danger"\]/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.ehD-account-strip\s*\{[^}]*transition:\s*none/);
     expect(widgetSource).toContain('ACCOUNT_STRIP_AUTO_HIDE_MS');
+    expect(constantsSource).toContain('ACCOUNT_STRIP_AUTO_HIDE_MS = 7000');
     expect(widgetSource).toContain('data-action="toggle-account-strip"');
     expect(widgetSource).toContain('data-action="refresh-limits"');
     expect(widgetSource).toContain('onRefreshLimits');

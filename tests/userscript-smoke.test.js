@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.45');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.46');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -888,7 +888,7 @@ describe('built userscript account status strip smoke test', () => {
       await waitFor(() => {
         const shadow = getShadow(w);
         const strip = shadow && shadow.getElementById('ehd-account-strip');
-        return !!(strip && strip.textContent.includes('按 IP 计算（不显示具体数值）') && strip.textContent.includes('正常'));
+        return !!(strip && strip.textContent.includes('按 IP 计算 (不显示具体数值)') && strip.textContent.includes('正常'));
       });
       let shadow = getShadow(w);
       let strip = shadow.getElementById('ehd-account-strip');
@@ -905,11 +905,11 @@ describe('built userscript account status strip smoke test', () => {
       await waitFor(() => {
         const sr = getShadow(w);
         const ip = sr && sr.querySelector('.ehD-account-ip');
-        return !!(ip && ip.textContent.includes('受限（1280x）'));
+        return !!(ip && ip.textContent.includes('受限 (1280x)'));
       });
       shadow = getShadow(w);
       strip = shadow.getElementById('ehd-account-strip');
-      expect(strip.textContent).toContain('按 IP 计算（不显示具体数值）');
+      expect(strip.textContent).toContain('按 IP 计算 (不显示具体数值)');
       expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
       expect(shadow.querySelector('.ehD-account-dot').dataset.tone).toBe('warn');
       expect(homeRequests.length).toBe(2);
@@ -1179,7 +1179,7 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       const button = shadow.querySelector('.ehD-viewer-mode');
       expect(button.getAttribute('data-mode')).toBe('sprite');
       expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('缩略图');
-      expect(button.getAttribute('aria-label')).toBe('图片查看器：缩略图（点击切换为1280x 缩放图）');
+      expect(button.getAttribute('aria-label')).toBe('图片查看器：缩略图 (点击切换为1280x 缩放图)');
       expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
       expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
       expect(imageRequests).toEqual([]);
@@ -1203,7 +1203,7 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       const button = shadow.querySelector('.ehD-viewer-mode');
       expect(button.getAttribute('data-mode')).toBe('resample');
       expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
-      expect(button.getAttribute('aria-label')).toBe('图片查看器：1280x 缩放图（点击切换为原图）');
+      expect(button.getAttribute('aria-label')).toBe('图片查看器：1280x 缩放图 (点击切换为原图)');
       expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
       expect(imageRequests).toEqual(['https://ehgt.org/h/resample-1.jpg']);
       expect(errors).toEqual([]);

@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.45';
+var VERSION = '2.0.46';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function scrollIntoViewMinimal(container, target, options) {

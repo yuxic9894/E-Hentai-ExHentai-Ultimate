@@ -181,7 +181,7 @@ describe('format helpers', () => {
     expect(formatCost('43 + 2299 GP')).toBe('43 Image Limits + 2,299 GP');
     expect(formatCost(null)).toBe('—');
     expect(formatCostTitle(12)).toBe('');
-    expect(formatCostTitle('12 + 5 GP')).toBe('预计成本：12 Image Limits（图片浏览额度）+ 5 GP（Gallery Points，下载原图所需）');
+    expect(formatCostTitle('12 + 5 GP')).toBe('预计成本：12 Image Limits (图片浏览额度) + 5 GP (Gallery Points，下载原图所需)');
     setLanguage('en');
     expect(formatCost('12 + 5 GP')).toBe('12 Image Limits + 5 GP');
     expect(formatCost(12)).toBe('12');

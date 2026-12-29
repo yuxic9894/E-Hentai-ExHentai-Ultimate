@@ -323,7 +323,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.45');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.46');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -368,11 +368,11 @@ describe('widget shell', () => {
     widget.destroy();
   });
 
-  it('auto-hides the account strip after 5s and reopens it with a fresh limits request', () => {
+  it('auto-hides the account strip after 7s and reopens it with a fresh limits request', () => {
     const { shadow, widget, refreshLimits } = createHarness();
     const strip = shadow.getElementById('ehd-account-strip');
     expect(strip.classList.contains('is-collapsed')).toBe(false);
-    vi.advanceTimersByTime(4999);
+    vi.advanceTimersByTime(6999);
     expect(strip.classList.contains('is-collapsed')).toBe(false);
     vi.advanceTimersByTime(1);
     expect(strip.classList.contains('is-collapsed')).toBe(true);
@@ -382,7 +382,7 @@ describe('widget shell', () => {
     expect(refreshLimits.length).toBe(before + 1);
     expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(false);
     expect(shadow.querySelector('[data-action="toggle-account-strip"]').getAttribute('aria-expanded')).toBe('true');
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(7000);
     expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(true);
     click(shadow, '[data-action="toggle-account-strip"]');
     expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(false);
@@ -400,7 +400,7 @@ describe('widget shell', () => {
     vi.advanceTimersByTime(10000);
     expect(strip.classList.contains('is-collapsed')).toBe(false);
     panel.dispatchEvent(new MouseEvent('mouseleave'));
-    vi.advanceTimersByTime(4999);
+    vi.advanceTimersByTime(6999);
     expect(strip.classList.contains('is-collapsed')).toBe(false);
     vi.advanceTimersByTime(1);
     expect(strip.classList.contains('is-collapsed')).toBe(true);
@@ -413,10 +413,10 @@ describe('widget shell', () => {
     vi.advanceTimersByTime(10000);
     expect(reopened.classList.contains('is-collapsed')).toBe(false);
     refreshBtn.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: updated }));
-    vi.advanceTimersByTime(6000);
+    vi.advanceTimersByTime(8000);
     expect(reopened.classList.contains('is-collapsed')).toBe(false);
     refreshBtn.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
-    vi.advanceTimersByTime(4999);
+    vi.advanceTimersByTime(6999);
     expect(reopened.classList.contains('is-collapsed')).toBe(false);
     vi.advanceTimersByTime(1);
     expect(reopened.classList.contains('is-collapsed')).toBe(true);
@@ -431,7 +431,7 @@ describe('widget shell', () => {
     expect(refreshLimits.length).toBe(1);
     expect(btn.disabled).toBe(true);
     expect(btn.querySelector('.ehD-icon').classList.contains('is-spinning')).toBe(true);
-    vi.advanceTimersByTime(4000);
+    vi.advanceTimersByTime(6000);
     expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(false);
     vi.advanceTimersByTime(1000);
     expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(true);
@@ -452,7 +452,7 @@ describe('widget shell', () => {
       },
       {
         limits: { suspended: false, ipBanned: true, cur: null, total: null, available: null, loading: false, timestamp: Date.now(), ipBanExpiresAt: 0, ipBanRemainingMs: 0 },
-        text: '受限（IP 被暂时封禁）',
+        text: '受限 (IP 被暂时封禁)',
         tone: 'warn',
       },
       {
@@ -486,7 +486,7 @@ describe('widget shell', () => {
     const unrestricted = createHarness({ limits: { ...base, mode: 'ip', restricted: false } });
     let strip = unrestricted.shadow.getElementById('ehd-account-strip');
     expect(strip.textContent).toContain('图片配额');
-    expect(strip.textContent).toContain('按 IP 计算（不显示具体数值）');
+    expect(strip.textContent).toContain('按 IP 计算 (不显示具体数值)');
     expect(strip.textContent).toContain('IP 状态');
     expect(strip.textContent).toContain('正常');
     expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('ok');
@@ -495,8 +495,8 @@ describe('widget shell', () => {
 
     const restricted = createHarness({ limits: { ...base, mode: 'ip', restricted: true } });
     strip = restricted.shadow.getElementById('ehd-account-strip');
-    expect(strip.textContent).toContain('按 IP 计算（不显示具体数值）');
-    expect(strip.textContent).toContain('受限（1280x）');
+    expect(strip.textContent).toContain('按 IP 计算 (不显示具体数值)');
+    expect(strip.textContent).toContain('受限 (1280x)');
     expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
     expect(restricted.shadow.querySelector('.ehD-account-dot').dataset.tone).toBe('warn');
     restricted.widget.destroy();
@@ -519,7 +519,7 @@ describe('widget shell', () => {
       },
     });
     const strip = shadow.getElementById('ehd-account-strip');
-    expect(strip.textContent).toContain('按 IP 计算（不显示具体数值）');
+    expect(strip.textContent).toContain('按 IP 计算 (不显示具体数值)');
     expect(strip.textContent).toContain('正常');
     expect(strip.textContent).not.toContain('加载中…');
     const refresh = strip.querySelector('[data-action="refresh-limits"]');
@@ -530,7 +530,7 @@ describe('widget shell', () => {
 
   it('reopens the account strip and refreshes limits when the panel is reopened', () => {
     const { shadow, widget, refreshLimits } = createHarness();
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(7000);
     expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(true);
     click(shadow, '[data-action="minimize"]');
     vi.advanceTimersByTime(160);
@@ -539,7 +539,7 @@ describe('widget shell', () => {
     expect(refreshLimits.length).toBe(1);
     const strip = shadow.getElementById('ehd-account-strip');
     expect(strip.classList.contains('is-collapsed')).toBe(false);
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(7000);
     expect(shadow.getElementById('ehd-account-strip').classList.contains('is-collapsed')).toBe(true);
     widget.destroy();
   });
@@ -883,7 +883,7 @@ describe('stable DOM across download progress updates', () => {
     expect(strip.classList.contains('is-collapsed')).toBe(false);
     vi.advanceTimersByTime(3000);
     widget.refresh();
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(4000);
     expect(shadow.getElementById('ehd-account-strip')).toBe(strip);
     expect(strip.classList.contains('is-collapsed')).toBe(true);
 
@@ -891,12 +891,12 @@ describe('stable DOM across download progress updates', () => {
     expect(shadow.getElementById('ehd-account-strip')).toBe(strip);
     expect(strip.classList.contains('is-collapsed')).toBe(false);
     panel.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
-    vi.advanceTimersByTime(6000);
+    vi.advanceTimersByTime(8000);
     widget.refresh();
-    vi.advanceTimersByTime(6000);
+    vi.advanceTimersByTime(8000);
     expect(strip.classList.contains('is-collapsed')).toBe(false);
     panel.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(7000);
     expect(strip.classList.contains('is-collapsed')).toBe(true);
   });
 
@@ -2002,7 +2002,7 @@ describe('listing detail and split view', () => {
 describe('tabs and actions', () => {
   it('clarifies GP cost wording and tooltips in current, listing and queue views', () => {
     const gpCost = { cost: '35 + 243 GP', normalCost: 35, leastCost: 35, gp: 243, isUsingGP: true, isUsingOriginal: true };
-    const gpTitle = '预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）';
+    const gpTitle = '预计成本：35 Image Limits (图片浏览额度) + 243 GP (Gallery Points，下载原图所需)';
     const queue = [makeItem(1)];
     const listing = [{ gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 15, category: 'Doujinshi', uploader: 'u', thumb: '' }];
     const { shadow } = createHarness({
@@ -2444,7 +2444,7 @@ describe('account strip fetch failure', () => {
       limits: { cur: 1200, total: 5000, available: 3800, suspended: false, ipBanned: false, loading: false, timestamp, lastFetchOk: false, lastError: 'network' },
     });
     const strip = shadow.getElementById('ehd-account-strip');
-    expect(strip.textContent).toContain('获取失败 · 显示缓存（13:45）');
+    expect(strip.textContent).toContain('获取失败 · 显示缓存 (13:45)');
     expect(strip.querySelector('.ehD-account-fetch-error').dataset.tone).toBe('warn');
     expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
     expect(strip.querySelector('.ehD-account-ip').textContent).toContain('未知');
@@ -2514,8 +2514,8 @@ describe('viewer image mode quick toggle', () => {
     expect(button).not.toBeNull();
     expect(button.getAttribute('data-mode')).toBe('sprite');
     expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('缩略图');
-    expect(button.getAttribute('aria-label')).toBe('图片查看器：缩略图（点击切换为1280x 缩放图）');
-    expect(button.getAttribute('title')).toBe('图片查看器：缩略图（点击切换为1280x 缩放图）');
+    expect(button.getAttribute('aria-label')).toBe('图片查看器：缩略图 (点击切换为1280x 缩放图)');
+    expect(button.getAttribute('title')).toBe('图片查看器：缩略图 (点击切换为1280x 缩放图)');
     expect(shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
 
@@ -2525,7 +2525,7 @@ describe('viewer image mode quick toggle', () => {
     expect(ui.settingsDraft['viewer-image']).toBe('resample');
     expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('resample');
     expect(shadow.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片查看器：1280x 缩放图（点击切换为原图）');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片查看器：1280x 缩放图 (点击切换为原图)');
     expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
     expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
 
@@ -2534,7 +2534,7 @@ describe('viewer image mode quick toggle', () => {
     expect(ui.settingsSaved['viewer-image']).toBe('full');
     expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
     expect(shadow.querySelector('.ehD-viewer-mode-label').textContent).toBe('原图');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片查看器：原图（点击切换为缩略图）');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片查看器：原图 (点击切换为缩略图)');
     expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
 
     click(shadow, '.ehD-viewer-mode');
@@ -2746,7 +2746,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.45');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.46');
     widget.destroy();
   });
 

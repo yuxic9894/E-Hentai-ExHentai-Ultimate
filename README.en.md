@@ -4,7 +4,7 @@
 
 An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.45
+- **Version:** 2.0.46
 - **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -41,7 +41,7 @@ Browse the galleries on the current page and the pages of each gallery, choose p
 - **Download list tab**: persistent queue with per-item status, progress, page counts, estimated cost and output preview; expand an item or use split view to see page thumbnails, checkboxes, range input and per-page progress; start / pause / resume / retry / remove items, or start all / pause all / resume all / clear completed / clear all.
 - **Page selection**: per-page checkboxes plus range syntax (`-10`, `14-20`, `!8`, `30-40/2`, `70-`, ordered ranges with exclusions); the selection is saved per gallery and the estimated cost follows the selected pages.
 - **Estimated cost & warnings**: shows Image Limits / GP estimates, plus peak-hour, old-gallery, quota, large-gallery and account-status warnings.
-- **Account status strip**: image quota, IP status and cache update time with manual refresh; expanded by default and auto-collapses after 5 seconds.
+- **Account status strip**: image quota, IP status and cache update time with manual refresh; expanded by default and auto-collapses after 7 seconds.
 
 ### Smart Download Manager
 

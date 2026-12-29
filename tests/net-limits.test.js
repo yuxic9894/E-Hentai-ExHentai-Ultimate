@@ -390,7 +390,7 @@ describe('image limits request guard and error handling', () => {
       const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
       const strip = shadow.getElementById('ehd-account-strip');
       expect(strip.textContent).toContain('图片配额');
-      expect(strip.textContent).toContain('按 IP 计算（不显示具体数值）');
+      expect(strip.textContent).toContain('按 IP 计算 (不显示具体数值)');
       expect(strip.textContent).toContain('IP 状态');
       expect(strip.textContent).toContain('正常');
       expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('ok');
@@ -422,8 +422,8 @@ describe('image limits request guard and error handling', () => {
       expect(saved.timestamp).toBeGreaterThan(0);
       const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
       const strip = shadow.getElementById('ehd-account-strip');
-      expect(strip.textContent).toContain('按 IP 计算（不显示具体数值）');
-      expect(strip.textContent).toContain('受限（1280x）');
+      expect(strip.textContent).toContain('按 IP 计算 (不显示具体数值)');
+      expect(strip.textContent).toContain('受限 (1280x)');
       expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
       expect(shadow.querySelector('.ehD-account-dot').dataset.tone).toBe('warn');
     } finally {
@@ -494,7 +494,7 @@ describe('image limits request guard and error handling', () => {
       expect(saved.total).toBe(5000);
       const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
       const strip = shadow.getElementById('ehd-account-strip');
-      expect(strip.textContent).toContain('获取失败 · 显示缓存（13:45）');
+      expect(strip.textContent).toContain('获取失败 · 显示缓存 (13:45)');
       expect(strip.textContent).toContain('1,200/5,000');
       expect(strip.querySelector('.ehD-account-fetch-error').dataset.tone).toBe('warn');
       expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');

@@ -91,7 +91,7 @@ describe('panel-current', () => {
     const dom = toDom(renderCurrentTab(baseCtx({ cost: { cost: '35 + 243 GP', normalCost: 35, leastCost: 35, gp: 243, isUsingGP: true, isUsingOriginal: true } })));
     const cost = dom.querySelector('.ehD-gallery-meta .ehD-meta-cost');
     expect(cost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
-    expect(cost.getAttribute('title')).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
+    expect(cost.getAttribute('title')).toBe('预计成本：35 Image Limits (图片浏览额度) + 243 GP (Gallery Points，下载原图所需)');
     const plain = toDom(renderCurrentTab(baseCtx()));
     const plainCost = plain.querySelector('.ehD-gallery-meta .ehD-meta-cost');
     expect(plainCost.textContent).toBe('预计成本: 12');
@@ -346,7 +346,7 @@ describe('panel-listing', () => {
     })));
     const metas = dom.querySelectorAll('.ehD-pick-meta');
     expect(metas[0].textContent).toBe('Doujinshi · 15 页 · 预计成本: 35 Image Limits + 243 GP');
-    expect(metas[0].getAttribute('title')).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
+    expect(metas[0].getAttribute('title')).toBe('预计成本：35 Image Limits (图片浏览额度) + 243 GP (Gallery Points，下载原图所需)');
     expect(metas[1].textContent).toBe('Misc · 135 页 · 预计成本: 456');
     expect(metas[1].hasAttribute('title')).toBe(false);
   });
@@ -686,7 +686,7 @@ describe('panel-list', () => {
     expect(rows[1].className).toContain('ehD-log-row--error');
     expect(rows[1].querySelector('.ehD-log-text').textContent).toBe('第 2 页：网络错误');
     expect(rows[2].className).toContain('ehD-log-row--warn');
-    expect(rows[2].querySelector('.ehD-log-text').textContent).toBe('第 2 页重连中（第 1/3 次）');
+    expect(rows[2].querySelector('.ehD-log-text').textContent).toBe('第 2 页重连中 (第 1/3 次)');
 
     const empty = toDom(renderLogSection(baseCtx({ logs: [], logOpen: true })));
     expect(empty.querySelector('.ehD-log-empty').textContent).toBe('暂无日志');
@@ -709,11 +709,11 @@ describe('panel-list', () => {
     const dom = toDom(renderListTab(baseCtx({ queue, itemCosts: { [queue[0].id]: { cost: '35 + 243 GP' } } })));
     const cost = dom.querySelector('.ehD-queue-cost');
     expect(cost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
-    expect(cost.getAttribute('title')).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
+    expect(cost.getAttribute('title')).toBe('预计成本：35 Image Limits (图片浏览额度) + 243 GP (Gallery Points，下载原图所需)');
     const detail = toDom(renderSplitDetail(baseCtx({ splitItem: queue[0], splitPages: { loading: false, error: '', pages: [] }, splitTotal: 15, itemCosts: { [queue[0].id]: { cost: '35 + 243 GP' } } })));
     const detailCost = detail.querySelector('.ehD-queue-cost');
     expect(detailCost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
-    expect(detailCost.getAttribute('title')).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
+    expect(detailCost.getAttribute('title')).toBe('预计成本：35 Image Limits (图片浏览额度) + 243 GP (Gallery Points，下载原图所需)');
   });
 
   it('hides per-item cost when the cost is unknown', () => {

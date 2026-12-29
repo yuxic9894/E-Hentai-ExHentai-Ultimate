@@ -235,7 +235,7 @@ describe('renderSettingsTab', () => {
     expect(text).toContain('画廊副标题');
     expect(text).toContain('画廊分类');
     expect(text).toContain('上传者');
-    expect(text).toContain('画廊分类（输出大写，如 DOUJINSHI）');
+    expect(text).toContain('画廊分类 (输出大写，如 DOUJINSHI)');
     for (const token of tokens) {
       expect(token.getAttribute('title')).toBeTruthy();
       expect(token.getAttribute('title')).not.toContain('settings.');

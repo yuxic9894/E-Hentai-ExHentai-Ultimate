@@ -110,7 +110,7 @@ describe('i18n tables', () => {
 
   it('lists only {category} for the gallery category template and documents the token tooltip', () => {
     setLanguage('zh-CN');
-    expect(t('settings.template.category')).toBe('<code>{category}</code> 画廊分类（输出大写，如 DOUJINSHI）');
+    expect(t('settings.template.category')).toBe('<code>{category}</code> 画廊分类 (输出大写，如 DOUJINSHI)');
     expect(t('settings.template.category')).not.toContain('{tag}');
     expect(t('settings.template.category.title')).toBe('画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写。');
     expect(t('settings.template.category.title')).not.toContain('{tag}');
@@ -188,13 +188,13 @@ describe('i18n tables', () => {
     setLanguage('zh-CN');
     expect(t('account.toggle')).toBe('账号状态');
     expect(t('account.quotaLabel')).toBe('图片配额');
-    expect(t('account.quotaValue', { cur: '1,234', total: '5,000', available: '3,766' })).toBe('1,234/5,000（可用 3,766）');
-    expect(t('account.quota.ip')).toBe('按 IP 计算（不显示具体数值）');
+    expect(t('account.quotaValue', { cur: '1,234', total: '5,000', available: '3,766' })).toBe('1,234/5,000 (可用 3,766)');
+    expect(t('account.quota.ip')).toBe('按 IP 计算 (不显示具体数值)');
     expect(t('account.ip')).toBe('IP 状态');
     expect(t('account.ip.normal')).toBe('正常');
-    expect(t('account.ip.banned')).toBe('受限（IP 被暂时封禁）');
+    expect(t('account.ip.banned')).toBe('受限 (IP 被暂时封禁)');
     expect(t('account.ip.bannedRemaining', { time: '59 分钟' })).toBe('受限 · 剩余 59 分钟');
-    expect(t('account.ip.restricted')).toBe('受限（1280x）');
+    expect(t('account.ip.restricted')).toBe('受限 (1280x)');
     expect(t('account.ip.suspended')).toBe('账号被暂停');
     expect(t('account.ip.loading')).toBe('加载中');
     expect(t('account.updated', { time: '19:40' })).toBe('更新于 19:40');
@@ -225,7 +225,7 @@ describe('i18n tables', () => {
     expect(t('s.viewer-image.sprite')).toBe('缩略图');
     expect(t('s.viewer-image.resample')).toBe('1280x 缩放图');
     expect(t('s.viewer-image.full')).toBe('原图');
-    expect(t('viewer.imageMode', { mode: '缩略图', next: '1280x 缩放图' })).toBe('图片查看器：缩略图（点击切换为1280x 缩放图）');
+    expect(t('viewer.imageMode', { mode: '缩略图', next: '1280x 缩放图' })).toBe('图片查看器：缩略图 (点击切换为1280x 缩放图)');
     expect(t('viewer.imageModeShort.resample')).toBe('1280x');
     expect(t('viewer.full.loading')).toBe('正在加载原图…');
     expect(t('viewer.resample.loading')).toBe('正在加载 1280x 缩放图…');
@@ -235,11 +235,11 @@ describe('i18n tables', () => {
     expect(t('viewer.full.error.quota')).toContain('共享 IP 节点');
     expect(t('viewer.full.error.quota')).toContain('1280x');
     expect(t('viewer.full.error.http', { status: 403 })).toBe('HTTP 403');
-    expect(t('s.viewer-batch', { input: '5' })).toBe('查看器前后各预加载 5 张图片（1–10）');
+    expect(t('s.viewer-batch', { input: '5' })).toBe('查看器前后各预加载 5 张图片 (1–10)');
     expect(t('s.download-image')).toBe('下载图片');
     expect(t('s.download-image.original')).toBe('原图');
     expect(t('s.download-image.resample')).toBe('1280x 缩放图');
-    expect(t('account.fetchFailedCache', { time: '13:45' })).toBe('获取失败 · 显示缓存（13:45）');
+    expect(t('account.fetchFailedCache', { time: '13:45' })).toBe('获取失败 · 显示缓存 (13:45)');
     setLanguage('en');
     expect(t('s.viewer-image')).toBe('Image viewer');
     expect(t('s.viewer-image.sprite')).toBe('Thumbnail');
@@ -296,7 +296,7 @@ describe('i18n tables', () => {
   it('uses the official Image Limits term for GP cost in both languages', () => {
     setLanguage('zh-CN');
     expect(t('cost.gp', { leastCost: '35', gp: '243' })).toBe('35 Image Limits + 243 GP');
-    expect(t('cost.gp.title', { leastCost: '35', gp: '243' })).toBe('预计成本：35 Image Limits（图片浏览额度）+ 243 GP（Gallery Points，下载原图所需）');
+    expect(t('cost.gp.title', { leastCost: '35', gp: '243' })).toBe('预计成本：35 Image Limits (图片浏览额度) + 243 GP (Gallery Points，下载原图所需)');
     setLanguage('en');
     expect(t('cost.gp', { leastCost: '35', gp: '243' })).toBe('35 Image Limits + 243 GP');
     expect(t('cost.gp.title', { leastCost: '35', gp: '243' })).toBe('Estimated cost: 35 Image Limits (image viewing quota) + 243 GP (Gallery Points, for original images)');
