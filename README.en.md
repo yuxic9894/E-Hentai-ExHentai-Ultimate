@@ -4,7 +4,7 @@
 
 Userscript for downloading E-Hentai / ExHentai galleries as Zip archives (Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts).
 
-- **Version:** 2.0.36
+- **Version:** 2.0.37
 - **Script file:** [e-hentai-ultimate-downloader.user.js](./e-hentai-ultimate-downloader.user.js)
 - **Repository:** [yuxic9894/E-Hentai-Ultimate-Downloader](https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader)
 

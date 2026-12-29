@@ -16,6 +16,7 @@ import {
   statusPillClass,
   errorText,
   itemDetail,
+  itemSelectedTotal,
   launcherInfo,
   formatCost,
   formatCostTitle,
@@ -146,6 +147,21 @@ describe('format helpers', () => {
     expect(itemDetail({ status: 'downloading', downloaded: 3, totalPages: 27, speed: '1.2 MB/s' }, null, 14)).toBe('3/14 页 · 1.2 MB/s');
     expect(itemDetail({ status: 'paused', downloaded: 3, totalPages: 27 }, null, 14)).toBe('3/14 页 · 已暂停');
     expect(itemDetail({ status: 'failed', error: 'network', downloaded: 3, totalPages: 27 }, null, 14)).toBe('网络错误 · 已下载 3/14 页');
+  });
+
+  it('falls back to counting selected pages for items without a precomputed count', () => {
+    setLanguage('zh-CN');
+    expect(itemSelectedTotal({ pages: 27, options: { range: '7-20', excludedPages: [] } })).toBe(14);
+    expect(itemSelectedTotal({ pages: 27, options: { range: '2-', excludedPages: [3] } })).toBe(25);
+    expect(itemSelectedTotal({ pages: 27, options: { range: '!1', excludedPages: [] } })).toBe(26);
+    expect(itemSelectedTotal({ pages: 27, options: { range: '', excludedPages: [1, 2, 3] } })).toBe(24);
+    expect(itemSelectedTotal({ pages: 27, options: { range: '7-20', excludedPages: [] } }, 14)).toBe(14);
+    expect(itemSelectedTotal({ pages: 27 })).toBe(27);
+    expect(itemDetail({ status: 'queued', pages: 27, options: { range: '7-20', excludedPages: [] } })).toBe('筛选14 页');
+    expect(itemDetail({ status: 'queued', pages: 27, options: { range: '2-10/2', excludedPages: [4] } })).toBe('筛选4 页');
+    expect(itemDetail({ status: 'queued', pages: 27, options: { range: '9-', excludedPages: [10] } })).toBe('筛选18 页');
+    setLanguage('en');
+    expect(itemDetail({ status: 'queued', pages: 27, options: { range: '!1', excludedPages: [] } })).toBe('26 pages selected');
   });
 
   it('computes launcher info for all states', () => {

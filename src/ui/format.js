@@ -1,5 +1,5 @@
 import { t } from '../i18n/index.js';
-import { resolveSelectedPages } from '../core/download-list.js';
+import { countSelectedPages } from '../core/download-list.js';
 
 function esc(value) {
 	return String(value == null ? '' : value)
@@ -84,7 +84,7 @@ function itemTotalPages(item) {
 function itemSelectedTotal(item, selectedPages) {
 	var total = itemTotalPages(item);
 	if (selectedPages !== undefined && selectedPages !== null && isFinite(Number(selectedPages))) return Number(selectedPages);
-	if (total > 0 && item && item.options) return resolveSelectedPages(item.options, total).length;
+	if (total > 0 && item && item.options) return countSelectedPages(item.options, total);
 	return total;
 }
 
@@ -176,7 +176,7 @@ function errorText(item) {
 function itemPageTotal(item, selectedPages) {
 	if (selectedPages !== undefined && selectedPages !== null && isFinite(Number(selectedPages))) return Number(selectedPages);
 	var total = Number(item.totalPages || item.pages) || 0;
-	if (total > 0 && item.options) return resolveSelectedPages(item.options, total).length;
+	if (total > 0 && item.options) return countSelectedPages(item.options, total);
 	return total;
 }
 

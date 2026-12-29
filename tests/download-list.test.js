@@ -5,6 +5,7 @@ import {
   normalizeOptions,
   normalizeSprite,
   resolveSelectedPages,
+  countSelectedPages,
   togglePageSelection,
   selectAllPages,
   clearAllPages,
@@ -429,6 +430,43 @@ describe('page selection helpers', () => {
     expect(resolveSelectedPages({ range: '!2', excludedPages: [] }, 4)).toEqual([1, 3, 4]);
     expect(resolveSelectedPages({ range: 'bad range', excludedPages: [] }, 3)).toEqual([1, 2, 3]);
     expect(resolveSelectedPages({ range: '', excludedPages: [] }, 0)).toEqual([]);
+  });
+
+  it('counts selected pages without materializing the list (matches resolveSelectedPages.length)', () => {
+    expect(countSelectedPages({ range: '', excludedPages: [] }, 5)).toBe(5);
+    expect(countSelectedPages({ range: '', excludedPages: [2, 4] }, 5)).toBe(3);
+    expect(countSelectedPages({ range: '2-4', excludedPages: [3] }, 5)).toBe(2);
+    expect(countSelectedPages({ range: '!2', excludedPages: [] }, 4)).toBe(3);
+    expect(countSelectedPages({ range: 'bad range', excludedPages: [] }, 3)).toBe(3);
+    expect(countSelectedPages({ range: 'bad range', excludedPages: [2] }, 4)).toBe(3);
+    expect(countSelectedPages({ range: '', excludedPages: [] }, 0)).toBe(0);
+    expect(countSelectedPages({ range: '', excludedPages: [] }, -3)).toBe(0);
+    expect(countSelectedPages({ range: '', excludedPages: [] }, 3000)).toBe(3000);
+    expect(countSelectedPages({ range: '1-3000', excludedPages: [] }, 3000)).toBe(3000);
+    expect(countSelectedPages({ range: '2-', excludedPages: [] }, 20)).toBe(19);
+    expect(countSelectedPages({ range: '9-', excludedPages: [] }, 20)).toBe(12);
+    expect(countSelectedPages({ range: '9-', excludedPages: [] }, 5)).toBe(0);
+    expect(countSelectedPages({ range: '!1', excludedPages: [] }, 10)).toBe(9);
+    expect(countSelectedPages({ range: '30-40/2', excludedPages: [] }, 45)).toBe(6);
+    expect(countSelectedPages({ range: '30-40/2', excludedPages: [32, 40] }, 45)).toBe(4);
+    expect(countSelectedPages({ range: '100-200', excludedPages: [] }, 50)).toBe(0);
+    expect(countSelectedPages({ range: '!1-5', excludedPages: [7] }, 12)).toBe(6);
+    expect(countSelectedPages({ range: '1,3,5,7-9', excludedPages: [3, 7] }, 20)).toBe(4);
+    expect(countSelectedPages({ range: '', excludedPages: [0, -1, 1.5, 9999] }, 10)).toBe(10);
+    expect(countSelectedPages({ range: '', excludedPages: [1, 2, 3, 4] }, 4)).toBe(0);
+    expect(countSelectedPages(null, 5)).toBe(5);
+    expect(countSelectedPages(undefined, 5)).toBe(5);
+    expect(countSelectedPages({ range: undefined, excludedPages: null }, 5)).toBe(5);
+    const ranges = ['', '1-5', '7-20', '2-', '9-', '!1', '30-40/2', '!3', '!5-8', '1,3,5,7-9', 'bad range', '100-200', '20-10', '!1-5'];
+    const excludeds = [[], [1], [1, 2, 3], [2, 4, 6], [10, 20, 30], [0, -1, 1.5, 9999], Array.from({ length: 50 }, (_, i) => i + 1)];
+    for (let total = 0; total <= 12; total++) {
+      for (const range of ranges) {
+        for (const excludedPages of excludeds) {
+          const options = { range, excludedPages };
+          expect(countSelectedPages(options, total)).toBe(resolveSelectedPages(options, total).length);
+        }
+      }
+    }
   });
 
   it('toggles a page by materializing the selection and clearing the range', () => {

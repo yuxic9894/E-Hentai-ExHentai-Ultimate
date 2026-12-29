@@ -5,7 +5,7 @@ import JSZip from 'jszip';
 import { compareVersions, patchTMSerializedGMXhr } from './vendor/tm-patch.js';
 import { ehDownloadRegex } from './core/regex.js';
 import { replaceHTMLEntites } from './core/html-entities.js';
-import { getSafeName as getSafeNamePure, getReplacedName as getReplacedNamePure, computeOutputName, renameImages, formatImageNumber, sanitizeZipPath, sanitizeZipFileName } from './core/filename.js';
+import { getSafeName as getSafeNamePure, getReplacedName as getReplacedNamePure, renameImages, formatImageNumber, sanitizeZipPath, sanitizeZipFileName } from './core/filename.js';
 import { parsePagesRange } from './core/parse/pages-range.js';
 import { parseImagePage } from './core/parse/image-page.js';
 import { classifyImageResponse } from './core/parse/response.js';
@@ -13,7 +13,6 @@ import { parseMpvResponse } from './core/parse/mpv.js';
 import { parseImageLimits, parseResolutionSetting } from './core/parse/limits.js';
 import { SETTING_KEY, normalizeSetting, migrateSetting, applyTheme, loadSetting, saveSetting, flushSetting } from './core/settings.js';
 import { readGalleryMeta, isRecentGallery, isAncientGallery, invalidateDonatorCache } from './core/gallery-meta.js';
-import { estimateCost } from './core/cost-estimate.js';
 import { isInPeakHours } from './core/time.js';
 import { getSha1Checksum } from './core/checksum.js';
 import { createGenerateConfig, buildZipStream, clearZip as clearZipEntries, normalizeZipData } from './core/zip/zip-builder.js';
@@ -33,6 +32,7 @@ import { createViewerImageCache, loadViewerFullImage, revokeViewerImageEntry } f
 import { createProgressTable, updateProgress } from './ui/progress-table.js';
 import { createVisibilityHandler } from './ui/visibility.js';
 import { createDownloadList, resolveSelectedPages } from './core/download-list.js';
+import { createDerivedCache } from './core/derived-cache.js';
 import { createDownloadLog } from './core/download-log.js';
 import { createQueueRunner, isProgressPatch } from './core/queue-runner.js';
 import { parseListingRows, parseGalleryRefFromUrl, isGalleryUrl, isListingDoc } from './core/parse/listing.js';
@@ -110,6 +110,7 @@ Object.defineProperty(JSZip.defaults, 'date', {
 });
 
 var downloadList = null;
+var derivedCache = createDerivedCache();
 var runner = null;
 var widget = null;
 var listingButtons = null;
@@ -448,52 +449,14 @@ function isMPVAvailable() {
 	return !!curData.mpvAvailable;
 }
 
-function getCurrentCost(ctx) {
-	if (!ctx) return null;
-	var totalPages = Number(ctx.pages) || 0;
-	var selectedPages = resolveSelectedPages(getCurrentOptions(), totalPages).length;
-	return estimateCost({
-		pages: totalPages,
-		selectedPages: selectedPages,
-		totalPages: totalPages,
-		sizeKB: ctx.fileSizeKB,
-		posted: ctx.posted,
+function getDerivedEnv() {
+	return {
+		setting: setting,
 		resolutionSetting: readResolutionSetting(),
 		forceResized: setting['download-image'] === 'resample',
-		isTor: state.isTor
-	});
-}
-
-function getItemCost(item) {
-	if (!item) return null;
-	var totalPages = Number(item.totalPages || item.pages) || 0;
-	var selectedPages = resolveSelectedPages(item.options, totalPages).length;
-	return estimateCost({
-		pages: totalPages,
-		selectedPages: selectedPages,
-		totalPages: totalPages,
-		sizeKB: item.sizeKB,
-		posted: item.posted,
-		resolutionSetting: readResolutionSetting(),
-		forceResized: setting['download-image'] === 'resample',
-		isTor: state.isTor
-	});
-}
-
-function getListingCost(ref, options) {
-	if (!ref) return null;
-	var totalPages = Number(ref.pages) || 0;
-	var selectedPages = resolveSelectedPages(options || listingDraftOptions[ref.gid] || {}, totalPages).length;
-	return estimateCost({
-		pages: totalPages,
-		selectedPages: selectedPages,
-		totalPages: totalPages,
-		sizeKB: ref.sizeKB,
-		posted: ref.posted,
-		resolutionSetting: readResolutionSetting(),
-		forceResized: setting['download-image'] === 'resample',
-		isTor: state.isTor
-	});
+		isTor: state.isTor,
+		now: Date.now()
+	};
 }
 
 function getSafeName(str, ignoreSlash) {
@@ -2470,7 +2433,10 @@ function getViewModel(ui) {
 		currentProgress = getCurrentProgress();
 	}
 	var limits = getLimitsView();
-	var cost = gallery ? getCurrentCost(gallery) : null;
+	var env = getDerivedEnv();
+	var options = gallery ? getCurrentOptions() : { range: '', numberImages: false, fileName: '', dirName: '' };
+	var currentDerived = gallery ? derivedCache.getCurrent(gallery, options, env) : null;
+	var cost = currentDerived ? currentDerived.cost : null;
 	var currentPagesKey = gallery ? ('current:' + gallery.gid) : null;
 	var currentPagesState = null;
 	if (gallery) {
@@ -2517,27 +2483,34 @@ function getViewModel(ui) {
 			}
 		}
 	}
-	var options = gallery ? getCurrentOptions() : { range: '', numberImages: false, fileName: '', dirName: '' };
-	var currentSelectedPages = gallery ? resolveSelectedPages(options, Number(gallery.pages) || 0).length : 0;
+	var currentSelectedPages = currentDerived ? currentDerived.selectedPages : 0;
+	var panelVisible = ui.open !== false;
+	var listTabVisible = panelVisible && ui.tab === 'list';
+	var listingTabVisible = panelVisible && scenario === 'listing' && ui.tab === 'current';
 	var queueByGid = {};
 	var itemCosts = {};
 	var itemSelectedPages = {};
 	var itemOutputs = {};
 	queue.forEach(function (item) {
 		queueByGid[item.gid] = item;
-		itemCosts[item.id] = getItemCost(item);
-		itemSelectedPages[item.id] = resolveSelectedPages(item.options, Number(item.totalPages || item.pages) || 0).length;
-		itemOutputs[item.id] = computeOutputName(item, item.options, setting);
 	});
+	if (listTabVisible) {
+		queue.forEach(function (item) {
+			var derived = derivedCache.getItem(item, env);
+			itemCosts[item.id] = derived.cost;
+			itemSelectedPages[item.id] = derived.selectedPages;
+			itemOutputs[item.id] = derived.outputName;
+		});
+	}
 	var listingCosts = {};
 	var listingSelectedPages = {};
-	if (scenario === 'listing') {
+	if (listingTabVisible) {
 		listingRefs.forEach(function (ref) {
 			var queuedRef = queueByGid[ref.gid];
 			var listingOptions = queuedRef ? queuedRef.options : listingDraftOptions[ref.gid];
-			listingCosts[ref.gid] = getListingCost(ref, listingOptions);
-			var listingTotal = Number(ref.pages) || 0;
-			listingSelectedPages[ref.gid] = listingTotal > 0 ? resolveSelectedPages(listingOptions || {}, listingTotal).length : 0;
+			var derived = derivedCache.getListing(ref, listingOptions || {}, env);
+			listingCosts[ref.gid] = derived.cost;
+			listingSelectedPages[ref.gid] = derived.selectedPages;
 		});
 	}
 	var listingAdded = 0;
@@ -2580,10 +2553,9 @@ function getViewModel(ui) {
 			var detailPageCount = splitPages.pages ? splitPages.pages.length : 0;
 			splitTotal = Math.max(Number(detailRef.pages) || 0, detailPageCount);
 			splitSelected = resolveSelectedPages(detailOptions, splitTotal);
-			if (!detailQueueItem) {
-				itemCosts[detailKey] = getListingCost(detailRef, detailOptions);
-				itemOutputs[detailKey] = computeOutputName(splitItem, detailOptions, setting);
-			}
+			var detailDerived = detailQueueItem ? derivedCache.getItem(detailQueueItem, env) : derivedCache.getListing(detailRef, detailOptions, env);
+			itemCosts[detailKey] = detailDerived.cost;
+			itemOutputs[detailKey] = detailDerived.outputName;
 		}
 	}
 	else if ((ui.splitMode || ui.expandedItemId) && queue.length) {
@@ -2600,6 +2572,11 @@ function getViewModel(ui) {
 			var queuePageCount = splitPages.pages ? splitPages.pages.length : 0;
 			splitTotal = Math.max(Number(splitItem.totalPages || splitItem.pages) || 0, queuePageCount);
 			splitSelected = resolveSelectedPages(splitItem.options, splitTotal);
+			if (!listTabVisible) {
+				var splitDerived = derivedCache.getItem(splitItem, env);
+				itemCosts[splitItem.id] = splitDerived.cost;
+				itemOutputs[splitItem.id] = splitDerived.outputName;
+			}
 		}
 	}
 	var viewer = null;

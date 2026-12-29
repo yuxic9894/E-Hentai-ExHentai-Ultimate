@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.36
+// @version      2.0.37
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -10551,80 +10551,6 @@ Are you sure to continue downloading?`,
     });
   }
 
-  // src/core/parse/cost.js
-  function preCalculateCost(input) {
-    var resolutionSetting = input.resolutionSetting || {};
-    var size = input.size;
-    var page = input.page;
-    var perCost = RESOLUTION_COST[resolutionSetting.resolution || 0];
-    if ((resolutionSetting.withoutHentaiAtHome || 0) > 1) {
-      perCost += 10;
-    }
-    var leastCost = page * perCost;
-    var normalCost = Math.ceil(size / 1e5 + page * (1 + perCost));
-    var cost = leastCost;
-    var gp = Math.ceil(size / 1e5) * 2 + page;
-    var isUsingGP = false;
-    var isUsingOriginal = !input.forceResized && !input.isTor;
-    if (isUsingOriginal) {
-      if (input.isGPRequired) {
-        isUsingGP = true;
-      }
-      if (!isUsingGP) {
-        cost = normalCost;
-      } else {
-        cost = leastCost + " + " + gp + " GP";
-      }
-    }
-    return {
-      cost,
-      normalCost,
-      leastCost,
-      perCost,
-      gp,
-      isUsingOriginal,
-      isUsingGP
-    };
-  }
-
-  // src/core/cost-estimate.js
-  function estimateCost(input) {
-    input = input || {};
-    var pages = Number(input.pages) || 0;
-    if (pages <= 0) return null;
-    var totalPages = Number(input.totalPages) || 0;
-    var hasSelection = typeof input.selectedPages === "number" && isFinite(input.selectedPages) && totalPages > 0;
-    var effectivePages = hasSelection ? input.selectedPages : pages;
-    if (effectivePages <= 0) return null;
-    var sizeKB = Number(input.sizeKB) || 0;
-    var estimated = !(sizeKB > 0);
-    var size = estimated ? effectivePages * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024 : sizeKB * 1024;
-    if (!estimated && hasSelection && input.selectedPages < totalPages) {
-      size = size * input.selectedPages / totalPages;
-    }
-    var now = input.now;
-    var posted = input.posted || new Date(now === void 0 ? Date.now() : now).toISOString();
-    var gpRequired = isGPRequired(now, posted);
-    var result = preCalculateCost({
-      resolutionSetting: input.resolutionSetting || {},
-      size,
-      page: effectivePages,
-      forceResized: !!input.forceResized,
-      isTor: !!input.isTor,
-      isGPRequired: gpRequired
-    });
-    return {
-      cost: result.cost,
-      normalCost: result.normalCost,
-      leastCost: result.leastCost,
-      perCost: result.perCost,
-      gp: result.gp,
-      isUsingOriginal: result.isUsingOriginal,
-      isUsingGP: result.isUsingGP,
-      estimated
-    };
-  }
-
   // src/core/checksum.js
   function getSha1Checksum(abData) {
     return new Promise(function(resolve, reject) {
@@ -13884,6 +13810,29 @@ Are you sure to continue downloading?`,
       return !excluded.has(page);
     });
   }
+  function countSelectedPages(options, totalPages) {
+    var total = Number(totalPages) || 0;
+    if (total <= 0) return 0;
+    var excludedList = options && Array.isArray(options.excludedPages) ? options.excludedPages : null;
+    var excluded = excludedList && excludedList.length ? new Set(excludedList) : null;
+    if (options && options.range) {
+      var parsed = parsePagesRange(options.range, total);
+      if (!parsed.error) {
+        var count = 0;
+        for (var i = 0; i < parsed.pages.length; i++) {
+          var page = parsed.pages[i];
+          if (page >= 1 && page <= total && (!excluded || !excluded.has(page))) count++;
+        }
+        return count;
+      }
+    }
+    if (!excluded) return total;
+    var selected = 0;
+    for (var p = 1; p <= total; p++) {
+      if (!excluded.has(p)) selected++;
+    }
+    return selected;
+  }
   function togglePageSelection(options, page, totalPages) {
     var total = Number(totalPages) || 0;
     var selected = new Set(resolveSelectedPages(options, total));
@@ -14241,6 +14190,188 @@ Are you sure to continue downloading?`,
       setActive,
       setQueuePaused,
       subscribe
+    };
+  }
+
+  // src/core/parse/cost.js
+  function preCalculateCost(input) {
+    var resolutionSetting = input.resolutionSetting || {};
+    var size = input.size;
+    var page = input.page;
+    var perCost = RESOLUTION_COST[resolutionSetting.resolution || 0];
+    if ((resolutionSetting.withoutHentaiAtHome || 0) > 1) {
+      perCost += 10;
+    }
+    var leastCost = page * perCost;
+    var normalCost = Math.ceil(size / 1e5 + page * (1 + perCost));
+    var cost = leastCost;
+    var gp = Math.ceil(size / 1e5) * 2 + page;
+    var isUsingGP = false;
+    var isUsingOriginal = !input.forceResized && !input.isTor;
+    if (isUsingOriginal) {
+      if (input.isGPRequired) {
+        isUsingGP = true;
+      }
+      if (!isUsingGP) {
+        cost = normalCost;
+      } else {
+        cost = leastCost + " + " + gp + " GP";
+      }
+    }
+    return {
+      cost,
+      normalCost,
+      leastCost,
+      perCost,
+      gp,
+      isUsingOriginal,
+      isUsingGP
+    };
+  }
+
+  // src/core/cost-estimate.js
+  function estimateCost(input) {
+    input = input || {};
+    var pages = Number(input.pages) || 0;
+    if (pages <= 0) return null;
+    var totalPages = Number(input.totalPages) || 0;
+    var hasSelection = typeof input.selectedPages === "number" && isFinite(input.selectedPages) && totalPages > 0;
+    var effectivePages = hasSelection ? input.selectedPages : pages;
+    if (effectivePages <= 0) return null;
+    var sizeKB = Number(input.sizeKB) || 0;
+    var estimated = !(sizeKB > 0);
+    var size = estimated ? effectivePages * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024 : sizeKB * 1024;
+    if (!estimated && hasSelection && input.selectedPages < totalPages) {
+      size = size * input.selectedPages / totalPages;
+    }
+    var now = input.now;
+    var posted = input.posted || new Date(now === void 0 ? Date.now() : now).toISOString();
+    var gpRequired = isGPRequired(now, posted);
+    var result = preCalculateCost({
+      resolutionSetting: input.resolutionSetting || {},
+      size,
+      page: effectivePages,
+      forceResized: !!input.forceResized,
+      isTor: !!input.isTor,
+      isGPRequired: gpRequired
+    });
+    return {
+      cost: result.cost,
+      normalCost: result.normalCost,
+      leastCost: result.leastCost,
+      perCost: result.perCost,
+      gp: result.gp,
+      isUsingOriginal: result.isUsingOriginal,
+      isUsingGP: result.isUsingGP,
+      estimated
+    };
+  }
+
+  // src/core/derived-cache.js
+  function optionsKey(options) {
+    if (!options) return "";
+    var excluded = Array.isArray(options.excludedPages) && options.excludedPages.length ? options.excludedPages.join(",") : "";
+    return [options.range || "", excluded, options.fileName || "", options.dirName || ""].join("\0");
+  }
+  function envKey(env) {
+    var res = env.resolutionSetting || {};
+    return [
+      env.forceResized ? 1 : 0,
+      env.isTor ? 1 : 0,
+      res.resolution || 0,
+      res.withoutHentaiAtHome || 0,
+      res.originalImages ? 1 : 0,
+      res.mpvAvailable ? 1 : 0,
+      env.setting && env.setting["download-image"] || "",
+      env.setting && env.setting["file-name"] || "",
+      env.setting && env.setting["dir-name"] || ""
+    ].join("\0");
+  }
+  function createDerivedCache(deps) {
+    deps = deps || {};
+    var countSelected = deps.countSelectedPages || countSelectedPages;
+    var estimate = deps.estimateCost || estimateCost;
+    var outputName = deps.computeOutputName || computeOutputName;
+    var gpRequired = deps.isGPRequired || isGPRequired;
+    var cache = /* @__PURE__ */ new WeakMap();
+    function read(owner, key, compute) {
+      var entry = cache.get(owner);
+      if (entry && entry.key === key) return entry.value;
+      var value = compute();
+      cache.set(owner, { key, value });
+      return value;
+    }
+    function buildKey(meta, options, total, sizeKB, env) {
+      var posted = meta.posted || "";
+      var now = env.now === void 0 ? Date.now() : env.now;
+      return [
+        meta.gid || "",
+        meta.token || "",
+        meta.title || "",
+        meta.subtitle || "",
+        meta.category || "",
+        meta.uploader || "",
+        Number(sizeKB) || 0,
+        posted,
+        total,
+        gpRequired(now, posted || new Date(now).toISOString()) ? 1 : 0,
+        optionsKey(options),
+        envKey(env)
+      ].join("");
+    }
+    function costOf(meta, total, sizeKB, selectedPages, env) {
+      return estimate({
+        pages: total,
+        selectedPages,
+        totalPages: total,
+        sizeKB,
+        posted: meta.posted,
+        resolutionSetting: env.resolutionSetting,
+        forceResized: env.forceResized,
+        isTor: env.isTor,
+        now: env.now
+      });
+    }
+    function getItem(item, env) {
+      var total = Number(item.totalPages || item.pages) || 0;
+      var options = item.options;
+      var key = buildKey(item, options, total, item.sizeKB, env);
+      return read(item, key, function() {
+        var selectedPages = countSelected(options, total);
+        return {
+          selectedPages,
+          cost: costOf(item, total, item.sizeKB, selectedPages, env),
+          outputName: outputName(item, options, env.setting)
+        };
+      });
+    }
+    function getListing(ref, options, env) {
+      var total = Number(ref.pages) || 0;
+      var key = buildKey(ref, options, total, ref.sizeKB, env);
+      return read(ref, key, function() {
+        var selectedPages = total > 0 ? countSelected(options || {}, total) : 0;
+        return {
+          selectedPages,
+          cost: costOf(ref, total, ref.sizeKB, selectedPages, env),
+          outputName: outputName(ref, options, env.setting)
+        };
+      });
+    }
+    function getCurrent(ctx, options, env) {
+      var total = Number(ctx.pages) || 0;
+      var key = buildKey(ctx, options, total, ctx.fileSizeKB, env);
+      return read(ctx, key, function() {
+        var selectedPages = countSelected(options, total);
+        return {
+          selectedPages,
+          cost: costOf(ctx, total, ctx.fileSizeKB, selectedPages, env)
+        };
+      });
+    }
+    return {
+      getItem,
+      getListing,
+      getCurrent
     };
   }
 
@@ -14717,7 +14848,7 @@ Are you sure to continue downloading?`,
   function itemSelectedTotal(item, selectedPages) {
     var total = itemTotalPages(item);
     if (selectedPages !== void 0 && selectedPages !== null && isFinite(Number(selectedPages))) return Number(selectedPages);
-    if (total > 0 && item && item.options) return resolveSelectedPages(item.options, total).length;
+    if (total > 0 && item && item.options) return countSelectedPages(item.options, total);
     return total;
   }
   function itemMeta(item, selectedPages) {
@@ -14799,7 +14930,7 @@ Are you sure to continue downloading?`,
   function itemPageTotal(item, selectedPages) {
     if (selectedPages !== void 0 && selectedPages !== null && isFinite(Number(selectedPages))) return Number(selectedPages);
     var total = Number(item.totalPages || item.pages) || 0;
-    if (total > 0 && item.options) return resolveSelectedPages(item.options, total).length;
+    if (total > 0 && item.options) return countSelectedPages(item.options, total);
     return total;
   }
   function itemDetail(item, progress, selectedPages) {
@@ -15672,7 +15803,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.36 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.37 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -16478,7 +16609,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.36";
+  var VERSION = "2.0.37";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -18585,6 +18716,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
   });
   var downloadList = null;
+  var derivedCache = createDerivedCache();
   var runner = null;
   var widget = null;
   var listingButtons = null;
@@ -18892,50 +19024,14 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var curData = readResolutionSetting();
     return !!curData.mpvAvailable;
   }
-  function getCurrentCost(ctx) {
-    if (!ctx) return null;
-    var totalPages = Number(ctx.pages) || 0;
-    var selectedPages = resolveSelectedPages(getCurrentOptions(), totalPages).length;
-    return estimateCost({
-      pages: totalPages,
-      selectedPages,
-      totalPages,
-      sizeKB: ctx.fileSizeKB,
-      posted: ctx.posted,
+  function getDerivedEnv() {
+    return {
+      setting,
       resolutionSetting: readResolutionSetting(),
       forceResized: setting["download-image"] === "resample",
-      isTor: state.isTor
-    });
-  }
-  function getItemCost(item) {
-    if (!item) return null;
-    var totalPages = Number(item.totalPages || item.pages) || 0;
-    var selectedPages = resolveSelectedPages(item.options, totalPages).length;
-    return estimateCost({
-      pages: totalPages,
-      selectedPages,
-      totalPages,
-      sizeKB: item.sizeKB,
-      posted: item.posted,
-      resolutionSetting: readResolutionSetting(),
-      forceResized: setting["download-image"] === "resample",
-      isTor: state.isTor
-    });
-  }
-  function getListingCost(ref, options) {
-    if (!ref) return null;
-    var totalPages = Number(ref.pages) || 0;
-    var selectedPages = resolveSelectedPages(options || listingDraftOptions[ref.gid] || {}, totalPages).length;
-    return estimateCost({
-      pages: totalPages,
-      selectedPages,
-      totalPages,
-      sizeKB: ref.sizeKB,
-      posted: ref.posted,
-      resolutionSetting: readResolutionSetting(),
-      forceResized: setting["download-image"] === "resample",
-      isTor: state.isTor
-    });
+      isTor: state.isTor,
+      now: Date.now()
+    };
   }
   function getSafeName2(str, ignoreSlash) {
     return getSafeName(str, ignoreSlash, false);
@@ -20873,7 +20969,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       currentProgress = getCurrentProgress();
     }
     var limits = getLimitsView();
-    var cost = gallery ? getCurrentCost(gallery) : null;
+    var env = getDerivedEnv();
+    var options = gallery ? getCurrentOptions() : { range: "", numberImages: false, fileName: "", dirName: "" };
+    var currentDerived = gallery ? derivedCache.getCurrent(gallery, options, env) : null;
+    var cost = currentDerived ? currentDerived.cost : null;
     var currentPagesKey = gallery ? "current:" + gallery.gid : null;
     var currentPagesState = null;
     if (gallery) {
@@ -20918,27 +21017,34 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
       }
     }
-    var options = gallery ? getCurrentOptions() : { range: "", numberImages: false, fileName: "", dirName: "" };
-    var currentSelectedPages = gallery ? resolveSelectedPages(options, Number(gallery.pages) || 0).length : 0;
+    var currentSelectedPages = currentDerived ? currentDerived.selectedPages : 0;
+    var panelVisible = ui.open !== false;
+    var listTabVisible = panelVisible && ui.tab === "list";
+    var listingTabVisible = panelVisible && scenario === "listing" && ui.tab === "current";
     var queueByGid = {};
     var itemCosts = {};
     var itemSelectedPages = {};
     var itemOutputs = {};
     queue.forEach(function(item) {
       queueByGid[item.gid] = item;
-      itemCosts[item.id] = getItemCost(item);
-      itemSelectedPages[item.id] = resolveSelectedPages(item.options, Number(item.totalPages || item.pages) || 0).length;
-      itemOutputs[item.id] = computeOutputName(item, item.options, setting);
     });
+    if (listTabVisible) {
+      queue.forEach(function(item) {
+        var derived = derivedCache.getItem(item, env);
+        itemCosts[item.id] = derived.cost;
+        itemSelectedPages[item.id] = derived.selectedPages;
+        itemOutputs[item.id] = derived.outputName;
+      });
+    }
     var listingCosts = {};
     var listingSelectedPages = {};
-    if (scenario === "listing") {
+    if (listingTabVisible) {
       listingRefs.forEach(function(ref) {
         var queuedRef = queueByGid[ref.gid];
         var listingOptions = queuedRef ? queuedRef.options : listingDraftOptions[ref.gid];
-        listingCosts[ref.gid] = getListingCost(ref, listingOptions);
-        var listingTotal = Number(ref.pages) || 0;
-        listingSelectedPages[ref.gid] = listingTotal > 0 ? resolveSelectedPages(listingOptions || {}, listingTotal).length : 0;
+        var derived = derivedCache.getListing(ref, listingOptions || {}, env);
+        listingCosts[ref.gid] = derived.cost;
+        listingSelectedPages[ref.gid] = derived.selectedPages;
       });
     }
     var listingAdded = 0;
@@ -20981,10 +21087,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         var detailPageCount = splitPages.pages ? splitPages.pages.length : 0;
         splitTotal = Math.max(Number(detailRef.pages) || 0, detailPageCount);
         splitSelected = resolveSelectedPages(detailOptions, splitTotal);
-        if (!detailQueueItem) {
-          itemCosts[detailKey] = getListingCost(detailRef, detailOptions);
-          itemOutputs[detailKey] = computeOutputName(splitItem, detailOptions, setting);
-        }
+        var detailDerived = detailQueueItem ? derivedCache.getItem(detailQueueItem, env) : derivedCache.getListing(detailRef, detailOptions, env);
+        itemCosts[detailKey] = detailDerived.cost;
+        itemOutputs[detailKey] = detailDerived.outputName;
       }
     } else if ((ui.splitMode || ui.expandedItemId) && queue.length) {
       var detailItemId = ui.splitMode ? ui.splitSelectedId : ui.expandedItemId;
@@ -21000,6 +21105,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         var queuePageCount = splitPages.pages ? splitPages.pages.length : 0;
         splitTotal = Math.max(Number(splitItem.totalPages || splitItem.pages) || 0, queuePageCount);
         splitSelected = resolveSelectedPages(splitItem.options, splitTotal);
+        if (!listTabVisible) {
+          var splitDerived = derivedCache.getItem(splitItem, env);
+          itemCosts[splitItem.id] = splitDerived.cost;
+          itemOutputs[splitItem.id] = splitDerived.outputName;
+        }
       }
     }
     var viewer = null;

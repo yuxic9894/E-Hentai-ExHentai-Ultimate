@@ -153,6 +153,30 @@ function resolveSelectedPages(options, totalPages) {
 	return base.filter(function (page) { return !excluded.has(page); });
 }
 
+function countSelectedPages(options, totalPages) {
+	var total = Number(totalPages) || 0;
+	if (total <= 0) return 0;
+	var excludedList = (options && Array.isArray(options.excludedPages)) ? options.excludedPages : null;
+	var excluded = excludedList && excludedList.length ? new Set(excludedList) : null;
+	if (options && options.range) {
+		var parsed = parsePagesRange(options.range, total);
+		if (!parsed.error) {
+			var count = 0;
+			for (var i = 0; i < parsed.pages.length; i++) {
+				var page = parsed.pages[i];
+				if (page >= 1 && page <= total && (!excluded || !excluded.has(page))) count++;
+			}
+			return count;
+		}
+	}
+	if (!excluded) return total;
+	var selected = 0;
+	for (var p = 1; p <= total; p++) {
+		if (!excluded.has(p)) selected++;
+	}
+	return selected;
+}
+
 function togglePageSelection(options, page, totalPages) {
 	var total = Number(totalPages) || 0;
 	var selected = new Set(resolveSelectedPages(options, total));
@@ -565,6 +589,7 @@ export {
 	normalizeItem,
 	normalizeList,
 	resolveSelectedPages,
+	countSelectedPages,
 	togglePageSelection,
 	selectAllPages,
 	clearAllPages,
