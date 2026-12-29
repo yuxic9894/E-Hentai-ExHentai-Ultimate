@@ -4,7 +4,7 @@
 
 E-Hentai / ExHentai 갤러리를 Zip 파일로 묶어 다운로드하는 유저스크립트입니다(Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts 지원).
 
-- **버전:** 2.0.38
+- **버전:** 2.0.39
 - **스크립트 파일:** [e-hentai-ultimate-downloader.user.js](./e-hentai-ultimate-downloader.user.js)
 - **저장소:** [yuxic9894/E-Hentai-Ultimate-Downloader](https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader)
 

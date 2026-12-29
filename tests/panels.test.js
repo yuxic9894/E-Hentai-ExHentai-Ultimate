@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { renderCurrentTab, renderPageList, renderOptions, renderCurrentPages, renderChips } from '../src/ui/panel-current.js';
 import { renderListingTab } from '../src/ui/panel-listing.js';
-import { renderListTab, renderListFooter, renderSplitDetail } from '../src/ui/panel-list.js';
+import { renderListTab, renderListItems, renderListFooter, renderSplitDetail } from '../src/ui/panel-list.js';
 import { renderLogSection } from '../src/ui/panel-log.js';
 import { setLanguage } from '../src/i18n/index.js';
 
@@ -916,6 +916,98 @@ describe('panel-list', () => {
     expect(error.querySelector('[data-action="split-retry"]')).not.toBeNull();
     const empty = toDom(renderSplitDetail(baseCtx({ splitItem: queue[0], splitPages: { loading: false, error: '', pages: [] }, splitTotal: 0 })));
     expect(empty.textContent).toContain('没有可显示的图片');
+  });
+
+  it('collects deferred queue and split items identical to the full list renderer for 200 items', () => {
+    const queue = [];
+    for (let i = 0; i < 200; i++) {
+      const status = i % 7 === 0 ? 'done' : (i % 11 === 0 ? 'failed' : (i === 3 ? 'downloading' : (i === 5 ? 'paused' : 'queued')));
+      queue.push(item({
+        id: `queue-item-${i}`,
+        gid: String(4435000 + i),
+        token: String(i + 1).padStart(10, 'a').slice(-10),
+        title: `Gallery ${i} <&> "quoted"`,
+        status,
+        progress: status === 'done' ? 100 : (i === 3 ? 42 : 0),
+        downloaded: status === 'done' ? 15 : (i === 3 ? 6 : 0),
+        failed: status === 'failed' ? 1 : 0,
+        speed: i === 3 ? '1.2 MB/s' : '',
+        error: status === 'failed' ? 'network' : '',
+        sizeMB: status === 'done' ? 86.2 : 0,
+        finishedAt: status === 'done' ? '12:41' : 0,
+      }));
+    }
+    const itemCosts = {};
+    const itemOutputs = {};
+    queue.forEach((entry, i) => {
+      itemCosts[entry.id] = { cost: 10 + i };
+      itemOutputs[entry.id] = { outputName: `dir/Gallery ${i}.zip` };
+    });
+    const ctx = baseCtx({
+      queue,
+      activeId: queue[3].id,
+      activeProgress: {
+        done: 6,
+        failed: 0,
+        total: 15,
+        percent: 42,
+        speed: '1.2 MB/s',
+        pageStates: [
+          { state: 'done', progress: 1, name: '001.jpg', realIndex: 1 },
+          { state: 'downloading', progress: 0.5, name: '002.jpg', realIndex: 2 },
+        ],
+      },
+      itemCosts,
+      itemOutputs,
+    });
+    const fullHtml = renderListTab(ctx);
+    const fullDom = toDom(fullHtml);
+    const data = renderListItems(ctx);
+    expect(data.mode).toBe('queue');
+    expect(data.keyAttr).toBe('data-item-id');
+    expect(data.items.length).toBe(200);
+    expect(data.items.map((entry) => entry.id)).toEqual(Array.from(fullDom.querySelectorAll('.ehD-queue-item')).map((el) => el.getAttribute('data-item-id')));
+    const joined = data.items.map((entry) => entry.html).join('');
+    expect(toDom(joined).innerHTML).toBe(fullDom.querySelector('.ehD-queue-list').innerHTML);
+    const shellHtml = renderListTab(ctx, { deferItems: true });
+    expect(shellHtml).toBe(fullHtml.replace('<div class="ehD-queue-list">' + joined + '</div>', '<div class="ehD-queue-list"></div>'));
+    expect(toDom(shellHtml).querySelector('.ehD-queue-list').children.length).toBe(0);
+
+    const splitCtx = baseCtx({
+      queue,
+      splitMode: true,
+      splitItem: queue[1],
+      splitPages: {
+        loading: false,
+        error: '',
+        pages: [
+          { index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' },
+          { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/t/2.jpg' },
+        ],
+      },
+      splitTotal: 15,
+      splitSelected: [1, 2],
+      itemCosts,
+      itemOutputs,
+    });
+    const splitFullHtml = renderListTab(splitCtx);
+    const splitDom = toDom(splitFullHtml);
+    const splitData = renderListItems(splitCtx);
+    expect(splitData.mode).toBe('split');
+    expect(splitData.keyAttr).toBe('data-id');
+    expect(splitData.items.length).toBe(200);
+    expect(splitData.items.map((entry) => entry.id)).toEqual(Array.from(splitDom.querySelectorAll('.ehD-split-list .ehD-split-item')).map((el) => el.getAttribute('data-id')));
+    const splitJoined = splitData.items.map((entry) => entry.html).join('');
+    expect(toDom(splitJoined).innerHTML).toBe(splitDom.querySelector('.ehD-split-list').innerHTML);
+    const splitShellHtml = renderListTab(splitCtx, { deferItems: true });
+    expect(splitShellHtml).toBe(splitFullHtml.replace('<div class="ehD-split-list" role="listbox" aria-label="下载清单">' + splitJoined + '</div>', '<div class="ehD-split-list" role="listbox" aria-label="下载清单"></div>'));
+    expect(toDom(splitShellHtml).querySelector('.ehD-split-list').children.length).toBe(0);
+  });
+
+  it('returns no deferred items for an empty queue', () => {
+    expect(renderListItems(baseCtx())).toBeNull();
+    expect(renderListItems(baseCtx({ splitMode: true }))).toBeNull();
+    expect(toDom(renderListTab(baseCtx(), { deferItems: true })).querySelector('.ehD-empty')).not.toBeNull();
   });
 });
 

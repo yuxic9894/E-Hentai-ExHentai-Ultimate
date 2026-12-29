@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { esc, fmtNum, formatTime } from './format.js';
 import { renderCurrentTab } from './panel-current.js';
 import { renderListingTab } from './panel-listing.js';
-import { renderListTab, renderListFooter } from './panel-list.js';
+import { renderListTab, renderListItems, renderListFooter } from './panel-list.js';
 import { renderSettingsTab } from './panel-settings.js';
 import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from './thumb.js';
 import { normalizeSetting } from '../core/settings.js';
@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.38';
+var VERSION = '2.0.39';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function scrollIntoViewMinimal(container, target, options) {
@@ -211,6 +211,7 @@ function mountWidget(deps) {
 	var boundStrip = null;
 	var boundStripTrack = null;
 	var animBoundNodes = new WeakSet();
+	var listItemHtmlCache = new WeakMap();
 	var confirmTimer = null;
 	var closingTimer = null;
 	var accountStripTimer = null;
@@ -292,7 +293,7 @@ function mountWidget(deps) {
 		}
 	}
 
-	function morphNode(from, to) {
+	function morphNode(from, to, skipSelector) {
 		if (from.nodeType !== to.nodeType) return false;
 		if (from.nodeType === 3 || from.nodeType === 8) {
 			if (from.nodeValue !== to.nodeValue) from.nodeValue = to.nodeValue;
@@ -301,12 +302,12 @@ function mountWidget(deps) {
 		if (from.nodeType !== 1) return false;
 		if (from.tagName !== to.tagName || from.namespaceURI !== to.namespaceURI) return false;
 		morphAttributes(from, to);
-		morphChildren(from, to);
+		if (!(skipSelector && typeof to.matches === 'function' && to.matches(skipSelector))) morphChildren(from, to, skipSelector);
 		syncFormState(from, to);
 		return true;
 	}
 
-	function morphChildren(fromParent, toParent) {
+	function morphChildren(fromParent, toParent, skipSelector) {
 		var fromChild = fromParent.firstChild;
 		var toChild = toParent.firstChild;
 		while (toChild) {
@@ -316,7 +317,7 @@ function mountWidget(deps) {
 			}
 			else {
 				var nextFrom = fromChild.nextSibling;
-				if (!morphNode(fromChild, toChild)) {
+				if (!morphNode(fromChild, toChild, skipSelector)) {
 					fromParent.replaceChild(toChild.cloneNode(true), fromChild);
 				}
 				fromChild = nextFrom;
@@ -330,10 +331,102 @@ function mountWidget(deps) {
 		}
 	}
 
-	function patchWidgetHtml(html) {
+	function patchWidgetHtml(html, skipSelector) {
 		var template = doc.createElement('template');
 		template.innerHTML = html;
-		morphChildren(widgetEl, template.content || template);
+		morphChildren(widgetEl, template.content || template, skipSelector);
+	}
+
+	function patchListItems(container, items, keyAttr) {
+		if (!container || !items) return;
+		var existing = new Map();
+		var child = container.firstChild;
+		while (child) {
+			var nextChild = child.nextSibling;
+			var key = child.nodeType === 1 ? child.getAttribute(keyAttr) : null;
+			if (key !== null && !existing.has(key)) existing.set(key, child);
+			else container.removeChild(child);
+			child = nextChild;
+		}
+		var wanted = new Set();
+		for (var w = 0; w < items.length; w++) wanted.add(String(items[w].id));
+		existing.forEach(function (node, existingKey) {
+			if (!wanted.has(existingKey)) {
+				container.removeChild(node);
+				existing.delete(existingKey);
+			}
+		});
+		if (!existing.size) {
+			var batchHtml = '';
+			for (var b = 0; b < items.length; b++) batchHtml += items[b].html;
+			var batchTemplate = doc.createElement('template');
+			batchTemplate.innerHTML = batchHtml;
+			var batchFragment = batchTemplate.content || batchTemplate;
+			var batchNodes = [];
+			var batchChild = batchFragment.firstChild;
+			while (batchChild) {
+				var nextBatch = batchChild.nextSibling;
+				if (batchChild.nodeType === 1) batchNodes.push(batchChild);
+				batchChild = nextBatch;
+			}
+			if (batchNodes.length === items.length && batchFragment.childNodes.length === items.length) {
+				for (var n = 0; n < batchNodes.length; n++) listItemHtmlCache.set(batchNodes[n], items[n].html);
+				container.appendChild(batchFragment);
+				return;
+			}
+		}
+		var template = null;
+		function parseItem(html) {
+			if (!template) template = doc.createElement('template');
+			template.innerHTML = html;
+			return (template.content || template).firstElementChild;
+		}
+		var nodes = [];
+		for (var i = 0; i < items.length; i++) {
+			var id = String(items[i].id);
+			var html = items[i].html;
+			var node = existing.get(id) || null;
+			if (node) existing.delete(id);
+			if (node && listItemHtmlCache.get(node) === html) {
+				nodes.push(node);
+				continue;
+			}
+			var fresh = parseItem(html);
+			if (!fresh) {
+				if (node) container.removeChild(node);
+				continue;
+			}
+			if (node && morphNode(node, fresh)) {
+				listItemHtmlCache.set(node, html);
+				nodes.push(node);
+			}
+			else {
+				listItemHtmlCache.set(fresh, html);
+				if (node) container.replaceChild(fresh, node);
+				nodes.push(fresh);
+			}
+		}
+		var cursor = container.firstChild;
+		for (var k = 0; k < nodes.length; k++) {
+			var target = nodes[k];
+			if (target === cursor) {
+				cursor = cursor.nextSibling;
+				continue;
+			}
+			container.insertBefore(target, cursor);
+		}
+		while (cursor) {
+			var removeNext = cursor.nextSibling;
+			container.removeChild(cursor);
+			cursor = removeNext;
+		}
+	}
+
+	function patchListDom(ctx) {
+		var data = renderListItems(ctx);
+		if (!data || !data.items.length) return;
+		var container = shadow.querySelector(data.mode === 'split' ? '.ehD-split-list' : '.ehD-queue-list');
+		if (container) patchListItems(container, data.items, data.keyAttr);
 	}
 
 	function getViewModel() {
@@ -670,7 +763,7 @@ function mountWidget(deps) {
 				'<span>' + esc(tab.label) + '</span>' + (tab.count !== undefined ? '<span class="ehD-tab-count">' + tab.count + '</span>' : '') + '</button>';
 		}).join('');
 		var body = '';
-		if (ctx.tab === 'list') body = renderListTab(ctx);
+		if (ctx.tab === 'list') body = renderListTab(ctx, { deferItems: true });
 		else if (ctx.tab === 'settings') body = renderSettingsTab(ctx);
 		else if (scenario === 'listing') body = renderListingTab(ctx);
 		else body = renderCurrentTab(ctx);
@@ -1220,7 +1313,9 @@ function mountWidget(deps) {
 		var viewerKeyChanged = currentViewerKey !== lastRenderedViewerKey;
 		var anim = ui.panelClosing ? 'closing' : ui.panelAnim;
 		var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx);
-		patchWidgetHtml(html);
+		var deferList = !!(ui.open && ctx.tab === 'list');
+		patchWidgetHtml(html, deferList ? (ctx.splitMode ? '.ehD-split-list' : '.ehD-queue-list') : null);
+		if (deferList) patchListDom(ctx);
 		if (listingScrollAnim && (!shadow.contains(listingScrollAnim.container) || ctx.scenario !== 'listing' || ctx.tab !== 'current' || (listingScrollAnim.kind === 'split') !== !!ui.listingSplitMode)) {
 			clearListingScrollTracking();
 		}

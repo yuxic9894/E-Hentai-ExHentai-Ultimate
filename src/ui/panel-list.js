@@ -90,7 +90,26 @@ function sortQueueForDisplay(queue) {
 	return pending.concat(done);
 }
 
-function renderListTab(ctx) {
+function renderListItems(ctx) {
+	var queue = sortQueueForDisplay(ctx.queue || []);
+	if (!queue.length) return null;
+	if (ctx.splitMode) {
+		var splitCtx = Object.assign({}, ctx, { splitItem: ctx.splitItem || queue[0] });
+		return {
+			mode: 'split',
+			keyAttr: 'data-id',
+			items: queue.map(function (item) { return { id: String(item.id), html: renderSplitItem(splitCtx, item) }; })
+		};
+	}
+	return {
+		mode: 'queue',
+		keyAttr: 'data-item-id',
+		items: queue.map(function (item) { return { id: String(item.id), html: renderQueueItem(ctx, item) }; })
+	};
+}
+
+function renderListTab(ctx, options) {
+	var deferItems = !!(options && options.deferItems);
 	var queue = sortQueueForDisplay(ctx.queue || []);
 	if (!queue.length) {
 		var isListing = ctx.scenario === 'listing';
@@ -151,11 +170,11 @@ function renderListTab(ctx) {
 		var splitCtx = Object.assign({}, ctx, { splitItem: splitItem });
 		return head +
 			'<div class="ehD-split">' +
-				'<div class="ehD-split-list" role="listbox" aria-label="' + esc(t('list.heading')) + '">' + queue.map(function (item) { return renderSplitItem(splitCtx, item); }).join('') + '</div>' +
+				'<div class="ehD-split-list" role="listbox" aria-label="' + esc(t('list.heading')) + '">' + (deferItems ? '' : queue.map(function (item) { return renderSplitItem(splitCtx, item); }).join('')) + '</div>' +
 				renderSplitDetail(splitCtx) +
 			'</div>';
 	}
-	return head + '<div class="ehD-queue-list">' + queue.map(function (item) { return renderQueueItem(ctx, item); }).join('') + '</div>';
+	return head + '<div class="ehD-queue-list">' + (deferItems ? '' : queue.map(function (item) { return renderQueueItem(ctx, item); }).join('')) + '</div>';
 }
 
 function renderListFooter(ctx) {
@@ -168,4 +187,4 @@ function renderListFooter(ctx) {
 	'</footer>';
 }
 
-export { renderListTab, renderListFooter, renderQueueItem, renderSplitDetail, sortQueueForDisplay };
+export { renderListTab, renderListItems, renderListFooter, renderQueueItem, renderSplitDetail, sortQueueForDisplay };

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter } from '../src/ui/widget.js';
 import { normalizeSetting } from '../src/core/settings.js';
 import { resolveSelectedPages } from '../src/core/download-list.js';
+import { renderListTab } from '../src/ui/panel-list.js';
 
 function makeItem(index, overrides = {}) {
   const gid = String(4000 + index);
@@ -316,7 +317,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.38');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.39');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -2694,7 +2695,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.38');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.39');
     widget.destroy();
   });
 
@@ -3584,5 +3585,301 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       layout.restore();
       window.matchMedia = originalMatchMedia;
     }
+  });
+});
+
+describe('incremental queue list patching', () => {
+  function templateCreations(spy) {
+    return spy.mock.calls.filter(([tag]) => tag === 'template').length;
+  }
+
+  function canonicalHtml(root) {
+    const walk = (node) => {
+      if (node.nodeType === 3) return node.nodeValue;
+      if (node.nodeType !== 1) return '';
+      const attrs = Array.from(node.attributes).map((attr) => `${attr.name}="${attr.value}"`).sort();
+      const tag = node.tagName.toLowerCase();
+      return `<${tag}${attrs.length ? ' ' + attrs.join(' ') : ''}>${Array.from(node.childNodes).map(walk).join('')}</${tag}>`;
+    };
+    return Array.from(root.childNodes).map(walk).join('');
+  }
+
+  it('renders a 200-item queue with HTML identical to the full list renderer', () => {
+    const queue = Array.from({ length: 200 }, (_, i) => makeItem(i + 1, {
+      status: i % 7 === 0 ? 'done' : (i % 11 === 0 ? 'failed' : (i === 3 ? 'downloading' : 'queued')),
+      progress: i === 3 ? 42 : (i % 7 === 0 ? 100 : 0),
+      downloaded: i === 3 ? 6 : 0,
+      failed: i % 11 === 0 ? 1 : 0,
+      error: i % 11 === 0 ? 'network' : '',
+      sizeMB: i % 7 === 0 ? 12.5 : 0,
+      finishedAt: i % 7 === 0 ? '12:41' : 0,
+    }));
+    const itemCosts = {};
+    const itemOutputs = {};
+    queue.forEach((entry, i) => {
+      itemCosts[entry.id] = { cost: 10 + i };
+      itemOutputs[entry.id] = { outputName: `dir/Gallery ${i}.zip` };
+    });
+    const ctx = {
+      scenario: 'gallery',
+      queue,
+      activeId: queue[3].id,
+      activeProgress: {
+        done: 6,
+        failed: 0,
+        total: 15,
+        percent: 42,
+        speed: '1.2 MB/s',
+        pageStates: [
+          { state: 'done', progress: 1, name: '001.jpg', realIndex: 1 },
+          { state: 'downloading', progress: 0.5, name: '002.jpg', realIndex: 2 },
+        ],
+      },
+      itemCosts,
+      itemOutputs,
+      itemSelectedPages: {},
+      expandedItemId: null,
+      splitMode: false,
+      splitItem: null,
+      splitPages: null,
+      splitTotal: 0,
+      splitSelected: [],
+      splitRangeDraft: '',
+      splitRangeError: '',
+      splitPageWindow: 150,
+      retryCount: 3,
+      queuePaused: false,
+      confirmClearAll: false,
+      settings: normalizeSetting({}),
+      limits: {},
+      logs: [],
+      listing: [],
+      warnings: [],
+      gallery: null,
+      currentItem: null,
+      currentProgress: null,
+      currentResult: null,
+      currentPages: { loading: false, error: '', pages: [] },
+      currentPageWindow: 150,
+      options: { range: '', numberImages: false, fileName: '', dirName: '' },
+      optionsOutputName: '',
+      cost: null,
+      isPeak: false,
+      pauseActions: null,
+      listingAdded: 0,
+      listingCosts: {},
+      queueByGid: {},
+      viewer: null,
+    };
+    const widget = mountWidget({
+      getSettings: () => normalizeSetting({}),
+      getViewModel: () => ctx,
+    });
+    const shadow = widget.getShadow();
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    const expected = document.createElement('div');
+    expected.innerHTML = renderListTab(ctx);
+    expect(shadow.getElementById('ehd-tabpanel').innerHTML).toBe(expected.innerHTML);
+    expect(shadow.querySelector('.ehD-queue-list').innerHTML).toBe(expected.querySelector('.ehD-queue-list').innerHTML);
+    expect(shadow.querySelectorAll('.ehD-queue-item').length).toBe(200);
+    expect(Array.from(shadow.querySelectorAll('.ehD-queue-item')).map((el) => el.getAttribute('data-item-id'))).toEqual(Array.from(expected.querySelectorAll('.ehD-queue-item')).map((el) => el.getAttribute('data-item-id')));
+    widget.destroy();
+  });
+
+  it('keeps unchanged queue items untouched and re-parses only changed items', () => {
+    const queued = makeItem(1);
+    const active = makeItem(2, { status: 'downloading', progress: 10, downloaded: 1, totalPages: 15 });
+    const other = makeItem(3);
+    const done = makeItem(4, { status: 'done', progress: 100, downloaded: 15, sizeMB: 86.2, finishedAt: '12:41' });
+    const { widget, shadow, state } = createHarness({
+      queue: [queued, active, other, done],
+      activeId: active.id,
+      activeProgress: { done: 1, failed: 0, total: 15, percent: 10, speed: '50 KB/s', sizeMB: 0.5, pageStates: [], activity: { kind: 'downloading' } },
+    });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    const list = shadow.querySelector('.ehD-queue-list');
+    const nodes = Array.from(list.children);
+    expect(nodes.length).toBe(4);
+    const activeNode = shadow.querySelector(`.ehD-queue-item[data-item-id="${active.id}"]`);
+    const fill = activeNode.querySelector('.ehD-progress-fill');
+    const detail = activeNode.querySelector('.ehD-queue-detail');
+    expect(fill.getAttribute('style')).toBe('width:10%');
+
+    let spy = vi.spyOn(document, 'createElement');
+    widget.refresh();
+    expect(templateCreations(spy)).toBe(1);
+    spy.mockRestore();
+    expect(Array.from(list.children)).toEqual(nodes);
+    expect(list.children[0]).toBe(nodes[0]);
+    expect(list.children[1]).toBe(nodes[1]);
+    expect(list.children[2]).toBe(nodes[2]);
+    expect(list.children[3]).toBe(nodes[3]);
+
+    active.downloaded = 5;
+    state.activeProgress = { ...state.activeProgress, done: 5, percent: 50, speed: '80 KB/s', sizeMB: 2.5 };
+    spy = vi.spyOn(document, 'createElement');
+    widget.refresh();
+    expect(templateCreations(spy)).toBe(2);
+    spy.mockRestore();
+    expect(Array.from(list.children)).toEqual(nodes);
+    expect(list.children[1]).toBe(nodes[1]);
+    expect(activeNode.querySelector('.ehD-progress-fill')).toBe(fill);
+    expect(activeNode.querySelector('.ehD-queue-detail')).toBe(detail);
+    expect(fill.getAttribute('style')).toBe('width:50%');
+    expect(detail.textContent).toBe('5/15 页 · 80 KB/s');
+    expect(list.children[0]).toBe(nodes[0]);
+    expect(list.children[2]).toBe(nodes[2]);
+    expect(list.children[3]).toBe(nodes[3]);
+  });
+
+  it('reconciles added, removed and reordered queue items while preserving node identity', () => {
+    const a = makeItem(1);
+    const b = makeItem(2);
+    const c = makeItem(3, { status: 'done', progress: 100, downloaded: 15, sizeMB: 86.2, finishedAt: '12:41' });
+    const d = makeItem(4);
+    const { widget, shadow, state } = createHarness({ queue: [a, b, c, d] });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    const list = shadow.querySelector('.ehD-queue-list');
+    const nodeOf = (id) => shadow.querySelector(`.ehD-queue-item[data-item-id="${id}"]`);
+    const ids = () => Array.from(list.querySelectorAll('.ehD-queue-item')).map((el) => el.getAttribute('data-item-id'));
+    const nodeA = nodeOf(a.id);
+    const nodeB = nodeOf(b.id);
+    const nodeC = nodeOf(c.id);
+    const nodeD = nodeOf(d.id);
+    expect(ids()).toEqual([a.id, b.id, d.id, c.id]);
+
+    b.status = 'done';
+    b.progress = 100;
+    b.downloaded = 15;
+    b.sizeMB = 86.2;
+    b.finishedAt = '12:41';
+    widget.refresh();
+    expect(ids()).toEqual([a.id, d.id, b.id, c.id]);
+    expect(nodeOf(a.id)).toBe(nodeA);
+    expect(nodeOf(d.id)).toBe(nodeD);
+    expect(nodeOf(c.id)).toBe(nodeC);
+    expect(nodeOf(b.id)).toBe(nodeB);
+    expect(nodeB.querySelector('.ehD-state-pill').textContent).toBe('已完成');
+
+    state.queue = [a, b, c];
+    widget.refresh();
+    expect(ids()).toEqual([a.id, b.id, c.id]);
+    expect(nodeOf(d.id)).toBeNull();
+    expect(nodeOf(a.id)).toBe(nodeA);
+    expect(nodeOf(c.id)).toBe(nodeC);
+    expect(nodeOf(b.id)).toBe(nodeB);
+
+    const e = makeItem(5);
+    state.queue = [a, e, b, c];
+    widget.refresh();
+    expect(ids()).toEqual([a.id, e.id, b.id, c.id]);
+    expect(nodeOf(a.id)).toBe(nodeA);
+    expect(nodeOf(c.id)).toBe(nodeC);
+    expect(nodeOf(b.id)).toBe(nodeB);
+    expect(nodeOf(e.id)).not.toBeNull();
+
+    const incremental = canonicalHtml(list);
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    expect(canonicalHtml(shadow.querySelector('.ehD-queue-list'))).toBe(incremental);
+
+    state.queue = [];
+    widget.refresh();
+    expect(shadow.querySelector('.ehD-queue-list')).toBeNull();
+    expect(shadow.querySelector('.ehD-empty')).not.toBeNull();
+
+    state.queue = [makeItem(6)];
+    widget.refresh();
+    expect(shadow.querySelectorAll('.ehD-queue-item').length).toBe(1);
+  });
+
+  it('patches split-mode list items incrementally and updates selection in place', () => {
+    const queue = Array.from({ length: 20 }, (_, i) => makeItem(i + 1));
+    const { widget, shadow, state } = createHarness({ queue });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    const list = shadow.querySelector('.ehD-split-list');
+    expect(list).not.toBeNull();
+    const buttons = Array.from(list.querySelectorAll('.ehD-split-item'));
+    expect(buttons.length).toBe(20);
+    expect(buttons[0].classList.contains('is-selected')).toBe(true);
+
+    let spy = vi.spyOn(document, 'createElement');
+    widget.refresh();
+    expect(templateCreations(spy)).toBe(1);
+    spy.mockRestore();
+    expect(Array.from(list.querySelectorAll('.ehD-split-item'))).toEqual(buttons);
+
+    spy = vi.spyOn(document, 'createElement');
+    const origSetAttribute = Element.prototype.setAttribute;
+    const touchedSplitItems = new Set();
+    const attrSpy = vi.spyOn(Element.prototype, 'setAttribute').mockImplementation(function (name, value) {
+      if (this.classList && this.classList.contains('ehD-split-item')) touchedSplitItems.add(this);
+      return origSetAttribute.call(this, name, value);
+    });
+    buttons[2].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(templateCreations(spy)).toBe(2);
+    expect(Array.from(touchedSplitItems)).toEqual([buttons[0], buttons[2]]);
+    spy.mockRestore();
+    attrSpy.mockRestore();
+    const afterSelect = Array.from(list.querySelectorAll('.ehD-split-item'));
+    expect(afterSelect).toEqual(buttons);
+    expect(buttons[0].classList.contains('is-selected')).toBe(false);
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
+    expect(buttons[2].classList.contains('is-selected')).toBe(true);
+    expect(buttons[2].getAttribute('aria-pressed')).toBe('true');
+
+    queue[4].status = 'downloading';
+    queue[4].progress = 30;
+    state.activeId = queue[4].id;
+    state.activeProgress = { done: 4, failed: 0, total: 15, percent: 30, speed: '1 MB/s', pageStates: [], activity: { kind: 'downloading' } };
+    widget.refresh();
+    expect(Array.from(list.querySelectorAll('.ehD-split-item'))).toEqual(buttons);
+    expect(buttons[4].querySelector('.ehD-split-item-meta').textContent).toContain('30%');
+
+    click(shadow, '[data-action="toggle-split"]');
+    expect(shadow.querySelector('.ehD-split-list')).toBeNull();
+    expect(Array.from(shadow.querySelectorAll('.ehD-queue-list .ehD-queue-item')).map((el) => el.getAttribute('data-item-id'))).toEqual(queue.map((entry) => entry.id));
+  });
+
+  it('keeps the expanded inline detail and its focused range input across progress refreshes', () => {
+    const active = makeItem(1, { status: 'downloading', progress: 10, totalPages: 15, downloaded: 1 });
+    const other = makeItem(2);
+    const pageStates = Array.from({ length: 15 }, (_, i) => ({ state: i === 0 ? 'downloading' : 'waiting', progress: i === 0 ? 0.2 : 0, name: `p${i + 1}.jpg`, realIndex: i + 1 }));
+    const { widget, shadow, state } = createHarness({
+      queue: [active, other],
+      activeId: active.id,
+      activeProgress: { done: 0, failed: 0, total: 15, percent: 10, speed: '100 KB/s', sizeMB: 1, pageStates, activity: { kind: 'downloading' } },
+    });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, `.ehD-queue-item[data-item-id="${active.id}"] [data-action="toggle-item-detail"]`);
+    const item = shadow.querySelector(`.ehD-queue-item[data-item-id="${active.id}"]`);
+    const detail = item.querySelector('.ehD-queue-detail-panel');
+    const range = item.querySelector('[data-split-range]');
+    expect(detail).not.toBeNull();
+    expect(range).not.toBeNull();
+    range.focus();
+    range.value = '2-4';
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    range.setSelectionRange(1, 2);
+    expect(shadow.activeElement).toBe(range);
+
+    active.downloaded = 4;
+    pageStates[0].state = 'done';
+    pageStates[0].progress = 1;
+    pageStates[1].state = 'downloading';
+    pageStates[1].progress = 0.5;
+    state.activeProgress = { ...state.activeProgress, done: 4, percent: 40, speed: '200 KB/s', sizeMB: 2, pageStates };
+    widget.refresh();
+    expect(shadow.querySelector(`.ehD-queue-item[data-item-id="${active.id}"]`)).toBe(item);
+    expect(item.querySelector('.ehD-queue-detail-panel')).toBe(detail);
+    expect(item.querySelector('[data-split-range]')).toBe(range);
+    expect(range.value).toBe('2-4');
+    expect(shadow.activeElement).toBe(range);
+    expect(range.selectionStart).toBe(1);
+    expect(range.selectionEnd).toBe(2);
+    expect(item.querySelector('.ehD-queue-detail').textContent).toContain('4/15');
+    expect(detail.querySelector('[data-split-page="1"] .ehD-split-page-progress').getAttribute('aria-valuenow')).toBe('100');
+    expect(detail.querySelector('[data-split-page="2"] .ehD-split-page-progress').getAttribute('aria-valuenow')).toBe('50');
   });
 });
