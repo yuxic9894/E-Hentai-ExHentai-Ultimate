@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.56] - 2026-12-30
+
+- **收起面板不再关闭图片浏览 (用户 21:17)**：`src/ui/widget.js` 的 `setPanelOpen(false)` 不再清空 `ui.viewer` / `ui.viewerImmersive` / `viewerSwipeTouch`，160ms 收起动画期间与切换为启动器后查看器继续渲染并保持最上层；`setPanelOpen(true)` / `widget.open()` 重新打开面板同样保留查看器、沉浸模式与当前页。浏览打开时仍保持 `.ehD-viewer-open` 下 `.ehD-panel` / `.ehD-launcher` 的 `pointer-events: none`，仅将顶栏最小化按钮 `.ehD-panel:not(.ehD-panel--closing) [data-action="minimize"]` 恢复 `pointer-events: auto`；`onClick` 与 `onDocumentClick` 对最小化按钮放行并阻止事件继续冒泡，其余面板区域与启动器点击仍按外部点击关闭浏览且不触发面板动作。最小化后查看器继续可用 (滑动翻页 / 换漫画、缩放、键盘 ←/→/↑/↓/Home/End/Esc、沉浸模式、胶片条)，Escape 仍先退出沉浸再关闭浏览，关闭浏览后焦点回到启动器。
+- **测试与工程**：`tests/widget.test.js` 新增最小化按钮收起面板保留浏览且可继续翻页 / Home / End / 胶片条 / 双击缩放 / 沉浸 / Escape 顺序、`setPanelOpen(false)` 与 `setPanelOpen(true)` 保留查看器与沉浸状态、队列查看器最小化后翻页与换漫画、连续模式最小化后保留流页面用例，并更新原最小化关闭浏览相关断言；`tests/styles.test.js` 新增最小化按钮 `pointer-events: auto` 断言；`tests/userscript-smoke.test.js` 新增构建产物中浏览打开时点击最小化收起面板且查看器保持可用的冒烟用例；版本 2.0.56 (`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释 / 四个 README 版本行)；`npm run lint` 0 errors，Vitest 54 文件 / 1127 测试全部通过；Playwright 无头验证 Chromium 39/39、WebKit 39/39 (1920×1080：浏览打开时真实点击最小化按钮收起面板且查看器保持 90vw 与最上层、最小化后翻页 / 键盘 / 胶片条 / 滑动 / 双击缩放 / 沉浸 / Escape 顺序、面板区域与外部空白 / 启动器点击仍关闭浏览、`setPanelOpen(false)` 与 `setPanelOpen(true)` 保留查看器并重新打开面板)，截图位于 `renders/EHEN-61`；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.55 → 2.0.56。
+
 ## [2.0.55] - 2026-12-30
 
 - **图片浏览单页模式手势**：`src/core/constants.js` 新增 `VIEWER_SWIPE_THRESHOLD = 48`、`VIEWER_SWIPE_SLOP = 8`；`src/ui/widget.js` 新增 `resolveViewerSwipe(dx, dy)` (主轴判定 + 48px 阈值) 与 `handleViewerSwipe`，单页模式下左滑下一页 / 右滑上一页 (与 ←/→ 一致)、上滑下一本 / 下滑上一本 (与 ↑/↓ 一致)；同时支持 Pointer 拖动与单指 Touch 滑动 (超过 8px slop 后 `preventDefault` 阻止滚动，touchend 结算)，`pointerType === 'touch'` 的指针事件交由 Touch 事件处理避免重复触发；放大 (`zoom > 1`) 时单指拖动保持现有平移，不触发翻页 / 换漫画；双指捏合 1×–5× 不变；连续模式 (viewer-reading=continuous) 不接入手势、保持原生滚动；`viewer-zoom` 关闭时仍可滑动翻页；舞台内按钮 / `[data-action]` 不作为滑动起点。

@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.55
+// @version      2.0.56
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -16815,7 +16815,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.55 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.56 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17504,6 +17504,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 /* Page image viewer (lightbox) */
 .ehD-viewer { position: fixed; inset: 0; z-index: 46; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }
 .ehD-viewer-open .ehD-panel, .ehD-viewer-open .ehD-launcher { pointer-events: none; }
+.ehD-viewer-open .ehD-panel:not(.ehD-panel--closing) [data-action="minimize"] { pointer-events: auto; }
 .ehD-viewer-backdrop { position: absolute; inset: 0; background: transparent; pointer-events: none; }
 .ehD-viewer-panel {
   position: relative; display: flex; flex-direction: column; pointer-events: auto;
@@ -17793,7 +17794,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.55";
+  var VERSION = "2.0.56";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
@@ -19917,9 +19918,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return;
       }
       if (!ui.open || ui.panelClosing) return;
-      ui.viewer = null;
-      ui.viewerImmersive = false;
-      viewerSwipeTouch = null;
       ui.infoOpen = null;
       ui.panelClosing = true;
       panelHover = false;
@@ -20473,10 +20471,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var target = event.target;
       if (!target || typeof target.closest !== "function") return;
       if (ui.viewer && target.closest(".ehD-panel, .ehD-launcher")) {
-        event.preventDefault();
-        if (ui.infoOpen) ui.infoOpen = null;
-        closeViewer();
-        return;
+        if (target.closest('[data-action="minimize"]')) {
+          event.preventDefault();
+          event.stopPropagation();
+        } else {
+          event.preventDefault();
+          if (ui.infoOpen) ui.infoOpen = null;
+          closeViewer();
+          return;
+        }
       }
       var el = target.closest("[data-action]");
       var action = el ? el.dataset.action : null;
@@ -20645,21 +20648,25 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var path = typeof event.composedPath === "function" ? event.composedPath() : [];
       var inViewerPanel = false;
       var inPanelChrome = false;
+      var inViewerMinimize = false;
       for (var i = 0; i < path.length; i++) {
         var node = path[i];
         if (!node || !node.classList) continue;
         if (node.classList.contains("ehD-viewer-panel")) inViewerPanel = true;
         else if (node.classList.contains("ehD-panel") || node.classList.contains("ehD-launcher")) inPanelChrome = true;
+        if (node.getAttribute && node.getAttribute("data-action") === "minimize") inViewerMinimize = true;
       }
       if (!path.length) {
         var target = event.target;
         if (target && typeof target.closest === "function") {
           if (target.closest(".ehD-viewer-panel")) inViewerPanel = true;
           else if (target.closest(".ehD-panel") || target.closest(".ehD-launcher")) inPanelChrome = true;
+          if (target.closest('[data-action="minimize"]')) inViewerMinimize = true;
         }
       }
       if (ui.viewer) {
         if (inViewerPanel) return;
+        if (inViewerMinimize) return;
         if (inPanelChrome) {
           event.preventDefault();
           event.stopPropagation();

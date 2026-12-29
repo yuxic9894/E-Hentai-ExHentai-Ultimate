@@ -338,7 +338,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.55');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.56');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1971,10 +1971,10 @@ describe('panel and viewer interaction', () => {
 
     click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
     expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
-    click(shadow, '[data-action="minimize"]');
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
     expect(ui.viewer).toBeNull();
     expect(ui.open).toBe(true);
-    vi.advanceTimersByTime(200);
+    expect(ui.tab).toBe('current');
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer')).toBeNull();
 
@@ -1984,6 +1984,152 @@ describe('panel and viewer interaction', () => {
     expect(ui.open).toBe(false);
     expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).toBeNull();
+  });
+
+  it('minimizes the panel from the header button without closing the viewer and keeps browsing usable', () => {
+    const gallery = { gid: '12345', token: 'abcdef0123', url: 'https://e-hentai.org/g/12345/abcdef0123/', title: 'Sample Gallery Title', subtitle: '', category: 'Doujinshi', uploader: 'uploader', pages: 3, thumb: '' };
+    const { shadow, ui, widget } = createHarness({ currentPages: pages, gallery, settings: { 'viewer-zoom': true } });
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    expect(shadow.getElementById('ehd-widget').classList.contains('ehD-viewer-open')).toBe(true);
+
+    clickComposed(shadow, '[data-action="minimize"]');
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    expect(ui.panelClosing).toBe(true);
+    expect(ui.open).toBe(true);
+    expect(shadow.querySelector('.ehD-panel--closing')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(shadow.getElementById('ehd-widget').classList.contains('ehD-viewer-open')).toBe(true);
+    vi.advanceTimersByTime(160);
+    expect(ui.open).toBe(false);
+    expect(ui.panelClosing).toBe(false);
+    expect(shadow.querySelector('.ehD-panel')).toBeNull();
+    expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 3 页');
+    expect(shadow.getElementById('ehd-widget').classList.contains('ehD-viewer-open')).toBe(true);
+    expect(shadow.getElementById('ehd-toasts').classList.contains('ehD-toasts--viewer')).toBe(true);
+    expect(shadow.getElementById('ehd-toasts').classList.contains('ehD-toasts--raised')).toBe(true);
+
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(ui.viewer.page).toBe(2);
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 3 页');
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(ui.viewer.page).toBe(3);
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    expect(ui.viewer.page).toBe(1);
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer.page).toBe(2);
+    click(shadow, '.ehD-viewer-strip [data-action="viewer-page"][data-page="3"]');
+    expect(ui.viewer.page).toBe(3);
+    shadow.querySelector('.ehD-viewer-stage').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').classList.contains('is-zoomed')).toBe(true);
+    shadow.querySelector('.ehD-viewer-stage').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').classList.contains('is-zoomed')).toBe(false);
+
+    click(shadow, '.ehD-viewer-actions [data-action="toggle-viewer-immersive"]');
+    expect(ui.viewerImmersive).toBe(true);
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-immersive')).toBe('true');
+    const escImmersive = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    shadow.querySelector('.ehD-viewer').dispatchEvent(escImmersive);
+    expect(escImmersive.defaultPrevented).toBe(true);
+    expect(ui.viewerImmersive).toBe(false);
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 3 });
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    const escClose = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    shadow.querySelector('.ehD-viewer').dispatchEvent(escClose);
+    expect(escClose.defaultPrevented).toBe(true);
+    expect(ui.viewer).toBeNull();
+    expect(ui.open).toBe(false);
+    expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-panel')).toBeNull();
+    expect(shadow.activeElement).toBe(shadow.querySelector('.ehD-launcher'));
+    expect(shadow.getElementById('ehd-widget').classList.contains('ehD-viewer-open')).toBe(false);
+    widget.destroy();
+  });
+
+  it('keeps the viewer open across setPanelOpen(false) and setPanelOpen(true)', () => {
+    const gallery = { gid: '12345', token: 'abcdef0123', url: 'https://e-hentai.org/g/12345/abcdef0123/', title: 'Sample Gallery Title', subtitle: '', category: 'Doujinshi', uploader: 'uploader', pages: 3, thumb: '' };
+    const { shadow, ui, widget } = createHarness({ currentPages: pages, gallery });
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    click(shadow, '.ehD-viewer-actions [data-action="toggle-viewer-immersive"]');
+    expect(ui.viewerImmersive).toBe(true);
+    widget.close();
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    expect(ui.viewerImmersive).toBe(true);
+    expect(ui.panelClosing).toBe(true);
+    expect(shadow.querySelector('.ehD-panel--closing')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-immersive')).toBe('true');
+    vi.advanceTimersByTime(160);
+    expect(ui.open).toBe(false);
+    expect(shadow.querySelector('.ehD-panel')).toBeNull();
+    expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-immersive')).toBe('true');
+
+    widget.open();
+    expect(ui.open).toBe(true);
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    expect(ui.viewerImmersive).toBe(true);
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-launcher')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-immersive')).toBe('true');
+    expect(shadow.getElementById('ehd-widget').classList.contains('ehD-viewer-open')).toBe(true);
+    click(shadow, '.ehD-viewer-actions [data-action="toggle-viewer-immersive"]');
+    expect(ui.viewerImmersive).toBe(false);
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 2 });
+    clickComposed(shadow, '.ehD-panel');
+    expect(ui.viewer).toBeNull();
+    expect(ui.open).toBe(true);
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).toBeNull();
+    widget.destroy();
+  });
+
+  it('keeps queue viewer navigation and gallery switching working while the panel is minimized', () => {
+    const queue = [makeItem(1, { pages: 2, totalPages: 2 }), makeItem(2, { pages: 2, totalPages: 2 })];
+    const pagesByKey = {
+      [queue[0].id]: { loading: false, error: '', pages: [{ index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' }, { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/t/2.jpg' }] },
+      [queue[1].id]: { loading: false, error: '', pages: [{ index: 1, name: '101.jpg', thumb: 'https://ehgt.org/t/11.jpg' }, { index: 2, name: '102.jpg', thumb: 'https://ehgt.org/t/12.jpg' }] },
+    };
+    const { shadow, ui } = createHarness({ queue, pagesByKey, splitTotal: 2 });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    click(shadow, '[data-action="open-page-viewer"][data-page="1"]');
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    click(shadow, '[data-action="minimize"]');
+    vi.advanceTimersByTime(160);
+    expect(ui.open).toBe(false);
+    expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 1');
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 2');
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 2 });
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 1');
+    const toastTexts = Array.from(shadow.querySelectorAll('.ehD-toast')).map((el) => el.textContent);
+    expect(toastTexts[toastTexts.length - 1]).toContain('Gallery 1');
+  });
+
+  it('keeps continuous reading mode and flow pages while the panel is minimized', () => {
+    const gallery = { gid: '12345', token: 'abcdef0123', url: 'https://e-hentai.org/g/12345/abcdef0123/', title: 'Sample Gallery Title', subtitle: '', category: 'Doujinshi', uploader: 'uploader', pages: 3, thumb: '' };
+    const { shadow, ui } = createHarness({ currentPages: pages, gallery, settings: { 'viewer-reading': 'continuous' } });
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    expect(shadow.querySelector('.ehD-viewer-flow')).not.toBeNull();
+    click(shadow, '[data-action="minimize"]');
+    vi.advanceTimersByTime(160);
+    expect(ui.open).toBe(false);
+    expect(shadow.querySelector('.ehD-viewer-flow')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 3 页');
+    click(shadow, '.ehD-viewer-close');
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
   });
 
   it('keeps the launcher non-interactive while the viewer is open and closes the viewer on launcher clicks', () => {
@@ -3036,7 +3182,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.55');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.56');
     widget.destroy();
   });
 

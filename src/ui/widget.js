@@ -12,7 +12,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.55';
+var VERSION = '2.0.56';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function resolveViewerSwipe(dx, dy) {
@@ -2417,9 +2417,6 @@ function mountWidget(deps) {
 			return;
 		}
 		if (!ui.open || ui.panelClosing) return;
-		ui.viewer = null;
-		ui.viewerImmersive = false;
-		viewerSwipeTouch = null;
 		ui.infoOpen = null;
 		ui.panelClosing = true;
 		panelHover = false;
@@ -2993,10 +2990,16 @@ function mountWidget(deps) {
 		var target = event.target;
 		if (!target || typeof target.closest !== 'function') return;
 		if (ui.viewer && target.closest('.ehD-panel, .ehD-launcher')) {
-			event.preventDefault();
-			if (ui.infoOpen) ui.infoOpen = null;
-			closeViewer();
-			return;
+			if (target.closest('[data-action="minimize"]')) {
+				event.preventDefault();
+				event.stopPropagation();
+			}
+			else {
+				event.preventDefault();
+				if (ui.infoOpen) ui.infoOpen = null;
+				closeViewer();
+				return;
+			}
 		}
 		var el = target.closest('[data-action]');
 		var action = el ? el.dataset.action : null;
@@ -3174,21 +3177,25 @@ function mountWidget(deps) {
 		var path = typeof event.composedPath === 'function' ? event.composedPath() : [];
 		var inViewerPanel = false;
 		var inPanelChrome = false;
+		var inViewerMinimize = false;
 		for (var i = 0; i < path.length; i++) {
 			var node = path[i];
 			if (!node || !node.classList) continue;
 			if (node.classList.contains('ehD-viewer-panel')) inViewerPanel = true;
 			else if (node.classList.contains('ehD-panel') || node.classList.contains('ehD-launcher')) inPanelChrome = true;
+			if (node.getAttribute && node.getAttribute('data-action') === 'minimize') inViewerMinimize = true;
 		}
 		if (!path.length) {
 			var target = event.target;
 			if (target && typeof target.closest === 'function') {
 				if (target.closest('.ehD-viewer-panel')) inViewerPanel = true;
 				else if (target.closest('.ehD-panel') || target.closest('.ehD-launcher')) inPanelChrome = true;
+				if (target.closest('[data-action="minimize"]')) inViewerMinimize = true;
 			}
 		}
 		if (ui.viewer) {
 			if (inViewerPanel) return;
+			if (inViewerMinimize) return;
 			if (inPanelChrome) {
 				event.preventDefault();
 				event.stopPropagation();

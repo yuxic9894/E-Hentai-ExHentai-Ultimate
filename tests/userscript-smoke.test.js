@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.55');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.56');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -1344,6 +1344,34 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
       expect(imageRequests).toEqual([]);
       expect(pageRequests).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('minimizes the panel while the viewer is open without closing the viewer', async () => {
+    const { w, errors } = setupViewerEnv({ 'viewer-image': 'sprite' });
+    try {
+      await openViewerFromCurrent(w);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        return !!(shadow && shadow.querySelector('.ehD-viewer') && shadow.querySelector('.ehD-viewer-page').textContent === '第 1 / 1 页');
+      });
+      const shadow = getShadow(w);
+      shadow.querySelector('[data-action="minimize"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+      expect(shadow.querySelector('.ehD-panel--closing')).not.toBeNull();
+      expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+      await waitFor(() => !getShadow(w).querySelector('.ehD-panel') && !!getShadow(w).querySelector('.ehD-launcher'));
+      expect(w.localStorage.getItem('ehd-panel-open')).toBe('0');
+      expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 1 页');
+      expect(shadow.getElementById('ehd-widget').classList.contains('ehD-viewer-open')).toBe(true);
+      shadow.querySelector('.ehD-viewer').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await waitFor(() => !getShadow(w).querySelector('.ehD-viewer'));
+      expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
+      expect(shadow.querySelector('.ehD-panel')).toBeNull();
+      expect(shadow.getElementById('ehd-widget').classList.contains('ehD-viewer-open')).toBe(false);
       expect(errors).toEqual([]);
     } finally {
       w.close();

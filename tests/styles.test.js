@@ -390,6 +390,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-launcher\s*\{[^}]*z-index:\s*45/);
     expect(css).toMatch(/\.ehD-toasts\s*\{[^}]*z-index:\s*50/);
     expect(css).toMatch(/\.ehD-viewer-open \.ehD-panel,\s*\.ehD-viewer-open \.ehD-launcher\s*\{\s*pointer-events:\s*none;\s*\}/);
+    expect(css).toMatch(/\.ehD-viewer-open \.ehD-panel:not\(\.ehD-panel--closing\) \[data-action="minimize"\]\s*\{\s*pointer-events:\s*auto;\s*\}/);
     expect(widgetSource).toContain("widgetEl.classList.toggle('ehD-viewer-open', !!ui.viewer)");
     expect(widgetSource).toContain("event.stopPropagation()");
     expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*pointer-events:\s*none/);
