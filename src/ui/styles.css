@@ -1,4 +1,4 @@
-/* E-Hentai Ultimate Downloader v2.0.24 — floating widget styles (Shadow DOM) */
+/* E-Hentai Ultimate Downloader v2.0.25 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -579,8 +579,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-queue-output { display: flex; align-items: center; gap: 4px; margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 14px; min-width: 0; }
 .ehD-queue-output .ehD-icon { width: 11px; height: 11px; flex: none; }
 .ehD-queue-output span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 9.5px; }
-.ehD-queue-cost { margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; }
+.ehD-queue-cost { color: var(--text-3); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ehD-queue-status { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; margin-top: 4px; }
+.ehD-queue-sep { color: var(--text-3); font-size: 10px; line-height: 14px; }
 .ehD-queue-detail { color: var(--text-3); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ehD-queue-detail--danger { color: var(--danger); }
 .ehD-queue-item .ehD-progress-track { margin-top: 5px; }

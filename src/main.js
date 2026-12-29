@@ -2438,10 +2438,12 @@ function getViewModel(ui) {
 	var options = gallery ? getCurrentOptions() : { range: '', numberImages: false, fileName: '', dirName: '' };
 	var queueByGid = {};
 	var itemCosts = {};
+	var itemSelectedPages = {};
 	var itemOutputs = {};
 	queue.forEach(function (item) {
 		queueByGid[item.gid] = item;
 		itemCosts[item.id] = getItemCost(item);
+		itemSelectedPages[item.id] = resolveSelectedPages(item.options, Number(item.totalPages || item.pages) || 0).length;
 		itemOutputs[item.id] = computeOutputName(item, item.options, setting);
 	});
 	var listingCosts = {};
@@ -2638,6 +2640,7 @@ function getViewModel(ui) {
 		queuePaused: queueState.queuePaused,
 		activeProgress: activeProgress,
 		itemCosts: itemCosts,
+		itemSelectedPages: itemSelectedPages,
 		itemOutputs: itemOutputs,
 		splitItem: splitItem,
 		splitPages: splitPages,

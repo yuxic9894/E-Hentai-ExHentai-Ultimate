@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.24
+// @version      2.0.25
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -13288,11 +13288,17 @@ Are you sure to continue downloading?`,
     if (g.uploader) parts.push(g.uploader);
     return parts.join(" · ");
   }
-  function itemMeta(item) {
+  function itemMeta(item, selectedPages) {
     item = item || {};
     var parts = [];
     if (item.category) parts.push(item.category);
-    if (item.pages !== void 0 && item.pages !== null) parts.push(tp("listing.pages", item.pages, { n: fmtNum(item.pages) }));
+    if (item.pages !== void 0 && item.pages !== null) {
+      var pages = Number(item.pages) || 0;
+      var shown = pages;
+      if (selectedPages !== void 0 && selectedPages !== null && isFinite(Number(selectedPages))) shown = Number(selectedPages);
+      else if (pages > 0 && item.options) shown = resolveSelectedPages(item.options, pages).length;
+      parts.push(tp("listing.pages", shown, { n: fmtNum(shown) }));
+    }
     return parts.join(" · ");
   }
   function detectedText(n, added) {
@@ -13359,16 +13365,23 @@ Are you sure to continue downloading?`,
     if (item.error === "partial") return tp("list.error.partial", item.failed || 1, { n: fmtNum(item.failed || 1) });
     return item.error || t("list.error.network");
   }
-  function itemDetail(item, progress) {
+  function itemPageTotal(item, selectedPages) {
+    if (selectedPages !== void 0 && selectedPages !== null && isFinite(Number(selectedPages))) return Number(selectedPages);
+    var total = Number(item.totalPages || item.pages) || 0;
+    if (total > 0 && item.options) return resolveSelectedPages(item.options, total).length;
+    return total;
+  }
+  function itemDetail(item, progress, selectedPages) {
     if (!item) return "";
+    var total = itemPageTotal(item, selectedPages);
     if (item.status === "downloading") {
       var speed = progress && progress.speed || item.speed || "—";
-      return t("list.detail.progress", { done: fmtNum(item.downloaded), total: fmtNum(item.totalPages || item.pages || 0), speed });
+      return t("list.detail.progress", { done: fmtNum(item.downloaded), total: fmtNum(total), speed });
     }
-    if (item.status === "paused") return t("list.detail.paused", { done: fmtNum(item.downloaded), total: fmtNum(item.totalPages || item.pages || 0) });
+    if (item.status === "paused") return t("list.detail.paused", { done: fmtNum(item.downloaded), total: fmtNum(total) });
     if (item.status === "done") return t("list.detail.done", { size: formatSize(item.sizeMB || 0), time: formatTime(item.finishedAt) });
-    if (item.status === "failed") return t("list.detail.failed", { error: errorText(item), done: fmtNum(item.downloaded), total: fmtNum(item.totalPages || item.pages || 0) });
-    return tp("list.detail.queued", item.pages, { pages: fmtNum(item.pages || 0) });
+    if (item.status === "failed") return t("list.detail.failed", { error: errorText(item), done: fmtNum(item.downloaded), total: fmtNum(total) });
+    return tp("list.detail.queued", total, { pages: fmtNum(total) });
   }
   function launcherInfo(queueState, activeProgress) {
     var items = queueState && queueState.items || [];
@@ -13882,12 +13895,16 @@ Are you sure to continue downloading?`,
     var activeCls = item.id === ctx.activeId ? " is-active" + (item.status === "paused" ? " is-paused" : "") : "";
     var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
     var outputLine = output && output.outputName ? '<div class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></div>" : "";
+    var selectedPages = ctx.itemSelectedPages && ctx.itemSelectedPages[item.id];
     var costText = itemCostText(ctx, item);
     var costTitle = itemCostTitle(ctx, item);
-    var costLine = costText ? '<div class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : "") + ">" + esc(t("list.cost", { cost: costText })) + "</div>" : "";
+    var costHtml = costText ? '<span class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : "") + ">" + esc(t("list.cost", { cost: costText })) + "</span>" : "";
+    var detailText = itemDetail(item, progress, selectedPages);
+    var detailHtml = detailText ? '<span class="ehD-queue-detail' + (item.status === "failed" ? " ehD-queue-detail--danger" : "") + '">' + esc(detailText) + "</span>" : "";
+    var sepHtml = costHtml && detailHtml ? '<span class="ehD-queue-sep" aria-hidden="true">·</span>' : "";
     var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + "</div>" : "";
     var pageProgress = active && !expanded && progress && progress.pageStates && progress.pageStates.length ? '<div class="ehD-queue-pages">' + renderQueuePageList(progress, { retryCount: ctx.retryCount }) + "</div>" : "";
-    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-meta">' + esc(itemMeta(item)) + "</div>" + costLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === "failed" ? " ehD-queue-detail--danger" : "") + '">' + esc(itemDetail(item, progress)) + "</span></div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + pageProgress + detail + "</div></article>";
+    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-meta">' + esc(itemMeta(item, selectedPages)) + '</div><div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + "</span>" + costHtml + sepHtml + detailHtml + "</div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + pageProgress + detail + "</div></article>";
   }
   function renderSplitItem(ctx, item) {
     var selected = ctx.splitItem && ctx.splitItem.id === item.id;
@@ -14208,7 +14225,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.24 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.25 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -14789,8 +14806,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-queue-output { display: flex; align-items: center; gap: 4px; margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 14px; min-width: 0; }
 .ehD-queue-output .ehD-icon { width: 11px; height: 11px; flex: none; }
 .ehD-queue-output span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 9.5px; }
-.ehD-queue-cost { margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; }
+.ehD-queue-cost { color: var(--text-3); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ehD-queue-status { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; margin-top: 4px; }
+.ehD-queue-sep { color: var(--text-3); font-size: 10px; line-height: 14px; }
 .ehD-queue-detail { color: var(--text-3); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ehD-queue-detail--danger { color: var(--danger); }
 .ehD-queue-item .ehD-progress-track { margin-top: 5px; }
@@ -15017,7 +15035,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.24";
+  var VERSION = "2.0.25";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -19127,10 +19145,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var options = gallery ? getCurrentOptions() : { range: "", numberImages: false, fileName: "", dirName: "" };
     var queueByGid = {};
     var itemCosts = {};
+    var itemSelectedPages = {};
     var itemOutputs = {};
     queue.forEach(function(item) {
       queueByGid[item.gid] = item;
       itemCosts[item.id] = getItemCost(item);
+      itemSelectedPages[item.id] = resolveSelectedPages(item.options, Number(item.totalPages || item.pages) || 0).length;
       itemOutputs[item.id] = computeOutputName(item, item.options, setting);
     });
     var listingCosts = {};
@@ -19322,6 +19342,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       queuePaused: queueState.queuePaused,
       activeProgress,
       itemCosts,
+      itemSelectedPages,
       itemOutputs,
       splitItem,
       splitPages,

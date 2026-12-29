@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.25] - 2026-12-29
+
+- **下载清单条目显示所选页数（用户反馈：27 页画廊使用范围 `7-20` 选中 14 页，清单条目仍显示「27 页 · 等待开始」）**：`src/ui/format.js` 的 `itemMeta(item, selectedPages)` 与 `itemDetail(item, progress, selectedPages)` 支持所选页数（未传入时按 `item.options` 的 `range` / `excludedPages` 通过 `resolveSelectedPages` 计算，无选择时保持画廊总页数）；`src/main.js` 的 `getViewModel` 为每个清单项计算 `itemSelectedPages[item.id]` 并传入视图上下文；等待中 / 下载中 / 已暂停 / 失败条目的页数均显示所选页数（如「14 页 · 等待开始」「3/14 页 · 1.2 MB/s」「3/14 页 · 已暂停」「网络错误 · 已下载 3/14 页」），条目 meta 在有范围 / 排除页时显示所选页数（如 `Doujinshi · 14 页`），无选择时仍显示画廊总页数。
+- **下载清单预计成本移入状态行（用户反馈：预计成本单独占一行，希望更紧凑）**：`src/ui/panel-list.js` 的 `renderQueueItem` 将 `.ehD-queue-cost` 从独立行移入 `.ehD-queue-status`，位于状态 pill 之后、详情文字之前，中间以 `.ehD-queue-sep`（`·`）分隔，显示为「等待中 预计成本: 14 · 14 页 · 等待开始」；保留成本 tooltip；`src/ui/styles.css` 移除 `.ehD-queue-cost` 的 `margin-top` 并新增 `.ehD-queue-sep`，状态行保持 flex 换行与 `tabular-nums`；分栏 / 内联详情中的成本位置不变。
+- **工程与测试**：版本 2.0.25（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{format,panels,userscript-smoke,widget}.test.js`（新增所选页数 meta / 详情、状态行内联成本顺序与真实脚本范围 `7-20` / 27 页冒烟断言）；全量测试通过。
+- 版本 2.0.24 → 2.0.25。
+
 ## [2.0.24] - 2026-12-29
 
 - **预计成本跟随所选页码范围（用户反馈：使用页码范围筛选如 `9-` 后预计成本仍按整本画廊计算）**：`src/core/cost-estimate.js` 的 `estimateCost` 新增可选 `selectedPages` / `totalPages`：按所选页数计算页数成本（1280x 缩放图 `leastCost = 所选页数 × 每页额度`），原图按所选页数 / 总页数比例折算 `sizeKB`（无 `sizeKB` 时按所选页数 × 2.5 MB 估算），所选页数为 0 时返回 `null`（隐藏成本），未传 `selectedPages` / `totalPages` 时行为与返回结构不变；`src/main.js` 的 `getCurrentCost` / `getItemCost` / `getListingCost` 通过 `resolveSelectedPages` 计算所选页数并传入，本页画廊成本 chip、下载清单条目成本、分栏 / 内联详情成本、列表行成本、下载清单合计成本与额度警告均跟随页码范围与排除页；`onOptionChange` 在本页画廊草稿范围变化时立即刷新（成本 chip 实时更新）；列表行成本优先使用已加入清单项的范围，否则使用列表草稿范围；列表详情未加入清单时使用草稿范围。

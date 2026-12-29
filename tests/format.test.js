@@ -70,6 +70,10 @@ describe('format helpers', () => {
     expect(galleryMetaText({})).toBe('');
     expect(itemMeta({ category: 'Manga', pages: 42 })).toBe('Manga · 42 页');
     expect(itemMeta({ category: '', pages: 1 })).toBe('1 页');
+    expect(itemMeta({ category: 'Manga', pages: 27, options: { range: '7-20', excludedPages: [] } })).toBe('Manga · 14 页');
+    expect(itemMeta({ category: 'Manga', pages: 27, options: { range: '', excludedPages: [1, 2, 3] } })).toBe('Manga · 24 页');
+    expect(itemMeta({ category: 'Manga', pages: 27, options: { range: '', excludedPages: [] } })).toBe('Manga · 27 页');
+    expect(itemMeta({ category: 'Manga', pages: 27 }, 14)).toBe('Manga · 14 页');
   });
 
   it('formats detected counts with singular/plural', () => {
@@ -125,8 +129,17 @@ describe('format helpers', () => {
     expect(itemDetail({ status: 'queued', pages: 135 })).toBe('135 pages · waiting');
     expect(itemDetail({ status: 'done', sizeMB: 86.2, finishedAt: '12:41' })).toBe('86.2 MB · 12:41');
     expect(itemDetail({ status: 'failed', error: 'network', downloaded: 6, totalPages: 84 })).toBe('Network error · 6/84 pages downloaded');
+    expect(itemDetail({ status: 'downloading', downloaded: 3, totalPages: 27, speed: '1.2 MB/s' }, null, 14)).toBe('3/14 pages · 1.2 MB/s');
+    expect(itemDetail({ status: 'paused', downloaded: 3, totalPages: 27 }, null, 14)).toBe('3/14 pages · paused');
+    expect(itemDetail({ status: 'queued', pages: 27 }, null, 14)).toBe('14 pages · waiting');
+    expect(itemDetail({ status: 'failed', error: 'network', downloaded: 3, totalPages: 27 }, null, 14)).toBe('Network error · 3/14 pages downloaded');
+    expect(itemDetail({ status: 'queued', pages: 27, options: { range: '7-20', excludedPages: [] } })).toBe('14 pages · waiting');
     setLanguage('zh-CN');
     expect(itemDetail({ status: 'failed', error: 'partial', failed: 1, downloaded: 0, totalPages: 1 })).toBe('1 页失败 · 已下载 0/1 页');
+    expect(itemDetail({ status: 'queued', pages: 27, options: { range: '7-20', excludedPages: [] } })).toBe('14 页 · 等待开始');
+    expect(itemDetail({ status: 'downloading', downloaded: 3, totalPages: 27, speed: '1.2 MB/s' }, null, 14)).toBe('3/14 页 · 1.2 MB/s');
+    expect(itemDetail({ status: 'paused', downloaded: 3, totalPages: 27 }, null, 14)).toBe('3/14 页 · 已暂停');
+    expect(itemDetail({ status: 'failed', error: 'network', downloaded: 3, totalPages: 27 }, null, 14)).toBe('网络错误 · 已下载 3/14 页');
   });
 
   it('computes launcher info for all states', () => {

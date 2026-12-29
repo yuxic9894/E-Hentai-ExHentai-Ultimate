@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.js';
+import { resolveSelectedPages } from '../core/download-list.js';
 
 function esc(value) {
 	return String(value == null ? '' : value)
@@ -44,11 +45,17 @@ function galleryMetaText(g) {
 	return parts.join(' · ');
 }
 
-function itemMeta(item) {
+function itemMeta(item, selectedPages) {
 	item = item || {};
 	var parts = [];
 	if (item.category) parts.push(item.category);
-	if (item.pages !== undefined && item.pages !== null) parts.push(tp('listing.pages', item.pages, { n: fmtNum(item.pages) }));
+	if (item.pages !== undefined && item.pages !== null) {
+		var pages = Number(item.pages) || 0;
+		var shown = pages;
+		if (selectedPages !== undefined && selectedPages !== null && isFinite(Number(selectedPages))) shown = Number(selectedPages);
+		else if (pages > 0 && item.options) shown = resolveSelectedPages(item.options, pages).length;
+		parts.push(tp('listing.pages', shown, { n: fmtNum(shown) }));
+	}
 	return parts.join(' · ');
 }
 
@@ -124,16 +131,24 @@ function errorText(item) {
 	return item.error || t('list.error.network');
 }
 
-function itemDetail(item, progress) {
+function itemPageTotal(item, selectedPages) {
+	if (selectedPages !== undefined && selectedPages !== null && isFinite(Number(selectedPages))) return Number(selectedPages);
+	var total = Number(item.totalPages || item.pages) || 0;
+	if (total > 0 && item.options) return resolveSelectedPages(item.options, total).length;
+	return total;
+}
+
+function itemDetail(item, progress, selectedPages) {
 	if (!item) return '';
+	var total = itemPageTotal(item, selectedPages);
 	if (item.status === 'downloading') {
 		var speed = (progress && progress.speed) || item.speed || '—';
-		return t('list.detail.progress', { done: fmtNum(item.downloaded), total: fmtNum(item.totalPages || item.pages || 0), speed: speed });
+		return t('list.detail.progress', { done: fmtNum(item.downloaded), total: fmtNum(total), speed: speed });
 	}
-	if (item.status === 'paused') return t('list.detail.paused', { done: fmtNum(item.downloaded), total: fmtNum(item.totalPages || item.pages || 0) });
+	if (item.status === 'paused') return t('list.detail.paused', { done: fmtNum(item.downloaded), total: fmtNum(total) });
 	if (item.status === 'done') return t('list.detail.done', { size: formatSize(item.sizeMB || 0), time: formatTime(item.finishedAt) });
-	if (item.status === 'failed') return t('list.detail.failed', { error: errorText(item), done: fmtNum(item.downloaded), total: fmtNum(item.totalPages || item.pages || 0) });
-	return tp('list.detail.queued', item.pages, { pages: fmtNum(item.pages || 0) });
+	if (item.status === 'failed') return t('list.detail.failed', { error: errorText(item), done: fmtNum(item.downloaded), total: fmtNum(total) });
+	return tp('list.detail.queued', total, { pages: fmtNum(total) });
 }
 
 function launcherInfo(queueState, activeProgress) {

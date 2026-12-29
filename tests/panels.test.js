@@ -690,8 +690,47 @@ describe('panel-list', () => {
     const items = dom.querySelectorAll('.ehD-queue-item');
     expect(items[0].querySelector('.ehD-queue-cost')).toBeNull();
     expect(items[1].querySelector('.ehD-queue-cost')).toBeNull();
+    expect(items[0].querySelector('.ehD-queue-sep')).toBeNull();
     expect(dom.querySelector('.ehD-list-chips')).toBeNull();
     expect(dom.textContent).not.toContain('预计成本: 0');
+  });
+
+  it('shows the selected page count and places the cost inline in the status row', () => {
+    const rangeOptions = { range: '7-20', numberImages: null, fileName: '', dirName: '', excludedPages: [] };
+    const queue = [
+      item({ pages: 27, totalPages: 27, options: rangeOptions }),
+      item({ id: 'b', gid: '4435725', token: 'a529d7c71d', title: 'Second', status: 'downloading', progress: 21, downloaded: 3, pages: 27, totalPages: 27, speed: '1.2 MB/s', options: rangeOptions }),
+      item({ id: 'c', gid: '4435708', token: 'ba28673f98', title: 'Third', status: 'paused', progress: 21, downloaded: 3, pages: 27, totalPages: 27, options: rangeOptions }),
+      item({ id: 'd', gid: '4435709', token: 'ba28673f99', title: 'Fourth', status: 'failed', progress: 21, downloaded: 3, failed: 1, pages: 27, totalPages: 27, error: 'network', options: rangeOptions }),
+    ];
+    const itemSelectedPages = { [queue[0].id]: 14, [queue[1].id]: 14, [queue[2].id]: 14, [queue[3].id]: 14 };
+    const dom = toDom(renderListTab(baseCtx({
+      queue,
+      activeId: queue[1].id,
+      itemSelectedPages,
+      itemCosts: { [queue[0].id]: { cost: 14 }, [queue[1].id]: { cost: 14 }, [queue[2].id]: { cost: 14 }, [queue[3].id]: { cost: 14 } },
+    })));
+    const items = dom.querySelectorAll('.ehD-queue-item');
+    expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 14 页');
+    expect(items[0].querySelector('.ehD-queue-detail').textContent).toBe('14 页 · 等待开始');
+    const status = items[0].querySelector('.ehD-queue-status');
+    const children = Array.from(status.children);
+    expect(children.map((el) => el.className.split(' ')[0])).toEqual(['ehD-state-pill', 'ehD-queue-cost', 'ehD-queue-sep', 'ehD-queue-detail']);
+    expect(children[1].textContent).toBe('预计成本: 14');
+    expect(children[2].textContent).toBe('·');
+    expect(items[0].querySelectorAll('.ehD-queue-cost').length).toBe(1);
+    expect(items[0].querySelector('.ehD-queue-body > .ehD-queue-cost')).toBeNull();
+    expect(items[1].querySelector('.ehD-queue-detail').textContent).toBe('3/14 页 · 1.2 MB/s');
+    expect(items[2].querySelector('.ehD-queue-detail').textContent).toBe('3/14 页 · 已暂停');
+    expect(items[3].querySelector('.ehD-queue-detail').textContent).toBe('网络错误 · 已下载 3/14 页');
+  });
+
+  it('derives the selected page count from item options when the view model map is absent', () => {
+    const rangeOptions = { range: '7-20', numberImages: null, fileName: '', dirName: '', excludedPages: [] };
+    const queue = [item({ pages: 27, totalPages: 27, options: rangeOptions })];
+    const dom = toDom(renderListTab(baseCtx({ queue, itemCosts: { [queue[0].id]: { cost: 14 } } })));
+    expect(dom.querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 14 页');
+    expect(dom.querySelector('.ehD-queue-detail').textContent).toBe('14 页 · 等待开始');
   });
 
   it('shows resume-all when paused and the paused banner', () => {

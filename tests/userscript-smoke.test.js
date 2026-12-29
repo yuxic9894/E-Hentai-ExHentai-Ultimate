@@ -138,7 +138,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.24');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.25');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -2011,6 +2011,66 @@ describe('built userscript selected page range cost smoke test', () => {
         const chip = Array.from(getShadow(w).querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
         return !!(chip && chip.textContent.includes('预计成本: ' + fullCost));
       });
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+});
+
+describe('built userscript queue selected page count smoke test', () => {
+  it('shows the selected page count and inline cost for a ranged queue item', async () => {
+    const pageCount = 27;
+    const { w, errors } = createWindow(listingGalleryHtml('Queue Range Pages', pageCount), 'https://e-hentai.org/g/12345/abcdef0123/');
+    const stored = {};
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.24' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+    w.GM_xmlhttpRequest = (details) => {
+      if (details.url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></body></html>' }), 0);
+      }
+      return { abort() {} };
+    };
+    w.GM = {
+      info: w.GM_info,
+      getValue: async (key) => w.GM_getValue(key),
+      setValue: async (key, value) => w.GM_setValue(key, value),
+      xmlHttpRequest: w.GM_xmlhttpRequest,
+    };
+    const rangeCost = estimateCost({ pages: pageCount, selectedPages: 14, totalPages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
+    const fullCost = estimateCost({ pages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
+    expect(rangeCost).not.toBe(fullCost);
+    try {
+      w.eval(script);
+      await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
+      let shadow = getShadow(w);
+      const chipCost = () => {
+        const chip = Array.from(shadow.querySelectorAll('.ehD-chip')).find((c) => c.textContent.includes('预计成本:'));
+        return chip ? chip.textContent : '';
+      };
+      const rangeInput = shadow.querySelector('[data-option="range"]');
+      rangeInput.value = '7-20';
+      rangeInput.dispatchEvent(new w.Event('input', { bubbles: true }));
+      await waitFor(() => chipCost().includes('预计成本: ' + rangeCost));
+      shadow.querySelector('[data-action="collect-current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items.length === 1);
+      });
+      expect(JSON.parse(stored['ehD-download-list']).items[0].options.range).toBe('7-20');
+      shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !!shadow.querySelector('.ehD-queue-cost'));
+      const item = shadow.querySelector('.ehD-queue-item');
+      expect(item.querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 14 页');
+      expect(item.querySelector('.ehD-queue-detail').textContent).toBe('14 页 · 等待开始');
+      const status = item.querySelector('.ehD-queue-status');
+      const cost = item.querySelector('.ehD-queue-cost');
+      expect(cost.parentElement).toBe(status);
+      expect(cost.textContent).toBe('预计成本: ' + rangeCost);
+      expect(Array.from(status.children).map((el) => el.className.split(' ')[0])).toEqual(['ehD-state-pill', 'ehD-queue-cost', 'ehD-queue-sep', 'ehD-queue-detail']);
+      expect(status.querySelector('.ehD-state-pill').textContent).toBe('等待中');
+      expect(status.querySelector('.ehD-queue-sep').textContent).toBe('·');
       expect(errors).toEqual([]);
     } finally {
       w.close();

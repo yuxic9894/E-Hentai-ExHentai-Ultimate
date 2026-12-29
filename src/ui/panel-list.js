@@ -34,11 +34,17 @@ function renderQueueItem(ctx, item) {
 	var outputLine = output && output.outputName
 		? '<div class="ehD-queue-output" title="' + esc(t('list.output', { name: output.outputName })) + '">' + icon('file') + '<span>' + esc(output.outputName) + '</span></div>'
 		: '';
+	var selectedPages = ctx.itemSelectedPages && ctx.itemSelectedPages[item.id];
 	var costText = itemCostText(ctx, item);
 	var costTitle = itemCostTitle(ctx, item);
-	var costLine = costText
-		? '<div class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : '') + '>' + esc(t('list.cost', { cost: costText })) + '</div>'
+	var costHtml = costText
+		? '<span class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : '') + '>' + esc(t('list.cost', { cost: costText })) + '</span>'
 		: '';
+	var detailText = itemDetail(item, progress, selectedPages);
+	var detailHtml = detailText
+		? '<span class="ehD-queue-detail' + (item.status === 'failed' ? ' ehD-queue-detail--danger' : '') + '">' + esc(detailText) + '</span>'
+		: '';
+	var sepHtml = costHtml && detailHtml ? '<span class="ehD-queue-sep" aria-hidden="true">·</span>' : '';
 	var detail = expanded
 		? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + '</div>'
 		: '';
@@ -53,9 +59,8 @@ function renderQueueItem(ctx, item) {
 				'<div class="ehD-queue-actions">' + actions + '</div>' +
 			'</div>' +
 			outputLine +
-			'<div class="ehD-queue-meta">' + esc(itemMeta(item)) + '</div>' +
-			costLine +
-			'<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span><span class="ehD-queue-detail' + (item.status === 'failed' ? ' ehD-queue-detail--danger' : '') + '">' + esc(itemDetail(item, progress)) + '</span></div>' +
+			'<div class="ehD-queue-meta">' + esc(itemMeta(item, selectedPages)) + '</div>' +
+			'<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span>' + costHtml + sepHtml + detailHtml + '</div>' +
 			(showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : '') +
 			pageProgress +
 			detail +
