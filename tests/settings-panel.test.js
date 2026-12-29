@@ -114,7 +114,8 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('false');
     const zoomRow = control(panel, 'viewer-zoom').closest('.ehD-setting-row');
     expect(zoomRow.textContent).toContain('启用图片缩放');
-    expect(zoomRow.textContent).toContain('1×–5×');
+    expect(zoomRow.textContent).toContain('100% ↔ 150%');
+    expect(zoomRow.textContent).not.toContain('滚轮');
     expect(control(panel, 'viewer-zoom').checked).toBe(true);
     const readingRow = panel.querySelector('[data-action="set-viewer-reading"]').closest('.ehD-setting-row');
     expect(readingRow.textContent).toContain('阅读方式');

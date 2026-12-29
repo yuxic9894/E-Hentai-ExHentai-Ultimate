@@ -135,7 +135,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
   });
 
   it('styles viewer zoom controls and the continuous flow reader', () => {
-    for (const selector of ['.ehD-viewer-zoom-layer', '.ehD-viewer-foot-center', '.ehD-viewer-zoom', '.ehD-viewer-zoom-btn', '.ehD-viewer-zoom-value', '.ehD-viewer-body--flow', '.ehD-viewer-flow', '.ehD-viewer-flow-page', '.ehD-viewer-flow-placeholder', '.ehD-viewer-flow-sprite', '.ehD-viewer-flow-img']) {
+    for (const selector of ['.ehD-viewer-zoom-layer', '.ehD-viewer-foot-center', '.ehD-viewer-zoom', '.ehD-viewer-zoom-btn', '.ehD-viewer-zoom-toggle', '.ehD-viewer-zoom-value', '.ehD-viewer-body--flow', '.ehD-viewer-flow', '.ehD-viewer-flow-page', '.ehD-viewer-flow-placeholder', '.ehD-viewer-flow-sprite', '.ehD-viewer-flow-img']) {
       expect(css, selector).toContain(selector);
     }
     expect(css).toMatch(/\.ehD-viewer-zoom-layer\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0/);
@@ -148,17 +148,20 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-viewer-body--flow\s*\{[^}]*padding:\s*0/);
     expect(css).toMatch(/\.ehD-viewer-zoom\s*\{[^}]*border:\s*1px solid var\(--border\);[^}]*border-radius:\s*999px/);
     expect(widgetSource).toContain('ehD-viewer-zoom-layer');
-    expect(widgetSource).toContain('data-action="viewer-zoom-in"');
-    expect(widgetSource).toContain('data-action="viewer-zoom-out"');
+    expect(widgetSource).toContain('data-action="viewer-zoom-toggle"');
     expect(widgetSource).toContain('data-action="viewer-zoom-reset"');
+    expect(widgetSource).not.toContain('data-action="viewer-zoom-in"');
+    expect(widgetSource).not.toContain('data-action="viewer-zoom-out"');
     expect(widgetSource).toContain('ehD-viewer-zoom-value');
     expect(widgetSource).toContain('ehD-viewer-flow');
     expect(widgetSource).toContain('ehD-viewer-flow-page');
     expect(widgetSource).toContain('ehD-viewer-foot-center');
     expect(widgetSource).toContain('VIEWER_ZOOM_MIN');
     expect(widgetSource).toContain('VIEWER_ZOOM_MAX');
-    expect(widgetSource).toContain('VIEWER_ZOOM_STEP');
-    expect(widgetSource).toContain('onViewerWheel');
+    expect(widgetSource).toContain('VIEWER_ZOOM_TOGGLE');
+    expect(widgetSource).not.toContain('VIEWER_ZOOM_STEP');
+    expect(widgetSource).not.toContain('onViewerWheel');
+    expect(css).toMatch(/\.ehD-viewer-zoom-toggle\s*\{[^}]*width:\s*auto/);
     expect(widgetSource).toContain('onViewerTouchStart');
     expect(widgetSource).toContain('onViewerPointerDown');
     expect(widgetSource).toContain('syncViewerFlow');

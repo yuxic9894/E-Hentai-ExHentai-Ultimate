@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.43
+// @version      2.0.44
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8070,7 +8070,7 @@
   var VIEWER_READING_MODES = ["single", "continuous"];
   var VIEWER_ZOOM_MIN = 1;
   var VIEWER_ZOOM_MAX = 5;
-  var VIEWER_ZOOM_STEP = 1.25;
+  var VIEWER_ZOOM_TOGGLE = 1.5;
   var DOWNLOAD_IMAGE_MODES = ["resample", "original"];
   var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
   var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
@@ -9456,7 +9456,7 @@
     "s.viewer-image.resample": "1280x 缩放图",
     "s.viewer-image.full": "原图",
     "s.viewer-batch": "查看器前后各预加载 {input} 张图片（1–10）",
-    "s.viewer-zoom": "启用图片缩放（滚轮 / 双指捏合 / 按钮，1×–5×）",
+    "s.viewer-zoom": "启用图片缩放（双指捏合 / 缩放按钮 100% ↔ 150%）",
     "s.viewer-reading": "阅读方式",
     "s.viewer-reading.single": "单页翻页",
     "s.viewer-reading.continuous": "瀑布式连续阅读",
@@ -9896,7 +9896,7 @@ Are you sure to continue downloading?`,
     "s.viewer-image.resample": "1280x resized image",
     "s.viewer-image.full": "Original image",
     "s.viewer-batch": "Prefetch {input} viewer image(s) ahead and behind (1–10)",
-    "s.viewer-zoom": "Enable image zoom (mouse wheel / pinch / buttons, 1×–5×)",
+    "s.viewer-zoom": "Enable image zoom (two-finger pinch / zoom button 100% ↔ 150%)",
     "s.viewer-reading": "Reading mode",
     "s.viewer-reading.single": "Single page",
     "s.viewer-reading.continuous": "Continuous scroll",
@@ -10324,7 +10324,7 @@ Are you sure to continue downloading?`,
     "s.viewer-image.resample": "1280x リサイズ画像",
     "s.viewer-image.full": "原画像",
     "s.viewer-batch": "ビューアの前後で {input} 枚の画像を先読み（1–10）",
-    "s.viewer-zoom": "画像ズームを有効にする（ホイール / ピンチ / ボタン、1×–5×）",
+    "s.viewer-zoom": "画像ズームを有効にする（2 本指ピンチ / ズームボタン 100% ↔ 150%）",
     "s.viewer-reading": "閲覧方式",
     "s.viewer-reading.single": "単ページ",
     "s.viewer-reading.continuous": "連続スクロール",
@@ -10752,7 +10752,7 @@ Are you sure to continue downloading?`,
     "s.viewer-image.resample": "1280x 리사이즈 이미지",
     "s.viewer-image.full": "원본 이미지",
     "s.viewer-batch": "뷰어 앞뒤로 이미지 {input}장 미리 불러오기 (1–10)",
-    "s.viewer-zoom": "이미지 확대/축소 사용 (휠 / 핀치 / 버튼, 1×–5×)",
+    "s.viewer-zoom": "이미지 확대/축소 사용 (두 손가락 핀치 / 확대 버튼 100% ↔ 150%)",
     "s.viewer-reading": "읽기 방식",
     "s.viewer-reading.single": "단일 페이지",
     "s.viewer-reading.continuous": "연속 스크롤",
@@ -16462,7 +16462,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.43 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.44 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17182,7 +17182,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-zoom-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
 .ehD-viewer-zoom-btn:disabled { opacity: 0.4; cursor: default; }
 .ehD-viewer-zoom-btn .ehD-icon { width: 13px; height: 13px; }
+.ehD-viewer-zoom-toggle { width: auto; gap: 4px; padding: 0 8px; border-radius: 999px; }
+.ehD-viewer-zoom-toggle-icon { display: inline-flex; align-items: center; }
 .ehD-viewer-zoom-value { min-width: 40px; color: var(--text-2); font-size: 10.5px; font-weight: 600; line-height: 24px; text-align: center; font-variant-numeric: tabular-nums; }
+.ehD-viewer-zoom-toggle .ehD-viewer-zoom-value { min-width: 34px; }
 .ehD-viewer-hint { color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; }
 .ehD-viewer-strip { display: flex; align-items: center; flex: none; gap: 8px; padding: 6px 10px 4px; border-top: 1px solid var(--border-subtle); background: var(--bg-window); }
 .ehD-viewer-strip-track { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 4px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
@@ -17285,7 +17288,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.43";
+  var VERSION = "2.0.44";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -18349,6 +18352,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       zoom.tx = Math.max(-bounds.maxTx, Math.min(bounds.maxTx, Number(zoom.tx) || 0));
       zoom.ty = Math.max(-bounds.maxTy, Math.min(bounds.maxTy, Number(zoom.ty) || 0));
     }
+    function viewerZoomToggleOut(scale) {
+      return (Number(scale) || 1) >= VIEWER_ZOOM_TOGGLE - 1e-4;
+    }
     function applyViewerZoomDom() {
       var root = shadow.querySelector(".ehD-viewer");
       if (!root) return;
@@ -18358,10 +18364,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var ty = Number(zoom.ty) || 0;
       var valueEl = root.querySelector(".ehD-viewer-zoom-value");
       if (valueEl) valueEl.textContent = viewerZoomPercent();
-      var outBtn = root.querySelector('[data-action="viewer-zoom-out"]');
-      if (outBtn) outBtn.disabled = scale <= VIEWER_ZOOM_MIN + 1e-4;
-      var inBtn = root.querySelector('[data-action="viewer-zoom-in"]');
-      if (inBtn) inBtn.disabled = scale >= VIEWER_ZOOM_MAX - 1e-4;
+      var toggleBtn = root.querySelector('[data-action="viewer-zoom-toggle"]');
+      if (toggleBtn) {
+        var toggleOut = viewerZoomToggleOut(scale);
+        var toggleLabel = t(toggleOut ? "viewer.zoomOut" : "viewer.zoomIn");
+        toggleBtn.setAttribute("aria-label", toggleLabel);
+        toggleBtn.setAttribute("title", toggleLabel);
+        var toggleIcon = toggleBtn.querySelector(".ehD-viewer-zoom-toggle-icon");
+        if (toggleIcon) toggleIcon.innerHTML = icon(toggleOut ? "minus" : "plus");
+      }
       var resetBtn = root.querySelector('[data-action="viewer-zoom-reset"]');
       if (resetBtn) resetBtn.disabled = scale <= VIEWER_ZOOM_MIN + 1e-4 && Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01;
       root.setAttribute("data-zoom", String(scale));
@@ -18587,22 +18598,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         handleFlowScrollNow();
       });
     }
-    function onViewerWheel(event) {
-      if (!ui.viewer || !viewerZoomEnabled()) return;
-      var target = event.target;
-      if (!target || typeof target.closest !== "function") return;
-      var deltaY = Number(event.deltaY) || 0;
-      if (!deltaY) return;
-      if (target.closest(".ehD-viewer-flow")) {
-        if (!event.ctrlKey && !event.metaKey) return;
-        if (event.cancelable) event.preventDefault();
-        setViewerZoom((Number(ui.viewerZoom.scale) || 1) * Math.exp(-deltaY * 25e-4));
-        return;
-      }
-      if (!target.closest(".ehD-viewer-stage")) return;
-      if (event.cancelable) event.preventDefault();
-      setViewerZoom((Number(ui.viewerZoom.scale) || 1) * Math.exp(-deltaY * 2e-3));
-    }
     function touchDistance(t1, t2) {
       var dx = (Number(t1.clientX) || 0) - (Number(t2.clientX) || 0);
       var dy = (Number(t1.clientY) || 0) - (Number(t2.clientY) || 0);
@@ -18818,7 +18813,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var zoomControlsHtml = "";
       if (zoomEnabled) {
         var zoomAtFit = zoomScale <= VIEWER_ZOOM_MIN + 1e-4 && Math.abs(zoomTx) < 0.01 && Math.abs(zoomTy) < 0.01;
-        zoomControlsHtml = '<div class="ehD-viewer-zoom" role="group" aria-label="' + esc(t("viewer.zoom")) + '"><button class="ehD-viewer-zoom-btn" type="button" data-action="viewer-zoom-out" aria-label="' + esc(t("viewer.zoomOut")) + '" title="' + esc(t("viewer.zoomOut")) + '"' + (zoomScale <= VIEWER_ZOOM_MIN + 1e-4 ? " disabled" : "") + ">" + icon("minus") + '</button><span class="ehD-viewer-zoom-value" aria-live="polite">' + esc(viewerZoomPercent()) + '</span><button class="ehD-viewer-zoom-btn" type="button" data-action="viewer-zoom-in" aria-label="' + esc(t("viewer.zoomIn")) + '" title="' + esc(t("viewer.zoomIn")) + '"' + (zoomScale >= VIEWER_ZOOM_MAX - 1e-4 ? " disabled" : "") + ">" + icon("plus") + '</button><button class="ehD-viewer-zoom-btn ehD-viewer-zoom-reset" type="button" data-action="viewer-zoom-reset" aria-label="' + esc(t("viewer.zoomReset")) + '" title="' + esc(t("viewer.zoomReset")) + '"' + (zoomAtFit ? " disabled" : "") + ">" + icon("restore") + "</button></div>";
+        var zoomToggleOut = viewerZoomToggleOut(zoomScale);
+        var zoomToggleLabel = t(zoomToggleOut ? "viewer.zoomOut" : "viewer.zoomIn");
+        zoomControlsHtml = '<div class="ehD-viewer-zoom" role="group" aria-label="' + esc(t("viewer.zoom")) + '"><button class="ehD-viewer-zoom-btn ehD-viewer-zoom-toggle" type="button" data-action="viewer-zoom-toggle" aria-label="' + esc(zoomToggleLabel) + '" title="' + esc(zoomToggleLabel) + '"><span class="ehD-viewer-zoom-toggle-icon">' + icon(zoomToggleOut ? "minus" : "plus") + '</span><span class="ehD-viewer-zoom-value" aria-live="polite">' + esc(viewerZoomPercent()) + '</span></button><button class="ehD-viewer-zoom-btn ehD-viewer-zoom-reset" type="button" data-action="viewer-zoom-reset" aria-label="' + esc(t("viewer.zoomReset")) + '" title="' + esc(t("viewer.zoomReset")) + '"' + (zoomAtFit ? " disabled" : "") + ">" + icon("restore") + "</button></div>";
       }
       return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '" data-reading="' + readingMode + '" data-zoom="' + zoomScale + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><span class="ehD-viewer-info"><span class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</span><span class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></span></span><div class="ehD-viewer-actions">' + viewerModeButton + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + "</button></div></div>" + bodyHtml + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><div class="ehD-viewer-foot-center">' + zoomControlsHtml + '<span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span></div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
     }
@@ -19380,12 +19377,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         closeViewer();
         return true;
       }
-      if (action === "viewer-zoom-in") {
-        if (viewerZoomEnabled()) setViewerZoom((Number(ui.viewerZoom.scale) || 1) * VIEWER_ZOOM_STEP);
-        return true;
-      }
-      if (action === "viewer-zoom-out") {
-        if (viewerZoomEnabled()) setViewerZoom((Number(ui.viewerZoom.scale) || 1) / VIEWER_ZOOM_STEP);
+      if (action === "viewer-zoom-toggle") {
+        if (viewerZoomEnabled()) {
+          var zoomCurrent = Number(ui.viewerZoom.scale) || 1;
+          setViewerZoom(viewerZoomToggleOut(zoomCurrent) ? VIEWER_ZOOM_MIN : VIEWER_ZOOM_TOGGLE);
+        }
         return true;
       }
       if (action === "viewer-zoom-reset") {
@@ -19786,7 +19782,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     shadow.addEventListener("change", onChange);
     shadow.addEventListener("keydown", onKeydown);
     shadow.addEventListener("wheel", onListingUserScroll, { passive: true });
-    shadow.addEventListener("wheel", onViewerWheel, { passive: false });
     shadow.addEventListener("touchstart", onViewerTouchStart, { passive: true });
     shadow.addEventListener("touchmove", onViewerTouchMove, { passive: false });
     shadow.addEventListener("touchend", onViewerTouchEnd, { passive: true });
@@ -19815,7 +19810,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       shadow.removeEventListener("change", onChange);
       shadow.removeEventListener("keydown", onKeydown);
       shadow.removeEventListener("wheel", onListingUserScroll, { passive: true });
-      shadow.removeEventListener("wheel", onViewerWheel, { passive: false });
       shadow.removeEventListener("touchstart", onViewerTouchStart, { passive: true });
       shadow.removeEventListener("touchmove", onViewerTouchMove, { passive: false });
       shadow.removeEventListener("touchend", onViewerTouchEnd, { passive: true });

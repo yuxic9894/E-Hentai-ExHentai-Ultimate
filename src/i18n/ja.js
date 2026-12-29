@@ -419,7 +419,7 @@ export default {
 	's.viewer-image.resample': '1280x リサイズ画像',
 	's.viewer-image.full': '原画像',
 	's.viewer-batch': 'ビューアの前後で {input} 枚の画像を先読み（1–10）',
-	's.viewer-zoom': '画像ズームを有効にする（ホイール / ピンチ / ボタン、1×–5×）',
+	's.viewer-zoom': '画像ズームを有効にする（2 本指ピンチ / ズームボタン 100% ↔ 150%）',
 	's.viewer-reading': '閲覧方式',
 	's.viewer-reading.single': '単ページ',
 	's.viewer-reading.continuous': '連続スクロール',

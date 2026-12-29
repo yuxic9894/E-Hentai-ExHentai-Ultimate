@@ -419,7 +419,7 @@ export default {
 	's.viewer-image.resample': '1280x 리사이즈 이미지',
 	's.viewer-image.full': '원본 이미지',
 	's.viewer-batch': '뷰어 앞뒤로 이미지 {input}장 미리 불러오기 (1–10)',
-	's.viewer-zoom': '이미지 확대/축소 사용 (휠 / 핀치 / 버튼, 1×–5×)',
+	's.viewer-zoom': '이미지 확대/축소 사용 (두 손가락 핀치 / 확대 버튼 100% ↔ 150%)',
 	's.viewer-reading': '읽기 방식',
 	's.viewer-reading.single': '단일 페이지',
 	's.viewer-reading.continuous': '연속 스크롤',

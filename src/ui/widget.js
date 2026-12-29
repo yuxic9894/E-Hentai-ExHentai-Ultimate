@@ -8,10 +8,10 @@ import { renderSettingsTab } from './panel-settings.js';
 import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from './thumb.js';
 import { normalizeSetting } from '../core/settings.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_STEP, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.43';
+var VERSION = '2.0.44';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function scrollIntoViewMinimal(container, target, options) {
@@ -1253,6 +1253,10 @@ function mountWidget(deps) {
 		zoom.ty = Math.max(-bounds.maxTy, Math.min(bounds.maxTy, Number(zoom.ty) || 0));
 	}
 
+	function viewerZoomToggleOut(scale) {
+		return (Number(scale) || 1) >= VIEWER_ZOOM_TOGGLE - 0.0001;
+	}
+
 	function applyViewerZoomDom() {
 		var root = shadow.querySelector('.ehD-viewer');
 		if (!root) return;
@@ -1262,10 +1266,15 @@ function mountWidget(deps) {
 		var ty = Number(zoom.ty) || 0;
 		var valueEl = root.querySelector('.ehD-viewer-zoom-value');
 		if (valueEl) valueEl.textContent = viewerZoomPercent();
-		var outBtn = root.querySelector('[data-action="viewer-zoom-out"]');
-		if (outBtn) outBtn.disabled = scale <= VIEWER_ZOOM_MIN + 0.0001;
-		var inBtn = root.querySelector('[data-action="viewer-zoom-in"]');
-		if (inBtn) inBtn.disabled = scale >= VIEWER_ZOOM_MAX - 0.0001;
+		var toggleBtn = root.querySelector('[data-action="viewer-zoom-toggle"]');
+		if (toggleBtn) {
+			var toggleOut = viewerZoomToggleOut(scale);
+			var toggleLabel = t(toggleOut ? 'viewer.zoomOut' : 'viewer.zoomIn');
+			toggleBtn.setAttribute('aria-label', toggleLabel);
+			toggleBtn.setAttribute('title', toggleLabel);
+			var toggleIcon = toggleBtn.querySelector('.ehD-viewer-zoom-toggle-icon');
+			if (toggleIcon) toggleIcon.innerHTML = icon(toggleOut ? 'minus' : 'plus');
+		}
 		var resetBtn = root.querySelector('[data-action="viewer-zoom-reset"]');
 		if (resetBtn) resetBtn.disabled = scale <= VIEWER_ZOOM_MIN + 0.0001 && Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01;
 		root.setAttribute('data-zoom', String(scale));
@@ -1501,23 +1510,6 @@ function mountWidget(deps) {
 			flowScrollRafType = '';
 			handleFlowScrollNow();
 		});
-	}
-
-	function onViewerWheel(event) {
-		if (!ui.viewer || !viewerZoomEnabled()) return;
-		var target = event.target;
-		if (!target || typeof target.closest !== 'function') return;
-		var deltaY = Number(event.deltaY) || 0;
-		if (!deltaY) return;
-		if (target.closest('.ehD-viewer-flow')) {
-			if (!event.ctrlKey && !event.metaKey) return;
-			if (event.cancelable) event.preventDefault();
-			setViewerZoom((Number(ui.viewerZoom.scale) || 1) * Math.exp(-deltaY * 0.0025));
-			return;
-		}
-		if (!target.closest('.ehD-viewer-stage')) return;
-		if (event.cancelable) event.preventDefault();
-		setViewerZoom((Number(ui.viewerZoom.scale) || 1) * Math.exp(-deltaY * 0.002));
 	}
 
 	function touchDistance(t1, t2) {
@@ -1769,10 +1761,10 @@ function mountWidget(deps) {
 		var zoomControlsHtml = '';
 		if (zoomEnabled) {
 			var zoomAtFit = zoomScale <= VIEWER_ZOOM_MIN + 0.0001 && Math.abs(zoomTx) < 0.01 && Math.abs(zoomTy) < 0.01;
+			var zoomToggleOut = viewerZoomToggleOut(zoomScale);
+			var zoomToggleLabel = t(zoomToggleOut ? 'viewer.zoomOut' : 'viewer.zoomIn');
 			zoomControlsHtml = '<div class="ehD-viewer-zoom" role="group" aria-label="' + esc(t('viewer.zoom')) + '">' +
-				'<button class="ehD-viewer-zoom-btn" type="button" data-action="viewer-zoom-out" aria-label="' + esc(t('viewer.zoomOut')) + '" title="' + esc(t('viewer.zoomOut')) + '"' + (zoomScale <= VIEWER_ZOOM_MIN + 0.0001 ? ' disabled' : '') + '>' + icon('minus') + '</button>' +
-				'<span class="ehD-viewer-zoom-value" aria-live="polite">' + esc(viewerZoomPercent()) + '</span>' +
-				'<button class="ehD-viewer-zoom-btn" type="button" data-action="viewer-zoom-in" aria-label="' + esc(t('viewer.zoomIn')) + '" title="' + esc(t('viewer.zoomIn')) + '"' + (zoomScale >= VIEWER_ZOOM_MAX - 0.0001 ? ' disabled' : '') + '>' + icon('plus') + '</button>' +
+				'<button class="ehD-viewer-zoom-btn ehD-viewer-zoom-toggle" type="button" data-action="viewer-zoom-toggle" aria-label="' + esc(zoomToggleLabel) + '" title="' + esc(zoomToggleLabel) + '"><span class="ehD-viewer-zoom-toggle-icon">' + icon(zoomToggleOut ? 'minus' : 'plus') + '</span><span class="ehD-viewer-zoom-value" aria-live="polite">' + esc(viewerZoomPercent()) + '</span></button>' +
 				'<button class="ehD-viewer-zoom-btn ehD-viewer-zoom-reset" type="button" data-action="viewer-zoom-reset" aria-label="' + esc(t('viewer.zoomReset')) + '" title="' + esc(t('viewer.zoomReset')) + '"' + (zoomAtFit ? ' disabled' : '') + '>' + icon('restore') + '</button>' +
 			'</div>';
 		}
@@ -2390,12 +2382,11 @@ function mountWidget(deps) {
 			closeViewer();
 			return true;
 		}
-		if (action === 'viewer-zoom-in') {
-			if (viewerZoomEnabled()) setViewerZoom((Number(ui.viewerZoom.scale) || 1) * VIEWER_ZOOM_STEP);
-			return true;
-		}
-		if (action === 'viewer-zoom-out') {
-			if (viewerZoomEnabled()) setViewerZoom((Number(ui.viewerZoom.scale) || 1) / VIEWER_ZOOM_STEP);
+		if (action === 'viewer-zoom-toggle') {
+			if (viewerZoomEnabled()) {
+				var zoomCurrent = Number(ui.viewerZoom.scale) || 1;
+				setViewerZoom(viewerZoomToggleOut(zoomCurrent) ? VIEWER_ZOOM_MIN : VIEWER_ZOOM_TOGGLE);
+			}
 			return true;
 		}
 		if (action === 'viewer-zoom-reset') {
@@ -2803,7 +2794,6 @@ function mountWidget(deps) {
 	shadow.addEventListener('change', onChange);
 	shadow.addEventListener('keydown', onKeydown);
 	shadow.addEventListener('wheel', onListingUserScroll, { passive: true });
-	shadow.addEventListener('wheel', onViewerWheel, { passive: false });
 	shadow.addEventListener('touchstart', onViewerTouchStart, { passive: true });
 	shadow.addEventListener('touchmove', onViewerTouchMove, { passive: false });
 	shadow.addEventListener('touchend', onViewerTouchEnd, { passive: true });
@@ -2833,7 +2823,6 @@ function mountWidget(deps) {
 		shadow.removeEventListener('change', onChange);
 		shadow.removeEventListener('keydown', onKeydown);
 		shadow.removeEventListener('wheel', onListingUserScroll, { passive: true });
-		shadow.removeEventListener('wheel', onViewerWheel, { passive: false });
 		shadow.removeEventListener('touchstart', onViewerTouchStart, { passive: true });
 		shadow.removeEventListener('touchmove', onViewerTouchMove, { passive: false });
 		shadow.removeEventListener('touchend', onViewerTouchEnd, { passive: true });

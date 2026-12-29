@@ -262,7 +262,8 @@ describe('i18n tables', () => {
       expect(t('s.viewer-reading'), lang).toBe(labels.reading);
       expect(t('s.viewer-reading.single'), lang).toBe(labels.single);
       expect(t('s.viewer-reading.continuous'), lang).toBe(labels.continuous);
-      expect(t('s.viewer-zoom'), lang).toContain('1×–5×');
+      expect(t('s.viewer-zoom'), lang).toContain('100% ↔ 150%');
+      expect(t('s.viewer-zoom'), lang).not.toMatch(/滚轮|wheel|ホイール|휠/i);
     }
     setLanguage('zh-CN');
   });

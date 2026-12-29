@@ -419,7 +419,7 @@ export default {
 	's.viewer-image.resample': '1280x 缩放图',
 	's.viewer-image.full': '原图',
 	's.viewer-batch': '查看器前后各预加载 {input} 张图片（1–10）',
-	's.viewer-zoom': '启用图片缩放（滚轮 / 双指捏合 / 按钮，1×–5×）',
+	's.viewer-zoom': '启用图片缩放（双指捏合 / 缩放按钮 100% ↔ 150%）',
 	's.viewer-reading': '阅读方式',
 	's.viewer-reading.single': '单页翻页',
 	's.viewer-reading.continuous': '瀑布式连续阅读',

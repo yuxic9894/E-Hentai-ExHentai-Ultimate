@@ -323,7 +323,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.43');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.44');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -2727,7 +2727,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.43');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.44');
     widget.destroy();
   });
 
@@ -3977,7 +3977,7 @@ describe('viewer zoom controls', () => {
     return harness;
   }
 
-  it('renders zoom controls at 100% by default and resets to fit', () => {
+  it('renders a single zoom toggle at 100% and a disabled reset button', () => {
     const { shadow, ui } = openSingle();
     const root = shadow.querySelector('.ehD-viewer');
     expect(root.getAttribute('data-reading')).toBe('single');
@@ -3985,12 +3985,15 @@ describe('viewer zoom controls', () => {
     const zoom = shadow.querySelector('.ehD-viewer-zoom');
     expect(zoom).not.toBeNull();
     expect(zoom.getAttribute('aria-label')).toBe('缩放');
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
-    expect(shadow.querySelector('[data-action="viewer-zoom-in"]').getAttribute('aria-label')).toBe('放大');
-    expect(shadow.querySelector('[data-action="viewer-zoom-out"]').getAttribute('aria-label')).toBe('缩小');
+    const toggle = shadow.querySelector('[data-action="viewer-zoom-toggle"]');
+    expect(toggle).not.toBeNull();
+    expect(toggle.getAttribute('aria-label')).toBe('放大');
+    expect(toggle.getAttribute('title')).toBe('放大');
+    expect(toggle.disabled).toBe(false);
+    expect(toggle.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
+    expect(shadow.querySelector('[data-action="viewer-zoom-in"]')).toBeNull();
+    expect(shadow.querySelector('[data-action="viewer-zoom-out"]')).toBeNull();
     expect(shadow.querySelector('[data-action="viewer-zoom-reset"]').getAttribute('aria-label')).toBe('重置缩放');
-    expect(shadow.querySelector('[data-action="viewer-zoom-in"]').disabled).toBe(false);
-    expect(shadow.querySelector('[data-action="viewer-zoom-out"]').disabled).toBe(true);
     expect(shadow.querySelector('[data-action="viewer-zoom-reset"]').disabled).toBe(true);
     const layer = shadow.querySelector('.ehD-viewer-zoom-layer');
     expect(layer).not.toBeNull();
@@ -3999,46 +4002,46 @@ describe('viewer zoom controls', () => {
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
   });
 
-  it('zooms in and out with buttons, clamps at 5x, and resets', () => {
+  it('toggles between 100% and 150% only with the zoom button', () => {
     const { shadow, ui } = openSingle();
-    click(shadow, '[data-action="viewer-zoom-in"]');
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('125%');
-    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('scale(1.25)');
-    expect(shadow.querySelector('[data-action="viewer-zoom-out"]').disabled).toBe(false);
+    const toggle = () => shadow.querySelector('[data-action="viewer-zoom-toggle"]');
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    expect(ui.viewerZoom.scale).toBe(1.5);
+    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('150%');
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('scale(1.5)');
+    expect(toggle().getAttribute('aria-label')).toBe('缩小');
+    expect(toggle().getAttribute('title')).toBe('缩小');
     expect(shadow.querySelector('[data-action="viewer-zoom-reset"]').disabled).toBe(false);
-    expect(ui.viewerZoom.scale).toBe(1.25);
-    for (let i = 0; i < 10; i++) click(shadow, '[data-action="viewer-zoom-in"]');
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('500%');
-    expect(ui.viewerZoom.scale).toBe(5);
-    expect(shadow.querySelector('[data-action="viewer-zoom-in"]').disabled).toBe(true);
-    click(shadow, '[data-action="viewer-zoom-out"]');
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('400%');
-    click(shadow, '[data-action="viewer-zoom-reset"]');
+    for (let i = 0; i < 6; i++) {
+      click(shadow, '[data-action="viewer-zoom-toggle"]');
+      expect([1, 1.5]).toContain(ui.viewerZoom.scale);
+    }
+    expect(ui.viewerZoom.scale).toBe(1.5);
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    expect(ui.viewerZoom.scale).toBe(1);
     expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
     expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
+    expect(toggle().getAttribute('aria-label')).toBe('放大');
     expect(shadow.querySelector('[data-action="viewer-zoom-reset"]').disabled).toBe(true);
-    expect(shadow.querySelector('[data-action="viewer-zoom-out"]').disabled).toBe(true);
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
   });
 
-  it('zooms with the mouse wheel in single-page mode and prevents scrolling', () => {
+  it('does not zoom with the mouse wheel in single-page mode', () => {
     const { shadow, ui } = openSingle();
     const stage = shadow.querySelector('.ehD-viewer-stage');
-    const zoomIn = wheelEvent(-100);
-    stage.dispatchEvent(zoomIn);
-    expect(zoomIn.defaultPrevented).toBe(true);
-    expect(ui.viewerZoom.scale).toBeGreaterThan(1.2);
-    expect(ui.viewerZoom.scale).toBeLessThan(1.25);
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe(Math.round(ui.viewerZoom.scale * 100) + '%');
-    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('scale(');
-    const zoomOut = wheelEvent(500);
-    stage.dispatchEvent(zoomOut);
-    expect(zoomOut.defaultPrevented).toBe(true);
+    const wheelIn = wheelEvent(-100);
+    stage.dispatchEvent(wheelIn);
+    expect(wheelIn.defaultPrevented).toBe(false);
     expect(ui.viewerZoom.scale).toBe(1);
     expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
+    const wheelOut = wheelEvent(500);
+    stage.dispatchEvent(wheelOut);
+    expect(wheelOut.defaultPrevented).toBe(false);
+    expect(ui.viewerZoom.scale).toBe(1);
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
   });
 
-  it('supports two-finger pinch zoom via touch events', () => {
+  it('supports two-finger pinch zoom via touch events up to 5x', () => {
     const { shadow, ui } = openSingle();
     const stage = shadow.querySelector('.ehD-viewer-stage');
     stage.dispatchEvent(touchEvent('touchstart', [[100, 100], [200, 100]]));
@@ -4047,18 +4050,23 @@ describe('viewer zoom controls', () => {
     expect(move.defaultPrevented).toBe(true);
     expect(ui.viewerZoom.scale).toBeCloseTo(1.5, 4);
     expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('150%');
+    expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]').getAttribute('aria-label')).toBe('缩小');
     const move2 = touchEvent('touchmove', [[0, 100], [300, 100]]);
     stage.dispatchEvent(move2);
     expect(ui.viewerZoom.scale).toBeCloseTo(3, 4);
+    const move3 = touchEvent('touchmove', [[-300, 100], [600, 100]]);
+    stage.dispatchEvent(move3);
+    expect(ui.viewerZoom.scale).toBe(5);
     stage.dispatchEvent(touchEvent('touchend', [], false));
     stage.dispatchEvent(touchEvent('touchmove', [[0, 100], [50, 100]]));
-    expect(ui.viewerZoom.scale).toBeCloseTo(3, 4);
+    expect(ui.viewerZoom.scale).toBe(5);
+    click(shadow, '[data-action="viewer-zoom-reset"]');
+    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
   });
 
   it('pans a zoomed image with pointer drag and clamps inside the stage', () => {
     const { shadow, ui } = openSingle();
-    click(shadow, '[data-action="viewer-zoom-in"]');
-    click(shadow, '[data-action="viewer-zoom-in"]');
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
     const stage = shadow.querySelector('.ehD-viewer-stage');
     stage.dispatchEvent(pointerEvent('pointerdown', 100, 100));
     stage.dispatchEvent(pointerEvent('pointermove', 160, 130));
@@ -4078,12 +4086,12 @@ describe('viewer zoom controls', () => {
 
   it('resets zoom on page change and keeps it across refreshes of the same page', () => {
     const { shadow, ui, widget } = openSingle();
-    click(shadow, '[data-action="viewer-zoom-in"]');
-    expect(ui.viewerZoom.scale).toBe(1.25);
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    expect(ui.viewerZoom.scale).toBe(1.5);
     widget.refresh();
-    expect(ui.viewerZoom.scale).toBe(1.25);
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('125%');
-    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('scale(1.25)');
+    expect(ui.viewerZoom.scale).toBe(1.5);
+    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('150%');
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('scale(1.5)');
     click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
     expect(ui.viewer.page).toBe(2);
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
@@ -4094,6 +4102,7 @@ describe('viewer zoom controls', () => {
   it('hides zoom controls and ignores wheel and pinch when viewer-zoom is disabled', () => {
     const { shadow, ui } = openSingle({ 'viewer-zoom': false });
     expect(shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
+    expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]')).toBeNull();
     const stage = shadow.querySelector('.ehD-viewer-stage');
     const wheel = wheelEvent(-200);
     stage.dispatchEvent(wheel);
@@ -4109,8 +4118,9 @@ describe('viewer zoom controls', () => {
     setLanguage('en');
     widget.refresh();
     expect(shadow.querySelector('.ehD-viewer-zoom').getAttribute('aria-label')).toBe('Zoom');
-    expect(shadow.querySelector('[data-action="viewer-zoom-in"]').getAttribute('aria-label')).toBe('Zoom in');
-    expect(shadow.querySelector('[data-action="viewer-zoom-out"]').getAttribute('aria-label')).toBe('Zoom out');
+    expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]').getAttribute('aria-label')).toBe('Zoom in');
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    expect(shadow.querySelector('[data-action="viewer-zoom-toggle"]').getAttribute('aria-label')).toBe('Zoom out');
     expect(shadow.querySelector('[data-action="viewer-zoom-reset"]').getAttribute('aria-label')).toBe('Reset zoom');
     setLanguage('zh-CN');
   });
@@ -4262,34 +4272,41 @@ describe('viewer continuous reading mode', () => {
     expect(shadow.querySelector('.ehD-viewer-strip-page.is-current').dataset.page).toBe('5');
   });
 
-  it('zooms the flow with buttons and ctrl/meta+wheel while plain wheel keeps scrolling', () => {
+  it('toggles the flow between 100% and 150% with the zoom button and ignores wheel zoom', () => {
     const { shadow, ui } = openFlow();
     const { flow } = stubFlowGeometry(shadow);
     expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
-    click(shadow, '[data-action="viewer-zoom-in"]');
-    expect(ui.viewerZoom.scale).toBe(1.25);
-    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('125%');
-    expect(flow.getAttribute('data-zoom')).toBe('1.25');
-    expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1.25');
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    expect(ui.viewerZoom.scale).toBe(1.5);
+    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('150%');
+    expect(flow.getAttribute('data-zoom')).toBe('1.5');
+    expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1.5');
     const plain = wheelEvent(-120);
     flow.dispatchEvent(plain);
     expect(plain.defaultPrevented).toBe(false);
-    expect(ui.viewerZoom.scale).toBe(1.25);
+    expect(ui.viewerZoom.scale).toBe(1.5);
     const ctrl = wheelEvent(-100, { ctrlKey: true });
     flow.dispatchEvent(ctrl);
-    expect(ctrl.defaultPrevented).toBe(true);
-    expect(ui.viewerZoom.scale).toBeGreaterThan(1.25);
+    expect(ctrl.defaultPrevented).toBe(false);
+    expect(ui.viewerZoom.scale).toBe(1.5);
     const meta = wheelEvent(400, { metaKey: true });
     flow.dispatchEvent(meta);
-    expect(meta.defaultPrevented).toBe(true);
+    expect(meta.defaultPrevented).toBe(false);
+    expect(ui.viewerZoom.scale).toBe(1.5);
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
     expect(ui.viewerZoom.scale).toBe(1);
-    click(shadow, '[data-action="viewer-zoom-in"]');
+    expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1');
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
     const pinchStart = touchEvent('touchstart', [[100, 100], [200, 100]]);
     flow.dispatchEvent(pinchStart);
     const pinchMove = touchEvent('touchmove', [[50, 100], [250, 100]]);
     flow.dispatchEvent(pinchMove);
     expect(pinchMove.defaultPrevented).toBe(true);
-    expect(ui.viewerZoom.scale).toBeCloseTo(2.5, 4);
+    expect(ui.viewerZoom.scale).toBeCloseTo(3, 4);
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    expect(ui.viewerZoom.scale).toBe(1);
+    expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
     click(shadow, '[data-action="viewer-zoom-reset"]');
     expect(ui.viewerZoom.scale).toBe(1);
     expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1');
@@ -4298,13 +4315,13 @@ describe('viewer continuous reading mode', () => {
   it('keeps flow zoom across scroll page changes but resets it when switching galleries', () => {
     const { shadow, ui } = openFlow();
     const { flow } = stubFlowGeometry(shadow);
-    click(shadow, '[data-action="viewer-zoom-in"]');
-    expect(ui.viewerZoom.scale).toBe(1.25);
+    click(shadow, '[data-action="viewer-zoom-toggle"]');
+    expect(ui.viewerZoom.scale).toBe(1.5);
     scrollFlow(shadow, 2000);
     vi.advanceTimersByTime(50);
     expect(ui.viewer.page).toBe(3);
-    expect(ui.viewerZoom.scale).toBe(1.25);
-    expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1.25');
+    expect(ui.viewerZoom.scale).toBe(1.5);
+    expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1.5');
     shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(ui.viewer.id).toBe(queue[1].id);
     expect(ui.viewerZoom.scale).toBe(1);
@@ -4331,10 +4348,13 @@ describe('viewer continuous reading mode', () => {
     expect(shadow.querySelector('.ehD-viewer-zoom-value').textContent).toBe('100%');
   });
 
-  it('hides zoom controls and ignores ctrl+wheel when viewer-zoom is disabled in continuous mode', () => {
+  it('hides zoom controls and ignores wheel when viewer-zoom is disabled in continuous mode', () => {
     const { shadow, ui } = openFlow({ settings: { 'viewer-zoom': false } });
     const { flow } = stubFlowGeometry(shadow);
     expect(shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
+    const plain = wheelEvent(-120);
+    flow.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(false);
     const ctrl = wheelEvent(-120, { ctrlKey: true });
     flow.dispatchEvent(ctrl);
     expect(ctrl.defaultPrevented).toBe(false);

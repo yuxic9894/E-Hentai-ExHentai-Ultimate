@@ -419,7 +419,7 @@ export default {
 	's.viewer-image.resample': '1280x resized image',
 	's.viewer-image.full': 'Original image',
 	's.viewer-batch': 'Prefetch {input} viewer image(s) ahead and behind (1–10)',
-	's.viewer-zoom': 'Enable image zoom (mouse wheel / pinch / buttons, 1×–5×)',
+	's.viewer-zoom': 'Enable image zoom (two-finger pinch / zoom button 100% ↔ 150%)',
 	's.viewer-reading': 'Reading mode',
 	's.viewer-reading.single': 'Single page',
 	's.viewer-reading.continuous': 'Continuous scroll',
