@@ -387,7 +387,7 @@ async function loadApp(env, options = {}) {
   const settingsJson = JSON.stringify(settings);
   const oldHost = document.getElementById('ehd-root');
   if (oldHost) oldHost.remove();
-  document.body.innerHTML = galleryHtml(env.pageCount);
+  document.body.innerHTML = options.galleryHtml || galleryHtml(env.pageCount);
   window.history.replaceState({}, '', '/g/12345/abcdef0123/');
   document.title = 'Gallery';
   localStorage.clear();
@@ -973,6 +973,133 @@ describe('download scheduler behavior (v2)', () => {
     expect(Date.now() - failFakeTime).toBeLessThan(120);
     expect(renderCount).toBeGreaterThan(beforeFail);
     expect(panelText()).toContain('失败');
+  });
+
+  it('retrying a partially failed item re-downloads and produces a complete archive', async () => {
+    const env = createEnv({ pageCount: 2 });
+    await loadApp(env, { settings: { 'thread-count': 2, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(2);
+
+    env.respondSuccess(env.imageRequestForPage(1));
+    await flush();
+    for (let i = 0; i < 4; i++) {
+      const pending = env.imageRequests.filter((record) => !record.completed && /[?&]page=2/.test(record.url));
+      if (!pending.length) break;
+      env.fail(pending[0]);
+      await flush();
+    }
+    await flushAll();
+    expect(resultPill()).toBe('失败');
+    expect(env.clickedDownloads.length).toBe(1);
+    const partialZip = await loadZip(env.createdBlobs[0]);
+    expect(partialZip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
+    expect(partialZip.file('12345_abcdef0123/page-2.jpg')).toBeNull();
+
+    clickAction('retry-current');
+    await flush();
+    expect(env.imageRequests.filter((record) => !record.completed).length).toBeGreaterThan(0);
+    for (let round = 0; round < 10; round++) {
+      const pending = env.imageRequests.filter((record) => !record.completed);
+      for (const record of pending) env.respondSuccess(record);
+      await flush();
+      if (!pending.length && resultPill() === '已完成') break;
+    }
+    await flushAll();
+    expect(resultPill()).toBe('已完成');
+    const finalZip = await loadZip(env.createdBlobs[env.createdBlobs.length - 1]);
+    expect(finalZip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
+    expect(finalZip.file('12345_abcdef0123/page-2.jpg')).not.toBeNull();
+  });
+
+  it('retrying an all-failed item reuses the streaming session for the retried pages', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    for (let i = 0; i < 6; i++) {
+      const pending = env.imageRequests.filter((record) => !record.completed);
+      if (!pending.length) break;
+      env.fail(pending[pending.length - 1]);
+      await flush();
+    }
+    await flushAll();
+    expect(resultPill()).toBe('失败');
+    expect(env.clickedDownloads.length).toBe(1);
+    const emptyZip = await loadZip(env.createdBlobs[0]);
+    expect(emptyZip.file('12345_abcdef0123/page-1.jpg')).toBeNull();
+
+    clickAction('retry-current');
+    await flush();
+    const retryRequest = env.imageRequests[env.imageRequests.length - 1];
+    env.respondSuccess(retryRequest);
+    await flush();
+    await flushAll();
+    expect(resultPill()).toBe('已完成');
+    expect(env.clickedDownloads.length).toBe(2);
+    const finalZip = await loadZip(env.createdBlobs[1]);
+    expect(finalZip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
+  });
+
+  it('force save downloads a snapshot zip of downloaded pages without interrupting the download', async () => {
+    const env = createEnv({ pageCount: 2 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    expect(env.imageRequests.length).toBe(1);
+
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    expect(env.imageRequests.length).toBe(2);
+
+    clickAction('force-save');
+    await flush();
+    expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    const snapshotZip = await loadZip(env.createdBlobs[0]);
+    expect(snapshotZip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
+    expect(snapshotZip.file('12345_abcdef0123/page-2.jpg')).toBeNull();
+
+    env.respondSuccess(env.imageRequestForPage(2));
+    await flush();
+    await flushAll();
+    expect(env.clickedDownloads.length).toBe(2);
+    expect(env.clickedDownloads[1]).toEqual({ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' });
+    const finalZip = await loadZip(env.createdBlobs[1]);
+    expect(finalZip.file('12345_abcdef0123/page-1.jpg')).not.toBeNull();
+    expect(finalZip.file('12345_abcdef0123/page-2.jpg')).not.toBeNull();
+    expect(resultPill()).toBe('已完成');
+  });
+
+  it('previews a single zip for small galleries and split part names for large ones', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    await flushAll();
+    clickAction('tab', '[data-tab="list"]');
+    await flush();
+    const smallText = panelText();
+    expect(smallText).toContain('12345_abcdef0123/Sample Gallery Title.zip');
+    expect(smallText).not.toContain('.part1.zip');
+  });
+
+  it('previews part names for large galleries from the estimated gallery size', async () => {
+    const env = createEnv({ pageCount: 1 });
+    const bigGallery = galleryHtml(1).replace('12.34 MiB', '2.0 GiB');
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 }, galleryHtml: bigGallery });
+    clickDownload();
+    await flush();
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    await flushAll();
+    expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    clickAction('tab', '[data-tab="list"]');
+    await flush();
+    const listText = panelText();
+    expect(listText).toContain('12345_abcdef0123/Sample Gallery Title.part1.zip … Sample Gallery Title.part3.zip');
   });
 
   it('cancels without saving when no page has been downloaded yet', async () => {

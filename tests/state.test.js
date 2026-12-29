@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { state, resetDownloadState, isActive } from '../src/core/state.js';
+import { state, resetDownloadState, isActive, isPageDone } from '../src/core/state.js';
 
 describe('download state', () => {
   beforeEach(() => {
@@ -48,6 +48,8 @@ describe('download state', () => {
     state.isPausing = true;
     state.isSaving = true;
     state.results.set(0, new ArrayBuffer(4));
+    state.savedPages.add(1);
+    state.zipLegacy = true;
     state.inFlight.add(0);
     state.retryCount = [2];
     state.failed.add(1);
@@ -75,6 +77,8 @@ describe('download state', () => {
     expect(state.isPausing).toBe(false);
     expect(state.isSaving).toBe(false);
     expect(state.results.size).toBe(0);
+    expect(state.savedPages.size).toBe(0);
+    expect(state.zipLegacy).toBe(false);
     expect(state.inFlight.size).toBe(0);
     expect(state.retryCount).toEqual([]);
     expect(state.failed.size).toBe(0);
@@ -95,6 +99,18 @@ describe('download state', () => {
     expect(state.getAllPagesURLFin).toBe(false);
     expect(state.pendingQueue).toEqual([]);
     expect(state.nextSlotTime).toBe(0);
+  });
+
+  it('tracks downloaded pages across results and saved zip parts', () => {
+    expect(isPageDone(0)).toBe(false);
+    state.results.set(0, new ArrayBuffer(1));
+    expect(isPageDone(0)).toBe(true);
+    state.results.delete(0);
+    expect(isPageDone(0)).toBe(false);
+    state.savedPages.add(0);
+    expect(isPageDone(0)).toBe(true);
+    state.savedPages.delete(0);
+    expect(isPageDone(0)).toBe(false);
   });
 
   it('preserves app-level state across download resets', () => {

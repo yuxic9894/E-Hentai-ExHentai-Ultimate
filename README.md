@@ -4,7 +4,7 @@
 
 E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts）。
 
-- **版本：** 2.0.37
+- **版本：** 2.0.38
 - **脚本文件：** [e-hentai-ultimate-downloader.user.js](./e-hentai-ultimate-downloader.user.js)
 - **仓库：** [yuxic9894/E-Hentai-Ultimate-Downloader](https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader)
 
@@ -42,7 +42,7 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
 - **缩略图与分页预读**：解析 CSS sprite 封面与逐页缩略图并按显示框缩放；大画廊先加载当前分页，再按 2 秒间隔预读下一页，翻页 / 跳转时按需加载。
 - **图片查看器**：点击缩略图或列表页眼睛按钮打开全屏查看器；三档模式「缩略图 / 1280x 缩放图 / 原图」，底部胶片条、跨画廊切换（`↑/↓`、胶片条封面）、前后各预加载 1–10 张（默认 5），原图使用 40 项 / 100 MB LRU 缓存。
 - **账号状态条**：显示图片配额、IP 状态与缓存更新时间，可手动刷新；默认展开，5 秒后自动收起，可通过标签栏右侧状态按钮重新展开。
-- **打包下载**：并发下载全部或所选图片并打包为 Zip；支持 Blob 输出（JSZip 3.10.2）与 File System Access 流式保存，不支持流式保存的浏览器在大画廊时提示分批下载。
+- **打包下载**：并发下载全部或所选图片并打包为 Zip；默认按页流式写入 STORE Zip（峰值内存约 1×，无需 JSZip 整包复制），超过单包安全阈值（默认 768 MB，按设备内存调整）时自动拆分为 `名称.part1.zip`、`名称.part2.zip`… 分批保存并逐批释放；支持 Blob 输出与 File System Access 流式保存（压缩级别 > 0 时按批使用 JSZip DEFLATE）。
 - **并发与重试**：可设置同时下载数量、超时时间、低速中止与重试次数；失败页自动重试，网络错误会重新获取节点。
 - **编号与命名**：可为图片编号并设置分隔符；文件夹与 Zip 文件名支持 `{gid}`、`{token}`、`{title}`、`{subtitle}`、`{category}`、`{uploader}`，默认模板为 `{subtitle} `。
 - **进度与恢复**：显示进度、速度、已下载大小、成功 / 失败 / 待处理计数与逐页列表；支持暂停 / 继续、取消并保存已下载图片、失败重试与单张中止。

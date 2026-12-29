@@ -6,6 +6,7 @@ export var state = {
 	isPausing: false,
 	isSaving: false,
 	results: new Map(),
+	savedPages: new Set(),
 	inFlight: new Set(),
 	retryCount: [],
 	failed: new Set(),
@@ -19,6 +20,7 @@ export var state = {
 	fileName: '',
 	infoStr: '',
 	zip: null,
+	zipLegacy: false,
 	progressTable: null,
 	fetchThread: [],
 	fetchPagesHandle: null,
@@ -64,6 +66,7 @@ export function resetDownloadState() {
 	state.isPausing = false;
 	state.isSaving = false;
 	state.results.clear();
+	state.savedPages.clear();
 	state.inFlight.clear();
 	state.retryCount = [];
 	state.failed.clear();
@@ -77,6 +80,7 @@ export function resetDownloadState() {
 	state.fileName = '';
 	state.infoStr = '';
 	state.zip = new JSZip();
+	state.zipLegacy = false;
 	state.progressTable = null;
 	state.fetchThread = [];
 	state.fetchPagesHandle = null;
@@ -94,4 +98,8 @@ export function resetDownloadState() {
 
 export function isActive() {
 	return state.isDownloading;
+}
+
+export function isPageDone(index) {
+	return state.results.has(index) || state.savedPages.has(index);
 }

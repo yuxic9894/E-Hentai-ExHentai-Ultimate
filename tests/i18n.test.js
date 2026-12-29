@@ -140,22 +140,32 @@ describe('i18n tables', () => {
     expect(t('viewer.loadingSwitch')).toBe('Loading…');
   });
 
-  it('formats large-gallery batch warnings in both languages', () => {
+  it('formats large-gallery auto-split warnings in all four languages', () => {
     setLanguage('zh-CN');
-    const zh = t('gallery.large.batchNote', { size: '350.0 MB', pages: '600' });
+    const zh = t('gallery.large.batchNote', { size: '350.0 MB', pages: '600', limit: '768.0 MB' });
     expect(zh).toContain('350.0 MB');
     expect(zh).toContain('600 页');
-    expect(zh).toContain('页码范围');
-    expect(zh).toContain('1-500');
-    expect(zh).toContain('501-1000');
-    expect(zh).toContain('分批');
+    expect(zh).toContain('768.0 MB');
+    expect(zh).toContain('自动拆分');
+    expect(zh).toContain('多个 Zip');
     setLanguage('en');
-    const enText = t('gallery.large.batchNote', { size: '350.0 MB', pages: '600' });
+    const enText = t('gallery.large.batchNote', { size: '350.0 MB', pages: '600', limit: '768.0 MB' });
     expect(enText).toContain('350.0 MB');
     expect(enText).toContain('600 pages');
-    expect(enText).toContain('1-500');
-    expect(enText).toContain('501-1000');
-    expect(enText).toContain('batches');
+    expect(enText).toContain('768.0 MB');
+    expect(enText).toContain('split into multiple Zip');
+    setLanguage('ja');
+    const jaText = t('gallery.large.batchNote', { size: '350.0 MB', pages: '600', limit: '768.0 MB' });
+    expect(jaText).toContain('350.0 MB');
+    expect(jaText).toContain('600 ページ');
+    expect(jaText).toContain('768.0 MB');
+    expect(jaText).toContain('複数の Zip');
+    setLanguage('ko');
+    const koText = t('gallery.large.batchNote', { size: '350.0 MB', pages: '600', limit: '768.0 MB' });
+    expect(koText).toContain('350.0 MB');
+    expect(koText).toContain('600 페이지');
+    expect(koText).toContain('768.0 MB');
+    expect(koText).toContain('여러 Zip');
   });
 
   it('formats the account status strip in both languages', () => {

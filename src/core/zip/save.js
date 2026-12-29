@@ -1,6 +1,10 @@
 import { createFileWriter } from '../fs/file-system-access.js';
 
-function downloadBlob(blob, filename) {
+var DEFAULT_REVOKE_DELAY_MS = 60000;
+
+function downloadBlob(blob, filename, options) {
+	options = options || {};
+	var revokeDelay = options.revokeDelayMs === undefined ? DEFAULT_REVOKE_DELAY_MS : Number(options.revokeDelayMs);
 	var url = URL.createObjectURL(blob);
 	var a = document.createElement('a');
 	a.href = url;
@@ -9,9 +13,10 @@ function downloadBlob(blob, filename) {
 	document.body.appendChild(a);
 	a.click();
 	a.remove();
+	if (!(revokeDelay > 0)) revokeDelay = DEFAULT_REVOKE_DELAY_MS;
 	setTimeout(function () {
 		URL.revokeObjectURL(url);
-	}, 60000);
+	}, revokeDelay);
 	return url;
 }
 

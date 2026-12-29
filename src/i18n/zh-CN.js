@@ -185,7 +185,7 @@ export default {
 	'gallery.torrent.note': '这个画廊有 {count} 个种子可用，用种子下载不消耗图片额度',
 	'gallery.notLoggedIn.note': '尚未登录 E-Hentai 论坛，无法下载原图，将下载缩放图',
 	'gallery.large.note': '这个压缩包体积较大（约 {size}），生成 Zip 时可能占用较多内存；可在设置中启用 File System Access API 流式保存',
-	'gallery.large.batchNote': '这个画廊较大（约 {size}，{pages} 页），当前浏览器不支持 File System Access 流式保存（Safari / Firefox 等），生成 Zip 时可能占用大量内存；建议在「页码范围」中分批下载（如 1-500、501-1000）以避免浏览器内存不足。',
+	'gallery.large.batchNote': '这个画廊较大（约 {size}，{pages} 页）；超过单包安全阈值（约 {limit}）时会自动拆分为多个 Zip 分批生成和保存，无需手动分批。',
 	'gallery.limits.note': '图片额度可能不足：已用 {cur} + 预估 {cost} = {final} > 总额 {total}',
 	'gallery.suspended.note': '账号已停用，无法下载原图',
 	'gallery.ipBanned.note': 'IP 已被暂时封禁',

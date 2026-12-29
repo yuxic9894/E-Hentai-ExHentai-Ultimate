@@ -16,6 +16,8 @@ import { readGalleryMeta, isRecentGallery, isAncientGallery, invalidateDonatorCa
 import { isInPeakHours } from './core/time.js';
 import { getSha1Checksum } from './core/checksum.js';
 import { createGenerateConfig, buildZipStream, clearZip as clearZipEntries, normalizeZipData } from './core/zip/zip-builder.js';
+import { createPageEntry, createZipPartCollector } from './core/zip/zip-parts.js';
+import { formatZipPartName, resolveZipPartBudgetBytes } from './core/zip/part-policy.js';
 import { downloadBlob, saveWithFileSystemAccess } from './core/zip/save.js';
 import { isFileSystemAccessSupported, pickSaveFileHandle } from './core/fs/file-system-access.js';
 import { t, setLanguage } from './i18n/index.js';
@@ -23,9 +25,9 @@ import { gmRequest, gmXmlHttpRequest } from './core/net/gm-request.js';
 import { fetchPage, fetchPageWithRetry, fetchPagesPool, PAGE_FETCH_CONCURRENCY, isAbortError } from './core/net/fetch-page.js';
 import { createDownloadHelpers } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
-import { state, resetDownloadState } from './core/state.js';
+import { state, resetDownloadState, isPageDone } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
-import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES } from './core/constants.js';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, ZIP_PART_URL_REVOKE_MS, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES } from './core/constants.js';
 import { createPageListCache } from './core/page-list-cache.js';
 import { createPageListLoader } from './core/page-list-loader.js';
 import { createViewerImageCache, loadViewerFullImage, revokeViewerImageEntry } from './core/viewer-image.js';
@@ -123,6 +125,8 @@ var pageListCache = createPageListCache(PAGE_LIST_CACHE_MAX_ENTRIES);
 var pageListLoaders = new Map();
 var pageListRequestSeq = 0;
 var downloadLog = createDownloadLog({ limit: 200 });
+var zipSession = null;
+var lastZipProgressTime = 0;
 
 function logEvent(key, params, level) {
 	downloadLog.add(key, params, level);
@@ -559,7 +563,132 @@ function finishDownload() {
 	refreshAll();
 }
 
+function getZipPartBudgetBytes() {
+	var deviceMemory = typeof navigator !== 'undefined' && navigator ? navigator.deviceMemory : undefined;
+	return resolveZipPartBudgetBytes(deviceMemory);
+}
+
+function getZipPartFileName(part) {
+	if (part.multi) return formatZipPartName(state.fileName, part.partNumber);
+	return state.fileName + '.zip';
+}
+
+function deliverZipPart(part) {
+	var name = getZipPartFileName(part);
+	if (part.partNumber === 1) logEvent('log.zip.start', {}, 'info');
+	if (part.isFinal) {
+		state.activity = { kind: 'saving' };
+		scheduleWidgetRefresh();
+	}
+	downloadBlob(part.blob, name, { revokeDelayMs: ZIP_PART_URL_REVOKE_MS });
+	part.blob = null;
+	logEvent('log.zip.done', { name: name }, 'success');
+}
+
+function createZipSession() {
+	var myId = state.downloadId;
+	var compressionLevel = Number(setting['compression-level']) || 0;
+	return createZipPartCollector({
+		budgetBytes: getZipPartBudgetBytes(),
+		compressionLevel: compressionLevel,
+		dirName: sanitizeZipPath(state.dirName),
+		getImageMeta: function (index) {
+			var item = state.imageList[index];
+			if (!item) return { base: '', prefix: '' };
+			var base = item._imageName != null ? item._imageName : item.imageName;
+			var prefix = state.needNumberImages ? ((item.imageNumber || '') + (setting['number-separator'] || '')) : '';
+			return { base: base || '', prefix: prefix };
+		},
+		onNameAllocated: function (index, name) {
+			if (state.imageList[index]) state.imageList[index].imageName = name;
+		},
+		onPart: function (part) {
+			if (myId !== state.downloadId) return;
+			deliverZipPart(part);
+		},
+		onRelease: function (indices) {
+			if (myId !== state.downloadId) return;
+			for (var i = 0; i < indices.length; i++) {
+				state.results.delete(indices[i]);
+				state.savedPages.add(indices[i]);
+			}
+		},
+		onProgress: function (meta) {
+			var thisMetaTime = Date.now();
+			if (thisMetaTime - lastZipProgressTime < 300) return;
+			lastZipProgressTime = thisMetaTime;
+			state.activity = { kind: 'generating', percent: meta.percent };
+			scheduleWidgetRefresh();
+		},
+		onError: function (error) {
+			console.error('[EHD] An error occurred when generating Zip part.', error);
+			logEvent('log.zip.failed', { reason: (error && error.message) || t('dialog.unknownError') }, 'error');
+		}
+	});
+}
+
+function finalizeStreamingZip() {
+	state.isSaving = true;
+	var myId = state.downloadId;
+	state.activity = { kind: 'generating' };
+	lastZipProgressTime = 0;
+	scheduleWidgetRefresh();
+	var session = zipSession;
+	Promise.resolve().then(function () {
+		return session ? session.finalize() : { saved: false, parts: 0 };
+	}).then(function () {
+		if (myId !== state.downloadId) return;
+		if (session) session.dispose();
+		if (state.emptyAudio) state.emptyAudio.pause();
+		state.isSaving = false;
+		finishDownload();
+	}).catch(function (error) {
+		if (myId !== state.downloadId) return;
+		console.error('[EHD] An error occurred when generating Zip file as Blob.', error);
+		logEvent('log.zip.failed', { reason: (error && error.message) || t('dialog.unknownError') }, 'error');
+		state.isSaving = false;
+		state.isDownloading = false;
+		state.cancelRequested = false;
+		if (runner) runner.reportFailed('network');
+		refreshAll();
+	});
+}
+
+function saveZipSnapshot() {
+	var session = zipSession;
+	if (!session) return;
+	var myId = state.downloadId;
+	state.isSaving = true;
+	logEvent('log.zip.start', {}, 'info');
+	Promise.resolve().then(function () {
+		return session.snapshot();
+	}).then(function (result) {
+		if (myId !== state.downloadId) return;
+		if (result && result.blob) {
+			var name = result.multi ? formatZipPartName(state.fileName, result.partNumber) : (state.fileName + '.zip');
+			state.activity = { kind: 'saving' };
+			scheduleWidgetRefresh();
+			downloadBlob(result.blob, name, { revokeDelayMs: ZIP_PART_URL_REVOKE_MS });
+			result.blob = null;
+			logEvent('log.zip.done', { name: name }, 'success');
+		}
+		state.isSaving = false;
+		refreshWidget();
+	}).catch(function (error) {
+		if (myId !== state.downloadId) return;
+		console.error('[EHD] An error occurred when generating Zip file as Blob.', error);
+		logEvent('log.zip.failed', { reason: (error && error.message) || t('dialog.unknownError') }, 'error');
+		state.isSaving = false;
+		refreshWidget();
+	});
+}
+
 function generateZip(isRetry, forced) {
+	if (!state.zipLegacy) {
+		if (forced) saveZipSnapshot();
+		else finalizeStreamingZip();
+		return;
+	}
 	state.isSaving = true;
 	var myId = state.downloadId;
 	state.activity = { kind: 'generating' };
@@ -665,8 +794,11 @@ function generateZip(isRetry, forced) {
 
 function storeRes(res, index) {
 	if (!state.isDownloading) return;
-	if (state.results.has(index)) return;
-	state.results.set(index, res);
+	if (isPageDone(index)) return;
+	var entry = null;
+	if (!state.zipLegacy && zipSession) entry = createPageEntry(res, zipSession.compressionLevel);
+	state.results.set(index, entry || res);
+	if (entry && zipSession) zipSession.add(index, entry);
 	state.failed.delete(index);
 	state.inFlight.delete(index);
 	state.downloadedCount++;
@@ -767,7 +899,7 @@ function handleRowAbort(index, row) {
 		cleanup();
 	}
 	if (!row || row.abort.getAttribute('data-inited-abort') !== '1') return;
-	if (!state.isDownloading || state.results.has(index)) return;
+	if (!state.isDownloading || isPageDone(index)) return;
 	var handle = state.fetchThread[index];
 	if (handle && typeof handle.abort === 'function') handle.abort();
 	console.log('[EHD] #' + (index + 1) + ': Force Aborted By User');
@@ -790,6 +922,11 @@ function handleRowNameClick(index, row) {
 }
 
 function saveDownloaded(forced) {
+	if (!state.zipLegacy) {
+		if (forced) saveZipSnapshot();
+		else generateZip();
+		return;
+	}
 	renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting['number-separator'] });
 	var safeDirName = sanitizeZipPath(state.dirName);
 	var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
@@ -960,7 +1097,7 @@ function fetchOriginalImage(index, nodeList) {
 	};
 	var zeroSpeedHandler = function (res) {
 		if (myId !== state.downloadId) return;
-		if (state.results.has(index)) {
+		if (isPageDone(index)) {
 			markSucceeded(nodeList, index);
 			return;
 		}
@@ -974,7 +1111,7 @@ function fetchOriginalImage(index, nodeList) {
 	};
 	var expiredSpeedHandler = function (res) {
 		if (myId !== state.downloadId) return;
-		if (state.results.has(index)) {
+		if (isPageDone(index)) {
 			markSucceeded(nodeList, index);
 			return;
 		}
@@ -1060,7 +1197,7 @@ function fetchOriginalImage(index, nodeList) {
 			}
 			try {
 				removeTimerHandler();
-				if (!state.isDownloading || state.results.has(index)) return;
+				if (!state.isDownloading || isPageDone(index)) return;
 				var response = res.response;
 				var responseHeaders = res.responseHeaders;
 				var mimeMatch = (responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
@@ -1097,7 +1234,7 @@ function fetchOriginalImage(index, nodeList) {
 				return;
 			}
 			removeTimerHandler();
-			if (!state.isDownloading || state.results.has(index)) return;
+			if (!state.isDownloading || isPageDone(index)) return;
 			logImage(index, 'Network Error', res, requestURL);
 			logEvent('log.network', { reason: t('progress.failed.network') }, 'error');
 			markFailed(nodeList, t('progress.failed.network'), 'ehD-pt-warning');
@@ -1111,7 +1248,7 @@ function fetchOriginalImage(index, nodeList) {
 				return;
 			}
 			removeTimerHandler();
-			if (!state.isDownloading || state.results.has(index)) return;
+			if (!state.isDownloading || isPageDone(index)) return;
 			logImage(index, 'Timed Out', res, requestURL);
 			var timeoutItem = state.imageList[index] || {};
 			logEvent('log.page.timeout', { page: timeoutItem.realIndex || (index + 1), name: timeoutItem.imageName || '' }, 'warn');
@@ -1396,6 +1533,12 @@ function initEHDownload(pages, resolvedNames, ctx, itemId, options) {
 	state.dirName = resolvedNames.dirName;
 	state.fileName = resolvedNames.fileName;
 	state.needNumberImages = !!options.numberImages;
+	state.zipLegacy = !!(state.pendingSaveHandlePromise && setting['store-in-fs'] && isFileSystemAccessSupported());
+	if (zipSession) {
+		zipSession.dispose();
+		zipSession = null;
+	}
+	if (!state.zipLegacy) zipSession = createZipSession();
 	state.cachedFileSize = { sizeKB: ctx.fileSizeKB, sizeMB: ctx.fileSizeMB, size: ctx.size, page: ctx.pages };
 	state.pageStates = buildInitialPageStates(ctx.pages || ctx.pageList.length || 0);
 	state.activity = { kind: 'fetching', current: 0, total: ctx.pages || 0 };
@@ -1513,11 +1656,17 @@ function startGalleryDownload(item, opts) {
 	var logTitle = item ? (item.title || item.gid || '') : '';
 	if (opts.retryFailed) logEvent('log.gallery.retry', { title: logTitle }, 'info');
 	else logEvent('log.gallery.start', { title: logTitle }, 'info');
-	if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0) {
+	if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0 && (state.zipLegacy || state.savedPages.size === 0)) {
 		state.isDownloading = true;
 		state.isPausing = false;
 		state.cancelRequested = false;
 		state.activity = { kind: 'downloading' };
+		if (!state.zipLegacy) {
+			state.results.clear();
+			state.savedPages.clear();
+			if (zipSession) zipSession.dispose();
+			zipSession = createZipSession();
+		}
 		scheduler.retryFailedPages();
 		updateTotalStatus(true);
 		return Promise.resolve(true);
@@ -2469,7 +2618,7 @@ function getViewModel(ui) {
 		var largeGallery = gallerySizeMB >= LARGE_GALLERY_WARN_MB || galleryPages > LARGE_GALLERY_WARN_PAGES;
 		if (largeGallery) {
 			if (!isFileSystemAccessSupported()) {
-				warnings.push({ tone: 'warn', text: t('gallery.large.batchNote', { size: formatSize(gallerySizeMB), pages: fmtNum(galleryPages) }) });
+				warnings.push({ tone: 'warn', text: t('gallery.large.batchNote', { size: formatSize(gallerySizeMB), pages: fmtNum(galleryPages), limit: formatSize(getZipPartBudgetBytes() / 1048576) }) });
 			}
 			else if (gallerySizeMB >= LARGE_GALLERY_WARN_MB) {
 				warnings.push({ tone: 'warn', text: t('gallery.large.note', { size: formatSize(gallerySizeMB) }) });

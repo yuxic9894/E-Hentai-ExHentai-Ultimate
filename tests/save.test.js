@@ -109,6 +109,21 @@ describe('downloadBlob', () => {
     expect(revokeSpy).toHaveBeenCalledWith('blob:mock-url');
   });
 
+  it('supports a shorter revoke delay for split zip parts', () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:part-url');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const blob = new Blob(['part-bytes'], { type: 'application/zip' });
+    downloadBlob(blob, 'gallery.part1.zip', { revokeDelayMs: 5000 });
+
+    expect(revokeSpy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(4999);
+    expect(revokeSpy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(revokeSpy).toHaveBeenCalledWith('blob:part-url');
+  });
+
   it('revokes each object URL independently', () => {
     let counter = 0;
     const createSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:mock-${++counter}`);

@@ -1,8 +1,9 @@
-import { state, isActive } from '../state.js';
+import { state, isActive, isPageDone } from '../state.js';
 import { renameImages, sanitizeZipPath, sanitizeZipFileName } from '../filename.js';
 import { t } from '../../i18n/index.js';
 import { updateProgress } from './helpers.js';
 import { normalizeZipData } from '../zip/zip-builder.js';
+import { isPageEntry } from '../zip/zip-parts.js';
 
 var AUTO_RETRY_ROUNDS = 1;
 
@@ -51,7 +52,7 @@ function createScheduler(deps) {
 		while (slots > 0 && state.pendingQueue.length > 0) {
 			var entry = state.pendingQueue.shift();
 			var index = entry.index;
-			if (state.results.has(index) || state.inFlight.has(index) || state.failed.has(index)) continue;
+			if (isPageDone(index) || state.inFlight.has(index) || state.failed.has(index)) continue;
 			slots--;
 			if (entry.mode === 'image') {
 				state.inFlight.add(index);
@@ -66,7 +67,7 @@ function createScheduler(deps) {
 
 	function failedFetching(index, nodeList, forced) {
 		var setting = getSetting();
-		if (!isActive() || !state.inFlight.has(index) || state.results.has(index)) return;
+		if (!isActive() || !state.inFlight.has(index) || isPageDone(index)) return;
 		var handle = state.fetchThread[index];
 		if (handle && typeof handle.abort === 'function') handle.abort();
 		console.log('[EHD] Index >', index + 1, ' | RealIndex >', (state.imageList[index] || {})['realIndex'], ' | Name >', (state.imageList[index] || {})['imageName'], ' | RetryCount >', state.retryCount[index], ' | DownloadedCount >', state.downloadedCount, ' | FetchCount >', state.inFlight.size, ' | FailedCount >', state.failedCount);
@@ -119,7 +120,7 @@ function createScheduler(deps) {
 				else {
 					var failedPages = [];
 					for (var j = 0; j < state.totalCount; j++) {
-						if (!state.results.has(j)) {
+						if (!isPageDone(j)) {
 							failedPages.push(j + 1);
 						}
 					}
@@ -131,15 +132,11 @@ function createScheduler(deps) {
 			}
 		}
 		else {
-			var normalized = [];
 			var missing = [];
 			for (var n = 0; n < state.totalCount; n++) {
-				var data = normalizeZipData(state.results.get(n));
-				if (data === null) {
+				if (state.savedPages.has(n)) continue;
+				if (!state.results.has(n) || !isPageEntry(state.results.get(n))) {
 					missing.push(n);
-				}
-				else {
-					normalized[n] = data;
 				}
 			}
 			if (missing.length > 0) {
@@ -151,14 +148,16 @@ function createScheduler(deps) {
 				return;
 			}
 			renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting['number-separator'] });
-			var safeDirName = sanitizeZipPath(state.dirName);
-			var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
-			for (var k = 0; k < state.totalCount; k++) {
-				target.file(sanitizeZipFileName(state.imageList[k]['imageName']), normalized[k]);
-				state.results.delete(k);
+			if (state.zipLegacy) {
+				var safeDirName = sanitizeZipPath(state.dirName);
+				var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+				for (var k = 0; k < state.totalCount; k++) {
+					var data = normalizeZipData(state.results.get(k));
+					target.file(sanitizeZipFileName(state.imageList[k]['imageName']), data);
+					state.results.delete(k);
+				}
+				data = null;
 			}
-			normalized = null;
-			data = null;
 			generateZip();
 			state.isDownloading = false;
 			loadImageLimits(true);
@@ -167,6 +166,7 @@ function createScheduler(deps) {
 
 	function markMissingDataFailed(index) {
 		state.results.delete(index);
+		state.savedPages.delete(index);
 		state.failed.add(index);
 		state.failedCount++;
 		state.downloadedCount--;

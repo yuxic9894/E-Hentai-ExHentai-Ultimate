@@ -363,11 +363,9 @@ describe('streaming save smoke test', () => {
       const shadow = getShadow(ctx.w);
       const note = shadow.querySelector('.ehD-inline-note--warn');
       expect(note).not.toBeNull();
-      expect(note.textContent).toContain('当前浏览器不支持 File System Access 流式保存');
-      expect(note.textContent).toContain('页码范围');
-      expect(note.textContent).toContain('1-500');
-      expect(note.textContent).toContain('501-1000');
-      expect(note.textContent).toContain('分批');
+      expect(note.textContent).toContain('这个画廊较大');
+      expect(note.textContent).toContain('768.0 MB');
+      expect(note.textContent).toContain('自动拆分为多个 Zip');
       expect(note.textContent).not.toContain('可在设置中启用 File System Access API 流式保存');
     } finally {
       ctx.dom.window.close();
@@ -387,8 +385,7 @@ describe('streaming save smoke test', () => {
       const note = shadow.querySelector('.ehD-inline-note--warn');
       expect(note).not.toBeNull();
       expect(note.textContent).toContain('501 页');
-      expect(note.textContent).toContain('1-500');
-      expect(note.textContent).toContain('501-1000');
+      expect(note.textContent).toContain('自动拆分为多个 Zip');
     } finally {
       ctx.dom.window.close();
     }

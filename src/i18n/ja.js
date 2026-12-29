@@ -185,7 +185,7 @@ export default {
 	'gallery.torrent.note': 'このギャラリーには {count} 個のトレントが利用可能です。トレントでのダウンロードは画像枠を消費しません',
 	'gallery.notLoggedIn.note': 'E-Hentai フォーラムにログインしていないため原画像をダウンロードできません。リサイズ画像をダウンロードします',
 	'gallery.large.note': 'このアーカイブはサイズが大きいため（約 {size}）、Zip の生成に多くのメモリを使用する可能性があります。設定で File System Access API のストリーミング保存を有効にできます',
-	'gallery.large.batchNote': 'このギャラリーは大きいです（約 {size}、{pages} ページ）。現在のブラウザは File System Access のストリーミング保存に対応していないため（Safari / Firefox など）、Zip の生成に大量のメモリを使用する可能性があります。「ページ範囲」で 1-500、501-1000 のように分割してダウンロードし、メモリ不足を避けてください。',
+	'gallery.large.batchNote': 'このギャラリーは大きいです（約 {size}、{pages} ページ）。1 つの Zip の安全なしきい値（約 {limit}）を超える場合は、自動的に複数の Zip に分割して生成・保存するため、手動で分割する必要はありません。',
 	'gallery.limits.note': '画像枠が不足する可能性があります：使用済み {cur} + 推定 {cost} = {final} > 合計 {total}',
 	'gallery.suspended.note': 'アカウントが停止されているため原画像をダウンロードできません',
 	'gallery.ipBanned.note': 'IP が一時的に禁止されています',

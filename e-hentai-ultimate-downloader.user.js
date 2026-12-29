@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.37
+// @version      2.0.38
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -215,10 +215,10 @@
           var DataWorker = require2("./stream/DataWorker");
           var Crc32Probe = require2("./stream/Crc32Probe");
           var DataLengthProbe = require2("./stream/DataLengthProbe");
-          function CompressedObject(compressedSize, uncompressedSize, crc32, compression, data) {
+          function CompressedObject(compressedSize, uncompressedSize, crc322, compression, data) {
             this.compressedSize = compressedSize;
             this.uncompressedSize = uncompressedSize;
-            this.crc32 = crc32;
+            this.crc32 = crc322;
             this.compression = compression;
             this.compressedContent = data;
           }
@@ -277,7 +277,7 @@
             return table;
           }
           var crcTable = makeTable();
-          function crc32(crc, buf, len, pos) {
+          function crc322(crc, buf, len, pos) {
             var t2 = crcTable, end = pos + len;
             crc = crc ^ -1;
             for (var i = pos; i < end; i++) {
@@ -299,7 +299,7 @@
             }
             var isArray = utils.getTypeOf(input) !== "string";
             if (isArray) {
-              return crc32(crc | 0, input, input.length, 0);
+              return crc322(crc | 0, input, input.length, 0);
             } else {
               return crc32str(crc | 0, input, input.length, 0);
             }
@@ -386,7 +386,7 @@
           var utils = require2("../utils");
           var GenericWorker = require2("../stream/GenericWorker");
           var utf8 = require2("../utf8");
-          var crc32 = require2("../crc32");
+          var crc322 = require2("../crc32");
           var signature = require2("../signature");
           var decToHex = function(dec, bytes) {
             var hex = "", i;
@@ -450,7 +450,7 @@
             if (useUTF8ForFileName) {
               unicodePathExtraField = // Version
               decToHex(1, 1) + // NameCRC32
-              decToHex(crc32(encodedFileName), 4) + // UnicodeName
+              decToHex(crc322(encodedFileName), 4) + // UnicodeName
               utfEncodedFileName;
               extraFields += // Info-ZIP Unicode Path Extra Field
               "up" + // size
@@ -460,7 +460,7 @@
             if (useUTF8ForComment) {
               unicodeCommentExtraField = // Version
               decToHex(1, 1) + // CommentCRC32
-              decToHex(crc32(encodedComment), 4) + // UnicodeName
+              decToHex(crc322(encodedComment), 4) + // UnicodeName
               utfEncodedComment;
               extraFields += // Info-ZIP Unicode Path Extra Field
               "uc" + // size
@@ -698,9 +698,9 @@
           };
         }, { "../compressions": 3, "./ZipFileWorker": 8 }], 10: [function(require2, module3, exports3) {
           "use strict";
-          function JSZip3() {
-            if (!(this instanceof JSZip3)) {
-              return new JSZip3();
+          function JSZip4() {
+            if (!(this instanceof JSZip4)) {
+              return new JSZip4();
             }
             if (arguments.length) {
               throw new Error("The constructor with parameters has been removed in JSZip 3.0, please check the upgrade guide.");
@@ -709,7 +709,7 @@
             this.comment = null;
             this.root = "";
             this.clone = function() {
-              var newObj = new JSZip3();
+              var newObj = new JSZip4();
               for (var i in this) {
                 if (typeof this[i] !== "function") {
                   newObj[i] = this[i];
@@ -718,16 +718,16 @@
               return newObj;
             };
           }
-          JSZip3.prototype = require2("./object");
-          JSZip3.prototype.loadAsync = require2("./load");
-          JSZip3.support = require2("./support");
-          JSZip3.defaults = require2("./defaults");
-          JSZip3.version = "3.10.2";
-          JSZip3.loadAsync = function(content, options) {
-            return new JSZip3().loadAsync(content, options);
+          JSZip4.prototype = require2("./object");
+          JSZip4.prototype.loadAsync = require2("./load");
+          JSZip4.support = require2("./support");
+          JSZip4.defaults = require2("./defaults");
+          JSZip4.version = "3.10.2";
+          JSZip4.loadAsync = function(content, options) {
+            return new JSZip4().loadAsync(content, options);
           };
-          JSZip3.external = require2("./external");
-          module3.exports = JSZip3;
+          JSZip4.external = require2("./external");
+          module3.exports = JSZip4;
         }, { "./defaults": 5, "./external": 6, "./load": 11, "./object": 15, "./support": 30 }], 11: [function(require2, module3, exports3) {
           "use strict";
           var utils = require2("./utils");
@@ -1465,7 +1465,7 @@
         }, { "../utils": 32, "./GenericWorker": 28 }], 25: [function(require2, module3, exports3) {
           "use strict";
           var GenericWorker = require2("./GenericWorker");
-          var crc32 = require2("../crc32");
+          var crc322 = require2("../crc32");
           var utils = require2("../utils");
           function Crc32Probe() {
             GenericWorker.call(this, "Crc32Probe");
@@ -1473,7 +1473,7 @@
           }
           utils.inherits(Crc32Probe, GenericWorker);
           Crc32Probe.prototype.processChunk = function(chunk) {
-            this.streamInfo.crc32 = crc32(chunk.data, this.streamInfo.crc32 || 0);
+            this.streamInfo.crc32 = crc322(chunk.data, this.streamInfo.crc32 || 0);
             this.push(chunk);
           };
           module3.exports = Crc32Probe;
@@ -3944,7 +3944,7 @@
             return table;
           }
           var crcTable = makeTable();
-          function crc32(crc, buf, len, pos) {
+          function crc322(crc, buf, len, pos) {
             var t2 = crcTable, end = pos + len;
             crc ^= -1;
             for (var i = pos; i < end; i++) {
@@ -3952,13 +3952,13 @@
             }
             return crc ^ -1;
           }
-          module3.exports = crc32;
+          module3.exports = crc322;
         }, {}], 46: [function(require2, module3, exports3) {
           "use strict";
           var utils = require2("../utils/common");
           var trees = require2("./trees");
           var adler32 = require2("./adler32");
-          var crc32 = require2("./crc32");
+          var crc322 = require2("./crc32");
           var msg = require2("./messages");
           var Z_NO_FLUSH = 0;
           var Z_PARTIAL_FLUSH = 1;
@@ -4061,7 +4061,7 @@
             if (strm.state.wrap === 1) {
               strm.adler = adler32(strm.adler, buf, len, start);
             } else if (strm.state.wrap === 2) {
-              strm.adler = crc32(strm.adler, buf, len, start);
+              strm.adler = crc322(strm.adler, buf, len, start);
             }
             strm.next_in += len;
             strm.total_in += len;
@@ -4703,7 +4703,7 @@
                     put_byte(s, s.gzhead.extra.length >> 8 & 255);
                   }
                   if (s.gzhead.hcrc) {
-                    strm.adler = crc32(strm.adler, s.pending_buf, s.pending, 0);
+                    strm.adler = crc322(strm.adler, s.pending_buf, s.pending, 0);
                   }
                   s.gzindex = 0;
                   s.status = EXTRA_STATE;
@@ -4740,7 +4740,7 @@
                 while (s.gzindex < (s.gzhead.extra.length & 65535)) {
                   if (s.pending === s.pending_buf_size) {
                     if (s.gzhead.hcrc && s.pending > beg) {
-                      strm.adler = crc32(strm.adler, s.pending_buf, s.pending - beg, beg);
+                      strm.adler = crc322(strm.adler, s.pending_buf, s.pending - beg, beg);
                     }
                     flush_pending(strm);
                     beg = s.pending;
@@ -4752,7 +4752,7 @@
                   s.gzindex++;
                 }
                 if (s.gzhead.hcrc && s.pending > beg) {
-                  strm.adler = crc32(strm.adler, s.pending_buf, s.pending - beg, beg);
+                  strm.adler = crc322(strm.adler, s.pending_buf, s.pending - beg, beg);
                 }
                 if (s.gzindex === s.gzhead.extra.length) {
                   s.gzindex = 0;
@@ -4768,7 +4768,7 @@
                 do {
                   if (s.pending === s.pending_buf_size) {
                     if (s.gzhead.hcrc && s.pending > beg) {
-                      strm.adler = crc32(strm.adler, s.pending_buf, s.pending - beg, beg);
+                      strm.adler = crc322(strm.adler, s.pending_buf, s.pending - beg, beg);
                     }
                     flush_pending(strm);
                     beg = s.pending;
@@ -4785,7 +4785,7 @@
                   put_byte(s, val);
                 } while (val !== 0);
                 if (s.gzhead.hcrc && s.pending > beg) {
-                  strm.adler = crc32(strm.adler, s.pending_buf, s.pending - beg, beg);
+                  strm.adler = crc322(strm.adler, s.pending_buf, s.pending - beg, beg);
                 }
                 if (val === 0) {
                   s.gzindex = 0;
@@ -4801,7 +4801,7 @@
                 do {
                   if (s.pending === s.pending_buf_size) {
                     if (s.gzhead.hcrc && s.pending > beg) {
-                      strm.adler = crc32(strm.adler, s.pending_buf, s.pending - beg, beg);
+                      strm.adler = crc322(strm.adler, s.pending_buf, s.pending - beg, beg);
                     }
                     flush_pending(strm);
                     beg = s.pending;
@@ -4818,7 +4818,7 @@
                   put_byte(s, val);
                 } while (val !== 0);
                 if (s.gzhead.hcrc && s.pending > beg) {
-                  strm.adler = crc32(strm.adler, s.pending_buf, s.pending - beg, beg);
+                  strm.adler = crc322(strm.adler, s.pending_buf, s.pending - beg, beg);
                 }
                 if (val === 0) {
                   s.status = HCRC_STATE;
@@ -5240,7 +5240,7 @@
           "use strict";
           var utils = require2("../utils/common");
           var adler32 = require2("./adler32");
-          var crc32 = require2("./crc32");
+          var crc322 = require2("./crc32");
           var inflate_fast = require2("./inffast");
           var inflate_table = require2("./inftrees");
           var CODES = 0;
@@ -5543,7 +5543,7 @@
                       state2.check = 0;
                       hbuf[0] = hold & 255;
                       hbuf[1] = hold >>> 8 & 255;
-                      state2.check = crc32(state2.check, hbuf, 2, 0);
+                      state2.check = crc322(state2.check, hbuf, 2, 0);
                       hold = 0;
                       bits = 0;
                       state2.mode = FLAGS;
@@ -5606,7 +5606,7 @@
                     if (state2.flags & 512) {
                       hbuf[0] = hold & 255;
                       hbuf[1] = hold >>> 8 & 255;
-                      state2.check = crc32(state2.check, hbuf, 2, 0);
+                      state2.check = crc322(state2.check, hbuf, 2, 0);
                     }
                     hold = 0;
                     bits = 0;
@@ -5629,7 +5629,7 @@
                       hbuf[1] = hold >>> 8 & 255;
                       hbuf[2] = hold >>> 16 & 255;
                       hbuf[3] = hold >>> 24 & 255;
-                      state2.check = crc32(state2.check, hbuf, 4, 0);
+                      state2.check = crc322(state2.check, hbuf, 4, 0);
                     }
                     hold = 0;
                     bits = 0;
@@ -5651,7 +5651,7 @@
                     if (state2.flags & 512) {
                       hbuf[0] = hold & 255;
                       hbuf[1] = hold >>> 8 & 255;
-                      state2.check = crc32(state2.check, hbuf, 2, 0);
+                      state2.check = crc322(state2.check, hbuf, 2, 0);
                     }
                     hold = 0;
                     bits = 0;
@@ -5674,7 +5674,7 @@
                       if (state2.flags & 512) {
                         hbuf[0] = hold & 255;
                         hbuf[1] = hold >>> 8 & 255;
-                        state2.check = crc32(state2.check, hbuf, 2, 0);
+                        state2.check = crc322(state2.check, hbuf, 2, 0);
                       }
                       hold = 0;
                       bits = 0;
@@ -5707,7 +5707,7 @@
                           );
                         }
                         if (state2.flags & 512) {
-                          state2.check = crc32(state2.check, input, copy, next);
+                          state2.check = crc322(state2.check, input, copy, next);
                         }
                         have -= copy;
                         next += copy;
@@ -5733,7 +5733,7 @@
                         }
                       } while (len && copy < have);
                       if (state2.flags & 512) {
-                        state2.check = crc32(state2.check, input, copy, next);
+                        state2.check = crc322(state2.check, input, copy, next);
                       }
                       have -= copy;
                       next += copy;
@@ -5759,7 +5759,7 @@
                         }
                       } while (len && copy < have);
                       if (state2.flags & 512) {
-                        state2.check = crc32(state2.check, input, copy, next);
+                        state2.check = crc322(state2.check, input, copy, next);
                       }
                       have -= copy;
                       next += copy;
@@ -6334,7 +6334,7 @@
                       state2.total += _out;
                       if (_out) {
                         strm.adler = state2.check = /*UPDATE(state.check, put - _out, _out);*/
-                        state2.flags ? crc32(state2.check, output, _out, put - _out) : adler32(state2.check, output, _out, put - _out);
+                        state2.flags ? crc322(state2.check, output, _out, put - _out) : adler32(state2.check, output, _out, put - _out);
                       }
                       _out = left;
                       if ((state2.flags ? hold : zswap32(hold)) !== state2.check) {
@@ -6400,7 +6400,7 @@
             state2.total += _out;
             if (state2.wrap && _out) {
               strm.adler = state2.check = /*UPDATE(state.check, strm.next_out - _out, _out);*/
-              state2.flags ? crc32(state2.check, output, _out, strm.next_out - _out) : adler32(state2.check, output, _out, strm.next_out - _out);
+              state2.flags ? crc322(state2.check, output, _out, strm.next_out - _out) : adler32(state2.check, output, _out, strm.next_out - _out);
             }
             strm.data_type = state2.bits + (state2.last ? 64 : 0) + (state2.mode === TYPE ? 128 : 0) + (state2.mode === LEN_ || state2.mode === COPY_ ? 256 : 0);
             if ((_in === 0 && _out === 0 || flush === Z_FINISH) && ret === Z_OK) {
@@ -7659,7 +7659,7 @@
   })();
 
   // src/main.js
-  var import_jszip2 = __toESM(require_jszip(), 1);
+  var import_jszip3 = __toESM(require_jszip(), 1);
 
   // src/vendor/tm-patch.js
   /*!
@@ -8029,112 +8029,83 @@
     return result;
   };
 
-  // src/core/filename.js
-  var FULL_WIDTH_REPLACEMENTS = {
-    ":": "：",
-    '"': "＂",
-    "*": "＊",
-    "?": "？",
-    "|": "｜",
-    "<": "＜",
-    ">": "＞",
-    "/": "／",
-    "\\": "＼",
-    "~": "～",
-    "\n": "-"
+  // src/core/constants.js
+  var DEFAULT_SETTINGS = {
+    "thread-count": 5,
+    "timeout": 300,
+    "speed-detect": false,
+    "speed-expired": 30,
+    "speed-min": 5,
+    "retry-count": 3,
+    "number-images": false,
+    "number-separator": "",
+    "dir-name": "{subtitle} ",
+    "file-name": "{subtitle} ",
+    "compression-level": 0,
+    "store-in-fs": false,
+    "theme": "auto",
+    "language": "auto",
+    "viewer-image": "sprite",
+    "viewer-batch": 5,
+    "download-image": "original"
   };
-  function getSafeName(str, ignoreSlash, useFullWidth) {
-    return String(str == null ? "" : str).trim().replace(ehDownloadRegex.dangerChars, function(match) {
-      if (ignoreSlash && (match === "/" || match === "\\")) {
-        return match;
-      }
-      return useFullWidth ? FULL_WIDTH_REPLACEMENTS[match] : "-";
-    });
-  }
-  function getReplacedName(str, meta) {
-    meta = meta || {};
-    var title = meta.title || "";
-    var subtitle = meta.subtitle || "";
-    var category = (meta.category || "").trim().toUpperCase();
-    var safeTitle = getSafeName(title, false, meta.useFullWidth);
-    var replacements = {
-      gid: meta.gid || "",
-      token: meta.token || "",
-      title: safeTitle,
-      subtitle: subtitle ? getSafeName(subtitle, false, meta.useFullWidth) : safeTitle,
-      category,
-      uploader: getSafeName(meta.uploader || "", false, meta.useFullWidth)
-    };
-    return replaceHTMLEntites(String(str || "").replace(/\{(gid|token|title|subtitle|category|uploader)\}/gi, function(match, key) {
-      return replacements[key.toLowerCase()];
-    }));
-  }
-  function renameImages(imageList, opts) {
-    var seen = /* @__PURE__ */ new Map();
-    imageList.forEach(function(elem) {
-      if (!elem) return;
-      var base = elem._imageName != null ? elem._imageName : elem.imageName;
-      if (opts.needNumberImages) {
-        elem.imageName = elem.imageNumber + (opts.numberSeparator || "") + base;
-        return;
-      }
-      var key = base.toLowerCase();
-      var entry = seen.get(key);
-      if (!entry) {
-        seen.set(key, { count: 1 });
-        elem.imageName = base;
-        return;
-      }
-      entry.count++;
-      var dot = base.lastIndexOf(".");
-      elem.imageName = dot > 0 ? base.slice(0, dot) + " (" + entry.count + ")" + base.slice(dot) : base + " (" + entry.count + ")";
-    });
-  }
-  function formatImageNumber(opts) {
-    if (!opts.enabled) return "";
-    var useRange = !opts.numberRealIndex && opts.pagesRangeLength > 0;
-    var len = (useRange ? opts.pagesRangeLength : opts.pageURLsLength).toString().length;
-    var padding = new Array(len < 3 ? len + 1 : len).join("0");
-    var value = useRange ? opts.index + 1 : opts.realIndex;
-    return (padding + value).slice(0 - len);
-  }
-  function sanitizeZipPath(dirName) {
-    var raw = String(dirName == null ? "" : dirName).replace(/\\/g, "/");
-    var segments = raw.split("/").filter(function(segment) {
-      return segment !== "" && segment !== "." && segment !== "..";
-    }).map(function(segment) {
-      return getSafeName(segment);
-    }).filter(function(segment) {
-      return segment !== "";
-    });
-    return segments.join("/");
-  }
-  function sanitizeZipFileName(fileName) {
-    var path = sanitizeZipPath(fileName);
-    if (!path) return "";
-    return path.split("/").join("-");
-  }
-  function computeOutputName(meta, options, setting2) {
-    meta = meta || {};
-    options = options || {};
-    setting2 = setting2 || {};
-    var fileNameTemplate = options.fileName || setting2["file-name"] || "{title}";
-    var dirNameTemplate = options.dirName || setting2["dir-name"] || "{gid}_{token}";
-    var replacements = {
-      gid: meta.gid || "",
-      token: meta.token || "",
-      title: meta.title || "",
-      subtitle: meta.subtitle || "",
-      category: meta.category || "",
-      uploader: meta.uploader || "",
-      useFullWidth: false
-    };
-    var dirName = sanitizeZipPath(getReplacedName(dirNameTemplate, replacements));
-    var fileName = sanitizeZipFileName(getReplacedName(fileNameTemplate, replacements));
-    if (!fileName) fileName = sanitizeZipFileName((meta.gid || "") + "_" + (meta.token || "")) || "archive";
-    var outputName = (dirName ? dirName + "/" : "") + fileName + ".zip";
-    return { dirName, fileName, outputName };
-  }
+  var SETTINGS_VERSION = 2;
+  var NUMERIC_SETTING_LIMITS = {
+    "thread-count": { min: 1 },
+    "timeout": { min: 0 },
+    "speed-expired": { min: 1 },
+    "speed-min": { min: 0 },
+    "retry-count": { min: 1 },
+    "compression-level": { min: 0, max: 9 },
+    "viewer-batch": { min: 1, max: 10 }
+  };
+  var DOWNLOAD_LIST_KEY = "ehD-download-list";
+  var DOWNLOAD_LIST_VERSION = 1;
+  var DOWNLOAD_LIST_MAX_ITEMS = 200;
+  var DOWNLOAD_LIST_WRITE_THROTTLE = 250;
+  var PAGE_LIST_WINDOW_ROWS = 40;
+  var SPLIT_PAGE_WINDOW = 150;
+  var VIEWER_STRIP_WINDOW = 20;
+  var VIEWER_STRIP_ALL_LIMIT = 300;
+  var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
+  var VIEWER_IMAGE_MODES = ["sprite", "resample", "full"];
+  var DOWNLOAD_IMAGE_MODES = ["resample", "original"];
+  var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
+  var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
+  var ACCOUNT_STRIP_AUTO_HIDE_MS = 5e3;
+  var FS_STREAM_THRESHOLD_MB = 200;
+  var LARGE_GALLERY_WARN_MB = 300;
+  var LARGE_GALLERY_WARN_PAGES = 500;
+  var ESTIMATED_PAGE_SIZE_MB = 2.5;
+  var ZIP_PART_MAX_BYTES = 768 * 1024 * 1024;
+  var ZIP_PART_URL_REVOKE_MS = 5e3;
+  var PAGE_LIST_CACHE_MAX_ENTRIES = 40;
+  var PAGE_THUMB_LOAD_DELAY_MS = 2e3;
+  var IMAGE_MIME_PREFIXES = /* @__PURE__ */ new Set(["image", "jpg", "jpeg", "gif", "png", "bmp", "tif", "tiff", "webp", "apng"]);
+  var FORBIDDEN_RESPONSE_BYTES = /* @__PURE__ */ new Set([925, 28]);
+  var QUOTA_RESPONSE_BYTES = /* @__PURE__ */ new Set([142, 144, 28658, 102, 93]);
+  var QUOTA_RESPONSE_PATTERNS = [
+    "You have exceeded your image viewing limits",
+    "do not have sufficient GP to buy",
+    "requires GP, and you do not have enough"
+  ];
+  var IP_BAN_PATTERN = "Your IP address has been temporarily banned";
+  var ACCOUNT_SUSPENDED_PATTERN = "as your account has been suspended";
+  var RESOLUTION_COST = {
+    0: 1,
+    1: 1,
+    2: 1,
+    3: 1,
+    4: 3,
+    5: 5
+  };
+  var DAY_MS = 24 * 60 * 60 * 1e3;
+  var RECENT_GALLERY_DAYS = 90;
+  var ANCIENT_GALLERY_DAYS = 365;
+  var LIMITS_CACHE_TTL = 3e4;
+  var LIMITS_MAX_RETRIES = 1;
+  var RESOLUTION_CACHE_TTL = 36e5;
+  var RESOLUTION_MAX_RETRIES = 1;
 
   // src/core/parse/pages-range.js
   function parsePagesRange(text, lastPage) {
@@ -8178,6 +8149,685 @@
     return { pages: Array.from(new Set(result)).sort(function(a, b) {
       return a - b;
     }), error: null };
+  }
+
+  // src/core/download-list.js
+  var ITEM_STATUSES = ["queued", "downloading", "paused", "done", "failed"];
+  function hostOf(url) {
+    try {
+      return new URL(url).hostname;
+    } catch (e) {
+      return "";
+    }
+  }
+  function normalizeOptions(raw) {
+    raw = raw && typeof raw === "object" ? raw : {};
+    var excluded = [];
+    if (Array.isArray(raw.excludedPages)) {
+      var seen = {};
+      raw.excludedPages.forEach(function(value) {
+        var num = Number(value);
+        if (!isFinite(num) || num < 1 || Math.floor(num) !== num) return;
+        if (seen[num]) return;
+        seen[num] = true;
+        excluded.push(num);
+      });
+      excluded.sort(function(a, b) {
+        return a - b;
+      });
+    }
+    return {
+      range: typeof raw.range === "string" ? raw.range : "",
+      numberImages: typeof raw.numberImages === "boolean" ? raw.numberImages : null,
+      fileName: typeof raw.fileName === "string" ? raw.fileName : "",
+      dirName: typeof raw.dirName === "string" ? raw.dirName : "",
+      excludedPages: excluded
+    };
+  }
+  function normalizeSprite(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var x = Number(raw.x);
+    var y = Number(raw.y);
+    var w = Number(raw.w);
+    var h = Number(raw.h);
+    if (!isFinite(x) || !isFinite(y) || !isFinite(w) || !isFinite(h)) return null;
+    if (w <= 0 || h <= 0) return null;
+    return { x: Math.max(0, x), y: Math.max(0, y), w, h };
+  }
+  function normalizeItem(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var gid = raw.gid != null ? String(raw.gid) : "";
+    var token = raw.token != null ? String(raw.token).toLowerCase() : "";
+    var url = typeof raw.url === "string" ? raw.url : "";
+    if (!gid || !token || !url) return null;
+    var status = ITEM_STATUSES.indexOf(raw.status) >= 0 ? raw.status : "queued";
+    if (status === "downloading") status = "paused";
+    var progress = Number(raw.progress);
+    if (!isFinite(progress)) progress = 0;
+    progress = Math.max(0, Math.min(100, Math.round(progress)));
+    var pages = raw.pages === null || raw.pages === void 0 || raw.pages === "" ? null : Number(raw.pages);
+    if (pages !== null && (!isFinite(pages) || pages < 0)) pages = null;
+    var totalPages = Number(raw.totalPages);
+    if (!isFinite(totalPages) || totalPages < 0) totalPages = pages || 0;
+    if (pages && totalPages < pages) totalPages = pages;
+    var selectedPages = Number(raw.selectedPages);
+    if (!isFinite(selectedPages) || selectedPages < 0) selectedPages = 0;
+    var sizeKB = Number(raw.sizeKB);
+    if (!isFinite(sizeKB) || sizeKB < 0) sizeKB = 0;
+    return {
+      id: gid + "_" + token,
+      gid,
+      token,
+      url,
+      host: typeof raw.host === "string" && raw.host ? raw.host : hostOf(url),
+      title: typeof raw.title === "string" ? raw.title : "",
+      subtitle: typeof raw.subtitle === "string" ? raw.subtitle : "",
+      category: typeof raw.category === "string" ? raw.category : "",
+      uploader: typeof raw.uploader === "string" ? raw.uploader : "",
+      pages,
+      thumb: typeof raw.thumb === "string" ? raw.thumb : "",
+      thumbSprite: normalizeSprite(raw.thumbSprite),
+      addedAt: Number(raw.addedAt) || 0,
+      status,
+      progress,
+      downloaded: Math.max(0, Number(raw.downloaded) || 0),
+      failed: Math.max(0, Number(raw.failed) || 0),
+      totalPages,
+      selectedPages,
+      sizeKB,
+      posted: typeof raw.posted === "string" ? raw.posted : "",
+      sizeMB: Math.max(0, Number(raw.sizeMB) || 0),
+      speed: typeof raw.speed === "string" ? raw.speed : "",
+      error: typeof raw.error === "string" ? raw.error : "",
+      startedAt: Number(raw.startedAt) || 0,
+      finishedAt: Number(raw.finishedAt) || 0,
+      options: normalizeOptions(raw.options)
+    };
+  }
+  function normalizeList(raw) {
+    var data = raw;
+    if (typeof data === "string") {
+      try {
+        data = JSON.parse(data);
+      } catch (e) {
+        data = null;
+      }
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { version: DOWNLOAD_LIST_VERSION, activeId: null, queuePaused: false, updatedAt: 0, items: [] };
+    }
+    var items = [];
+    var seen = {};
+    if (Array.isArray(data.items)) {
+      data.items.forEach(function(entry) {
+        var item = normalizeItem(entry);
+        if (!item || seen[item.id]) return;
+        seen[item.id] = true;
+        items.push(item);
+      });
+    }
+    if (items.length > DOWNLOAD_LIST_MAX_ITEMS) items = items.slice(0, DOWNLOAD_LIST_MAX_ITEMS);
+    var activeId = typeof data.activeId === "string" && seen[data.activeId] ? data.activeId : null;
+    return {
+      version: DOWNLOAD_LIST_VERSION,
+      activeId,
+      queuePaused: !!data.queuePaused,
+      updatedAt: Number(data.updatedAt) || 0,
+      items
+    };
+  }
+  function allPages(total) {
+    var out = [];
+    for (var i = 1; i <= total; i++) out.push(i);
+    return out;
+  }
+  function resolveSelectedPages(options, totalPages) {
+    var total = Number(totalPages) || 0;
+    if (total <= 0) return [];
+    var excluded = new Set(options && Array.isArray(options.excludedPages) ? options.excludedPages : []);
+    var base;
+    if (options && options.range) {
+      var parsed = parsePagesRange(options.range, total);
+      if (parsed.error) base = allPages(total);
+      else base = parsed.pages.filter(function(page) {
+        return page >= 1 && page <= total;
+      });
+    } else {
+      base = allPages(total);
+    }
+    return base.filter(function(page) {
+      return !excluded.has(page);
+    });
+  }
+  function countSelectedPages(options, totalPages) {
+    var total = Number(totalPages) || 0;
+    if (total <= 0) return 0;
+    var excludedList = options && Array.isArray(options.excludedPages) ? options.excludedPages : null;
+    var excluded = excludedList && excludedList.length ? new Set(excludedList) : null;
+    if (options && options.range) {
+      var parsed = parsePagesRange(options.range, total);
+      if (!parsed.error) {
+        var count = 0;
+        for (var i = 0; i < parsed.pages.length; i++) {
+          var page = parsed.pages[i];
+          if (page >= 1 && page <= total && (!excluded || !excluded.has(page))) count++;
+        }
+        return count;
+      }
+    }
+    if (!excluded) return total;
+    var selected = 0;
+    for (var p = 1; p <= total; p++) {
+      if (!excluded.has(p)) selected++;
+    }
+    return selected;
+  }
+  function togglePageSelection(options, page, totalPages) {
+    var total = Number(totalPages) || 0;
+    var selected = new Set(resolveSelectedPages(options, total));
+    if (selected.has(page)) selected.delete(page);
+    else selected.add(page);
+    var excluded = allPages(total).filter(function(p) {
+      return !selected.has(p);
+    });
+    return { range: "", excludedPages: excluded };
+  }
+  function applyRangeSelection(options, rangeText, totalPages) {
+    var total = Number(totalPages) || 0;
+    var text = String(rangeText == null ? "" : rangeText).trim();
+    if (!text) return { range: "", excludedPages: [] };
+    var parsed = parsePagesRange(text, total);
+    if (parsed.error) return { error: parsed.error };
+    if (total <= 0) return { error: "empty" };
+    var resolved = parsed.pages.filter(function(page) {
+      return page >= 1 && page <= total;
+    });
+    if (!resolved.length) return { error: "empty" };
+    return { range: text, excludedPages: [] };
+  }
+  function createDefaultStorage() {
+    return {
+      get: function(key) {
+        try {
+          if (typeof GM_getValue === "function") return GM_getValue(key);
+          if (typeof GM !== "undefined" && GM && typeof GM.getValue === "function") return GM.getValue(key);
+          return localStorage.getItem(key);
+        } catch (e) {
+          return null;
+        }
+      },
+      set: function(key, value) {
+        try {
+          if (typeof GM_setValue === "function") return GM_setValue(key, value);
+          if (typeof GM !== "undefined" && GM && typeof GM.setValue === "function") return GM.setValue(key, value);
+          localStorage.setItem(key, value);
+        } catch (e) {
+          return null;
+        }
+      }
+    };
+  }
+  function createDownloadList(deps) {
+    deps = deps || {};
+    var storage = deps.storage || createDefaultStorage();
+    var now = deps.now || function() {
+      return Date.now();
+    };
+    var throttleMs = deps.throttleMs === void 0 ? DOWNLOAD_LIST_WRITE_THROTTLE : deps.throttleMs;
+    var key = deps.key || DOWNLOAD_LIST_KEY;
+    var state2 = normalizeList(null);
+    var listeners = [];
+    var writeTimer = null;
+    var pendingWrite = false;
+    var dirty = false;
+    var loaded = false;
+    function emit(event) {
+      listeners.slice().forEach(function(fn) {
+        try {
+          fn(event);
+        } catch (e) {
+          console.error("[EHD] Download list listener error.", e);
+        }
+      });
+    }
+    function serialize() {
+      return JSON.stringify({
+        version: DOWNLOAD_LIST_VERSION,
+        activeId: state2.activeId,
+        queuePaused: state2.queuePaused,
+        updatedAt: state2.updatedAt,
+        items: state2.items
+      });
+    }
+    function touch() {
+      state2.updatedAt = now();
+      dirty = true;
+    }
+    function hasLocalActiveDownload() {
+      return state2.items.some(function(item) {
+        return item.status === "downloading";
+      });
+    }
+    function applyStoredIfNewer(raw) {
+      var stored = normalizeList(raw);
+      if (stored.updatedAt > state2.updatedAt) {
+        state2 = stored;
+        emit({ type: "loaded" });
+        return true;
+      }
+      return false;
+    }
+    function writeSerialized() {
+      if (!state2.updatedAt) state2.updatedAt = now();
+      dirty = false;
+      try {
+        var result = storage.set(key, serialize());
+        if (result && typeof result.then === "function") {
+          result.catch(function(e) {
+            console.error("[EHD] Failed to save download list.", e);
+          });
+        }
+      } catch (e) {
+        console.error("[EHD] Failed to save download list.", e);
+      }
+    }
+    function writeNow() {
+      if (writeTimer !== null) {
+        clearTimeout(writeTimer);
+        writeTimer = null;
+      }
+      pendingWrite = false;
+      var raw;
+      try {
+        raw = storage.get(key);
+      } catch (e) {
+        raw = null;
+      }
+      if (raw && typeof raw.then === "function") {
+        raw.then(function(value) {
+          if (!hasLocalActiveDownload()) applyStoredIfNewer(value);
+          writeSerialized();
+        }, function() {
+          writeSerialized();
+        });
+        return;
+      }
+      if (!hasLocalActiveDownload()) applyStoredIfNewer(raw);
+      writeSerialized();
+    }
+    function save(immediate) {
+      if (immediate === false) {
+        pendingWrite = true;
+        if (writeTimer === null) {
+          writeTimer = setTimeout(function() {
+            writeTimer = null;
+            if (pendingWrite) writeNow();
+          }, throttleMs);
+        }
+        return;
+      }
+      writeNow();
+    }
+    function flush() {
+      if (pendingWrite || writeTimer !== null || dirty) writeNow();
+    }
+    function load() {
+      var raw;
+      try {
+        raw = storage.get(key);
+      } catch (e) {
+        raw = null;
+      }
+      return Promise.resolve(raw).then(function(value) {
+        var incoming = normalizeList(value);
+        if (loaded && hasLocalActiveDownload()) {
+          writeNow();
+          return state2;
+        }
+        if (!loaded || incoming.updatedAt >= state2.updatedAt) {
+          state2 = incoming;
+          dirty = false;
+        }
+        loaded = true;
+        emit({ type: "loaded" });
+        return state2;
+      }, function() {
+        loaded = true;
+        return state2;
+      });
+    }
+    function getState() {
+      return state2;
+    }
+    function getItem(id) {
+      for (var i = 0; i < state2.items.length; i++) {
+        if (state2.items[i].id === id) return state2.items[i];
+      }
+      return null;
+    }
+    function findByGid(gid) {
+      var target = String(gid);
+      for (var i = 0; i < state2.items.length; i++) {
+        if (state2.items[i].gid === target) return state2.items[i];
+      }
+      return null;
+    }
+    function has(id) {
+      return !!getItem(id);
+    }
+    function count() {
+      return state2.items.length;
+    }
+    function add(ref) {
+      if (!ref || !ref.gid || !ref.token || !ref.url) return { ok: false, reason: "invalid" };
+      var id = String(ref.gid) + "_" + String(ref.token).toLowerCase();
+      var existing = getItem(id);
+      if (existing) return { ok: false, reason: "duplicate", item: existing };
+      if (state2.items.length >= DOWNLOAD_LIST_MAX_ITEMS) return { ok: false, reason: "limit" };
+      var item = normalizeItem({
+        gid: ref.gid,
+        token: ref.token,
+        url: ref.url,
+        host: ref.host,
+        title: ref.title,
+        subtitle: ref.subtitle,
+        category: ref.category,
+        uploader: ref.uploader,
+        pages: ref.pages,
+        selectedPages: ref.selectedPages,
+        thumb: ref.thumb,
+        thumbSprite: ref.thumbSprite,
+        sizeKB: ref.sizeKB,
+        posted: ref.posted,
+        addedAt: now(),
+        status: "queued",
+        options: ref.options
+      });
+      if (!item) return { ok: false, reason: "invalid" };
+      state2.items.push(item);
+      touch();
+      save(true);
+      emit({ type: "item:added", item, id: item.id });
+      return { ok: true, item };
+    }
+    function remove(id) {
+      var index = -1;
+      for (var i = 0; i < state2.items.length; i++) {
+        if (state2.items[i].id === id) {
+          index = i;
+          break;
+        }
+      }
+      if (index < 0) return null;
+      var item = state2.items[index];
+      state2.items.splice(index, 1);
+      if (state2.activeId === id) state2.activeId = null;
+      touch();
+      save(true);
+      emit({ type: "item:removed", item, id });
+      return item;
+    }
+    function update(id, patch, opts) {
+      var item = getItem(id);
+      if (!item) return null;
+      if (patch && typeof patch === "object") {
+        Object.keys(patch).forEach(function(field) {
+          if (field === "id" || field === "gid" || field === "token") return;
+          if (field === "options") {
+            item.options = normalizeOptions(Object.assign({}, item.options, patch.options));
+            return;
+          }
+          if (field === "progress") {
+            var progress = Number(patch.progress);
+            if (isFinite(progress)) item.progress = Math.max(0, Math.min(100, Math.round(progress)));
+            return;
+          }
+          if (field === "status") {
+            if (ITEM_STATUSES.indexOf(patch.status) >= 0) item.status = patch.status;
+            return;
+          }
+          if (field === "pages") {
+            item.pages = patch.pages === null || patch.pages === void 0 ? null : Number(patch.pages);
+            if (item.pages !== null && !isFinite(item.pages)) item.pages = null;
+            return;
+          }
+          if (field === "excludedPages") return;
+          if (field === "thumbSprite") {
+            item.thumbSprite = normalizeSprite(patch.thumbSprite);
+            return;
+          }
+          if (field === "sizeKB") {
+            var sizeKB = Number(patch.sizeKB);
+            item.sizeKB = isFinite(sizeKB) && sizeKB > 0 ? sizeKB : 0;
+            return;
+          }
+          if (field === "posted") {
+            item.posted = typeof patch.posted === "string" ? patch.posted : "";
+            return;
+          }
+          item[field] = patch[field];
+        });
+      }
+      var immediate = !opts || opts.immediate !== false;
+      touch();
+      save(immediate);
+      emit({ type: "item:updated", item, id, patch });
+      return item;
+    }
+    function clearDone() {
+      var before = state2.items.length;
+      state2.items = state2.items.filter(function(item) {
+        return item.status !== "done";
+      });
+      var removed = before - state2.items.length;
+      if (removed > 0) {
+        touch();
+        save(true);
+        emit({ type: "queue:cleared-done", removed });
+      }
+      return removed;
+    }
+    function clearAll() {
+      var removed = state2.items.length;
+      state2.items = [];
+      state2.activeId = null;
+      state2.queuePaused = false;
+      touch();
+      save(true);
+      emit({ type: "queue:cleared", removed });
+      return removed;
+    }
+    function setActive(id) {
+      var next = id && getItem(id) ? id : null;
+      if (state2.activeId === next) return;
+      state2.activeId = next;
+      touch();
+      save(true);
+      emit({ type: "active:changed", id: next });
+    }
+    function setQueuePaused(paused) {
+      var next = !!paused;
+      if (state2.queuePaused === next) return;
+      state2.queuePaused = next;
+      touch();
+      save(true);
+      emit({ type: "queue:paused", paused: next });
+    }
+    function subscribe(fn) {
+      if (typeof fn !== "function") return function() {
+      };
+      listeners.push(fn);
+      return function() {
+        var index = listeners.indexOf(fn);
+        if (index >= 0) listeners.splice(index, 1);
+      };
+    }
+    return {
+      load,
+      save,
+      flush,
+      getState,
+      getItem,
+      findByGid,
+      has,
+      count,
+      add,
+      remove,
+      update,
+      clearDone,
+      clearAll,
+      setActive,
+      setQueuePaused,
+      subscribe
+    };
+  }
+
+  // src/core/zip/part-policy.js
+  var ZIP_PART_LOW_MEMORY_BYTES = 384 * 1024 * 1024;
+  var ZIP_PART_MEDIUM_MEMORY_BYTES = 512 * 1024 * 1024;
+  var ZIP_PART_HIGH_MEMORY_BYTES = 1024 * 1024 * 1024;
+  function resolveZipPartBudgetBytes(deviceMemory) {
+    var dm = Number(deviceMemory);
+    if (!isFinite(dm) || dm <= 0) return ZIP_PART_MAX_BYTES;
+    if (dm <= 2) return ZIP_PART_LOW_MEMORY_BYTES;
+    if (dm <= 4) return ZIP_PART_MEDIUM_MEMORY_BYTES;
+    if (dm >= 8) return ZIP_PART_HIGH_MEMORY_BYTES;
+    return ZIP_PART_MAX_BYTES;
+  }
+  function estimateZipPartCount(estimatedBytes, budgetBytes) {
+    var bytes = Number(estimatedBytes) || 0;
+    var budget = Number(budgetBytes) > 0 ? Number(budgetBytes) : ZIP_PART_MAX_BYTES;
+    if (bytes <= budget) return 1;
+    return Math.ceil(bytes / budget);
+  }
+  function formatZipPartName(fileName, partNumber) {
+    return fileName + ".part" + partNumber + ".zip";
+  }
+
+  // src/core/filename.js
+  var FULL_WIDTH_REPLACEMENTS = {
+    ":": "：",
+    '"': "＂",
+    "*": "＊",
+    "?": "？",
+    "|": "｜",
+    "<": "＜",
+    ">": "＞",
+    "/": "／",
+    "\\": "＼",
+    "~": "～",
+    "\n": "-"
+  };
+  function getSafeName(str, ignoreSlash, useFullWidth) {
+    return String(str == null ? "" : str).trim().replace(ehDownloadRegex.dangerChars, function(match) {
+      if (ignoreSlash && (match === "/" || match === "\\")) {
+        return match;
+      }
+      return useFullWidth ? FULL_WIDTH_REPLACEMENTS[match] : "-";
+    });
+  }
+  function getReplacedName(str, meta) {
+    meta = meta || {};
+    var title = meta.title || "";
+    var subtitle = meta.subtitle || "";
+    var category = (meta.category || "").trim().toUpperCase();
+    var safeTitle = getSafeName(title, false, meta.useFullWidth);
+    var replacements = {
+      gid: meta.gid || "",
+      token: meta.token || "",
+      title: safeTitle,
+      subtitle: subtitle ? getSafeName(subtitle, false, meta.useFullWidth) : safeTitle,
+      category,
+      uploader: getSafeName(meta.uploader || "", false, meta.useFullWidth)
+    };
+    return replaceHTMLEntites(String(str || "").replace(/\{(gid|token|title|subtitle|category|uploader)\}/gi, function(match, key) {
+      return replacements[key.toLowerCase()];
+    }));
+  }
+  function allocateImageName(elem, seen, opts) {
+    if (!elem) return;
+    var base = elem._imageName != null ? elem._imageName : elem.imageName;
+    if (opts.needNumberImages) {
+      elem.imageName = elem.imageNumber + (opts.numberSeparator || "") + base;
+      return;
+    }
+    var key = base.toLowerCase();
+    var entry = seen.get(key);
+    if (!entry) {
+      seen.set(key, { count: 1 });
+      elem.imageName = base;
+      return;
+    }
+    entry.count++;
+    var dot = base.lastIndexOf(".");
+    elem.imageName = dot > 0 ? base.slice(0, dot) + " (" + entry.count + ")" + base.slice(dot) : base + " (" + entry.count + ")";
+  }
+  function renameImages(imageList, opts) {
+    var seen = /* @__PURE__ */ new Map();
+    imageList.forEach(function(elem) {
+      allocateImageName(elem, seen, opts);
+    });
+  }
+  function formatImageNumber(opts) {
+    if (!opts.enabled) return "";
+    var useRange = !opts.numberRealIndex && opts.pagesRangeLength > 0;
+    var len = (useRange ? opts.pagesRangeLength : opts.pageURLsLength).toString().length;
+    var padding = new Array(len < 3 ? len + 1 : len).join("0");
+    var value = useRange ? opts.index + 1 : opts.realIndex;
+    return (padding + value).slice(0 - len);
+  }
+  function sanitizeZipPath(dirName) {
+    var raw = String(dirName == null ? "" : dirName).replace(/\\/g, "/");
+    var segments = raw.split("/").filter(function(segment) {
+      return segment !== "" && segment !== "." && segment !== "..";
+    }).map(function(segment) {
+      return getSafeName(segment);
+    }).filter(function(segment) {
+      return segment !== "";
+    });
+    return segments.join("/");
+  }
+  function sanitizeZipFileName(fileName) {
+    var path = sanitizeZipPath(fileName);
+    if (!path) return "";
+    return path.split("/").join("-");
+  }
+  function estimateOutputPartCount(meta, options) {
+    var totalPages = Number(meta.totalPages || meta.pages) || 0;
+    var sizeKB = Number(meta.sizeKB != null ? meta.sizeKB : meta.fileSizeKB) || 0;
+    var selectedPages = totalPages > 0 ? countSelectedPages(options, totalPages) : 0;
+    var estimatedBytes;
+    if (sizeKB > 0) {
+      var ratio = totalPages > 0 && selectedPages > 0 && selectedPages < totalPages ? selectedPages / totalPages : 1;
+      estimatedBytes = sizeKB * 1024 * ratio;
+    } else {
+      estimatedBytes = (selectedPages || totalPages) * ESTIMATED_PAGE_SIZE_MB * 1024 * 1024;
+    }
+    var deviceMemory = typeof navigator !== "undefined" && navigator ? navigator.deviceMemory : void 0;
+    return estimateZipPartCount(estimatedBytes, resolveZipPartBudgetBytes(deviceMemory));
+  }
+  function computeOutputName(meta, options, setting2) {
+    meta = meta || {};
+    options = options || {};
+    setting2 = setting2 || {};
+    var fileNameTemplate = options.fileName || setting2["file-name"] || "{title}";
+    var dirNameTemplate = options.dirName || setting2["dir-name"] || "{gid}_{token}";
+    var replacements = {
+      gid: meta.gid || "",
+      token: meta.token || "",
+      title: meta.title || "",
+      subtitle: meta.subtitle || "",
+      category: meta.category || "",
+      uploader: meta.uploader || "",
+      useFullWidth: false
+    };
+    var dirName = sanitizeZipPath(getReplacedName(dirNameTemplate, replacements));
+    var fileName = sanitizeZipFileName(getReplacedName(fileNameTemplate, replacements));
+    if (!fileName) fileName = sanitizeZipFileName((meta.gid || "") + "_" + (meta.token || "")) || "archive";
+    var prefix = dirName ? dirName + "/" : "";
+    var partCount = estimateOutputPartCount(meta, options);
+    var outputName = partCount > 1 ? prefix + formatZipPartName(fileName, 1) + " … " + formatZipPartName(fileName, partCount) : prefix + fileName + ".zip";
+    return { dirName, fileName, outputName };
   }
 
   // src/core/parse/image-page.js
@@ -8264,82 +8914,6 @@
     opts = opts || {};
     return parseImagePageWithDom(html, opts) || parseImagePageWithRegex(html, opts);
   }
-
-  // src/core/constants.js
-  var DEFAULT_SETTINGS = {
-    "thread-count": 5,
-    "timeout": 300,
-    "speed-detect": false,
-    "speed-expired": 30,
-    "speed-min": 5,
-    "retry-count": 3,
-    "number-images": false,
-    "number-separator": "",
-    "dir-name": "{subtitle} ",
-    "file-name": "{subtitle} ",
-    "compression-level": 0,
-    "store-in-fs": false,
-    "theme": "auto",
-    "language": "auto",
-    "viewer-image": "sprite",
-    "viewer-batch": 5,
-    "download-image": "original"
-  };
-  var SETTINGS_VERSION = 2;
-  var NUMERIC_SETTING_LIMITS = {
-    "thread-count": { min: 1 },
-    "timeout": { min: 0 },
-    "speed-expired": { min: 1 },
-    "speed-min": { min: 0 },
-    "retry-count": { min: 1 },
-    "compression-level": { min: 0, max: 9 },
-    "viewer-batch": { min: 1, max: 10 }
-  };
-  var DOWNLOAD_LIST_KEY = "ehD-download-list";
-  var DOWNLOAD_LIST_VERSION = 1;
-  var DOWNLOAD_LIST_MAX_ITEMS = 200;
-  var DOWNLOAD_LIST_WRITE_THROTTLE = 250;
-  var PAGE_LIST_WINDOW_ROWS = 40;
-  var SPLIT_PAGE_WINDOW = 150;
-  var VIEWER_STRIP_WINDOW = 20;
-  var VIEWER_STRIP_ALL_LIMIT = 300;
-  var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
-  var VIEWER_IMAGE_MODES = ["sprite", "resample", "full"];
-  var DOWNLOAD_IMAGE_MODES = ["resample", "original"];
-  var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
-  var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
-  var ACCOUNT_STRIP_AUTO_HIDE_MS = 5e3;
-  var FS_STREAM_THRESHOLD_MB = 200;
-  var LARGE_GALLERY_WARN_MB = 300;
-  var LARGE_GALLERY_WARN_PAGES = 500;
-  var ESTIMATED_PAGE_SIZE_MB = 2.5;
-  var PAGE_LIST_CACHE_MAX_ENTRIES = 40;
-  var PAGE_THUMB_LOAD_DELAY_MS = 2e3;
-  var IMAGE_MIME_PREFIXES = /* @__PURE__ */ new Set(["image", "jpg", "jpeg", "gif", "png", "bmp", "tif", "tiff", "webp", "apng"]);
-  var FORBIDDEN_RESPONSE_BYTES = /* @__PURE__ */ new Set([925, 28]);
-  var QUOTA_RESPONSE_BYTES = /* @__PURE__ */ new Set([142, 144, 28658, 102, 93]);
-  var QUOTA_RESPONSE_PATTERNS = [
-    "You have exceeded your image viewing limits",
-    "do not have sufficient GP to buy",
-    "requires GP, and you do not have enough"
-  ];
-  var IP_BAN_PATTERN = "Your IP address has been temporarily banned";
-  var ACCOUNT_SUSPENDED_PATTERN = "as your account has been suspended";
-  var RESOLUTION_COST = {
-    0: 1,
-    1: 1,
-    2: 1,
-    3: 1,
-    4: 3,
-    5: 5
-  };
-  var DAY_MS = 24 * 60 * 60 * 1e3;
-  var RECENT_GALLERY_DAYS = 90;
-  var ANCIENT_GALLERY_DAYS = 365;
-  var LIMITS_CACHE_TTL = 3e4;
-  var LIMITS_MAX_RETRIES = 1;
-  var RESOLUTION_CACHE_TTL = 36e5;
-  var RESOLUTION_MAX_RETRIES = 1;
 
   // src/core/parse/response.js
   function classifyImageResponse(res, responseText, mime) {
@@ -8656,7 +9230,7 @@
     "gallery.torrent.note": "这个画廊有 {count} 个种子可用，用种子下载不消耗图片额度",
     "gallery.notLoggedIn.note": "尚未登录 E-Hentai 论坛，无法下载原图，将下载缩放图",
     "gallery.large.note": "这个压缩包体积较大（约 {size}），生成 Zip 时可能占用较多内存；可在设置中启用 File System Access API 流式保存",
-    "gallery.large.batchNote": "这个画廊较大（约 {size}，{pages} 页），当前浏览器不支持 File System Access 流式保存（Safari / Firefox 等），生成 Zip 时可能占用大量内存；建议在「页码范围」中分批下载（如 1-500、501-1000）以避免浏览器内存不足。",
+    "gallery.large.batchNote": "这个画廊较大（约 {size}，{pages} 页）；超过单包安全阈值（约 {limit}）时会自动拆分为多个 Zip 分批生成和保存，无需手动分批。",
     "gallery.limits.note": "图片额度可能不足：已用 {cur} + 预估 {cost} = {final} > 总额 {total}",
     "gallery.suspended.note": "账号已停用，无法下载原图",
     "gallery.ipBanned.note": "IP 已被暂时封禁",
@@ -9089,7 +9663,7 @@ Are you sure to continue downloading?`,
     "gallery.torrent.note": "This gallery has {count} torrent(s) available; torrents do not use image limits",
     "gallery.notLoggedIn.note": "Not logged in to E-Hentai Forums; original images are unavailable, resized images will be downloaded",
     "gallery.large.note": "This archive is large (about {size}); generating the Zip may use a lot of memory. Enable File System Access API streaming save in Settings.",
-    "gallery.large.batchNote": "This gallery is large (about {size}, {pages} pages). File System Access streaming save is not available in this browser (e.g. Safari / Firefox), so generating the Zip may use a lot of memory. Split the range into batches (e.g. 1-500, 501-1000) to avoid running out of memory.",
+    "gallery.large.batchNote": "This gallery is large (about {size}, {pages} pages). When it exceeds the safe per-archive limit (about {limit}), it is split into multiple Zip files automatically, so no manual batching is needed.",
     "gallery.limits.note": "Image limits may run out: used {cur} + estimated {cost} = {final} > total {total}",
     "gallery.suspended.note": "Account suspended; original images are unavailable",
     "gallery.ipBanned.note": "IP address temporarily banned",
@@ -9510,7 +10084,7 @@ Are you sure to continue downloading?`,
     "gallery.torrent.note": "このギャラリーには {count} 個のトレントが利用可能です。トレントでのダウンロードは画像枠を消費しません",
     "gallery.notLoggedIn.note": "E-Hentai フォーラムにログインしていないため原画像をダウンロードできません。リサイズ画像をダウンロードします",
     "gallery.large.note": "このアーカイブはサイズが大きいため（約 {size}）、Zip の生成に多くのメモリを使用する可能性があります。設定で File System Access API のストリーミング保存を有効にできます",
-    "gallery.large.batchNote": "このギャラリーは大きいです（約 {size}、{pages} ページ）。現在のブラウザは File System Access のストリーミング保存に対応していないため（Safari / Firefox など）、Zip の生成に大量のメモリを使用する可能性があります。「ページ範囲」で 1-500、501-1000 のように分割してダウンロードし、メモリ不足を避けてください。",
+    "gallery.large.batchNote": "このギャラリーは大きいです（約 {size}、{pages} ページ）。1 つの Zip の安全なしきい値（約 {limit}）を超える場合は、自動的に複数の Zip に分割して生成・保存するため、手動で分割する必要はありません。",
     "gallery.limits.note": "画像枠が不足する可能性があります：使用済み {cur} + 推定 {cost} = {final} > 合計 {total}",
     "gallery.suspended.note": "アカウントが停止されているため原画像をダウンロードできません",
     "gallery.ipBanned.note": "IP が一時的に禁止されています",
@@ -9931,7 +10505,7 @@ Are you sure to continue downloading?`,
     "gallery.torrent.note": "이 갤러리에는 {count}개의 토렌트를 사용할 수 있으며, 토렌트 다운로드는 이미지 한도를 소모하지 않습니다",
     "gallery.notLoggedIn.note": "E-Hentai 포럼에 로그인하지 않아 원본 이미지를 다운로드할 수 없습니다. 리사이즈 이미지를 다운로드합니다",
     "gallery.large.note": "이 압축 파일은 용량이 커서(약 {size}) Zip 생성 시 메모리를 많이 사용할 수 있습니다. 설정에서 File System Access API 스트리밍 저장을 활성화할 수 있습니다",
-    "gallery.large.batchNote": "이 갤러리는 큽니다(약 {size}, {pages} 페이지). 현재 브라우저는 File System Access 스트리밍 저장을 지원하지 않으므로(Safari / Firefox 등) Zip 생성 시 메모리를 많이 사용할 수 있습니다. 「페이지 범위」에서 1-500, 501-1000처럼 나누어 다운로드해 메모리 부족을 피하세요.",
+    "gallery.large.batchNote": "이 갤러리는 큽니다(약 {size}, {pages} 페이지). 단일 Zip의 안전 임계값(약 {limit})을 초과하면 자동으로 여러 Zip으로 분할하여 생성·저장하므로 수동으로 나눌 필요가 없습니다.",
     "gallery.limits.note": "이미지 한도가 부족할 수 있습니다: 사용 {cur} + 예상 {cost} = {final} > 총합 {total}",
     "gallery.suspended.note": "계정이 정지되어 원본 이미지를 다운로드할 수 없습니다",
     "gallery.ipBanned.note": "IP가 일시적으로 차단되었습니다",
@@ -10606,6 +11180,579 @@ Are you sure to continue downloading?`,
     return null;
   }
 
+  // src/core/zip/zip-parts.js
+  var import_jszip = __toESM(require_jszip(), 1);
+
+  // src/core/zip/store-zip-writer.js
+  var CRC32_TABLE = buildCrc32Tables();
+  var LOCAL_HEADER_SIGNATURE = 67324752;
+  var CENTRAL_HEADER_SIGNATURE = 33639248;
+  var EOCD_SIGNATURE = 101010256;
+  var UTF8_FLAG = 2048;
+  var VERSION_NEEDED = 20;
+  var VERSION_MADE_BY = 20;
+  var MAX_UINT32 = 4294967295;
+  var MAX_UINT16 = 65535;
+  function buildCrc32Tables() {
+    var t0 = new Uint32Array(256);
+    for (var i = 0; i < 256; i++) {
+      var c = i;
+      for (var k = 0; k < 8; k++) {
+        c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+      }
+      t0[i] = c >>> 0;
+    }
+    var t1 = new Uint32Array(256);
+    var t2 = new Uint32Array(256);
+    var t3 = new Uint32Array(256);
+    for (var j = 0; j < 256; j++) {
+      t1[j] = (t0[j] >>> 8 ^ t0[t0[j] & 255]) >>> 0;
+      t2[j] = (t1[j] >>> 8 ^ t0[t1[j] & 255]) >>> 0;
+      t3[j] = (t2[j] >>> 8 ^ t0[t2[j] & 255]) >>> 0;
+    }
+    return { t0, t1, t2, t3 };
+  }
+  function crc32(bytes, seed) {
+    var t0 = CRC32_TABLE.t0;
+    var t1 = CRC32_TABLE.t1;
+    var t2 = CRC32_TABLE.t2;
+    var t3 = CRC32_TABLE.t3;
+    var crc = ((seed === void 0 ? 0 : seed) ^ 4294967295) >>> 0;
+    var i = 0;
+    var len = bytes.length;
+    while (i + 4 <= len) {
+      var one = (bytes[i] | bytes[i + 1] << 8 | bytes[i + 2] << 16 | bytes[i + 3] << 24) ^ crc;
+      crc = (t3[one & 255] ^ t2[one >>> 8 & 255] ^ t1[one >>> 16 & 255] ^ t0[one >>> 24 & 255]) >>> 0;
+      i += 4;
+    }
+    while (i < len) {
+      crc = (crc >>> 8 ^ t0[(crc ^ bytes[i]) & 255]) >>> 0;
+      i++;
+    }
+    return (crc ^ 4294967295) >>> 0;
+  }
+  var sharedTextEncoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+  function encodeUtf8(str) {
+    str = String(str == null ? "" : str);
+    if (sharedTextEncoder) return sharedTextEncoder.encode(str);
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var code = str.charCodeAt(i);
+      if (code >= 55296 && code <= 56319 && i + 1 < str.length) {
+        var next = str.charCodeAt(i + 1);
+        if (next >= 56320 && next <= 57343) {
+          code = 65536 + (code - 55296 << 10) + (next - 56320);
+          i++;
+        }
+      }
+      if (code < 128) out.push(code);
+      else if (code < 2048) out.push(192 | code >> 6, 128 | code & 63);
+      else if (code < 65536) out.push(224 | code >> 12, 128 | code >> 6 & 63, 128 | code & 63);
+      else out.push(240 | code >> 18, 128 | code >> 12 & 63, 128 | code >> 6 & 63, 128 | code & 63);
+    }
+    return new Uint8Array(out);
+  }
+  function writeUint16(bytes, offset, value) {
+    bytes[offset] = value & 255;
+    bytes[offset + 1] = value >>> 8 & 255;
+  }
+  function writeUint32(bytes, offset, value) {
+    bytes[offset] = value & 255;
+    bytes[offset + 1] = value >>> 8 & 255;
+    bytes[offset + 2] = value >>> 16 & 255;
+    bytes[offset + 3] = value >>> 24 & 255;
+  }
+  function getDosDateTime(date) {
+    date = date instanceof Date ? date : /* @__PURE__ */ new Date();
+    var year = date.getFullYear();
+    if (year < 1980) year = 1980;
+    var dosTime = (date.getHours() & 31) << 11 | (date.getMinutes() & 63) << 5 | Math.floor(date.getSeconds() / 2) & 31;
+    var dosDate = (year - 1980 & 127) << 9 | (date.getMonth() + 1 & 15) << 5 | date.getDate() & 31;
+    return { dosTime, dosDate };
+  }
+  function createStoreZipWriter(options) {
+    options = options || {};
+    var now = typeof options.now === "function" ? options.now : function() {
+      return /* @__PURE__ */ new Date();
+    };
+    var parts = [];
+    var entries = [];
+    var names = /* @__PURE__ */ new Set();
+    var offset = 0;
+    var dataBytes = 0;
+    var closed = false;
+    var blob = null;
+    function pushEntry(name, isDirectory, size, crc, dataBlob) {
+      if (closed) throw new Error("Zip writer is already closed");
+      if (typeof name !== "string" || !name) throw new Error("Zip entry name must be a non-empty string");
+      if (names.has(name)) throw new Error("Duplicate zip entry name: " + name);
+      if (!isDirectory) {
+        if (!Number.isFinite(size) || size < 0 || size > MAX_UINT32) throw new Error("Zip entry is too large: " + name);
+        if (!Number.isFinite(crc)) throw new Error("Zip entry CRC is invalid: " + name);
+      }
+      var nameBytes = encodeUtf8(name);
+      if (nameBytes.length > MAX_UINT16) throw new Error("Zip entry name is too long: " + name);
+      var entrySize = isDirectory ? 0 : size;
+      var headerLength = 30 + nameBytes.length;
+      if (offset + headerLength + entrySize > MAX_UINT32) throw new Error("Zip archive is too large (ZIP64 is not supported)");
+      var dt = getDosDateTime(now());
+      var header = new Uint8Array(headerLength);
+      writeUint32(header, 0, LOCAL_HEADER_SIGNATURE);
+      writeUint16(header, 4, VERSION_NEEDED);
+      writeUint16(header, 6, UTF8_FLAG);
+      writeUint16(header, 8, 0);
+      writeUint16(header, 10, dt.dosTime);
+      writeUint16(header, 12, dt.dosDate);
+      writeUint32(header, 14, isDirectory ? 0 : crc);
+      writeUint32(header, 18, entrySize);
+      writeUint32(header, 22, entrySize);
+      writeUint16(header, 26, nameBytes.length);
+      writeUint16(header, 28, 0);
+      header.set(nameBytes, 30);
+      parts.push(header);
+      if (dataBlob) parts.push(dataBlob);
+      names.add(name);
+      entries.push({
+        nameBytes,
+        crc: isDirectory ? 0 : crc,
+        size: entrySize,
+        offset,
+        dosTime: dt.dosTime,
+        dosDate: dt.dosDate,
+        isDirectory
+      });
+      offset += headerLength + entrySize;
+      dataBytes += entrySize;
+    }
+    function addEntry(name, data, size, crc) {
+      var dataBlob = null;
+      if (data instanceof Blob) {
+        dataBlob = data;
+      } else if (data && typeof data.byteLength === "number") {
+        dataBlob = data;
+      }
+      if (size > 0 && !dataBlob) throw new Error("Zip entry data is missing: " + name);
+      pushEntry(name, false, size, crc, dataBlob);
+    }
+    function addDirectory(name) {
+      var dirName = name.charAt(name.length - 1) === "/" ? name : name + "/";
+      pushEntry(dirName, true, 0, 0, null);
+    }
+    function close() {
+      if (closed) return blob;
+      closed = true;
+      var centralParts = [];
+      var centralSize = 0;
+      for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i];
+        var record = new Uint8Array(46 + entry.nameBytes.length);
+        writeUint32(record, 0, CENTRAL_HEADER_SIGNATURE);
+        writeUint16(record, 4, VERSION_MADE_BY);
+        writeUint16(record, 6, VERSION_NEEDED);
+        writeUint16(record, 8, UTF8_FLAG);
+        writeUint16(record, 10, 0);
+        writeUint16(record, 12, entry.dosTime);
+        writeUint16(record, 14, entry.dosDate);
+        writeUint32(record, 16, entry.crc);
+        writeUint32(record, 20, entry.size);
+        writeUint32(record, 24, entry.size);
+        writeUint16(record, 28, entry.nameBytes.length);
+        writeUint16(record, 30, 0);
+        writeUint16(record, 32, 0);
+        writeUint16(record, 34, 0);
+        writeUint16(record, 36, 0);
+        writeUint32(record, 38, entry.isDirectory ? 16 : 0);
+        writeUint32(record, 42, entry.offset);
+        record.set(entry.nameBytes, 46);
+        centralParts.push(record);
+        centralSize += record.length;
+      }
+      var eocd = new Uint8Array(22);
+      writeUint32(eocd, 0, EOCD_SIGNATURE);
+      writeUint16(eocd, 4, 0);
+      writeUint16(eocd, 6, 0);
+      writeUint16(eocd, 8, entries.length);
+      writeUint16(eocd, 10, entries.length);
+      writeUint32(eocd, 12, centralSize);
+      writeUint32(eocd, 16, offset);
+      writeUint16(eocd, 20, 0);
+      blob = new Blob(parts.concat(centralParts, [eocd]), { type: "application/zip" });
+      return blob;
+    }
+    function getEntryNames() {
+      return entries.map(function(entry) {
+        return decodeEntryName(entry.nameBytes);
+      });
+    }
+    function dispose() {
+      parts = [];
+      entries = [];
+      names.clear();
+      blob = null;
+    }
+    return {
+      addEntry,
+      addDirectory,
+      close,
+      dispose,
+      getEntryCount: function() {
+        return entries.length;
+      },
+      getDataBytes: function() {
+        return dataBytes;
+      },
+      getEntryNames,
+      isClosed: function() {
+        return closed;
+      }
+    };
+  }
+  function decodeEntryName(nameBytes) {
+    if (typeof TextDecoder !== "undefined") return new TextDecoder().decode(nameBytes);
+    return String.fromCharCode.apply(null, nameBytes);
+  }
+
+  // src/core/zip/zip-parts.js
+  function createPageEntry(data, compressionLevel) {
+    var level = Number(compressionLevel) || 0;
+    var normalized = normalizeZipData(data);
+    if (normalized === null) return null;
+    if (!level) {
+      var bytes = null;
+      if (typeof normalized === "string") bytes = encodeText(normalized);
+      else if (normalized instanceof Uint8Array) bytes = normalized;
+      else if (ArrayBuffer.isView(normalized)) bytes = new Uint8Array(normalized.buffer, normalized.byteOffset, normalized.byteLength);
+      else return null;
+      var crc = crc32(bytes);
+      var blob = new Blob([bytes], { type: "application/octet-stream" });
+      return { zipEntry: true, mode: "store", blob, size: bytes.byteLength, crc32: crc };
+    }
+    if (typeof normalized === "string") {
+      var encoded = encodeText(normalized);
+      return { zipEntry: true, mode: "deflate", data: encoded, size: encoded.byteLength };
+    }
+    if (normalized instanceof Uint8Array) {
+      return { zipEntry: true, mode: "deflate", data: normalized, size: normalized.byteLength };
+    }
+    if (ArrayBuffer.isView(normalized)) {
+      var view = new Uint8Array(normalized.buffer, normalized.byteOffset, normalized.byteLength);
+      return { zipEntry: true, mode: "deflate", data: view, size: view.byteLength };
+    }
+    if (typeof normalized.size === "number") {
+      return { zipEntry: true, mode: "deflate", data: normalized, size: normalized.size };
+    }
+    return null;
+  }
+  function encodeText(str) {
+    if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(str);
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var code = str.charCodeAt(i);
+      if (code < 128) out.push(code);
+      else if (code < 2048) out.push(192 | code >> 6, 128 | code & 63);
+      else out.push(224 | code >> 12, 128 | code >> 6 & 63, 128 | code & 63);
+    }
+    return new Uint8Array(out);
+  }
+  function isPageEntry(value) {
+    if (!value) return false;
+    if (value.zipEntry === true) {
+      if (value.mode === "store") {
+        return !!value.blob && typeof value.size === "number" && typeof value.crc32 === "number";
+      }
+      if (value.mode === "deflate") {
+        return value.data != null && typeof value.size === "number";
+      }
+      return false;
+    }
+    return normalizeZipData(value) !== null;
+  }
+  function makeUniqueEntryName(name, usedLower) {
+    var base = name || "file";
+    var candidate = base;
+    var counter = 1;
+    while (usedLower.has(candidate.toLowerCase())) {
+      counter++;
+      var dot = base.lastIndexOf(".");
+      if (dot > 0) candidate = base.slice(0, dot) + " (" + counter + ")" + base.slice(dot);
+      else candidate = base + " (" + counter + ")";
+    }
+    usedLower.add(candidate.toLowerCase());
+    return candidate;
+  }
+  function cloneSeenMap(seen) {
+    var copy = /* @__PURE__ */ new Map();
+    seen.forEach(function(value, key) {
+      copy.set(key, { count: value.count });
+    });
+    return copy;
+  }
+  function createZipPartCollector(options) {
+    options = options || {};
+    var budgetBytes = Math.max(1, Math.floor(Number(options.budgetBytes) || ZIP_PART_MAX_BYTES));
+    var compressionLevel = Math.max(0, Math.min(9, Math.floor(Number(options.compressionLevel) || 0)));
+    var dirName = options.dirName || "";
+    var getImageMeta = options.getImageMeta || function(index) {
+      return { base: "image-" + (index + 1), prefix: "" };
+    };
+    var onNameAllocated = options.onNameAllocated || function() {
+    };
+    var onPart = options.onPart || function() {
+    };
+    var onRelease = options.onRelease || function() {
+    };
+    var onProgress = options.onProgress || null;
+    var onError = options.onError || function() {
+    };
+    var generateConfig = createGenerateConfig({ "compression-level": compressionLevel }, "blob");
+    var pending = /* @__PURE__ */ new Map();
+    var seen = /* @__PURE__ */ new Map();
+    var usedNames = /* @__PURE__ */ new Set();
+    var nextIndex = 0;
+    var partNumber = 1;
+    var partsClosed = 0;
+    var current2 = null;
+    var saveChain = Promise.resolve();
+    var chainError = null;
+    var finalized = false;
+    var finalizedPromise = null;
+    function allocateName(index, seenMap) {
+      var meta = getImageMeta(index) || {};
+      var base = meta.base || "image-" + (index + 1);
+      if (meta.prefix) return meta.prefix + base;
+      var key = base.toLowerCase();
+      var entry = seenMap.get(key);
+      if (!entry) {
+        seenMap.set(key, { count: 1 });
+        return base;
+      }
+      entry.count++;
+      var dot = base.lastIndexOf(".");
+      return dot > 0 ? base.slice(0, dot) + " (" + entry.count + ")" + base.slice(dot) : base + " (" + entry.count + ")";
+    }
+    function resolveEntryName(index, seenMap, usedLower, notify) {
+      var raw = allocateName(index, seenMap);
+      if (notify) onNameAllocated(index, raw);
+      var sanitized = sanitizeZipFileName(raw);
+      if (!sanitized) sanitized = "image-" + (index + 1);
+      return makeUniqueEntryName(sanitized, usedLower);
+    }
+    function createPartState() {
+      if (!compressionLevel) return { writer: createStoreZipWriter({}), entries: [], bytes: 0, dirAdded: false };
+      return { zip: new import_jszip.default(), entries: [], bytes: 0, dirAdded: false };
+    }
+    function ensureDirEntry(part) {
+      if (part.dirAdded || !dirName) return;
+      if (!compressionLevel) part.writer.addDirectory(dirName + "/");
+      else part.zip.folder(dirName);
+      part.dirAdded = true;
+    }
+    function appendToPart(part, index, name, entry) {
+      var fullName = dirName ? dirName + "/" + name : name;
+      ensureDirEntry(part);
+      if (!compressionLevel) part.writer.addEntry(fullName, entry.blob, entry.size, entry.crc32);
+      else part.zip.file(fullName, entry.data);
+      part.entries.push({ index, name, entry });
+      part.bytes += entry.size;
+    }
+    function buildPartBlob(part) {
+      if (!compressionLevel) {
+        var blob = part.writer.close();
+        part.writer.dispose();
+        return Promise.resolve(blob);
+      }
+      var zip = part.zip;
+      return zip.generateAsync(generateConfig, onProgress).then(function(blob2) {
+        part.zip = null;
+        return blob2;
+      });
+    }
+    function closeCurrentPart(isFinal) {
+      var part = current2;
+      current2 = null;
+      if (!part) return;
+      var thisPartNumber = partNumber;
+      partNumber++;
+      partsClosed++;
+      var indices = part.entries.map(function(item) {
+        return item.index;
+      });
+      var entryCount = part.entries.length;
+      var bytes = part.bytes;
+      var blobPromise;
+      try {
+        blobPromise = buildPartBlob(part);
+      } catch (error) {
+        blobPromise = Promise.reject(error);
+      }
+      blobPromise.catch(function() {
+      });
+      part.entries = null;
+      var savedPart = {
+        partNumber: thisPartNumber,
+        multi: thisPartNumber > 1 || !isFinal,
+        isFinal: !!isFinal,
+        entryCount,
+        bytes,
+        indices,
+        blob: null
+      };
+      saveChain = saveChain.then(function() {
+        if (chainError) return null;
+        return blobPromise.then(function(blob) {
+          savedPart.blob = blob;
+          return Promise.resolve(onPart(savedPart));
+        }).then(function() {
+          savedPart.blob = null;
+          onRelease(indices);
+        });
+      }).catch(function(error) {
+        if (!chainError) chainError = error;
+        onError(error);
+      });
+    }
+    function pump() {
+      while (pending.has(nextIndex)) {
+        var entry = pending.get(nextIndex);
+        if (current2 && current2.bytes > 0 && current2.bytes + entry.size > budgetBytes) {
+          closeCurrentPart(false);
+        }
+        if (!current2) current2 = createPartState();
+        var name = resolveEntryName(nextIndex, seen, usedNames, true);
+        appendToPart(current2, nextIndex, name, entry);
+        pending.delete(nextIndex);
+        nextIndex++;
+      }
+    }
+    function add(index, rawEntry) {
+      if (finalized) return false;
+      if (index < nextIndex || pending.has(index)) return false;
+      var entry = rawEntry;
+      if (!entry || entry.zipEntry !== true) entry = createPageEntry(rawEntry, compressionLevel);
+      if (!entry) return false;
+      pending.set(index, entry);
+      pump();
+      return true;
+    }
+    function finalize() {
+      if (finalizedPromise) return finalizedPromise;
+      finalized = true;
+      var indices = Array.from(pending.keys()).sort(function(a, b) {
+        return a - b;
+      });
+      for (var i = 0; i < indices.length; i++) {
+        var index = indices[i];
+        var entry = pending.get(index);
+        pending.delete(index);
+        if (current2 && current2.bytes > 0 && current2.bytes + entry.size > budgetBytes) {
+          closeCurrentPart(false);
+        }
+        if (!current2) current2 = createPartState();
+        var name = resolveEntryName(index, seen, usedNames, true);
+        appendToPart(current2, index, name, entry);
+      }
+      if (current2 && current2.entries.length > 0) {
+        closeCurrentPart(true);
+      } else if (partsClosed === 0) {
+        var emptyPart = createPartState();
+        ensureDirEntry(emptyPart);
+        current2 = emptyPart;
+        closeCurrentPart(true);
+      } else {
+        current2 = null;
+      }
+      finalizedPromise = saveChain.then(function() {
+        if (chainError) throw chainError;
+        return { saved: partsClosed > 0, parts: partsClosed };
+      });
+      return finalizedPromise;
+    }
+    function snapshot() {
+      var seenCopy = cloneSeenMap(seen);
+      var usedCopy = new Set(usedNames);
+      var items = [];
+      if (current2) {
+        for (var i = 0; i < current2.entries.length; i++) {
+          var item = current2.entries[i];
+          items.push({ index: item.index, name: item.name, entry: item.entry });
+        }
+      }
+      var indices = Array.from(pending.keys()).sort(function(a, b) {
+        return a - b;
+      });
+      for (var j = 0; j < indices.length; j++) {
+        var index = indices[j];
+        items.push({ index, name: resolveEntryName(index, seenCopy, usedCopy, false), entry: pending.get(index) });
+      }
+      if (items.length === 0) return Promise.resolve(null);
+      var totalBytes = items.reduce(function(sum, item2) {
+        return sum + item2.entry.size;
+      }, 0);
+      var snapshotPartNumber = partNumber;
+      var snapshotMulti = partsClosed > 0 || snapshotPartNumber > 1;
+      var blobPromise;
+      try {
+        if (!compressionLevel) {
+          var writer = createStoreZipWriter({});
+          if (dirName) writer.addDirectory(dirName + "/");
+          for (var k = 0; k < items.length; k++) {
+            var storeEntry = items[k].entry;
+            writer.addEntry(dirName ? dirName + "/" + items[k].name : items[k].name, storeEntry.blob, storeEntry.size, storeEntry.crc32);
+          }
+          blobPromise = Promise.resolve(writer.close());
+        } else {
+          var zip = new import_jszip.default();
+          if (dirName) zip.folder(dirName);
+          for (var n = 0; n < items.length; n++) {
+            zip.file(dirName ? dirName + "/" + items[n].name : items[n].name, items[n].entry.data);
+          }
+          blobPromise = zip.generateAsync(generateConfig);
+        }
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return blobPromise.then(function(blob) {
+        return {
+          blob,
+          partNumber: snapshotPartNumber,
+          multi: snapshotMulti,
+          entryCount: items.length,
+          bytes: totalBytes
+        };
+      });
+    }
+    function dispose() {
+      pending.clear();
+      if (current2) {
+        if (current2.writer) {
+          try {
+            current2.writer.dispose();
+          } catch (e) {
+          }
+        }
+        current2 = null;
+      }
+      seen.clear();
+      usedNames.clear();
+    }
+    return {
+      compressionLevel,
+      add,
+      finalize,
+      snapshot,
+      dispose,
+      getPartsClosed: function() {
+        return partsClosed;
+      },
+      getPartNumber: function() {
+        return partNumber;
+      },
+      getPendingCount: function() {
+        return pending.size;
+      }
+    };
+  }
+
   // src/core/fs/file-system-access.js
   function getWindow(win) {
     if (win !== void 0) return win;
@@ -10646,7 +11793,10 @@ Are you sure to continue downloading?`,
   }
 
   // src/core/zip/save.js
-  function downloadBlob(blob, filename) {
+  var DEFAULT_REVOKE_DELAY_MS = 6e4;
+  function downloadBlob(blob, filename, options) {
+    options = options || {};
+    var revokeDelay = options.revokeDelayMs === void 0 ? DEFAULT_REVOKE_DELAY_MS : Number(options.revokeDelayMs);
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
@@ -10655,9 +11805,10 @@ Are you sure to continue downloading?`,
     document.body.appendChild(a);
     a.click();
     a.remove();
+    if (!(revokeDelay > 0)) revokeDelay = DEFAULT_REVOKE_DELAY_MS;
     setTimeout(function() {
       URL.revokeObjectURL(url);
-    }, 6e4);
+    }, revokeDelay);
     return url;
   }
   function saveWithFileSystemAccess(stream, fileHandle, options) {
@@ -11849,13 +13000,14 @@ Are you sure to continue downloading?`,
   }
 
   // src/core/state.js
-  var import_jszip = __toESM(require_jszip(), 1);
+  var import_jszip2 = __toESM(require_jszip(), 1);
   var state = {
     downloadId: 0,
     isDownloading: false,
     isPausing: false,
     isSaving: false,
     results: /* @__PURE__ */ new Map(),
+    savedPages: /* @__PURE__ */ new Set(),
     inFlight: /* @__PURE__ */ new Set(),
     retryCount: [],
     failed: /* @__PURE__ */ new Set(),
@@ -11869,6 +13021,7 @@ Are you sure to continue downloading?`,
     fileName: "",
     infoStr: "",
     zip: null,
+    zipLegacy: false,
     progressTable: null,
     fetchThread: [],
     fetchPagesHandle: null,
@@ -11913,6 +13066,7 @@ Are you sure to continue downloading?`,
     state.isPausing = false;
     state.isSaving = false;
     state.results.clear();
+    state.savedPages.clear();
     state.inFlight.clear();
     state.retryCount = [];
     state.failed.clear();
@@ -11925,7 +13079,8 @@ Are you sure to continue downloading?`,
     state.dirName = "";
     state.fileName = "";
     state.infoStr = "";
-    state.zip = new import_jszip.default();
+    state.zip = new import_jszip2.default();
+    state.zipLegacy = false;
     state.progressTable = null;
     state.fetchThread = [];
     state.fetchPagesHandle = null;
@@ -11942,6 +13097,9 @@ Are you sure to continue downloading?`,
   }
   function isActive() {
     return state.isDownloading;
+  }
+  function isPageDone(index) {
+    return state.results.has(index) || state.savedPages.has(index);
   }
 
   // src/core/download/scheduler.js
@@ -12000,7 +13158,7 @@ Are you sure to continue downloading?`,
       while (slots > 0 && state.pendingQueue.length > 0) {
         var entry = state.pendingQueue.shift();
         var index = entry.index;
-        if (state.results.has(index) || state.inFlight.has(index) || state.failed.has(index)) continue;
+        if (isPageDone(index) || state.inFlight.has(index) || state.failed.has(index)) continue;
         slots--;
         if (entry.mode === "image") {
           state.inFlight.add(index);
@@ -12013,7 +13171,7 @@ Are you sure to continue downloading?`,
     }
     function failedFetching2(index, nodeList, forced) {
       var setting2 = getSetting();
-      if (!isActive() || !state.inFlight.has(index) || state.results.has(index)) return;
+      if (!isActive() || !state.inFlight.has(index) || isPageDone(index)) return;
       var handle = state.fetchThread[index];
       if (handle && typeof handle.abort === "function") handle.abort();
       console.log("[EHD] Index >", index + 1, " | RealIndex >", (state.imageList[index] || {})["realIndex"], " | Name >", (state.imageList[index] || {})["imageName"], " | RetryCount >", state.retryCount[index], " | DownloadedCount >", state.downloadedCount, " | FetchCount >", state.inFlight.size, " | FailedCount >", state.failedCount);
@@ -12061,7 +13219,7 @@ Are you sure to continue downloading?`,
           } else {
             var failedPages = [];
             for (var j = 0; j < state.totalCount; j++) {
-              if (!state.results.has(j)) {
+              if (!isPageDone(j)) {
                 failedPages.push(j + 1);
               }
             }
@@ -12072,14 +13230,11 @@ Are you sure to continue downloading?`,
           }
         }
       } else {
-        var normalized = [];
         var missing = [];
         for (var n = 0; n < state.totalCount; n++) {
-          var data = normalizeZipData(state.results.get(n));
-          if (data === null) {
+          if (state.savedPages.has(n)) continue;
+          if (!state.results.has(n) || !isPageEntry(state.results.get(n))) {
             missing.push(n);
-          } else {
-            normalized[n] = data;
           }
         }
         if (missing.length > 0) {
@@ -12091,14 +13246,16 @@ Are you sure to continue downloading?`,
           return;
         }
         renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting2["number-separator"] });
-        var safeDirName = sanitizeZipPath(state.dirName);
-        var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
-        for (var k = 0; k < state.totalCount; k++) {
-          target.file(sanitizeZipFileName(state.imageList[k]["imageName"]), normalized[k]);
-          state.results.delete(k);
+        if (state.zipLegacy) {
+          var safeDirName = sanitizeZipPath(state.dirName);
+          var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+          for (var k = 0; k < state.totalCount; k++) {
+            var data = normalizeZipData(state.results.get(k));
+            target.file(sanitizeZipFileName(state.imageList[k]["imageName"]), data);
+            state.results.delete(k);
+          }
+          data = null;
         }
-        normalized = null;
-        data = null;
         generateZip2();
         state.isDownloading = false;
         loadImageLimits2(true);
@@ -12106,6 +13263,7 @@ Are you sure to continue downloading?`,
     }
     function markMissingDataFailed(index) {
       state.results.delete(index);
+      state.savedPages.delete(index);
       state.failed.add(index);
       state.failedCount++;
       state.downloadedCount--;
@@ -12243,7 +13401,7 @@ Are you sure to continue downloading?`,
       return String(href || "");
     }
   }
-  function hostOf(url) {
+  function hostOf2(url) {
     try {
       return new URL(url).hostname;
     } catch (e) {
@@ -12370,7 +13528,7 @@ Are you sure to continue downloading?`,
       gid,
       token,
       url,
-      host: hostOf(url),
+      host: hostOf2(url),
       title,
       pages: findPages(item),
       category: findCategory(item),
@@ -13660,537 +14818,6 @@ Are you sure to continue downloading?`,
       }
     }
     return { handleVisibilityChange };
-  }
-
-  // src/core/download-list.js
-  var ITEM_STATUSES = ["queued", "downloading", "paused", "done", "failed"];
-  function hostOf2(url) {
-    try {
-      return new URL(url).hostname;
-    } catch (e) {
-      return "";
-    }
-  }
-  function normalizeOptions(raw) {
-    raw = raw && typeof raw === "object" ? raw : {};
-    var excluded = [];
-    if (Array.isArray(raw.excludedPages)) {
-      var seen = {};
-      raw.excludedPages.forEach(function(value) {
-        var num = Number(value);
-        if (!isFinite(num) || num < 1 || Math.floor(num) !== num) return;
-        if (seen[num]) return;
-        seen[num] = true;
-        excluded.push(num);
-      });
-      excluded.sort(function(a, b) {
-        return a - b;
-      });
-    }
-    return {
-      range: typeof raw.range === "string" ? raw.range : "",
-      numberImages: typeof raw.numberImages === "boolean" ? raw.numberImages : null,
-      fileName: typeof raw.fileName === "string" ? raw.fileName : "",
-      dirName: typeof raw.dirName === "string" ? raw.dirName : "",
-      excludedPages: excluded
-    };
-  }
-  function normalizeSprite(raw) {
-    if (!raw || typeof raw !== "object") return null;
-    var x = Number(raw.x);
-    var y = Number(raw.y);
-    var w = Number(raw.w);
-    var h = Number(raw.h);
-    if (!isFinite(x) || !isFinite(y) || !isFinite(w) || !isFinite(h)) return null;
-    if (w <= 0 || h <= 0) return null;
-    return { x: Math.max(0, x), y: Math.max(0, y), w, h };
-  }
-  function normalizeItem(raw) {
-    if (!raw || typeof raw !== "object") return null;
-    var gid = raw.gid != null ? String(raw.gid) : "";
-    var token = raw.token != null ? String(raw.token).toLowerCase() : "";
-    var url = typeof raw.url === "string" ? raw.url : "";
-    if (!gid || !token || !url) return null;
-    var status = ITEM_STATUSES.indexOf(raw.status) >= 0 ? raw.status : "queued";
-    if (status === "downloading") status = "paused";
-    var progress = Number(raw.progress);
-    if (!isFinite(progress)) progress = 0;
-    progress = Math.max(0, Math.min(100, Math.round(progress)));
-    var pages = raw.pages === null || raw.pages === void 0 || raw.pages === "" ? null : Number(raw.pages);
-    if (pages !== null && (!isFinite(pages) || pages < 0)) pages = null;
-    var totalPages = Number(raw.totalPages);
-    if (!isFinite(totalPages) || totalPages < 0) totalPages = pages || 0;
-    if (pages && totalPages < pages) totalPages = pages;
-    var selectedPages = Number(raw.selectedPages);
-    if (!isFinite(selectedPages) || selectedPages < 0) selectedPages = 0;
-    var sizeKB = Number(raw.sizeKB);
-    if (!isFinite(sizeKB) || sizeKB < 0) sizeKB = 0;
-    return {
-      id: gid + "_" + token,
-      gid,
-      token,
-      url,
-      host: typeof raw.host === "string" && raw.host ? raw.host : hostOf2(url),
-      title: typeof raw.title === "string" ? raw.title : "",
-      subtitle: typeof raw.subtitle === "string" ? raw.subtitle : "",
-      category: typeof raw.category === "string" ? raw.category : "",
-      uploader: typeof raw.uploader === "string" ? raw.uploader : "",
-      pages,
-      thumb: typeof raw.thumb === "string" ? raw.thumb : "",
-      thumbSprite: normalizeSprite(raw.thumbSprite),
-      addedAt: Number(raw.addedAt) || 0,
-      status,
-      progress,
-      downloaded: Math.max(0, Number(raw.downloaded) || 0),
-      failed: Math.max(0, Number(raw.failed) || 0),
-      totalPages,
-      selectedPages,
-      sizeKB,
-      posted: typeof raw.posted === "string" ? raw.posted : "",
-      sizeMB: Math.max(0, Number(raw.sizeMB) || 0),
-      speed: typeof raw.speed === "string" ? raw.speed : "",
-      error: typeof raw.error === "string" ? raw.error : "",
-      startedAt: Number(raw.startedAt) || 0,
-      finishedAt: Number(raw.finishedAt) || 0,
-      options: normalizeOptions(raw.options)
-    };
-  }
-  function normalizeList(raw) {
-    var data = raw;
-    if (typeof data === "string") {
-      try {
-        data = JSON.parse(data);
-      } catch (e) {
-        data = null;
-      }
-    }
-    if (!data || typeof data !== "object" || Array.isArray(data)) {
-      return { version: DOWNLOAD_LIST_VERSION, activeId: null, queuePaused: false, updatedAt: 0, items: [] };
-    }
-    var items = [];
-    var seen = {};
-    if (Array.isArray(data.items)) {
-      data.items.forEach(function(entry) {
-        var item = normalizeItem(entry);
-        if (!item || seen[item.id]) return;
-        seen[item.id] = true;
-        items.push(item);
-      });
-    }
-    if (items.length > DOWNLOAD_LIST_MAX_ITEMS) items = items.slice(0, DOWNLOAD_LIST_MAX_ITEMS);
-    var activeId = typeof data.activeId === "string" && seen[data.activeId] ? data.activeId : null;
-    return {
-      version: DOWNLOAD_LIST_VERSION,
-      activeId,
-      queuePaused: !!data.queuePaused,
-      updatedAt: Number(data.updatedAt) || 0,
-      items
-    };
-  }
-  function allPages(total) {
-    var out = [];
-    for (var i = 1; i <= total; i++) out.push(i);
-    return out;
-  }
-  function resolveSelectedPages(options, totalPages) {
-    var total = Number(totalPages) || 0;
-    if (total <= 0) return [];
-    var excluded = new Set(options && Array.isArray(options.excludedPages) ? options.excludedPages : []);
-    var base;
-    if (options && options.range) {
-      var parsed = parsePagesRange(options.range, total);
-      if (parsed.error) base = allPages(total);
-      else base = parsed.pages.filter(function(page) {
-        return page >= 1 && page <= total;
-      });
-    } else {
-      base = allPages(total);
-    }
-    return base.filter(function(page) {
-      return !excluded.has(page);
-    });
-  }
-  function countSelectedPages(options, totalPages) {
-    var total = Number(totalPages) || 0;
-    if (total <= 0) return 0;
-    var excludedList = options && Array.isArray(options.excludedPages) ? options.excludedPages : null;
-    var excluded = excludedList && excludedList.length ? new Set(excludedList) : null;
-    if (options && options.range) {
-      var parsed = parsePagesRange(options.range, total);
-      if (!parsed.error) {
-        var count = 0;
-        for (var i = 0; i < parsed.pages.length; i++) {
-          var page = parsed.pages[i];
-          if (page >= 1 && page <= total && (!excluded || !excluded.has(page))) count++;
-        }
-        return count;
-      }
-    }
-    if (!excluded) return total;
-    var selected = 0;
-    for (var p = 1; p <= total; p++) {
-      if (!excluded.has(p)) selected++;
-    }
-    return selected;
-  }
-  function togglePageSelection(options, page, totalPages) {
-    var total = Number(totalPages) || 0;
-    var selected = new Set(resolveSelectedPages(options, total));
-    if (selected.has(page)) selected.delete(page);
-    else selected.add(page);
-    var excluded = allPages(total).filter(function(p) {
-      return !selected.has(p);
-    });
-    return { range: "", excludedPages: excluded };
-  }
-  function applyRangeSelection(options, rangeText, totalPages) {
-    var total = Number(totalPages) || 0;
-    var text = String(rangeText == null ? "" : rangeText).trim();
-    if (!text) return { range: "", excludedPages: [] };
-    var parsed = parsePagesRange(text, total);
-    if (parsed.error) return { error: parsed.error };
-    if (total <= 0) return { error: "empty" };
-    var resolved = parsed.pages.filter(function(page) {
-      return page >= 1 && page <= total;
-    });
-    if (!resolved.length) return { error: "empty" };
-    return { range: text, excludedPages: [] };
-  }
-  function createDefaultStorage() {
-    return {
-      get: function(key) {
-        try {
-          if (typeof GM_getValue === "function") return GM_getValue(key);
-          if (typeof GM !== "undefined" && GM && typeof GM.getValue === "function") return GM.getValue(key);
-          return localStorage.getItem(key);
-        } catch (e) {
-          return null;
-        }
-      },
-      set: function(key, value) {
-        try {
-          if (typeof GM_setValue === "function") return GM_setValue(key, value);
-          if (typeof GM !== "undefined" && GM && typeof GM.setValue === "function") return GM.setValue(key, value);
-          localStorage.setItem(key, value);
-        } catch (e) {
-          return null;
-        }
-      }
-    };
-  }
-  function createDownloadList(deps) {
-    deps = deps || {};
-    var storage = deps.storage || createDefaultStorage();
-    var now = deps.now || function() {
-      return Date.now();
-    };
-    var throttleMs = deps.throttleMs === void 0 ? DOWNLOAD_LIST_WRITE_THROTTLE : deps.throttleMs;
-    var key = deps.key || DOWNLOAD_LIST_KEY;
-    var state2 = normalizeList(null);
-    var listeners = [];
-    var writeTimer = null;
-    var pendingWrite = false;
-    var dirty = false;
-    var loaded = false;
-    function emit(event) {
-      listeners.slice().forEach(function(fn) {
-        try {
-          fn(event);
-        } catch (e) {
-          console.error("[EHD] Download list listener error.", e);
-        }
-      });
-    }
-    function serialize() {
-      return JSON.stringify({
-        version: DOWNLOAD_LIST_VERSION,
-        activeId: state2.activeId,
-        queuePaused: state2.queuePaused,
-        updatedAt: state2.updatedAt,
-        items: state2.items
-      });
-    }
-    function touch() {
-      state2.updatedAt = now();
-      dirty = true;
-    }
-    function hasLocalActiveDownload() {
-      return state2.items.some(function(item) {
-        return item.status === "downloading";
-      });
-    }
-    function applyStoredIfNewer(raw) {
-      var stored = normalizeList(raw);
-      if (stored.updatedAt > state2.updatedAt) {
-        state2 = stored;
-        emit({ type: "loaded" });
-        return true;
-      }
-      return false;
-    }
-    function writeSerialized() {
-      if (!state2.updatedAt) state2.updatedAt = now();
-      dirty = false;
-      try {
-        var result = storage.set(key, serialize());
-        if (result && typeof result.then === "function") {
-          result.catch(function(e) {
-            console.error("[EHD] Failed to save download list.", e);
-          });
-        }
-      } catch (e) {
-        console.error("[EHD] Failed to save download list.", e);
-      }
-    }
-    function writeNow() {
-      if (writeTimer !== null) {
-        clearTimeout(writeTimer);
-        writeTimer = null;
-      }
-      pendingWrite = false;
-      var raw;
-      try {
-        raw = storage.get(key);
-      } catch (e) {
-        raw = null;
-      }
-      if (raw && typeof raw.then === "function") {
-        raw.then(function(value) {
-          if (!hasLocalActiveDownload()) applyStoredIfNewer(value);
-          writeSerialized();
-        }, function() {
-          writeSerialized();
-        });
-        return;
-      }
-      if (!hasLocalActiveDownload()) applyStoredIfNewer(raw);
-      writeSerialized();
-    }
-    function save(immediate) {
-      if (immediate === false) {
-        pendingWrite = true;
-        if (writeTimer === null) {
-          writeTimer = setTimeout(function() {
-            writeTimer = null;
-            if (pendingWrite) writeNow();
-          }, throttleMs);
-        }
-        return;
-      }
-      writeNow();
-    }
-    function flush() {
-      if (pendingWrite || writeTimer !== null || dirty) writeNow();
-    }
-    function load() {
-      var raw;
-      try {
-        raw = storage.get(key);
-      } catch (e) {
-        raw = null;
-      }
-      return Promise.resolve(raw).then(function(value) {
-        var incoming = normalizeList(value);
-        if (loaded && hasLocalActiveDownload()) {
-          writeNow();
-          return state2;
-        }
-        if (!loaded || incoming.updatedAt >= state2.updatedAt) {
-          state2 = incoming;
-          dirty = false;
-        }
-        loaded = true;
-        emit({ type: "loaded" });
-        return state2;
-      }, function() {
-        loaded = true;
-        return state2;
-      });
-    }
-    function getState() {
-      return state2;
-    }
-    function getItem(id) {
-      for (var i = 0; i < state2.items.length; i++) {
-        if (state2.items[i].id === id) return state2.items[i];
-      }
-      return null;
-    }
-    function findByGid(gid) {
-      var target = String(gid);
-      for (var i = 0; i < state2.items.length; i++) {
-        if (state2.items[i].gid === target) return state2.items[i];
-      }
-      return null;
-    }
-    function has(id) {
-      return !!getItem(id);
-    }
-    function count() {
-      return state2.items.length;
-    }
-    function add(ref) {
-      if (!ref || !ref.gid || !ref.token || !ref.url) return { ok: false, reason: "invalid" };
-      var id = String(ref.gid) + "_" + String(ref.token).toLowerCase();
-      var existing = getItem(id);
-      if (existing) return { ok: false, reason: "duplicate", item: existing };
-      if (state2.items.length >= DOWNLOAD_LIST_MAX_ITEMS) return { ok: false, reason: "limit" };
-      var item = normalizeItem({
-        gid: ref.gid,
-        token: ref.token,
-        url: ref.url,
-        host: ref.host,
-        title: ref.title,
-        subtitle: ref.subtitle,
-        category: ref.category,
-        uploader: ref.uploader,
-        pages: ref.pages,
-        selectedPages: ref.selectedPages,
-        thumb: ref.thumb,
-        thumbSprite: ref.thumbSprite,
-        sizeKB: ref.sizeKB,
-        posted: ref.posted,
-        addedAt: now(),
-        status: "queued",
-        options: ref.options
-      });
-      if (!item) return { ok: false, reason: "invalid" };
-      state2.items.push(item);
-      touch();
-      save(true);
-      emit({ type: "item:added", item, id: item.id });
-      return { ok: true, item };
-    }
-    function remove(id) {
-      var index = -1;
-      for (var i = 0; i < state2.items.length; i++) {
-        if (state2.items[i].id === id) {
-          index = i;
-          break;
-        }
-      }
-      if (index < 0) return null;
-      var item = state2.items[index];
-      state2.items.splice(index, 1);
-      if (state2.activeId === id) state2.activeId = null;
-      touch();
-      save(true);
-      emit({ type: "item:removed", item, id });
-      return item;
-    }
-    function update(id, patch, opts) {
-      var item = getItem(id);
-      if (!item) return null;
-      if (patch && typeof patch === "object") {
-        Object.keys(patch).forEach(function(field) {
-          if (field === "id" || field === "gid" || field === "token") return;
-          if (field === "options") {
-            item.options = normalizeOptions(Object.assign({}, item.options, patch.options));
-            return;
-          }
-          if (field === "progress") {
-            var progress = Number(patch.progress);
-            if (isFinite(progress)) item.progress = Math.max(0, Math.min(100, Math.round(progress)));
-            return;
-          }
-          if (field === "status") {
-            if (ITEM_STATUSES.indexOf(patch.status) >= 0) item.status = patch.status;
-            return;
-          }
-          if (field === "pages") {
-            item.pages = patch.pages === null || patch.pages === void 0 ? null : Number(patch.pages);
-            if (item.pages !== null && !isFinite(item.pages)) item.pages = null;
-            return;
-          }
-          if (field === "excludedPages") return;
-          if (field === "thumbSprite") {
-            item.thumbSprite = normalizeSprite(patch.thumbSprite);
-            return;
-          }
-          if (field === "sizeKB") {
-            var sizeKB = Number(patch.sizeKB);
-            item.sizeKB = isFinite(sizeKB) && sizeKB > 0 ? sizeKB : 0;
-            return;
-          }
-          if (field === "posted") {
-            item.posted = typeof patch.posted === "string" ? patch.posted : "";
-            return;
-          }
-          item[field] = patch[field];
-        });
-      }
-      var immediate = !opts || opts.immediate !== false;
-      touch();
-      save(immediate);
-      emit({ type: "item:updated", item, id, patch });
-      return item;
-    }
-    function clearDone() {
-      var before = state2.items.length;
-      state2.items = state2.items.filter(function(item) {
-        return item.status !== "done";
-      });
-      var removed = before - state2.items.length;
-      if (removed > 0) {
-        touch();
-        save(true);
-        emit({ type: "queue:cleared-done", removed });
-      }
-      return removed;
-    }
-    function clearAll() {
-      var removed = state2.items.length;
-      state2.items = [];
-      state2.activeId = null;
-      state2.queuePaused = false;
-      touch();
-      save(true);
-      emit({ type: "queue:cleared", removed });
-      return removed;
-    }
-    function setActive(id) {
-      var next = id && getItem(id) ? id : null;
-      if (state2.activeId === next) return;
-      state2.activeId = next;
-      touch();
-      save(true);
-      emit({ type: "active:changed", id: next });
-    }
-    function setQueuePaused(paused) {
-      var next = !!paused;
-      if (state2.queuePaused === next) return;
-      state2.queuePaused = next;
-      touch();
-      save(true);
-      emit({ type: "queue:paused", paused: next });
-    }
-    function subscribe(fn) {
-      if (typeof fn !== "function") return function() {
-      };
-      listeners.push(fn);
-      return function() {
-        var index = listeners.indexOf(fn);
-        if (index >= 0) listeners.splice(index, 1);
-      };
-    }
-    return {
-      load,
-      save,
-      flush,
-      getState,
-      getItem,
-      findByGid,
-      has,
-      count,
-      add,
-      remove,
-      update,
-      clearDone,
-      clearAll,
-      setActive,
-      setQueuePaused,
-      subscribe
-    };
   }
 
   // src/core/parse/cost.js
@@ -15803,7 +16430,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.37 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.38 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -16609,7 +17236,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.37";
+  var VERSION = "2.0.38";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -18669,7 +19296,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/main.js
-  window.JSZip = import_jszip2.default;
+  window.JSZip = import_jszip3.default;
   console.log("[EHD] E-Hentai Ultimate Downloader is running.");
   console.log("[EHD] Bugs Report >", "https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues");
   console.log(`[EHD] To report a bug, it's recommended to provide the logs started with "[EHD]", thanks. =w=`);
@@ -18710,7 +19337,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   state.sharedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
   var emptyAudioFile = "data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU3LjcxLjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAAEAAABVgANTU1NTU1Q0NDQ0NDUFBQUFBQXl5eXl5ea2tra2tra3l5eXl5eYaGhoaGhpSUlJSUlKGhoaGhoaGvr6+vr6+8vLy8vLzKysrKysrX19fX19fX5eXl5eXl8vLy8vLy////////AAAAAExhdmM1Ny44OQAAAAAAAAAAAAAAACQCgAAAAAAAAAVY82AhbwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAALACwAAP/AADwQKVE9YWDGPkQWpT66yk4+zIiYPoTUaT3tnU487uNhOvEmQDaCm1Yz1c6DPjbs6zdZVBk0pdGpMzxF/+MYxA8L0DU0AP+0ANkwmYaAMkOKDDjmYoMtwNMyDxMzDHE/MEsLow9AtDnBlQgDhTx+Eye0GgMHoCyDC8gUswJcMVMABBGj/+MYxBoK4DVpQP8iAtVmDk7LPgi8wvDzI4/MWAwK1T7rxOQwtsItMMQBazAowc4wZMC5MF4AeQAGDpruNuMEzyfjLBJhACU+/+MYxCkJ4DVcAP8MAO9J9THVg6oxRMGNMIqCCTAEwzwwBkINOPAs/iwjgBnMepYyId0PhWo+80PXMVsBFzD/AiwwfcKGMEJB/+MYxDwKKDVkAP8eAF8wMwIxMlpU/OaDPLpNKkEw4dRoBh6qP2FC8jCJQFcweQIPMHOBtTBoAVcwOoCNMYDI0u0Dd8ANTIsy/+MYxE4KUDVsAP8eAFBVpgVVPjdGeTEWQr0wdcDtMCeBgDBkgRgwFYB7Pv/zqx0yQQMCCgKNgonHKj6RRVkxM0GwML0AhDAN/+MYxF8KCDVwAP8MAIHZMDDA3DArAQo3K+TF5WOBDQw0lgcKQUJxhT5sxRcwQQI+EIPWMA7AVBoTABgTgzfBN+ajn3c0lZMe/+MYxHEJyDV0AP7MAA4eEwsqP/PDmzC/gNcwXUGaMBVBIwMEsmB6gaxhVuGkpoqMZMQjooTBwM0+S8FTMC0BcjBTgPwwOQDm/+MYxIQKKDV4AP8WADAzAKQwI4CGPhWOEwCFAiBAYQnQMT+uwXUeGzjBWQVkwTcENMBzA2zAGgFEJfSPkPSZzPXgqFy2h0xB/+MYxJYJCDV8AP7WAE0+7kK7MQrATDAvQRIwOADKMBuA9TAYQNM3AiOSPjGxowgHMKFGcBNMQU1FMy45OS41VVU/31eYM4sK/+MYxKwJaDV8AP7SAI4y1Yq0MmOIADGwBZwwlgIJMztCM0qU5TQPG/MSkn8yEROzCdAxECVMQU1FMy45OS41VTe7Ohk+Pqcx/+MYxMEJMDWAAP6MADVLDFUx+4J6Mq7NsjN2zXo8V5fjVJCXNOhwM0vTCDAxFpMYYQU+RlVMQU1FMy45OS41VVVVVVVVVVVV/+MYxNcJADWAAP7EAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxOsJwDWEAP7SAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPMLoDV8AP+eAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPQL0DVcAP+0AFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
   var dateOffset = (/* @__PURE__ */ new Date()).getTimezoneOffset() * 6e4;
-  Object.defineProperty(import_jszip2.default.defaults, "date", {
+  Object.defineProperty(import_jszip3.default.defaults, "date", {
     get: function() {
       return new Date(Date.now() - dateOffset);
     }
@@ -18729,6 +19356,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   var pageListLoaders = /* @__PURE__ */ new Map();
   var pageListRequestSeq = 0;
   var downloadLog = createDownloadLog({ limit: 200 });
+  var zipSession = null;
+  var lastZipProgressTime = 0;
   function logEvent(key, params, level) {
     downloadLog.add(key, params, level);
     scheduleWidgetRefresh();
@@ -19125,7 +19754,126 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     refreshAll();
   }
+  function getZipPartBudgetBytes() {
+    var deviceMemory = typeof navigator !== "undefined" && navigator ? navigator.deviceMemory : void 0;
+    return resolveZipPartBudgetBytes(deviceMemory);
+  }
+  function getZipPartFileName(part) {
+    if (part.multi) return formatZipPartName(state.fileName, part.partNumber);
+    return state.fileName + ".zip";
+  }
+  function deliverZipPart(part) {
+    var name = getZipPartFileName(part);
+    if (part.partNumber === 1) logEvent("log.zip.start", {}, "info");
+    if (part.isFinal) {
+      state.activity = { kind: "saving" };
+      scheduleWidgetRefresh();
+    }
+    downloadBlob(part.blob, name, { revokeDelayMs: ZIP_PART_URL_REVOKE_MS });
+    part.blob = null;
+    logEvent("log.zip.done", { name }, "success");
+  }
+  function createZipSession() {
+    var myId = state.downloadId;
+    var compressionLevel = Number(setting["compression-level"]) || 0;
+    return createZipPartCollector({
+      budgetBytes: getZipPartBudgetBytes(),
+      compressionLevel,
+      dirName: sanitizeZipPath(state.dirName),
+      getImageMeta: function(index) {
+        var item = state.imageList[index];
+        if (!item) return { base: "", prefix: "" };
+        var base = item._imageName != null ? item._imageName : item.imageName;
+        var prefix = state.needNumberImages ? (item.imageNumber || "") + (setting["number-separator"] || "") : "";
+        return { base: base || "", prefix };
+      },
+      onNameAllocated: function(index, name) {
+        if (state.imageList[index]) state.imageList[index].imageName = name;
+      },
+      onPart: function(part) {
+        if (myId !== state.downloadId) return;
+        deliverZipPart(part);
+      },
+      onRelease: function(indices) {
+        if (myId !== state.downloadId) return;
+        for (var i = 0; i < indices.length; i++) {
+          state.results.delete(indices[i]);
+          state.savedPages.add(indices[i]);
+        }
+      },
+      onProgress: function(meta) {
+        var thisMetaTime = Date.now();
+        if (thisMetaTime - lastZipProgressTime < 300) return;
+        lastZipProgressTime = thisMetaTime;
+        state.activity = { kind: "generating", percent: meta.percent };
+        scheduleWidgetRefresh();
+      },
+      onError: function(error) {
+        console.error("[EHD] An error occurred when generating Zip part.", error);
+        logEvent("log.zip.failed", { reason: error && error.message || t("dialog.unknownError") }, "error");
+      }
+    });
+  }
+  function finalizeStreamingZip() {
+    state.isSaving = true;
+    var myId = state.downloadId;
+    state.activity = { kind: "generating" };
+    lastZipProgressTime = 0;
+    scheduleWidgetRefresh();
+    var session = zipSession;
+    Promise.resolve().then(function() {
+      return session ? session.finalize() : { saved: false, parts: 0 };
+    }).then(function() {
+      if (myId !== state.downloadId) return;
+      if (session) session.dispose();
+      if (state.emptyAudio) state.emptyAudio.pause();
+      state.isSaving = false;
+      finishDownload();
+    }).catch(function(error) {
+      if (myId !== state.downloadId) return;
+      console.error("[EHD] An error occurred when generating Zip file as Blob.", error);
+      logEvent("log.zip.failed", { reason: error && error.message || t("dialog.unknownError") }, "error");
+      state.isSaving = false;
+      state.isDownloading = false;
+      state.cancelRequested = false;
+      if (runner) runner.reportFailed("network");
+      refreshAll();
+    });
+  }
+  function saveZipSnapshot() {
+    var session = zipSession;
+    if (!session) return;
+    var myId = state.downloadId;
+    state.isSaving = true;
+    logEvent("log.zip.start", {}, "info");
+    Promise.resolve().then(function() {
+      return session.snapshot();
+    }).then(function(result) {
+      if (myId !== state.downloadId) return;
+      if (result && result.blob) {
+        var name = result.multi ? formatZipPartName(state.fileName, result.partNumber) : state.fileName + ".zip";
+        state.activity = { kind: "saving" };
+        scheduleWidgetRefresh();
+        downloadBlob(result.blob, name, { revokeDelayMs: ZIP_PART_URL_REVOKE_MS });
+        result.blob = null;
+        logEvent("log.zip.done", { name }, "success");
+      }
+      state.isSaving = false;
+      refreshWidget();
+    }).catch(function(error) {
+      if (myId !== state.downloadId) return;
+      console.error("[EHD] An error occurred when generating Zip file as Blob.", error);
+      logEvent("log.zip.failed", { reason: error && error.message || t("dialog.unknownError") }, "error");
+      state.isSaving = false;
+      refreshWidget();
+    });
+  }
   function generateZip(isRetry, forced) {
+    if (!state.zipLegacy) {
+      if (forced) saveZipSnapshot();
+      else finalizeStreamingZip();
+      return;
+    }
     state.isSaving = true;
     var myId = state.downloadId;
     state.activity = { kind: "generating" };
@@ -19221,8 +19969,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   function storeRes(res, index) {
     if (!state.isDownloading) return;
-    if (state.results.has(index)) return;
-    state.results.set(index, res);
+    if (isPageDone(index)) return;
+    var entry = null;
+    if (!state.zipLegacy && zipSession) entry = createPageEntry(res, zipSession.compressionLevel);
+    state.results.set(index, entry || res);
+    if (entry && zipSession) zipSession.add(index, entry);
     state.failed.delete(index);
     state.inFlight.delete(index);
     state.downloadedCount++;
@@ -19317,7 +20068,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       cleanup();
     }
     if (!row || row.abort.getAttribute("data-inited-abort") !== "1") return;
-    if (!state.isDownloading || state.results.has(index)) return;
+    if (!state.isDownloading || isPageDone(index)) return;
     var handle = state.fetchThread[index];
     if (handle && typeof handle.abort === "function") handle.abort();
     console.log("[EHD] #" + (index + 1) + ": Force Aborted By User");
@@ -19338,6 +20089,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
   }
   function saveDownloaded(forced) {
+    if (!state.zipLegacy) {
+      if (forced) saveZipSnapshot();
+      else generateZip();
+      return;
+    }
     renameImages(state.imageList, { needNumberImages: state.needNumberImages, numberSeparator: setting["number-separator"] });
     var safeDirName = sanitizeZipPath(state.dirName);
     var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
@@ -19538,7 +20294,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     };
     var zeroSpeedHandler = function(res) {
       if (myId !== state.downloadId) return;
-      if (state.results.has(index)) {
+      if (isPageDone(index)) {
         markSucceeded(nodeList, index);
         return;
       }
@@ -19552,7 +20308,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     };
     var expiredSpeedHandler = function(res) {
       if (myId !== state.downloadId) return;
-      if (state.results.has(index)) {
+      if (isPageDone(index)) {
         markSucceeded(nodeList, index);
         return;
       }
@@ -19635,7 +20391,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         try {
           removeTimerHandler();
-          if (!state.isDownloading || state.results.has(index)) return;
+          if (!state.isDownloading || isPageDone(index)) return;
           var response = res.response;
           var responseHeaders = res.responseHeaders;
           var mimeMatch = (responseHeaders || "").match(/content-type:\s*([^\r\n;]+)/i);
@@ -19671,7 +20427,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           return;
         }
         removeTimerHandler();
-        if (!state.isDownloading || state.results.has(index)) return;
+        if (!state.isDownloading || isPageDone(index)) return;
         logImage(index, "Network Error", res, requestURL);
         logEvent("log.network", { reason: t("progress.failed.network") }, "error");
         markFailed(nodeList, t("progress.failed.network"), "ehD-pt-warning");
@@ -19685,7 +20441,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           return;
         }
         removeTimerHandler();
-        if (!state.isDownloading || state.results.has(index)) return;
+        if (!state.isDownloading || isPageDone(index)) return;
         logImage(index, "Timed Out", res, requestURL);
         var timeoutItem = state.imageList[index] || {};
         logEvent("log.page.timeout", { page: timeoutItem.realIndex || index + 1, name: timeoutItem.imageName || "" }, "warn");
@@ -19968,6 +20724,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     state.dirName = resolvedNames.dirName;
     state.fileName = resolvedNames.fileName;
     state.needNumberImages = !!options.numberImages;
+    state.zipLegacy = !!(state.pendingSaveHandlePromise && setting["store-in-fs"] && isFileSystemAccessSupported());
+    if (zipSession) {
+      zipSession.dispose();
+      zipSession = null;
+    }
+    if (!state.zipLegacy) zipSession = createZipSession();
     state.cachedFileSize = { sizeKB: ctx.fileSizeKB, sizeMB: ctx.fileSizeMB, size: ctx.size, page: ctx.pages };
     state.pageStates = buildInitialPageStates(ctx.pages || ctx.pageList.length || 0);
     state.activity = { kind: "fetching", current: 0, total: ctx.pages || 0 };
@@ -20078,11 +20840,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var logTitle = item ? item.title || item.gid || "" : "";
     if (opts.retryFailed) logEvent("log.gallery.retry", { title: logTitle }, "info");
     else logEvent("log.gallery.start", { title: logTitle }, "info");
-    if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0) {
+    if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0 && (state.zipLegacy || state.savedPages.size === 0)) {
       state.isDownloading = true;
       state.isPausing = false;
       state.cancelRequested = false;
       state.activity = { kind: "downloading" };
+      if (!state.zipLegacy) {
+        state.results.clear();
+        state.savedPages.clear();
+        if (zipSession) zipSession.dispose();
+        zipSession = createZipSession();
+      }
       scheduler.retryFailedPages();
       updateTotalStatus(true);
       return Promise.resolve(true);
@@ -21004,7 +21772,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var largeGallery = gallerySizeMB >= LARGE_GALLERY_WARN_MB || galleryPages > LARGE_GALLERY_WARN_PAGES;
       if (largeGallery) {
         if (!isFileSystemAccessSupported()) {
-          warnings.push({ tone: "warn", text: t("gallery.large.batchNote", { size: formatSize(gallerySizeMB), pages: fmtNum(galleryPages) }) });
+          warnings.push({ tone: "warn", text: t("gallery.large.batchNote", { size: formatSize(gallerySizeMB), pages: fmtNum(galleryPages), limit: formatSize(getZipPartBudgetBytes() / 1048576) }) });
         } else if (gallerySizeMB >= LARGE_GALLERY_WARN_MB) {
           warnings.push({ tone: "warn", text: t("gallery.large.note", { size: formatSize(gallerySizeMB) }) });
         }

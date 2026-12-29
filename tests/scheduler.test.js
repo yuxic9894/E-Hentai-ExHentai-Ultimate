@@ -288,7 +288,7 @@ describe('queue scheduler', () => {
     expect(deps.saveDownloaded).not.toHaveBeenCalled();
   });
 
-  it('renames images, adds them to the zip, and triggers generateZip when all pages succeed', () => {
+  it('renames images, validates results, and triggers generateZip when all pages succeed', () => {
     const { scheduler, deps } = createHarness({ setting: { 'thread-count': 2, 'number-separator': '：' } });
     state.isDownloading = true;
     state.totalCount = 2;
@@ -304,6 +304,63 @@ describe('queue scheduler', () => {
     scheduler.checkFailed();
     expect(state.imageList[0].imageName).toBe('001.jpg');
     expect(state.imageList[1].imageName).toBe('001 (2).jpg');
+    expect(state.results.size).toBe(2);
+    expect(state.savedPages.size).toBe(0);
+    expect(deps.generateZip).toHaveBeenCalledTimes(1);
+    expect(state.isDownloading).toBe(false);
+    expect(deps.loadImageLimits).toHaveBeenCalledWith(true);
+  });
+
+  it('accepts pages already released into saved zip parts when all pages succeed', () => {
+    const { scheduler, deps } = createHarness({ setting: { 'thread-count': 1 } });
+    state.isDownloading = true;
+    state.totalCount = 2;
+    state.downloadedCount = 2;
+    state.failedCount = 0;
+    state.dirName = 'dir';
+    state.imageList = [
+      { realIndex: 1, imageName: '001.jpg', _imageName: '001.jpg' },
+      { realIndex: 2, imageName: '002.jpg', _imageName: '002.jpg' },
+    ];
+    state.savedPages.add(0);
+    state.savedPages.add(1);
+    scheduler.checkFailed();
+    expect(state.failed.size).toBe(0);
+    expect(deps.saveDownloaded).not.toHaveBeenCalled();
+    expect(deps.generateZip).toHaveBeenCalledTimes(1);
+    expect(state.isDownloading).toBe(false);
+  });
+
+  it('does not list pages saved in closed zip parts as failed pages', () => {
+    const { scheduler, deps } = createHarness({ setting: { 'thread-count': 1, 'retry-count': 1 } });
+    state.isDownloading = true;
+    state.autoRetryRounds = 1;
+    state.totalCount = 2;
+    state.downloadedCount = 2;
+    state.failedCount = 1;
+    state.savedPages.add(0);
+    state.failed.add(1);
+    scheduler.checkFailed();
+    expect(deps.pushDialog).toHaveBeenCalledWith(expect.stringContaining('失败页：2'));
+    expect(deps.pushDialog).toHaveBeenCalledWith(expect.not.stringContaining('失败页：1,'));
+    expect(deps.saveDownloaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('assembles the legacy JSZip archive when File System Access streaming is active', () => {
+    const { scheduler, deps } = createHarness({ setting: { 'thread-count': 2, 'number-separator': '：' } });
+    state.isDownloading = true;
+    state.zipLegacy = true;
+    state.totalCount = 2;
+    state.downloadedCount = 2;
+    state.failedCount = 0;
+    state.dirName = 'dir';
+    state.imageList = [
+      { realIndex: 1, imageName: '001.jpg', _imageName: '001.jpg' },
+      { realIndex: 2, imageName: '001.jpg', _imageName: '001.jpg' },
+    ];
+    state.results.set(0, new ArrayBuffer(4));
+    state.results.set(1, new ArrayBuffer(4));
+    scheduler.checkFailed();
     expect(state.zip.file('dir/001.jpg')).not.toBeNull();
     expect(state.zip.file('dir/001 (2).jpg')).not.toBeNull();
     expect(state.results.size).toBe(0);
@@ -312,11 +369,12 @@ describe('queue scheduler', () => {
     expect(deps.loadImageLimits).toHaveBeenCalledWith(true);
   });
 
-  it('normalizes cross-realm ArrayBuffers before adding them to the zip', async () => {
+  it('normalizes cross-realm ArrayBuffers before adding them to the legacy zip', async () => {
     const { scheduler, deps } = createHarness({ setting: { 'thread-count': 1 } });
     const crossBuffer = vm.runInNewContext('new ArrayBuffer(4)');
     new Uint8Array(crossBuffer).set([1, 2, 3, 4]);
     state.isDownloading = true;
+    state.zipLegacy = true;
     state.totalCount = 1;
     state.downloadedCount = 1;
     state.failedCount = 0;

@@ -4,7 +4,7 @@
 
 Userscript for downloading E-Hentai / ExHentai galleries as Zip archives (Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts).
 
-- **Version:** 2.0.37
+- **Version:** 2.0.38
 - **Script file:** [e-hentai-ultimate-downloader.user.js](./e-hentai-ultimate-downloader.user.js)
 - **Repository:** [yuxic9894/E-Hentai-Ultimate-Downloader](https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader)
 
@@ -42,7 +42,7 @@ You can also drag [e-hentai-ultimate-downloader.user.js](./e-hentai-ultimate-dow
 - **Thumbnails and paginated lookahead**: parses CSS sprite covers and page thumbnails and scales them to the display box; large galleries load the current page of thumbnails first, then look ahead to the next page every 2 seconds, loading on demand when paging or jumping.
 - **Image viewer**: open the full-screen viewer from a thumbnail or a listing eye button; three modes (Thumbnail / 1280x resample / Original), a bottom filmstrip, gallery switching (`↑/↓` and filmstrip covers), 1–10 images preloaded before and after (default 5), and a 40-entry / 100 MB LRU cache for originals.
 - **Account status strip**: shows image quota, IP status and cache update time with a refresh button; expanded by default and auto-collapses after 5 seconds, reopenable via the status button on the right of the tab bar.
-- **Zip download**: downloads all or selected images concurrently and packages them into a Zip; Blob output (JSZip 3.10.2) and File System Access streaming save, with a batch-download hint for large galleries on browsers without streaming save.
+- **Zip download**: downloads all or selected images concurrently and packages them into a Zip; pages are streamed into a STORE Zip as they arrive (peak memory ≈ 1×, no full-archive JSZip copy), and galleries above the per-archive safety limit (768 MB by default, scaled by device memory) are split automatically into `name.part1.zip`, `name.part2.zip`… with each part released after saving; Blob output and File System Access streaming save are supported (compression level > 0 uses per-part JSZip DEFLATE).
 - **Concurrency and retries**: configurable concurrent downloads, timeout, slow-speed abort and retry count; failed pages retry automatically and network errors re-fetch the node.
 - **Numbering and naming**: optionally number images with a separator; folder and Zip file names support `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}`, with `{subtitle} ` as the default template.
 - **Progress and recovery**: shows progress, speed, downloaded size, success / failed / pending counts and a per-page list; supports pause / resume, cancel while saving downloaded images, retry failed pages and abort a single image.

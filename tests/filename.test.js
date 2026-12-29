@@ -347,4 +347,23 @@ describe('computeOutputName', () => {
     expect(fallback.fileName).toBe('1_aaaaaaaaaa');
     expect(fallback.outputName).toBe('1_aaaaaaaaaa/1_aaaaaaaaaa.zip');
   });
+
+  it('previews part names when the estimated size exceeds the default part budget', () => {
+    const result = computeOutputName({ ...meta, pages: 3000, sizeKB: 2 * 1024 * 1024 }, {}, DEFAULT_SETTINGS);
+    expect(result.outputName).toBe('副标题/副标题.part1.zip … 副标题.part3.zip');
+  });
+
+  it('scales the part estimate by the selected page range', () => {
+    const single = computeOutputName({ ...meta, pages: 3000, sizeKB: 2 * 1024 * 1024 }, { range: '1-900' }, DEFAULT_SETTINGS);
+    expect(single.outputName).toBe('副标题/副标题.zip');
+    const split = computeOutputName({ ...meta, pages: 3000, sizeKB: 2 * 1024 * 1024 }, { range: '1-2000' }, DEFAULT_SETTINGS);
+    expect(split.outputName).toBe('副标题/副标题.part1.zip … 副标题.part2.zip');
+  });
+
+  it('estimates from the average page size when gallery size is unknown', () => {
+    const result = computeOutputName({ ...meta, pages: 1000, sizeKB: 0 }, {}, DEFAULT_SETTINGS);
+    expect(result.outputName).toBe('副标题/副标题.part1.zip … 副标题.part4.zip');
+    const small = computeOutputName({ ...meta, pages: 10, sizeKB: 0 }, {}, DEFAULT_SETTINGS);
+    expect(small.outputName).toBe('副标题/副标题.zip');
+  });
 });
