@@ -252,6 +252,7 @@ export default {
 	'list.startedToast': '已开始下载：{title}',
 	'list.pausedToast': '已暂停：{title}',
 	'list.resumedToast': '已继续：{title}',
+	'list.restartedToast': '已重新开始下载（从头下载，非断点续传）：{title}',
 	'list.retryToast': '正在重试：{title}',
 	'list.busyToast': '当前有下载任务进行中',
 	'list.activeCannotRemove': '正在下载中，请先暂停或取消',

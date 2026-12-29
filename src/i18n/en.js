@@ -252,6 +252,7 @@ export default {
 	'list.startedToast': 'Download started: {title}',
 	'list.pausedToast': 'Paused: {title}',
 	'list.resumedToast': 'Resumed: {title}',
+	'list.restartedToast': 'Restarted download from scratch (not a resume): {title}',
 	'list.retryToast': 'Retrying: {title}',
 	'list.busyToast': 'Another download is running',
 	'list.activeCannotRemove': 'Downloading — pause or cancel it first',

@@ -252,6 +252,7 @@ export default {
 	'list.startedToast': '다운로드 시작됨: {title}',
 	'list.pausedToast': '일시정지됨: {title}',
 	'list.resumedToast': '계속됨: {title}',
+	'list.restartedToast': '처음부터 다운로드를 다시 시작했습니다(이어받기가 아님): {title}',
 	'list.retryToast': '재시도 중: {title}',
 	'list.busyToast': '현재 다운로드 작업이 진행 중입니다',
 	'list.activeCannotRemove': '다운로드 중입니다. 먼저 일시정지하거나 취소하세요',

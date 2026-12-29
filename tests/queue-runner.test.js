@@ -27,13 +27,26 @@ function makeRef(index) {
 
 function createHarness() {
   let clock = 1000;
+  let paused = false;
+  let currentItemId = null;
   const list = createDownloadList({ storage: createMemoryStorage(), now: () => clock });
   const engine = {
-    start: vi.fn(() => Promise.resolve(true)),
-    pause: vi.fn(),
-    resume: vi.fn(),
-    cancel: vi.fn(),
+    start: vi.fn((item) => {
+      paused = false;
+      currentItemId = item && item.id ? item.id : null;
+      return Promise.resolve(true);
+    }),
+    pause: vi.fn(() => {
+      paused = true;
+    }),
+    resume: vi.fn(() => {
+      paused = false;
+    }),
+    cancel: vi.fn(() => {
+      paused = false;
+    }),
     forceSave: vi.fn(),
+    canResumeItem: vi.fn((item) => paused && !!item && currentItemId === item.id),
   };
   const runner = createQueueRunner({ list, engine, now: () => clock });
   const events = [];
@@ -47,6 +60,37 @@ function createHarness() {
       clock += ms;
     },
   };
+}
+
+async function createReloadedHarness({ queued = false } = {}) {
+  let clock = 1000;
+  const storage = createMemoryStorage();
+  const firstList = createDownloadList({ storage, now: () => clock });
+  const firstRunner = createQueueRunner({
+    list: firstList,
+    engine: { start: vi.fn(() => Promise.resolve(true)) },
+    now: () => clock,
+  });
+  const a = firstList.add(makeRef(1)).item;
+  firstRunner.startItem(a.id);
+  firstRunner.reportProgress({ done: 4, failed: 1, total: 10, speed: '1.2 MB/s', sizeMB: 3.5 });
+  firstList.flush();
+  const b = queued ? firstList.add(makeRef(2)).item : null;
+  clock += 500;
+  const list = createDownloadList({ storage, now: () => clock });
+  await list.load();
+  const engine = {
+    start: vi.fn(() => Promise.resolve(true)),
+    pause: vi.fn(),
+    resume: vi.fn(),
+    cancel: vi.fn(),
+    forceSave: vi.fn(),
+    canResumeItem: vi.fn(() => false),
+  };
+  const runner = createQueueRunner({ list, engine, now: () => clock });
+  const events = [];
+  runner.subscribe((event) => events.push(event));
+  return { list, engine, runner, events, a, b, now: () => clock };
 }
 
 describe('queue runner', () => {
@@ -400,5 +444,133 @@ describe('queue runner', () => {
       expect(list.getItem(a.id).error).toBe('network');
       expect(list.getItem(b.id).status).toBe('downloading');
     });
+  });
+
+  it('restarts a stale paused active item after reload when no live session exists', async () => {
+    const { list, engine, runner, events, a, now } = await createReloadedHarness();
+    const stale = list.getItem(a.id);
+    expect(stale.status).toBe('paused');
+    expect(list.getState().activeId).toBe(a.id);
+    expect(stale.progress).toBe(50);
+    expect(stale.downloaded).toBe(4);
+    expect(stale.failed).toBe(1);
+    expect(stale.speed).toBe('1.2 MB/s');
+
+    const result = runner.resumeItem(a.id);
+    expect(result.ok).toBe(true);
+    expect(engine.resume).not.toHaveBeenCalled();
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    expect(engine.start.mock.calls[0][0].id).toBe(a.id);
+    expect(engine.start.mock.calls[0][1]).toEqual({ retryFailed: false });
+
+    const restarted = list.getItem(a.id);
+    expect(restarted.status).toBe('downloading');
+    expect(restarted.progress).toBe(0);
+    expect(restarted.downloaded).toBe(0);
+    expect(restarted.failed).toBe(0);
+    expect(restarted.error).toBe('');
+    expect(restarted.speed).toBe('');
+    expect(restarted.startedAt).toBe(now());
+    expect(restarted.finishedAt).toBe(0);
+    expect(restarted.options).toEqual(stale.options);
+    expect(list.getState().activeId).toBe(a.id);
+    expect(events.map((event) => event.type)).toEqual(['item:resumed']);
+    expect(events[0].restarted).toBe(true);
+
+    runner.reportProgress({ done: 10, failed: 0, total: 10, speed: '', sizeMB: 2 });
+    runner.reportDone({ sizeMB: 2 });
+    expect(list.getItem(a.id).status).toBe('done');
+    expect(list.getItem(a.id).progress).toBe(100);
+    expect(engine.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the original page selection when restarting a stale paused active item', async () => {
+    const { list, engine, runner, a } = await createReloadedHarness();
+    list.update(a.id, { options: { range: '2-6', excludedPages: [3] }, selectedPages: 4, totalPages: 10 });
+    const result = runner.resumeItem(a.id);
+    expect(result.ok).toBe(true);
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    const launched = engine.start.mock.calls[0][0];
+    expect(launched.options).toEqual({ range: '2-6', numberImages: null, fileName: '', dirName: '', excludedPages: [3] });
+    expect(launched.selectedPages).toBe(4);
+    expect(list.getItem(a.id).selectedPages).toBe(4);
+  });
+
+  it('resumes a live paused session with engine.resume without restarting', () => {
+    const { list, engine, runner, events } = createHarness();
+    const a = list.add(makeRef(1)).item;
+    runner.startItem(a.id);
+    runner.reportProgress({ done: 4, failed: 1, total: 10, speed: '1.2 MB/s', sizeMB: 3.5 });
+    runner.pauseItem(a.id);
+    expect(list.getItem(a.id).status).toBe('paused');
+    const resumed = runner.resumeItem(a.id);
+    expect(resumed.ok).toBe(true);
+    expect(engine.resume).toHaveBeenCalledTimes(1);
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    const item = list.getItem(a.id);
+    expect(item.status).toBe('downloading');
+    expect(item.progress).toBe(50);
+    expect(item.downloaded).toBe(4);
+    expect(item.failed).toBe(1);
+    expect(events.some((event) => event.type === 'item:resumed' && event.restarted !== true)).toBe(true);
+  });
+
+  it('resumeAll restarts a stale paused active item after reload', async () => {
+    const { list, engine, runner, events, a } = await createReloadedHarness();
+    list.setQueuePaused(true);
+    runner.resumeAll();
+    expect(list.getState().queuePaused).toBe(false);
+    expect(engine.resume).not.toHaveBeenCalled();
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    expect(engine.start.mock.calls[0][0].id).toBe(a.id);
+    expect(engine.start.mock.calls[0][1]).toEqual({ retryFailed: false });
+    const item = list.getItem(a.id);
+    expect(item.status).toBe('downloading');
+    expect(item.progress).toBe(0);
+    expect(item.downloaded).toBe(0);
+    expect(item.failed).toBe(0);
+    expect(list.getState().activeId).toBe(a.id);
+    expect(events.some((event) => event.type === 'item:resumed' && event.restarted === true)).toBe(true);
+    expect(events.some((event) => event.type === 'queue:resumed')).toBe(true);
+    runner.reportDone({ sizeMB: 2 });
+    expect(list.getItem(a.id).status).toBe('done');
+  });
+
+  it('startAll restarts a stale paused active item after reload', async () => {
+    const { list, engine, runner, a } = await createReloadedHarness();
+    runner.startAll();
+    expect(engine.resume).not.toHaveBeenCalled();
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    expect(engine.start.mock.calls[0][0].id).toBe(a.id);
+    expect(engine.start.mock.calls[0][1]).toEqual({ retryFailed: false });
+    expect(list.getItem(a.id).status).toBe('downloading');
+    expect(list.getItem(a.id).progress).toBe(0);
+    expect(list.getState().activeId).toBe(a.id);
+  });
+
+  it('startItem restarts a stale paused active item after reload', async () => {
+    const { list, engine, runner, a } = await createReloadedHarness();
+    const result = runner.startItem(a.id);
+    expect(result.ok).toBe(true);
+    expect(engine.resume).not.toHaveBeenCalled();
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    expect(list.getItem(a.id).status).toBe('downloading');
+    expect(list.getItem(a.id).progress).toBe(0);
+  });
+
+  it('starting another item clears a stale paused active item after reload', async () => {
+    const { list, engine, runner, a, b } = await createReloadedHarness({ queued: true });
+    expect(list.getItem(a.id).status).toBe('paused');
+    expect(list.getState().activeId).toBe(a.id);
+    const result = runner.startItem(b.id);
+    expect(result.ok).toBe(true);
+    expect(engine.resume).not.toHaveBeenCalled();
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    expect(engine.start.mock.calls[0][0].id).toBe(b.id);
+    const cleared = list.getItem(a.id);
+    expect(cleared.status).toBe('queued');
+    expect(cleared.speed).toBe('');
+    expect(list.getItem(b.id).status).toBe('downloading');
+    expect(list.getState().activeId).toBe(b.id);
   });
 });

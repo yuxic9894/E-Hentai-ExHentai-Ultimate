@@ -252,6 +252,7 @@ export default {
 	'list.startedToast': 'ダウンロードを開始しました：{title}',
 	'list.pausedToast': '一時停止しました：{title}',
 	'list.resumedToast': '再開しました：{title}',
+	'list.restartedToast': '最初からダウンロードをやり直しました（再開ではありません）：{title}',
 	'list.retryToast': '再試行中：{title}',
 	'list.busyToast': '現在ダウンロードタスクが実行中です',
 	'list.activeCannotRemove': 'ダウンロード中です。先に一時停止またはキャンセルしてください',

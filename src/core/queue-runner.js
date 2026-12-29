@@ -54,6 +54,10 @@ function createQueueRunner(deps) {
 		return state.activeId ? list.getItem(state.activeId) : null;
 	}
 
+	function hasResumableSession(item) {
+		return typeof engine.canResumeItem === 'function' && !!engine.canResumeItem(item);
+	}
+
 	function startNext() {
 		var state = list.getState();
 		if (state.queuePaused) return null;
@@ -141,10 +145,26 @@ function createQueueRunner(deps) {
 		}
 		var state = list.getState();
 		if (state.activeId === id) {
+			if (hasResumableSession(item)) {
+				list.setQueuePaused(false);
+				list.update(id, { status: 'downloading', error: '', speed: '' });
+				if (typeof engine.resume === 'function') engine.resume();
+				emit({ type: 'item:resumed', item: list.getItem(id), id: id });
+				return { ok: true, item: list.getItem(id) };
+			}
 			list.setQueuePaused(false);
-			list.update(id, { status: 'downloading', error: '', speed: '' });
-			if (typeof engine.resume === 'function') engine.resume();
-			emit({ type: 'item:resumed', item: list.getItem(id), id: id });
+			list.update(id, {
+				status: 'downloading',
+				error: '',
+				speed: '',
+				progress: 0,
+				downloaded: 0,
+				failed: 0,
+				startedAt: now(),
+				finishedAt: 0
+			});
+			emit({ type: 'item:resumed', item: list.getItem(id), id: id, restarted: true });
+			launch(list.getItem(id), { retryFailed: false });
 			return { ok: true, item: list.getItem(id) };
 		}
 		return startItem(id);
@@ -214,9 +234,7 @@ function createQueueRunner(deps) {
 		list.setQueuePaused(false);
 		var active = getActive();
 		if (active && active.status === 'paused') {
-			list.update(active.id, { status: 'downloading', error: '', speed: '' });
-			if (typeof engine.resume === 'function') engine.resume();
-			emit({ type: 'item:resumed', item: list.getItem(active.id), id: active.id });
+			resumeItem(active.id);
 		}
 		else if (!active || active.status !== 'downloading') {
 			startNext();

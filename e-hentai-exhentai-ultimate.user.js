@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.40
+// @version      2.0.41
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -9295,6 +9295,7 @@
     "list.startedToast": "已开始下载：{title}",
     "list.pausedToast": "已暂停：{title}",
     "list.resumedToast": "已继续：{title}",
+    "list.restartedToast": "已重新开始下载（从头下载，非断点续传）：{title}",
     "list.retryToast": "正在重试：{title}",
     "list.busyToast": "当前有下载任务进行中",
     "list.activeCannotRemove": "正在下载中，请先暂停或取消",
@@ -9728,6 +9729,7 @@ Are you sure to continue downloading?`,
     "list.startedToast": "Download started: {title}",
     "list.pausedToast": "Paused: {title}",
     "list.resumedToast": "Resumed: {title}",
+    "list.restartedToast": "Restarted download from scratch (not a resume): {title}",
     "list.retryToast": "Retrying: {title}",
     "list.busyToast": "Another download is running",
     "list.activeCannotRemove": "Downloading — pause or cancel it first",
@@ -10149,6 +10151,7 @@ Are you sure to continue downloading?`,
     "list.startedToast": "ダウンロードを開始しました：{title}",
     "list.pausedToast": "一時停止しました：{title}",
     "list.resumedToast": "再開しました：{title}",
+    "list.restartedToast": "最初からダウンロードをやり直しました（再開ではありません）：{title}",
     "list.retryToast": "再試行中：{title}",
     "list.busyToast": "現在ダウンロードタスクが実行中です",
     "list.activeCannotRemove": "ダウンロード中です。先に一時停止またはキャンセルしてください",
@@ -10570,6 +10573,7 @@ Are you sure to continue downloading?`,
     "list.startedToast": "다운로드 시작됨: {title}",
     "list.pausedToast": "일시정지됨: {title}",
     "list.resumedToast": "계속됨: {title}",
+    "list.restartedToast": "처음부터 다운로드를 다시 시작했습니다(이어받기가 아님): {title}",
     "list.retryToast": "재시도 중: {title}",
     "list.busyToast": "현재 다운로드 작업이 진행 중입니다",
     "list.activeCannotRemove": "다운로드 중입니다. 먼저 일시정지하거나 취소하세요",
@@ -15096,6 +15100,9 @@ Are you sure to continue downloading?`,
       var state2 = list.getState();
       return state2.activeId ? list.getItem(state2.activeId) : null;
     }
+    function hasResumableSession(item) {
+      return typeof engine2.canResumeItem === "function" && !!engine2.canResumeItem(item);
+    }
     function startNext() {
       var state2 = list.getState();
       if (state2.queuePaused) return null;
@@ -15178,10 +15185,26 @@ Are you sure to continue downloading?`,
       }
       var state2 = list.getState();
       if (state2.activeId === id) {
+        if (hasResumableSession(item)) {
+          list.setQueuePaused(false);
+          list.update(id, { status: "downloading", error: "", speed: "" });
+          if (typeof engine2.resume === "function") engine2.resume();
+          emit({ type: "item:resumed", item: list.getItem(id), id });
+          return { ok: true, item: list.getItem(id) };
+        }
         list.setQueuePaused(false);
-        list.update(id, { status: "downloading", error: "", speed: "" });
-        if (typeof engine2.resume === "function") engine2.resume();
-        emit({ type: "item:resumed", item: list.getItem(id), id });
+        list.update(id, {
+          status: "downloading",
+          error: "",
+          speed: "",
+          progress: 0,
+          downloaded: 0,
+          failed: 0,
+          startedAt: now(),
+          finishedAt: 0
+        });
+        emit({ type: "item:resumed", item: list.getItem(id), id, restarted: true });
+        launch(list.getItem(id), { retryFailed: false });
         return { ok: true, item: list.getItem(id) };
       }
       return startItem(id);
@@ -15247,9 +15270,7 @@ Are you sure to continue downloading?`,
       list.setQueuePaused(false);
       var active = getActive();
       if (active && active.status === "paused") {
-        list.update(active.id, { status: "downloading", error: "", speed: "" });
-        if (typeof engine2.resume === "function") engine2.resume();
-        emit({ type: "item:resumed", item: list.getItem(active.id), id: active.id });
+        resumeItem(active.id);
       } else if (!active || active.status !== "downloading") {
         startNext();
       }
@@ -16452,7 +16473,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.40 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.41 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17258,7 +17279,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.40";
+  var VERSION = "2.0.41";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -21038,6 +21059,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     isPaused: function() {
       return state.isPausing;
     },
+    canResumeItem: function(item) {
+      return !!state.isPausing && !!state.currentItemId && (!item || state.currentItemId === item.id);
+    },
     getProgress: getCurrentProgress
   };
   function handleRunnerEvent(event) {
@@ -21053,7 +21077,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     } else if (event.type === "item:paused") {
       toast(t("list.pausedToast", { title: item ? item.title : "" }));
     } else if (event.type === "item:resumed") {
-      toast(t("list.resumedToast", { title: item ? item.title : "" }));
+      toast(t(event.restarted ? "list.restartedToast" : "list.resumedToast", { title: item ? item.title : "" }));
     } else if (event.type === "item:failed" && event.reason === "cancelled") {
       toast(t("progress.cancelToast", { title: item ? item.title : "" }));
     } else if (event.type === "item:removed") {

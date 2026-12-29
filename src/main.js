@@ -1737,6 +1737,9 @@ var engine = {
 	forceSave: forceSaveCurrent,
 	isRunning: function () { return state.isDownloading && !state.isPausing; },
 	isPaused: function () { return state.isPausing; },
+	canResumeItem: function (item) {
+		return !!state.isPausing && !!state.currentItemId && (!item || state.currentItemId === item.id);
+	},
 	getProgress: getCurrentProgress
 };
 
@@ -1756,7 +1759,7 @@ function handleRunnerEvent(event) {
 		toast(t('list.pausedToast', { title: item ? item.title : '' }));
 	}
 	else if (event.type === 'item:resumed') {
-		toast(t('list.resumedToast', { title: item ? item.title : '' }));
+		toast(t(event.restarted ? 'list.restartedToast' : 'list.resumedToast', { title: item ? item.title : '' }));
 	}
 	else if (event.type === 'item:failed' && event.reason === 'cancelled') {
 		toast(t('progress.cancelToast', { title: item ? item.title : '' }));
