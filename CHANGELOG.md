@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.27] - 2026-12-29
+
+- **HTML DOM 结构审查与清理（用户 07:18 需求；严格无视觉变化）**：清理 Shadow DOM 组件中多余的嵌套层级与无语义容器——面板头部合并 `.ehD-panel-brand` / `.ehD-panel-title` 两层为单层 `.ehD-panel-title`（保留 `flex: 1; min-width: 0` 与 `strong` + `.ehD-panel-version` 结构）；下载清单 / 本页画廊头部移除 `.ehD-list-head-copy` 包装层，`.ehD-list-head` 改为三列两行网格（`title / helper / split / primary` 区域），标题与说明直接作为网格项，按钮垂直居中位置不变；移除当前画廊图片列表容器上无样式 / 无引用的 `ehD-current-pages-list` 标记类；本页画廊条目由 `div.ehD-pick-item` 改为与下载清单条目一致的 `article.ehD-pick-item`。
+- **行内语义元素**：纯文本、状态、元数据与行内内容由 `div` 改为 `span`（并在样式中显式声明块级 / 弹性显示，保持布局与行高完全一致）：画廊标题与 meta（`.ehD-gallery-title` / `.ehD-gallery-meta`）、清单标题 / meta / 输出文件名 / 成本（`.ehD-queue-title` / `.ehD-queue-meta` / `.ehD-queue-output` / `.ehD-queue-cost`）、列表项标题与 meta（`.ehD-pick-title` / `.ehD-pick-meta`）、当前页标签（`.ehD-split-page-label`）、逐页进度行与页码提示（`.ehD-page-line` / `.ehD-page-list-note`）、任务标题 / 进度标题 / 指标组与指标值（`.ehD-task-title` / `.ehD-progress-head` / `.ehD-metric-group` / `.ehD-metric-values`）、错误文案（`.ehD-split-error`）、查看器头部信息行（`.ehD-viewer-info` / `.ehD-viewer-gallery-row` / `.ehD-viewer-sub`）与状态徽标（`.ehD-viewer-full-pill` / `.ehD-viewer-fallback-badge`）；清单 / 本页画廊头部的 `.ehD-section-label` / `.ehD-helper` 改为 `span` 并显式 `display: block`。保留封面 + 文案（`.ehD-gallery-copy` / `.ehD-pick-copy`）、分栏条目文案（`.ehD-split-item-copy`）等必要结构分组及全部既有类名 / `id` / `data-*` / `data-action` 选择器。
+- **CSS 清理**：删除已无对应 DOM 的死样式规则（`.ehD-select-control`、`.ehD-disclosure-summary`、`.ehD-disclosure-body`、`.ehD-token`、`.ehD-check-group`、`.ehD-setting-inline`、`.ehD-setting-select`、`.ehD-setting-note`、`.ehD-settings-tabpane`）；保留 i18n 模板字符串实际使用的 `.ehD-token-list code` 样式。
+- **工程与测试**：版本 2.0.27（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；`tests/panels.test.js` 新增 4 项 DOM 结构语义测试、`tests/widget.test.js` 新增 2 项面板头部 / 查看器结构测试并补充状态徽标标签断言；更新版本断言；全量 874 项测试通过；Playwright 对比 27 个视图（桌面 1440×1020 + 320×720 窄屏，含启动器、当前画廊 / 本页画廊 / 下载清单 / 设置、内联详情、分栏、查看器舞台与胶片条、列表页注入按钮）：除版本号文字 `v2.0.26 → v2.0.27` 外像素一致（非版本区域最大通道差 ≤ 5/255，属缩放 sprite 抗锯齿噪声；6592 个元素几何位置 0 偏移）。
+- 版本 2.0.26 → 2.0.27。
+
 ## [2.0.26] - 2026-12-29
 
 - **查看器页码 21 起缩略图裁切错位（用户反馈：第 22 页等第二张 sprite 表起一格里显示 3 页）**：`src/core/gallery-context.js` 的 `parseGalleryPages` 新增 sprite 几何归一化——读取 `#gdt` 尺寸类（`gt100` / `gt200` / `gt400`）作为 sprite 表基准单元格宽度，按同一张 sprite 表内相邻页的 `background-position` 步距（或单页表的最大宽度）检测样式缩放倍率，把被放大的内联宽高 / 偏移还原到 sprite 表格子（`x = 单元格序号 × 基准宽度`、`w/h = 原宽高 ÷ 缩放倍率`），保留窄页显示比例（如 189×300）；未缩放页面（含 `gt100`、窄页、无 `#gdt` 类页面）保持原样。修复了缩略图放大（站点 Thumbnail Scaling 或脚本放大内联样式，如 512×683 / `-512px`）时第二张及之后的 sprite 表在舞台、胶片条与详情列表里一格显示多页的问题。

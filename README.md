@@ -2,7 +2,7 @@
 
 E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonkey / GreaseMonkey / Safari Userscripts）。
 
-- **版本：** 2.0.26
+- **版本：** 2.0.27
 - **脚本文件：** `e-hentai-ultimate-downloader.user.js`
 - **仓库：** 中文本地化与持续维护版本，项目信息与发布地址为 yuxic9894
 
@@ -57,7 +57,7 @@ E-Hentai / ExHentai 画廊打包下载油猴脚本（Tampermonkey / Violentmonke
 
 ## 界面与主题
 
-- **悬浮组件**：右下角 40px 启动器胶囊（`EH 下载器` + 状态 meta）与 480px 悬浮面板（`right:16px; bottom:16px; width:min(480px, calc(100% - 32px))`；高度固定 `height:min(680px, calc(100% - 32px))`，≤ 520px 时 `calc(100% - 16px)`）；面板头部 48px（品牌标 + 标题 + `v2.0.26` + 放大 / 还原按钮 + `−`）、分段标签栏、可滚动内容区与固定页脚（下载清单控制栏）；放大状态 `.ehD-panel--expanded` 为 `width:min(800px, calc(100% - 32px))` × `height:min(85vh, calc(100% - 32px))`，移动端仍全屏。组件挂载在 `#ehd-root` 的 Shadow DOM 中，样式完全隔离；列表页注入的「＋」/ 眼睛查看器 /「添加本页全部」在 light DOM 中通过 `.ehD-page-scope` 作用域隔离（样式位于 `src/ui/listing-style.css`）。
+- **悬浮组件**：右下角 40px 启动器胶囊（`EH 下载器` + 状态 meta）与 480px 悬浮面板（`right:16px; bottom:16px; width:min(480px, calc(100% - 32px))`；高度固定 `height:min(680px, calc(100% - 32px))`，≤ 520px 时 `calc(100% - 16px)`）；面板头部 48px（品牌标 + 标题 + `v2.0.27` + 放大 / 还原按钮 + `−`）、分段标签栏、可滚动内容区与固定页脚（下载清单控制栏）；放大状态 `.ehD-panel--expanded` 为 `width:min(800px, calc(100% - 32px))` × `height:min(85vh, calc(100% - 32px))`，移动端仍全屏。组件挂载在 `#ehd-root` 的 Shadow DOM 中，样式完全隔离；列表页注入的「＋」/ 眼睛查看器 /「添加本页全部」在 light DOM 中通过 `.ehD-page-scope` 作用域隔离（样式位于 `src/ui/listing-style.css`）。
 - **下载清单固定控制栏**：下载清单的「清除已完成 / 清空清单」位于面板底部固定 footer（不随列表滚动，不再显示底部说明文字）；重渲染时保留面板与逐页列表的滚动位置，点击清单操作不会让长清单跳回顶部。
 - **浅色 / 深色主题**：`theme` 设置支持 `auto`（跟随系统 `prefers-color-scheme`）、`light`、`dark`；`html[data-ehd-theme]` 控制列表页注入控件，Shadow host 的 `data-theme` 控制面板。
 - **动效**：面板进入 200ms / 退出 160ms、启动器 180ms、Toast 220ms（`@starting-style` + `.is-leaving`）、按钮按压 `scale(0.97)`；悬停位移仅在 `@media (hover: hover) and (pointer: fine)` 下生效；`prefers-reduced-motion` 下仅保留透明度过渡。

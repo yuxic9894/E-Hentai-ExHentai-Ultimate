@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.26';
+var VERSION = '2.0.27';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -408,7 +408,7 @@ function mountWidget(deps) {
 		return '<section class="ehD-panel' + (ctx.panelExpanded ? ' ehD-panel--expanded' : '') + (anim === 'enter' ? ' ehD-panel--enter' : (anim === 'closing' ? ' ehD-panel--closing' : '')) + '" id="ehd-panel" role="dialog" aria-label="' + esc(t('panel.title')) + '">' +
 			'<header class="ehD-panel-header">' +
 				'<span class="ehD-brand-mark" aria-hidden="true">' + icon('download') + '</span>' +
-				'<div class="ehD-panel-brand"><div class="ehD-panel-title"><strong>' + esc(t('panel.title')) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div></div>' +
+				'<div class="ehD-panel-title"><strong>' + esc(t('panel.title')) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div>' +
 				'<button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? 'true' : 'false') + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? 'restore' : 'maximize') + '</button>' +
 				'<button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t('panel.minimize')) + '" title="' + esc(t('panel.minimize')) + '">' + icon('minus') + '</button>' +
 			'</header>' +
@@ -653,7 +653,7 @@ function mountWidget(deps) {
 			imageHtml = '<div class="ehD-viewer-empty">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</div>';
 		}
 		else if (pagesState.error) {
-			imageHtml = '<div class="ehD-viewer-empty"><div class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-pages-retry">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div>';
+			imageHtml = '<div class="ehD-viewer-empty"><span class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-pages-retry">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div>';
 		}
 		else {
 			var baseImageHtml;
@@ -679,7 +679,7 @@ function mountWidget(deps) {
 			if (imageMode !== 'sprite' && fullImage && !fullImage.src) {
 				if (fullImage.error) {
 					var errorKey = imageMode === 'full' ? 'viewer.full.error' : 'viewer.resample.error';
-					fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--error"><div class="ehD-viewer-full-pill"><div class="ehD-split-error">' + esc(t(errorKey, { reason: fullImage.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-full-retry" data-page="' + pageIndex + '">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div></div>';
+					fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--error"><span class="ehD-viewer-full-pill"><span class="ehD-split-error">' + esc(t(errorKey, { reason: fullImage.error })) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-full-retry" data-page="' + pageIndex + '">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></span></div>';
 				}
 				else if (fullImage.loading) {
 					var loadingKey = imageMode === 'full' ? 'viewer.full.loading' : 'viewer.resample.loading';
@@ -687,7 +687,7 @@ function mountWidget(deps) {
 				}
 			}
 			var fallbackHtml = imageMode !== 'sprite' && fullImage && fullImage.src && fullImage.fallback
-				? '<div class="ehD-viewer-fallback-badge">' + esc(t('viewer.full.fallback')) + '</div>'
+				? '<span class="ehD-viewer-fallback-badge">' + esc(t('viewer.full.fallback')) + '</span>'
 				: '';
 			imageHtml = baseImageHtml + fullOverlayHtml + fallbackHtml;
 		}
@@ -756,13 +756,13 @@ function mountWidget(deps) {
 			'<div class="ehD-viewer-backdrop" data-action="close-viewer"></div>' +
 			'<div class="ehD-viewer-panel">' +
 				'<div class="ehD-viewer-head">' +
-					'<div class="ehD-viewer-info">' +
-						'<div class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + '</span>' + galleryCount + '</div>' +
-						'<div class="ehD-viewer-sub">' +
+					'<span class="ehD-viewer-info">' +
+						'<span class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + '</span>' + galleryCount + '</span>' +
+						'<span class="ehD-viewer-sub">' +
 							'<span class="ehD-viewer-page">' + esc(t('viewer.page', { n: pageIndex, total: total || '?' })) + '</span>' +
 							'<span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
-						'</div>' +
-					'</div>' +
+						'</span>' +
+					'</span>' +
 					'<div class="ehD-viewer-actions">' + viewerModeButton + viewerAddButton +
 						'<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon('x') + '</button>' +
 					'</div>' +

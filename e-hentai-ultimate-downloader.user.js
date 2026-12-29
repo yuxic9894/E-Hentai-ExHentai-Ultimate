@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.26
+// @version      2.0.27
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -13978,7 +13978,7 @@ Are you sure to continue downloading?`,
       costText,
       costTitle: costText ? costTitleText(ctx) : ""
     });
-    return '<div class="ehD-gallery">' + renderCoverThumb(gallery.thumb, gallery.thumbSprite, 48, 48) + '<div class="ehD-gallery-copy"><div class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</div><div class="ehD-gallery-meta">' + metaHtml + "</div></div></div>";
+    return '<div class="ehD-gallery">' + renderCoverThumb(gallery.thumb, gallery.thumbSprite, 48, 48) + '<div class="ehD-gallery-copy"><span class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</span><span class="ehD-gallery-meta">' + metaHtml + "</span></div></div>";
   }
   function renderOptions(ctx) {
     var options = ctx.options || {};
@@ -14012,22 +14012,22 @@ Are you sure to continue downloading?`,
         thumb = '<span class="ehD-split-thumb"></span>';
       }
       var thumbHtml = page.thumb ? '<button class="ehD-split-thumb-btn" type="button" data-action="open-page-viewer" data-page="' + idx + '" aria-label="' + esc(t("viewer.open", { n: idx })) + '" title="' + esc(t("viewer.open", { n: idx })) + '">' + thumb + "</button>" : thumb;
-      rows += '<div class="ehD-split-page ehD-current-page" data-current-page="' + idx + '">' + thumbHtml + '<div class="ehD-split-page-label"><span class="ehD-split-page-idx">#' + pad2(idx) + '</span><span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + "</span></div></div>";
+      rows += '<div class="ehD-split-page ehD-current-page" data-current-page="' + idx + '">' + thumbHtml + '<span class="ehD-split-page-label"><span class="ehD-split-page-idx">#' + pad2(idx) + '</span><span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + "</span></span></div>";
     }
     var body = "";
     if (pagesState.loading && !pages.length) {
       body = '<div class="ehD-split-empty">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
     } else if (pagesState.error && !pages.length) {
-      body = '<div class="ehD-split-empty"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="current-pages-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
+      body = '<div class="ehD-split-empty"><span class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="current-pages-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
     } else if (!visibleCount) {
       body = '<div class="ehD-split-empty">' + esc(t("list.split.empty")) + "</div>";
     } else {
       var notes = "";
       if (pagesState.loading) notes += '<div class="ehD-split-note">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
       if (pagesState.error) {
-        notes += '<div class="ehD-split-note"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="current-pages-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
+        notes += '<div class="ehD-split-note"><span class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="current-pages-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
       }
-      body = '<div class="ehD-split-pages ehD-current-pages-list">' + rows + notes + "</div>";
+      body = '<div class="ehD-split-pages">' + rows + notes + "</div>";
       if (totalRows > visibleCount) {
         body += '<div class="ehD-split-more"><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="current-more">' + esc(t("list.split.more", { n: fmtNum(totalRows - visibleCount) })) + "</button></div>";
       }
@@ -14064,7 +14064,7 @@ Are you sure to continue downloading?`,
     }
     var retryMax = options.retryCount || 3;
     var rows = "";
-    if (start > 0) rows += '<div class="ehD-page-list-note">' + esc(t("progress.page.moreBefore", { n: fmtNum(start) })) + "</div>";
+    if (start > 0) rows += '<span class="ehD-page-list-note">' + esc(t("progress.page.moreBefore", { n: fmtNum(start) })) + "</span>";
     for (var i = start; i < end; i++) {
       var p = all[i] || {};
       var state2 = p.state || "waiting";
@@ -14073,9 +14073,9 @@ Are you sure to continue downloading?`,
       var canAbort = state2 !== "done" && state2 !== "waiting";
       var realIndex = p.realIndex || i + 1;
       var name = p.name || "#" + pad2(realIndex);
-      rows += '<div class="ehD-page-row ehD-page-row--' + esc(state2) + '" data-page-row="' + i + '"><div class="ehD-page-line"><span class="ehD-page-idx">#' + pad2(realIndex) + '</span><span class="ehD-page-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="ehD-page-pct">' + pct + '%</span><span class="ehD-page-status">' + esc(pageStatusText({ state: state2, retry: p.retry, error: p.error }, retryMax)) + "</span>" + (canAbort ? '<button class="ehD-page-abort" type="button" data-action="abort-page" data-page="' + i + '">' + esc(t("progress.page.abort")) + "</button>" : "") + '</div><div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state2 === "failed" ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : "") + "</div></div>";
+      rows += '<div class="ehD-page-row ehD-page-row--' + esc(state2) + '" data-page-row="' + i + '"><span class="ehD-page-line"><span class="ehD-page-idx">#' + pad2(realIndex) + '</span><span class="ehD-page-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="ehD-page-pct">' + pct + '%</span><span class="ehD-page-status">' + esc(pageStatusText({ state: state2, retry: p.retry, error: p.error }, retryMax)) + "</span>" + (canAbort ? '<button class="ehD-page-abort" type="button" data-action="abort-page" data-page="' + i + '">' + esc(t("progress.page.abort")) + "</button>" : "") + '</span><div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state2 === "failed" ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : "") + "</div></div>";
     }
-    if (end < total) rows += '<div class="ehD-page-list-note">' + esc(t("progress.page.moreAfter", { n: fmtNum(total - end) })) + "</div>";
+    if (end < total) rows += '<span class="ehD-page-list-note">' + esc(t("progress.page.moreAfter", { n: fmtNum(total - end) })) + "</span>";
     return rows;
   }
   function renderPageList(ctx) {
@@ -14129,7 +14129,7 @@ Are you sure to continue downloading?`,
     var sizeText = formatSize(progress.sizeMB || 0);
     var activity = paused ? { kind: "paused" } : progress.activity || { kind: "downloading" };
     var noteClass = paused ? " ehD-task-note--warn" : "";
-    return '<section class="ehD-task-well" aria-label="' + esc(t("progress.heading")) + '"><div class="ehD-task-head"><div class="ehD-task-title"><span class="ehD-section-label">' + esc(t("progress.heading")) + '</span><span class="ehD-state-pill ' + (paused ? "ehD-state-pill--paused" : "ehD-state-pill--active") + '">' + esc(paused ? t("list.status.paused", { percent: pct }) : t("list.status.downloading", { percent: pct })) + '</span></div><button class="ehD-btn ehD-btn--ghost ehD-btn--sm ehD-pause-button" type="button" data-action="pause-current">' + icon(paused ? "play" : "pause") + "<span>" + esc(paused ? t("progress.resume") : t("progress.pause")) + '</span></button></div><div class="ehD-progress-head"><span>' + esc(t("progress.overall")) + "</span><strong>" + pct + '%</strong></div><div class="ehD-progress-track' + (paused ? " ehD-progress-track--paused" : "") + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div><div class="ehD-task-metrics"><div class="ehD-metric-group"><span class="ehD-metric-key">' + esc(t("progress.queueKey")) + '</span><div class="ehD-metric-values"><span class="ehD-metric ehD-metric--success"><strong>' + fmtNum(done) + "</strong>" + esc(t("progress.metric.done")) + '</span><span class="ehD-metric' + (failed ? " ehD-metric--danger" : "") + '"><strong>' + fmtNum(failed) + "</strong>" + esc(t("progress.metric.failed")) + '</span><span class="ehD-metric"><strong>' + fmtNum(waiting) + "</strong>" + esc(t("progress.metric.waiting")) + '</span></div></div><div class="ehD-metric-group"><span class="ehD-metric-key">' + esc(t("progress.resultKey")) + '</span><div class="ehD-metric-values"><span class="ehD-metric"><strong>' + esc(speedText) + "</strong>" + esc(t("progress.metric.speed")) + '</span><span class="ehD-metric"><strong>' + esc(sizeText) + "</strong>" + esc(t("progress.metric.size")) + '</span></div></div></div><div class="ehD-task-actions"><button class="ehD-btn ehD-btn--danger-ghost ehD-btn--sm" type="button" data-action="cancel-current">' + icon("x") + "<span>" + esc(t("progress.cancel")) + '</span></button><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="force-save">' + icon("download") + "<span>" + esc(t("progress.forceSave")) + "</span></button></div>" + renderPauseActions(ctx) + '<p class="ehD-task-note' + noteClass + '">' + icon("info") + "<span>" + esc(activityText(activity)) + "</span></p>" + renderPageList(ctx) + "</section>";
+    return '<section class="ehD-task-well" aria-label="' + esc(t("progress.heading")) + '"><div class="ehD-task-head"><span class="ehD-task-title"><span class="ehD-section-label">' + esc(t("progress.heading")) + '</span><span class="ehD-state-pill ' + (paused ? "ehD-state-pill--paused" : "ehD-state-pill--active") + '">' + esc(paused ? t("list.status.paused", { percent: pct }) : t("list.status.downloading", { percent: pct })) + '</span></span><button class="ehD-btn ehD-btn--ghost ehD-btn--sm ehD-pause-button" type="button" data-action="pause-current">' + icon(paused ? "play" : "pause") + "<span>" + esc(paused ? t("progress.resume") : t("progress.pause")) + '</span></button></div><span class="ehD-progress-head"><span>' + esc(t("progress.overall")) + "</span><strong>" + pct + '%</strong></span><div class="ehD-progress-track' + (paused ? " ehD-progress-track--paused" : "") + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div><div class="ehD-task-metrics"><span class="ehD-metric-group"><span class="ehD-metric-key">' + esc(t("progress.queueKey")) + '</span><span class="ehD-metric-values"><span class="ehD-metric ehD-metric--success"><strong>' + fmtNum(done) + "</strong>" + esc(t("progress.metric.done")) + '</span><span class="ehD-metric' + (failed ? " ehD-metric--danger" : "") + '"><strong>' + fmtNum(failed) + "</strong>" + esc(t("progress.metric.failed")) + '</span><span class="ehD-metric"><strong>' + fmtNum(waiting) + "</strong>" + esc(t("progress.metric.waiting")) + '</span></span></span><span class="ehD-metric-group"><span class="ehD-metric-key">' + esc(t("progress.resultKey")) + '</span><span class="ehD-metric-values"><span class="ehD-metric"><strong>' + esc(speedText) + "</strong>" + esc(t("progress.metric.speed")) + '</span><span class="ehD-metric"><strong>' + esc(sizeText) + "</strong>" + esc(t("progress.metric.size")) + '</span></span></span></div><div class="ehD-task-actions"><button class="ehD-btn ehD-btn--danger-ghost ehD-btn--sm" type="button" data-action="cancel-current">' + icon("x") + "<span>" + esc(t("progress.cancel")) + '</span></button><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="force-save">' + icon("download") + "<span>" + esc(t("progress.forceSave")) + "</span></button></div>" + renderPauseActions(ctx) + '<p class="ehD-task-note' + noteClass + '">' + icon("info") + "<span>" + esc(activityText(activity)) + "</span></p>" + renderPageList(ctx) + "</section>";
   }
   function renderResultWell(ctx) {
     var item = ctx.currentItem || {};
@@ -14151,7 +14151,7 @@ Are you sure to continue downloading?`,
         done: fmtNum(item.downloaded || result.done || 0)
       });
     }
-    return '<section class="ehD-task-well" aria-label="' + esc(t("progress.heading")) + '"><div class="ehD-task-head"><div class="ehD-task-title"><span class="ehD-section-label">' + esc(t("progress.heading")) + '</span><span class="ehD-state-pill ' + (done ? "ehD-state-pill--success" : "ehD-state-pill--danger") + '">' + esc(done ? t("progress.result.done") : t("progress.result.failed")) + '</span></div></div><div class="ehD-progress-head"><span>' + esc(t("progress.overall")) + "</span><strong>" + pct + '%</strong></div><div class="ehD-progress-track ' + (done ? "ehD-progress-track--done" : "ehD-progress-track--failed") + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div><p class="ehD-task-note ' + (done ? "ehD-task-note--success" : "ehD-task-note--danger") + '">' + icon(done ? "check" : "alert") + "<span>" + esc(summary) + '</span></p><div class="ehD-task-actions">' + (done ? '<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="redownload-current">' + icon("retry") + "<span>" + esc(t("progress.result.redownload")) + "</span></button>" : '<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="retry-current">' + icon("retry") + "<span>" + esc(t("progress.result.retryFailed")) + "</span></button>") + '<button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="tab" data-tab="list">' + icon("list") + "<span>" + esc(t("progress.result.viewList")) + "</span></button></div></section>";
+    return '<section class="ehD-task-well" aria-label="' + esc(t("progress.heading")) + '"><div class="ehD-task-head"><span class="ehD-task-title"><span class="ehD-section-label">' + esc(t("progress.heading")) + '</span><span class="ehD-state-pill ' + (done ? "ehD-state-pill--success" : "ehD-state-pill--danger") + '">' + esc(done ? t("progress.result.done") : t("progress.result.failed")) + '</span></span></div><span class="ehD-progress-head"><span>' + esc(t("progress.overall")) + "</span><strong>" + pct + '%</strong></span><div class="ehD-progress-track ' + (done ? "ehD-progress-track--done" : "ehD-progress-track--failed") + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div><p class="ehD-task-note ' + (done ? "ehD-task-note--success" : "ehD-task-note--danger") + '">' + icon(done ? "check" : "alert") + "<span>" + esc(summary) + '</span></p><div class="ehD-task-actions">' + (done ? '<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="redownload-current">' + icon("retry") + "<span>" + esc(t("progress.result.redownload")) + "</span></button>" : '<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="retry-current">' + icon("retry") + "<span>" + esc(t("progress.result.retryFailed")) + "</span></button>") + '<button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="tab" data-tab="list">' + icon("list") + "<span>" + esc(t("progress.result.viewList")) + "</span></button></div></section>";
   }
   function renderCurrentTab(ctx) {
     var gallery = ctx.gallery;
@@ -14214,13 +14214,13 @@ Are you sure to continue downloading?`,
     var head = '<div class="ehD-split-head"><span class="ehD-split-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span><span class="ehD-split-count">' + esc(total > 0 ? t("list.split.selected", { selected: fmtNum(selectedCount), total: fmtNum(total) }) : t("list.split.noPages")) + "</span></div>";
     var metaLine = "";
     if (output && output.outputName) {
-      metaLine += '<div class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></div>";
+      metaLine += '<span class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></span>";
     }
     if (costText) {
-      metaLine += '<div class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : "") + ">" + esc(t("list.cost", { cost: costText })) + "</div>";
+      metaLine += '<span class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : "") + ">" + esc(t("list.cost", { cost: costText })) + "</span>";
     }
     var rangeRow = '<div class="ehD-split-range"><input class="ehD-text-input ehD-text-input--mono" type="text" data-split-range value="' + esc(ctx.splitRangeDraft || "") + '" placeholder="' + esc(t("gallery.range.placeholder")) + '" aria-label="' + esc(t("gallery.range")) + '" title="' + esc(t("list.split.rangeTitle")) + '" autocomplete="off" spellcheck="false"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-apply-range">' + esc(t("list.split.rangeApply")) + "</button></div>";
-    var rangeError = ctx.splitRangeError ? '<div class="ehD-split-error">' + esc(ctx.splitRangeError) + "</div>" : "";
+    var rangeError = ctx.splitRangeError ? '<span class="ehD-split-error">' + esc(ctx.splitRangeError) + "</span>" : "";
     var activePageStates = ctx.activeId === item.id && ctx.activeProgress && ctx.activeProgress.pageStates ? ctx.activeProgress.pageStates : [];
     var pageStateByIndex = {};
     activePageStates.forEach(function(ps, i) {
@@ -14236,7 +14236,7 @@ Are you sure to continue downloading?`,
     if (pagesState.loading && !pages.length) {
       body = '<div class="ehD-split-empty">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
     } else if (pagesState.error && !pages.length) {
-      body = '<div class="ehD-split-empty"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
+      body = '<div class="ehD-split-empty"><span class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
     } else if (!pages.length) {
       body = '<div class="ehD-split-empty">' + esc(t("list.split.empty")) + "</div>";
     } else {
@@ -14282,7 +14282,7 @@ Are you sure to continue downloading?`,
       var notes = "";
       if (pagesState.loading) notes += '<div class="ehD-split-note">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
       if (pagesState.error) {
-        notes += '<div class="ehD-split-note"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
+        notes += '<div class="ehD-split-note"><span class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
       }
       body = '<div class="ehD-split-pages">' + rows + notes + "</div>";
     }
@@ -14305,7 +14305,7 @@ Are you sure to continue downloading?`,
     var helper = detectedText(listing.length, added);
     var costs = ctx.listingCosts || {};
     var splitToggle = '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="toggle-listing-split" aria-pressed="' + (ctx.listingSplitMode ? "true" : "false") + '" aria-label="' + esc(ctx.listingSplitMode ? t("list.split.close") : t("list.split")) + '" title="' + esc(ctx.listingSplitMode ? t("list.split.close") : t("list.split")) + '">' + icon("columns") + "</button>";
-    var head = '<div class="ehD-list-head"><div class="ehD-list-head-copy"><div class="ehD-section-label">' + esc(t("listing.heading")) + '</div><div class="ehD-helper">' + esc(helper) + "</div></div>" + splitToggle + '<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="add-all"' + (remaining === 0 ? " disabled" : "") + ">" + icon(remaining === 0 ? "check" : "plus") + "<span>" + esc(remaining === 0 ? t("listing.addAllDone") : t("listing.addAll")) + "</span></button></div>";
+    var head = '<div class="ehD-list-head"><span class="ehD-section-label">' + esc(t("listing.heading")) + '</span><span class="ehD-helper">' + esc(helper) + "</span>" + splitToggle + '<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="add-all"' + (remaining === 0 ? " disabled" : "") + ">" + icon(remaining === 0 ? "check" : "plus") + "<span>" + esc(remaining === 0 ? t("listing.addAllDone") : t("listing.addAll")) + "</span></button></div>";
     if (ctx.listingSplitMode) {
       var splitCtx = Object.assign({}, ctx, { splitItem: ctx.splitItem || null });
       return head + '<div class="ehD-split"><div class="ehD-split-list" role="listbox" aria-label="' + esc(t("listing.heading")) + '">' + listing.map(function(g) {
@@ -14328,7 +14328,7 @@ Are you sure to continue downloading?`,
       var expanded = !!(ctx.expandedListingGid && String(ctx.expandedListingGid) === String(g.gid));
       var expandLabel = expanded ? t("list.detail.collapse") : t("list.detail.expand");
       var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: ctx.splitItem && String(ctx.splitItem.gid) === String(g.gid) ? ctx.splitItem : null })) + "</div>" : "";
-      return '<div class="ehD-pick-item' + (expanded ? " is-expanded" : "") + '" data-gid="' + esc(g.gid) + '"><div class="ehD-pick-row">' + cover + '<div class="ehD-pick-copy"><div class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</div><div class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : "") + ">" + esc(meta) + '</div></div><button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + '</button><button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" aria-pressed="' + (isAdded ? "true" : "false") + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(isAdded ? "check" : "plus") + "</button></div>" + detail + "</div>";
+      return '<article class="ehD-pick-item' + (expanded ? " is-expanded" : "") + '" data-gid="' + esc(g.gid) + '"><div class="ehD-pick-row">' + cover + '<div class="ehD-pick-copy"><span class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</span><span class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : "") + ">" + esc(meta) + '</span></div><button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + '</button><button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" aria-pressed="' + (isAdded ? "true" : "false") + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(isAdded ? "check" : "plus") + "</button></div>" + detail + "</article>";
     }).join("");
     return head + '<div class="ehD-pick-list">' + rows + "</div>";
   }
@@ -14357,7 +14357,7 @@ Are you sure to continue downloading?`,
     var showTrack = active || item.status === "failed";
     var activeCls = item.id === ctx.activeId ? " is-active" + (item.status === "paused" ? " is-paused" : "") : "";
     var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
-    var outputLine = output && output.outputName ? '<div class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></div>" : "";
+    var outputLine = output && output.outputName ? '<span class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></span>" : "";
     var selectedPages = ctx.itemSelectedPages && ctx.itemSelectedPages[item.id];
     var costText = itemCostText(ctx, item);
     var costTitle = itemCostTitle(ctx, item);
@@ -14367,7 +14367,7 @@ Are you sure to continue downloading?`,
     var costSepHtml = costHtml && (detailHtml || itemMeta(item)) ? ' <span class="ehD-queue-sep" aria-hidden="true">·</span> ' : "";
     var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + "</div>" : "";
     var pageProgress = active && !expanded && progress && progress.pageStates && progress.pageStates.length ? '<div class="ehD-queue-pages">' + renderQueuePageList(progress, { retryCount: ctx.retryCount }) + "</div>" : "";
-    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span> <div class="ehD-queue-meta">' + esc(itemMeta(item)) + "</div>" + detailHtml + costSepHtml + costHtml + "</div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + pageProgress + detail + "</div></article>";
+    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><span class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span> <span class="ehD-queue-meta">' + esc(itemMeta(item)) + "</span>" + detailHtml + costSepHtml + costHtml + "</div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + pageProgress + detail + "</div></article>";
   }
   function renderSplitItem(ctx, item) {
     var selected = ctx.splitItem && ctx.splitItem.id === item.id;
@@ -14425,7 +14425,7 @@ Are you sure to continue downloading?`,
     });
     var chips = hasCost ? '<div class="ehD-chips ehD-list-chips"><span class="ehD-chip ehD-chip--accent">' + esc(t("list.cost", { cost: fmtNum(listCost) })) + "</span></div>" : "";
     var splitToggle = '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="toggle-split" aria-pressed="' + (ctx.splitMode ? "true" : "false") + '" aria-label="' + esc(ctx.splitMode ? t("list.split.close") : t("list.split")) + '" title="' + esc(ctx.splitMode ? t("list.split.close") : t("list.split")) + '">' + icon("columns") + "</button>";
-    var head = '<div class="ehD-list-head"><div class="ehD-list-head-copy"><div class="ehD-section-label">' + esc(t("list.heading")) + '</div><div class="ehD-helper">' + esc(summary) + "</div></div>" + splitToggle + headBtn + "</div>" + banner + chips;
+    var head = '<div class="ehD-list-head"><span class="ehD-section-label">' + esc(t("list.heading")) + '</span><span class="ehD-helper">' + esc(summary) + "</span>" + splitToggle + headBtn + "</div>" + banner + chips;
     if (ctx.splitMode) {
       var splitItem = ctx.splitItem || queue[0];
       var splitCtx = Object.assign({}, ctx, { splitItem });
@@ -14688,7 +14688,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.26 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.27 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -14849,26 +14849,19 @@ Are you sure to continue downloading?`,
 }
 .ehD-brand-mark .ehD-icon { width: 15px; height: 15px; stroke-width: 1.9; }
 
-.ehD-text-input, .ehD-select-control {
+.ehD-text-input {
   height: 32px; border: 1px solid var(--border); border-radius: 6px;
   background: var(--bg-inset); color: var(--text); font-size: 12px; line-height: 1.2;
   transition: border-color 140ms ease, background-color 140ms ease;
 }
-.ehD-text-input:hover, .ehD-select-control:hover { border-color: var(--border-strong); }
-.ehD-text-input:focus-visible, .ehD-select-control:focus-visible, .ehD-input-check:focus-visible {
+.ehD-text-input:hover { border-color: var(--border-strong); }
+.ehD-text-input:focus-visible, .ehD-input-check:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
 }
 .ehD-text-input { width: 100%; padding: 0 9px; }
 .ehD-text-input::placeholder { color: var(--text-3); opacity: 1; }
 .ehD-text-input--mono { font-family: var(--font-mono); font-size: 11px; }
 .ehD-text-input--sm { height: 26px; padding: 0 6px; font-size: 11.5px; }
-.ehD-select-control {
-  appearance: none; -webkit-appearance: none; max-width: 100%;
-  padding: 0 26px 0 9px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236E6E73' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 6px center; background-size: 13px;
-  cursor: pointer;
-}
 .ehD-input-check {
   appearance: none; -webkit-appearance: none;
   display: inline-grid; flex: none; place-items: center;
@@ -14881,8 +14874,8 @@ Are you sure to continue downloading?`,
   border-color: var(--accent-fill); background-color: var(--accent-fill);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4.5 4.5L19 7'/%3E%3C/svg%3E");
 }
-.ehD-helper { margin: 0; color: var(--text-3); font-size: 10.5px; line-height: 1.5; }
-.ehD-section-label { color: var(--text); font-size: 12.5px; font-weight: 650; line-height: 18px; }
+.ehD-helper { display: block; margin: 0; color: var(--text-3); font-size: 10.5px; line-height: 1.5; }
+.ehD-section-label { display: block; color: var(--text); font-size: 12.5px; font-weight: 650; line-height: 18px; }
 
 .ehD-cover {
   position: relative; display: block; flex: none; width: 44px; height: 44px; border-radius: 6px; overflow: hidden;
@@ -14921,8 +14914,7 @@ Are you sure to continue downloading?`,
   height: 48px; padding: 0 8px 0 14px;
   border-bottom: 1px solid var(--border-subtle);
 }
-.ehD-panel-brand { min-width: 0; flex: 1; }
-.ehD-panel-title { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; }
+.ehD-panel-title { display: flex; align-items: baseline; gap: 6px; flex: 1; min-width: 0; white-space: nowrap; }
 .ehD-panel-title strong { overflow: hidden; color: var(--text); font-size: 13px; font-weight: 650; letter-spacing: -0.012em; text-overflow: ellipsis; }
 .ehD-panel-version { flex: none; color: var(--text-3); font-size: 10.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
@@ -15089,7 +15081,7 @@ Are you sure to continue downloading?`,
 .ehD-gallery .ehD-cover { width: 48px; height: 48px; }
 .ehD-gallery-copy { min-width: 0; flex: 1; }
 .ehD-gallery-title { color: var(--text); font-size: 12.5px; font-weight: 600; line-height: 17px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.ehD-gallery-meta { margin-top: 2px; color: var(--text-3); font-size: 10.5px; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-gallery-meta { display: block; margin-top: 2px; color: var(--text-3); font-size: 10.5px; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .ehD-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
 .ehD-chip {
@@ -15156,7 +15148,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
 }
 .ehD-page-row { padding: 5px 2px 6px; }
-.ehD-page-list-note { padding: 4px 2px; color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+.ehD-page-list-note { display: block; padding: 4px 2px; color: var(--text-3); font-size: 10px; line-height: 14px; text-align: center; font-variant-numeric: tabular-nums; }
 .ehD-page-line { position: relative; display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 10.5px; line-height: 15px; }
 .ehD-page-idx { flex: none; width: 24px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .ehD-page-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-family: var(--font-mono); font-size: 10px; }
@@ -15211,19 +15203,18 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-disclosure-trigger:hover { background: var(--bg-hover); color: var(--text); }
 .ehD-disclosure-trigger > .ehD-icon:first-child { width: 15px; height: 15px; color: var(--text-3); }
 .ehD-disclosure-label { flex: none; color: var(--text); font-size: 11.5px; font-weight: 600; }
-.ehD-disclosure-summary { min-width: 0; margin-left: auto; overflow: hidden; color: var(--text-3); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
 .ehD-disclosure-chevron { width: 14px !important; height: 14px !important; flex: none; color: var(--text-3); transition: transform 150ms ease; }
 .ehD-disclosure-trigger[aria-expanded="true"] .ehD-disclosure-chevron { transform: rotate(180deg); }
-.ehD-disclosure-body { padding: 2px 2px 10px; display: flex; flex-direction: column; gap: 8px; }
 .ehD-token-list { display: flex; flex-wrap: wrap; gap: 3px 5px; color: var(--text-3); font-size: 10px; line-height: 16px; }
 .ehD-token-list > span { display: inline-flex; align-items: center; gap: 3px; }
-.ehD-token { padding: 0 3px; border: 1px solid var(--border-subtle); border-radius: 3px; background: var(--bg-subtle); color: var(--text-2); font-family: var(--font-mono); font-size: 9.5px; }
 .ehD-token-list code { padding: 0 3px; border: 1px solid var(--border-subtle); border-radius: 3px; background: var(--bg-subtle); color: var(--text-2); font-family: var(--font-mono); font-size: 9.5px; }
 
 /* Listing tab (本页画廊) */
-.ehD-list-head { display: flex; align-items: center; gap: 10px; }
-.ehD-list-head-copy { min-width: 0; flex: 1; }
-.ehD-list-head .ehD-helper { margin-top: 1px; font-variant-numeric: tabular-nums; }
+.ehD-list-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "title split primary" "helper split primary"; column-gap: 10px; align-items: center; }
+.ehD-list-head > .ehD-section-label { grid-area: title; }
+.ehD-list-head > .ehD-helper { grid-area: helper; margin-top: 1px; font-variant-numeric: tabular-nums; }
+.ehD-list-head > .ehD-icon-btn { grid-area: split; }
+.ehD-list-head > .ehD-btn { grid-area: primary; }
 .ehD-pick-list { margin-top: 8px; }
 .ehD-pick-item { border-bottom: 1px solid var(--border-subtle); }
 .ehD-pick-item:last-child { border-bottom: 0; }
@@ -15232,7 +15223,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-pick-row .ehD-cover { width: 36px; height: 36px; border-radius: 5px; }
 .ehD-pick-copy { min-width: 0; flex: 1; }
 .ehD-pick-title { color: var(--text); font-size: 11.5px; font-weight: 550; line-height: 16px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.ehD-pick-meta { margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ehD-pick-meta { display: block; margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ehD-add-toggle {
   display: inline-grid; place-items: center; flex: none;
   width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 50%;
@@ -15271,7 +15262,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-queue-output { display: flex; align-items: center; gap: 4px; margin-top: 1px; color: var(--text-3); font-size: 10px; line-height: 14px; min-width: 0; }
 .ehD-queue-output .ehD-icon { width: 11px; height: 11px; flex: none; }
 .ehD-queue-output span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 9.5px; }
-.ehD-queue-cost { color: var(--text-3); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ehD-queue-cost { display: block; color: var(--text-3); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ehD-queue-status { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; margin-top: 4px; }
 .ehD-queue-sep { color: var(--text-3); font-size: 10px; line-height: 14px; }
 .ehD-queue-detail { color: var(--text-3); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -15328,7 +15319,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-count { flex: none; color: var(--text-3); font-size: 10px; font-variant-numeric: tabular-nums; }
 .ehD-split-range { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
 .ehD-split-range .ehD-text-input { flex: 1; min-width: 0; height: 26px; font-size: 10.5px; }
-.ehD-split-error { margin-top: 5px; color: var(--danger); font-size: 10px; line-height: 14px; }
+.ehD-split-error { display: block; margin-top: 5px; color: var(--danger); font-size: 10px; line-height: 14px; }
 .ehD-split-pages { max-height: 360px; overflow-y: auto; margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--border-subtle); scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .ehD-split-page { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 5px 2px; border-bottom: 1px solid var(--border-subtle); }
 .ehD-split-page:last-child { border-bottom: 0; }
@@ -15421,10 +15412,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-setting-row { padding: 7px 0; border-bottom: 1px solid var(--border-subtle); color: var(--text); font-size: 11.5px; line-height: 18px; }
 .ehD-setting-row:last-child { border-bottom: 0; }
 .ehD-setting-row label { cursor: pointer; }
-.ehD-setting-inline { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
 .ehD-setting-num { width: 46px; height: 26px; padding: 0 4px; text-align: center; font-size: 11.5px; }
 .ehD-setting-text { width: 112px; height: 26px; padding: 0 6px; font-size: 11px; }
-.ehD-setting-select { height: 28px; padding: 0 24px 0 8px; font-size: 11.5px; vertical-align: middle; }
 .ehD-setting-row--stack { display: flex; flex-direction: column; gap: 6px; }
 .ehD-setting-row--stack .ehD-setting-label { font-weight: 500; }
 .ehD-setting-row--disabled { opacity: 0.5; }
@@ -15432,9 +15421,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-seg button { height: 24px; padding: 0 9px; border-radius: 5px; background: transparent; color: var(--text-2); font-size: 11px; font-weight: 500; white-space: nowrap; }
 .ehD-seg button:hover { color: var(--text); background: var(--bg-hover); }
 .ehD-seg button[aria-checked="true"] { background: var(--seg-active); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
-.ehD-check-group { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; }
-.ehD-check-group .ehD-check-row { min-height: 22px; font-size: 11px; }
-.ehD-setting-note { margin-top: 2px; color: var(--text-3); font-size: 10px; line-height: 15px; }
 .ehD-setting-templates { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .ehD-setting-templates--shared { margin-top: 0; padding: 6px 0 2px; }
 .ehD-setting-templates .ehD-helper { font-size: 10px; }
@@ -15442,7 +15428,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-settings-feedback { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
 .ehD-notes-body { display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 8px; color: var(--text-3); font-size: 10px; line-height: 15px; }
 .ehD-notes-body p { margin: 0; }
-.ehD-settings-tabpane { margin-top: 10px; }
 
 /* Toasts */
 .ehD-toasts {
@@ -15500,7 +15485,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.26";
+  var VERSION = "2.0.27";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -15856,7 +15841,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var expandLabel = ctx.panelExpanded ? t("panel.restore") : t("panel.expand");
       var accountHtml = renderAccountStripHtml(ctx);
       var accountToggleHtml = renderAccountToggleHtml(ctx);
-      return '<section class="ehD-panel' + (ctx.panelExpanded ? " ehD-panel--expanded" : "") + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '"><header class="ehD-panel-header"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-brand"><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div></div><button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? "restore" : "maximize") + '</button><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs-row"><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + "</div>" + accountToggleHtml + "</div>" + accountHtml + '<div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
+      return '<section class="ehD-panel' + (ctx.panelExpanded ? " ehD-panel--expanded" : "") + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '"><header class="ehD-panel-header"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div><button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? "restore" : "maximize") + '</button><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs-row"><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + "</div>" + accountToggleHtml + "</div>" + accountHtml + '<div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
     }
     function stripPageThumbHtml(page, index, sharedThumbs) {
       if (page && page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
@@ -16078,7 +16063,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (pagesState.loading && !pages.length) {
         imageHtml = '<div class="ehD-viewer-empty">' + icon("loader", "is-spinning") + " " + esc(t("list.split.loading")) + "</div>";
       } else if (pagesState.error) {
-        imageHtml = '<div class="ehD-viewer-empty"><div class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-pages-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
+        imageHtml = '<div class="ehD-viewer-empty"><span class="ehD-split-error">' + esc(t("list.split.failed", { reason: pagesState.error })) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-pages-retry">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div>";
       } else {
         var baseImageHtml;
         if (imageMode !== "sprite" && fullImage && fullImage.src) {
@@ -16098,13 +16083,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         if (imageMode !== "sprite" && fullImage && !fullImage.src) {
           if (fullImage.error) {
             var errorKey = imageMode === "full" ? "viewer.full.error" : "viewer.resample.error";
-            fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--error"><div class="ehD-viewer-full-pill"><div class="ehD-split-error">' + esc(t(errorKey, { reason: fullImage.error })) + '</div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-full-retry" data-page="' + pageIndex + '">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></div></div>";
+            fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--error"><span class="ehD-viewer-full-pill"><span class="ehD-split-error">' + esc(t(errorKey, { reason: fullImage.error })) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="viewer-full-retry" data-page="' + pageIndex + '">' + icon("retry") + "<span>" + esc(t("list.split.retry")) + "</span></button></span></div>";
           } else if (fullImage.loading) {
             var loadingKey = imageMode === "full" ? "viewer.full.loading" : "viewer.resample.loading";
             fullOverlayHtml = '<div class="ehD-viewer-full-status ehD-viewer-full-status--loading"><span class="ehD-viewer-full-pill">' + icon("loader", "is-spinning") + "<span>" + esc(t(loadingKey)) + "</span></span></div>";
           }
         }
-        var fallbackHtml = imageMode !== "sprite" && fullImage && fullImage.src && fullImage.fallback ? '<div class="ehD-viewer-fallback-badge">' + esc(t("viewer.full.fallback")) + "</div>" : "";
+        var fallbackHtml = imageMode !== "sprite" && fullImage && fullImage.src && fullImage.fallback ? '<span class="ehD-viewer-fallback-badge">' + esc(t("viewer.full.fallback")) + "</span>" : "";
         imageHtml = baseImageHtml + fullOverlayHtml + fallbackHtml;
       }
       var hasPrev = pageIndex > 1 || !!viewer.prev;
@@ -16159,7 +16144,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         nextCoverHtml = '<button class="ehD-viewer-strip-cover" type="button" data-action="viewer-gallery-next" aria-label="' + esc(nextCoverLabel) + '" title="' + esc(nextCoverLabel) + '">' + stripCoverThumbHtml(viewer.next) + "</button>";
       }
       var stripHtml = '<div class="ehD-viewer-strip" role="region" aria-label="' + esc(t("viewer.strip")) + '">' + prevCoverHtml + '<div class="ehD-viewer-strip-track" data-strip-start="' + stripRenderedStart + '" data-strip-end="' + stripRenderedEnd + '" data-strip-total="' + total + '" data-strip-all="' + (stripAll ? "1" : "0") + '">' + stripPagesHtml + "</div>" + nextCoverHtml + "</div>";
-      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><div class="ehD-viewer-info"><div class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</div><div class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></div></div><div class="ehD-viewer-actions">' + viewerModeButton + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + '</button></div></div><div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage" style="width:' + stageW + "px;height:" + stageH + 'px">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + "</button></div>" + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
+      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><span class="ehD-viewer-info"><span class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</span><span class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></span></span><div class="ehD-viewer-actions">' + viewerModeButton + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + '</button></div></div><div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage" style="width:' + stageW + "px;height:" + stageH + 'px">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + "</button></div>" + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><span class="ehD-viewer-hint">' + esc(t("viewer.hint")) + '</span><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
     }
     function centerViewerStrip() {
       var track = shadow.querySelector(".ehD-viewer-strip-track");

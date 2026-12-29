@@ -316,7 +316,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.26');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.27');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -2554,6 +2554,7 @@ describe('viewer full-resolution image mode', () => {
     expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
     const loading = shadow.querySelector('.ehD-viewer-full-status--loading');
     expect(loading).not.toBeNull();
+    expect(loading.querySelector('.ehD-viewer-full-pill').tagName).toBe('SPAN');
     expect(loading.textContent).toContain('正在加载原图…');
     expect(shadow.querySelectorAll('.ehD-viewer-strip-thumb[data-sprite-url]').length).toBe(2);
   });
@@ -2576,6 +2577,8 @@ describe('viewer full-resolution image mode', () => {
     expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
     const status = shadow.querySelector('.ehD-viewer-full-status--error');
     expect(status).not.toBeNull();
+    expect(status.querySelector('.ehD-viewer-full-pill').tagName).toBe('SPAN');
+    expect(status.querySelector('.ehD-split-error').tagName).toBe('SPAN');
     expect(status.textContent).toContain('原图加载失败：网络错误');
     const retry = status.querySelector('[data-action="viewer-full-retry"]');
     expect(retry).not.toBeNull();
@@ -2618,6 +2621,7 @@ describe('viewer full-resolution image mode', () => {
     const { shadow, widget } = fullHarness({ loading: false, error: '', src: 'blob:resample-1', fallback: true, mode: 'resample' });
     widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
     expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:resample-1');
+    expect(shadow.querySelector('.ehD-viewer-fallback-badge').tagName).toBe('SPAN');
     expect(shadow.querySelector('.ehD-viewer-fallback-badge').textContent).toBe('已回退为缩放图');
   });
 });
@@ -2674,5 +2678,31 @@ describe('incremental viewer page loading', () => {
     shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
     expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 2');
+  });
+});
+
+describe('DOM structure semantics', () => {
+  it('merges the panel title wrapper into the title row and keeps header controls semantic', () => {
+    const { shadow, widget } = createHarness();
+    const header = shadow.querySelector('.ehD-panel-header');
+    expect(header.querySelector('.ehD-panel-brand')).toBeNull();
+    const title = header.querySelector('.ehD-panel-title');
+    expect(title.parentElement).toBe(header);
+    expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.27');
+    widget.destroy();
+  });
+
+  it('uses span metadata inside the viewer header rows', () => {
+    const queue = [makeItem(1, { totalPages: 2, pages: 2 })];
+    const pagesByKey = {
+      [queue[0].id]: { loading: false, error: '', pages: [{ index: 1, name: 'a1.jpg', thumb: 'https://ehgt.org/a1.jpg' }, { index: 2, name: 'a2.jpg', thumb: 'https://ehgt.org/a2.jpg' }] },
+    };
+    const { shadow, widget } = createHarness({ queue, pagesByKey, splitTotal: 2 });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(shadow.querySelector('.ehD-viewer-info').tagName).toBe('SPAN');
+    expect(shadow.querySelector('.ehD-viewer-gallery-row').tagName).toBe('SPAN');
+    expect(shadow.querySelector('.ehD-viewer-sub').tagName).toBe('SPAN');
+    widget.destroy();
   });
 });

@@ -30,7 +30,8 @@ function renderListingTab(ctx) {
 	var costs = ctx.listingCosts || {};
 	var splitToggle = '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="toggle-listing-split" aria-pressed="' + (ctx.listingSplitMode ? 'true' : 'false') + '" aria-label="' + esc(ctx.listingSplitMode ? t('list.split.close') : t('list.split')) + '" title="' + esc(ctx.listingSplitMode ? t('list.split.close') : t('list.split')) + '">' + icon('columns') + '</button>';
 	var head = '<div class="ehD-list-head">' +
-		'<div class="ehD-list-head-copy"><div class="ehD-section-label">' + esc(t('listing.heading')) + '</div><div class="ehD-helper">' + esc(helper) + '</div></div>' +
+		'<span class="ehD-section-label">' + esc(t('listing.heading')) + '</span>' +
+		'<span class="ehD-helper">' + esc(helper) + '</span>' +
 		splitToggle +
 		'<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="add-all"' + (remaining === 0 ? ' disabled' : '') + '>' + icon(remaining === 0 ? 'check' : 'plus') + '<span>' + esc(remaining === 0 ? t('listing.addAllDone') : t('listing.addAll')) + '</span></button>' +
 	'</div>';
@@ -60,15 +61,15 @@ function renderListingTab(ctx) {
 		var detail = expanded
 			? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: ctx.splitItem && String(ctx.splitItem.gid) === String(g.gid) ? ctx.splitItem : null })) + '</div>'
 			: '';
-		return '<div class="ehD-pick-item' + (expanded ? ' is-expanded' : '') + '" data-gid="' + esc(g.gid) + '">' +
+		return '<article class="ehD-pick-item' + (expanded ? ' is-expanded' : '') + '" data-gid="' + esc(g.gid) + '">' +
 			'<div class="ehD-pick-row">' +
 				cover +
-				'<div class="ehD-pick-copy"><div class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</div><div class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : '') + '>' + esc(meta) + '</div></div>' +
+				'<div class="ehD-pick-copy"><span class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</span><span class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : '') + '>' + esc(meta) + '</span></div>' +
 				'<button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon('chevronDown') + '</button>' +
 				'<button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" aria-pressed="' + (isAdded ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(isAdded ? 'check' : 'plus') + '</button>' +
 			'</div>' +
 			detail +
-		'</div>';
+		'</article>';
 	}).join('');
 	return head + '<div class="ehD-pick-list">' + rows + '</div>';
 }

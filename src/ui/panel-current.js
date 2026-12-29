@@ -48,8 +48,8 @@ function renderGallerySummary(gallery, ctx) {
 	return '<div class="ehD-gallery">' +
 		renderCoverThumb(gallery.thumb, gallery.thumbSprite, 48, 48) +
 		'<div class="ehD-gallery-copy">' +
-			'<div class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</div>' +
-			'<div class="ehD-gallery-meta">' + metaHtml + '</div>' +
+			'<span class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</span>' +
+			'<span class="ehD-gallery-meta">' + metaHtml + '</span>' +
 		'</div>' +
 	'</div>';
 }
@@ -97,10 +97,10 @@ function renderCurrentPages(ctx) {
 			: thumb;
 		rows += '<div class="ehD-split-page ehD-current-page" data-current-page="' + idx + '">' +
 			thumbHtml +
-			'<div class="ehD-split-page-label">' +
+			'<span class="ehD-split-page-label">' +
 				'<span class="ehD-split-page-idx">#' + pad2(idx) + '</span>' +
 				'<span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
-			'</div>' +
+			'</span>' +
 		'</div>';
 	}
 	var body = '';
@@ -108,7 +108,7 @@ function renderCurrentPages(ctx) {
 		body = '<div class="ehD-split-empty">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</div>';
 	}
 	else if (pagesState.error && !pages.length) {
-		body = '<div class="ehD-split-empty"><div class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</div>' +
+		body = '<div class="ehD-split-empty"><span class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</span>' +
 			'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="current-pages-retry">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div>';
 	}
 	else if (!visibleCount) {
@@ -118,10 +118,10 @@ function renderCurrentPages(ctx) {
 		var notes = '';
 		if (pagesState.loading) notes += '<div class="ehD-split-note">' + icon('loader', 'is-spinning') + ' ' + esc(t('list.split.loading')) + '</div>';
 		if (pagesState.error) {
-			notes += '<div class="ehD-split-note"><div class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</div>' +
+			notes += '<div class="ehD-split-note"><span class="ehD-split-error">' + esc(t('list.split.failed', { reason: pagesState.error })) + '</span>' +
 				'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="current-pages-retry">' + icon('retry') + '<span>' + esc(t('list.split.retry')) + '</span></button></div>';
 		}
-		body = '<div class="ehD-split-pages ehD-current-pages-list">' + rows + notes + '</div>';
+		body = '<div class="ehD-split-pages">' + rows + notes + '</div>';
 		if (totalRows > visibleCount) {
 			body += '<div class="ehD-split-more"><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="current-more">' + esc(t('list.split.more', { n: fmtNum(totalRows - visibleCount) })) + '</button></div>';
 		}
@@ -163,7 +163,7 @@ function renderPageRows(progress, options) {
 	}
 	var retryMax = options.retryCount || 3;
 	var rows = '';
-	if (start > 0) rows += '<div class="ehD-page-list-note">' + esc(t('progress.page.moreBefore', { n: fmtNum(start) })) + '</div>';
+	if (start > 0) rows += '<span class="ehD-page-list-note">' + esc(t('progress.page.moreBefore', { n: fmtNum(start) })) + '</span>';
 	for (var i = start; i < end; i++) {
 		var p = all[i] || {};
 		var state = p.state || 'waiting';
@@ -173,17 +173,17 @@ function renderPageRows(progress, options) {
 		var realIndex = p.realIndex || (i + 1);
 		var name = p.name || ('#' + pad2(realIndex));
 		rows += '<div class="ehD-page-row ehD-page-row--' + esc(state) + '" data-page-row="' + i + '">' +
-			'<div class="ehD-page-line">' +
+			'<span class="ehD-page-line">' +
 				'<span class="ehD-page-idx">#' + pad2(realIndex) + '</span>' +
 				'<span class="ehD-page-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
 				'<span class="ehD-page-pct">' + pct + '%</span>' +
 				'<span class="ehD-page-status">' + esc(pageStatusText({ state: state, retry: p.retry, error: p.error }, retryMax)) + '</span>' +
 				(canAbort ? '<button class="ehD-page-abort" type="button" data-action="abort-page" data-page="' + i + '">' + esc(t('progress.page.abort')) + '</button>' : '') +
-			'</div>' +
+			'</span>' +
 			'<div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state === 'failed' ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : '') + '</div>' +
 		'</div>';
 	}
-	if (end < total) rows += '<div class="ehD-page-list-note">' + esc(t('progress.page.moreAfter', { n: fmtNum(total - end) })) + '</div>';
+	if (end < total) rows += '<span class="ehD-page-list-note">' + esc(t('progress.page.moreAfter', { n: fmtNum(total - end) })) + '</span>';
 	return rows;
 }
 
@@ -247,21 +247,21 @@ function renderTaskWell(ctx) {
 	var noteClass = paused ? ' ehD-task-note--warn' : '';
 	return '<section class="ehD-task-well" aria-label="' + esc(t('progress.heading')) + '">' +
 		'<div class="ehD-task-head">' +
-			'<div class="ehD-task-title"><span class="ehD-section-label">' + esc(t('progress.heading')) + '</span><span class="ehD-state-pill ' + (paused ? 'ehD-state-pill--paused' : 'ehD-state-pill--active') + '">' + esc(paused ? t('list.status.paused', { percent: pct }) : t('list.status.downloading', { percent: pct })) + '</span></div>' +
+			'<span class="ehD-task-title"><span class="ehD-section-label">' + esc(t('progress.heading')) + '</span><span class="ehD-state-pill ' + (paused ? 'ehD-state-pill--paused' : 'ehD-state-pill--active') + '">' + esc(paused ? t('list.status.paused', { percent: pct }) : t('list.status.downloading', { percent: pct })) + '</span></span>' +
 			'<button class="ehD-btn ehD-btn--ghost ehD-btn--sm ehD-pause-button" type="button" data-action="pause-current">' + icon(paused ? 'play' : 'pause') + '<span>' + esc(paused ? t('progress.resume') : t('progress.pause')) + '</span></button>' +
 		'</div>' +
-		'<div class="ehD-progress-head"><span>' + esc(t('progress.overall')) + '</span><strong>' + pct + '%</strong></div>' +
+		'<span class="ehD-progress-head"><span>' + esc(t('progress.overall')) + '</span><strong>' + pct + '%</strong></span>' +
 		'<div class="ehD-progress-track' + (paused ? ' ehD-progress-track--paused' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' +
 		'<div class="ehD-task-metrics">' +
-			'<div class="ehD-metric-group"><span class="ehD-metric-key">' + esc(t('progress.queueKey')) + '</span><div class="ehD-metric-values">' +
+			'<span class="ehD-metric-group"><span class="ehD-metric-key">' + esc(t('progress.queueKey')) + '</span><span class="ehD-metric-values">' +
 				'<span class="ehD-metric ehD-metric--success"><strong>' + fmtNum(done) + '</strong>' + esc(t('progress.metric.done')) + '</span>' +
 				'<span class="ehD-metric' + (failed ? ' ehD-metric--danger' : '') + '"><strong>' + fmtNum(failed) + '</strong>' + esc(t('progress.metric.failed')) + '</span>' +
 				'<span class="ehD-metric"><strong>' + fmtNum(waiting) + '</strong>' + esc(t('progress.metric.waiting')) + '</span>' +
-			'</div></div>' +
-			'<div class="ehD-metric-group"><span class="ehD-metric-key">' + esc(t('progress.resultKey')) + '</span><div class="ehD-metric-values">' +
+			'</span></span>' +
+			'<span class="ehD-metric-group"><span class="ehD-metric-key">' + esc(t('progress.resultKey')) + '</span><span class="ehD-metric-values">' +
 				'<span class="ehD-metric"><strong>' + esc(speedText) + '</strong>' + esc(t('progress.metric.speed')) + '</span>' +
 				'<span class="ehD-metric"><strong>' + esc(sizeText) + '</strong>' + esc(t('progress.metric.size')) + '</span>' +
-			'</div></div>' +
+			'</span></span>' +
 		'</div>' +
 		'<div class="ehD-task-actions">' +
 			'<button class="ehD-btn ehD-btn--danger-ghost ehD-btn--sm" type="button" data-action="cancel-current">' + icon('x') + '<span>' + esc(t('progress.cancel')) + '</span></button>' +
@@ -296,9 +296,9 @@ function renderResultWell(ctx) {
 	}
 	return '<section class="ehD-task-well" aria-label="' + esc(t('progress.heading')) + '">' +
 		'<div class="ehD-task-head">' +
-			'<div class="ehD-task-title"><span class="ehD-section-label">' + esc(t('progress.heading')) + '</span><span class="ehD-state-pill ' + (done ? 'ehD-state-pill--success' : 'ehD-state-pill--danger') + '">' + esc(done ? t('progress.result.done') : t('progress.result.failed')) + '</span></div>' +
+			'<span class="ehD-task-title"><span class="ehD-section-label">' + esc(t('progress.heading')) + '</span><span class="ehD-state-pill ' + (done ? 'ehD-state-pill--success' : 'ehD-state-pill--danger') + '">' + esc(done ? t('progress.result.done') : t('progress.result.failed')) + '</span></span>' +
 		'</div>' +
-		'<div class="ehD-progress-head"><span>' + esc(t('progress.overall')) + '</span><strong>' + pct + '%</strong></div>' +
+		'<span class="ehD-progress-head"><span>' + esc(t('progress.overall')) + '</span><strong>' + pct + '%</strong></span>' +
 		'<div class="ehD-progress-track ' + (done ? 'ehD-progress-track--done' : 'ehD-progress-track--failed') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' +
 		'<p class="ehD-task-note ' + (done ? 'ehD-task-note--success' : 'ehD-task-note--danger') + '">' + icon(done ? 'check' : 'alert') + '<span>' + esc(summary) + '</span></p>' +
 		'<div class="ehD-task-actions">' +

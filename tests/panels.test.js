@@ -950,3 +950,112 @@ describe('safe sprite sheet fallback in panels', () => {
     expect(cover.children.length).toBe(0);
   });
 });
+
+describe('DOM structure semantics', () => {
+  const queueItem = (overrides = {}) => ({
+    id: '4435713_394ebf9d8b',
+    gid: '4435713',
+    token: '394ebf9d8b',
+    url: 'https://exhentai.org/g/4435713/394ebf9d8b/',
+    title: 'Sample Gallery',
+    category: 'Doujinshi',
+    uploader: 'u',
+    pages: 15,
+    totalPages: 15,
+    thumb: '',
+    status: 'queued',
+    progress: 0,
+    downloaded: 0,
+    failed: 0,
+    sizeMB: 0,
+    speed: '',
+    error: '',
+    finishedAt: 0,
+    options: { range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [] },
+    ...overrides,
+  });
+
+  it('keeps structural grouping while rendering gallery and task metadata with span elements', () => {
+    const queue = [queueItem({ status: 'downloading', progress: 40, downloaded: 2, failed: 1, totalPages: 5 })];
+    const current = toDom(renderCurrentTab(baseCtx({
+      queue,
+      activeId: queue[0].id,
+      currentItem: queue[0],
+      currentProgress: {
+        done: 2,
+        failed: 1,
+        total: 5,
+        percent: 40,
+        speed: '1.8 MB/s',
+        sizeMB: 24.3,
+        pageStates: [{ state: 'done', progress: 1, name: '001.jpg', realIndex: 1 }],
+        activity: { kind: 'downloading' },
+      },
+      currentPages: { loading: false, error: '', pages: [{ index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' }] },
+    })));
+    expect(current.querySelector('.ehD-gallery-copy')).not.toBeNull();
+    expect(current.querySelector('.ehD-gallery-title').tagName).toBe('SPAN');
+    expect(current.querySelector('.ehD-gallery-meta').tagName).toBe('SPAN');
+    expect(current.querySelector('.ehD-task-title').tagName).toBe('SPAN');
+    expect(current.querySelector('.ehD-progress-head').tagName).toBe('SPAN');
+    expect(current.querySelector('.ehD-metric-group').tagName).toBe('SPAN');
+    expect(current.querySelector('.ehD-metric-values').tagName).toBe('SPAN');
+    expect(current.querySelector('.ehD-progress-track').tagName).toBe('DIV');
+    expect(current.querySelector('.ehD-split-page-label').tagName).toBe('SPAN');
+    const pages = current.querySelector('.ehD-current-pages .ehD-split-pages');
+    expect(pages.classList.contains('ehD-current-pages-list')).toBe(false);
+  });
+
+  it('uses span rows for page progress lines and page-list notes', () => {
+    const pageStates = Array.from({ length: 50 }, (_, i) => ({ state: i === 9 ? 'downloading' : (i < 9 ? 'done' : 'waiting'), progress: 0, name: `${i + 1}.jpg`, realIndex: i + 1 }));
+    const dom = toDom(renderPageList(baseCtx({ currentProgress: { pageStates } })));
+    expect(dom.querySelector('.ehD-page-line').tagName).toBe('SPAN');
+    expect(dom.querySelector('.ehD-page-list-note').tagName).toBe('SPAN');
+    expect(dom.querySelector('.ehD-page-row').tagName).toBe('DIV');
+    expect(dom.querySelector('.ehD-page-track').tagName).toBe('DIV');
+  });
+
+  it('renders the download list head without a copy wrapper and queue metadata as spans', () => {
+    const queue = [queueItem({ options: { range: '7-20', numberImages: null, fileName: '', dirName: '', excludedPages: [] } })];
+    const dom = toDom(renderListTab(baseCtx({
+      queue,
+      itemCosts: { [queue[0].id]: { cost: 14 } },
+      itemOutputs: { [queue[0].id]: { outputName: 'dir/Sample.zip' } },
+    })));
+    const head = dom.querySelector('.ehD-list-head');
+    expect(head.querySelector('.ehD-list-head-copy')).toBeNull();
+    expect(Array.from(head.children).map((el) => el.tagName)).toEqual(['SPAN', 'SPAN', 'BUTTON', 'BUTTON']);
+    expect(dom.querySelector('.ehD-queue-title').tagName).toBe('SPAN');
+    expect(dom.querySelector('.ehD-queue-meta').tagName).toBe('SPAN');
+    expect(dom.querySelector('.ehD-queue-output').tagName).toBe('SPAN');
+    expect(dom.querySelector('.ehD-queue-status').tagName).toBe('DIV');
+  });
+
+  it('renders split detail metadata as spans and listing entries as articles', () => {
+    const queue = [queueItem()];
+    const detail = toDom(renderSplitDetail(baseCtx({
+      splitItem: queue[0],
+      splitPages: { loading: false, error: 'network', pages: [] },
+      splitTotal: 15,
+      itemCosts: { [queue[0].id]: { cost: 14 } },
+      itemOutputs: { [queue[0].id]: { outputName: 'dir/Sample.zip' } },
+      splitRangeError: '范围无效',
+    })));
+    expect(detail.querySelector('.ehD-queue-output').tagName).toBe('SPAN');
+    expect(detail.querySelector('.ehD-queue-cost').tagName).toBe('SPAN');
+    expect(detail.querySelector('.ehD-split-error').tagName).toBe('SPAN');
+    const listing = toDom(renderListingTab(baseCtx({
+      scenario: 'listing',
+      listing: [{ gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', title: 'First', pages: 15, category: 'Doujinshi', thumb: '' }],
+      listingCosts: { 4435713: { cost: 15 } },
+    })));
+    const head = listing.querySelector('.ehD-list-head');
+    expect(head.querySelector('.ehD-list-head-copy')).toBeNull();
+    expect(Array.from(head.children).map((el) => el.tagName)).toEqual(['SPAN', 'SPAN', 'BUTTON', 'BUTTON']);
+    const pick = listing.querySelector('.ehD-pick-item');
+    expect(pick.tagName).toBe('ARTICLE');
+    expect(pick.querySelector('.ehD-pick-copy')).not.toBeNull();
+    expect(pick.querySelector('.ehD-pick-title').tagName).toBe('SPAN');
+    expect(pick.querySelector('.ehD-pick-meta').tagName).toBe('SPAN');
+  });
+});

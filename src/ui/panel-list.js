@@ -32,7 +32,7 @@ function renderQueueItem(ctx, item) {
 	var activeCls = item.id === ctx.activeId ? (' is-active' + (item.status === 'paused' ? ' is-paused' : '')) : '';
 	var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
 	var outputLine = output && output.outputName
-		? '<div class="ehD-queue-output" title="' + esc(t('list.output', { name: output.outputName })) + '">' + icon('file') + '<span>' + esc(output.outputName) + '</span></div>'
+		? '<span class="ehD-queue-output" title="' + esc(t('list.output', { name: output.outputName })) + '">' + icon('file') + '<span>' + esc(output.outputName) + '</span></span>'
 		: '';
 	var selectedPages = ctx.itemSelectedPages && ctx.itemSelectedPages[item.id];
 	var costText = itemCostText(ctx, item);
@@ -55,11 +55,11 @@ function renderQueueItem(ctx, item) {
 		renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) +
 		'<div class="ehD-queue-body">' +
 			'<div class="ehD-queue-top">' +
-				'<div class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div>' +
+				'<span class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span>' +
 				'<div class="ehD-queue-actions">' + actions + '</div>' +
 			'</div>' +
 			outputLine +
-			'<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span> <div class="ehD-queue-meta">' + esc(itemMeta(item)) + '</div>' + detailHtml + costSepHtml + costHtml + '</div>' +
+			'<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span> <span class="ehD-queue-meta">' + esc(itemMeta(item)) + '</span>' + detailHtml + costSepHtml + costHtml + '</div>' +
 			(showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : '') +
 			pageProgress +
 			detail +
@@ -141,7 +141,8 @@ function renderListTab(ctx) {
 		: '';
 	var splitToggle = '<button class="ehD-icon-btn ehD-icon-btn--sm" type="button" data-action="toggle-split" aria-pressed="' + (ctx.splitMode ? 'true' : 'false') + '" aria-label="' + esc(ctx.splitMode ? t('list.split.close') : t('list.split')) + '" title="' + esc(ctx.splitMode ? t('list.split.close') : t('list.split')) + '">' + icon('columns') + '</button>';
 	var head = '<div class="ehD-list-head">' +
-		'<div class="ehD-list-head-copy"><div class="ehD-section-label">' + esc(t('list.heading')) + '</div><div class="ehD-helper">' + esc(summary) + '</div></div>' +
+		'<span class="ehD-section-label">' + esc(t('list.heading')) + '</span>' +
+		'<span class="ehD-helper">' + esc(summary) + '</span>' +
 		splitToggle +
 		headBtn +
 	'</div>' + banner + chips;
