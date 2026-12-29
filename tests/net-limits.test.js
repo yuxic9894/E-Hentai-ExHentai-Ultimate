@@ -31,6 +31,19 @@ function wait(ms = 20) {
   return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 }
 
+async function waitFor(predicate, timeout = 2000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    if (predicate()) return true;
+    await wait(5);
+  }
+  return false;
+}
+
+function limitsRaw(env) {
+  return env.w.localStorage.getItem('ehd-image-limits-e-hentai.org');
+}
+
 function createEnv(options = {}) {
   const dom = new JSDOM(options.html || galleryHtml, {
     url: 'https://e-hentai.org/g/12345/abcdef0123/',
@@ -251,7 +264,7 @@ describe('resolution setting cache and error handling', () => {
       },
     });
     try {
-      await wait(80);
+      await waitFor(() => env.logs.warn.filter((line) => line.includes('Failed to load resolution setting')).length >= 1 + RESOLUTION_MAX_RETRIES);
       const requests = env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php');
       expect(requests.length).toBe(1 + RESOLUTION_MAX_RETRIES);
       expect(
@@ -276,7 +289,7 @@ describe('resolution setting cache and error handling', () => {
       },
     });
     try {
-      await wait(80);
+      await waitFor(() => env.logs.warn.filter((line) => line.includes('Failed to load resolution setting')).length >= 1 + RESOLUTION_MAX_RETRIES);
       const requests = env.xhrInstances.filter((xhr) => xhr.url === '/uconfig.php');
       expect(requests.length).toBe(1 + RESOLUTION_MAX_RETRIES);
       expect(
@@ -322,8 +335,8 @@ describe('image limits request guard and error handling', () => {
       settings: { 'hide-image-limits': false },
     });
     try {
-      await wait(40);
-      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      await waitFor(() => limitsRaw(env) !== null);
+      const saved = JSON.parse(limitsRaw(env));
       expect(saved).toMatchObject({ cur: 1234, total: 5000, donatorPower: 12.5 });
       expect(saved.timestamp).toBeGreaterThan(0);
     } finally {
@@ -345,8 +358,8 @@ describe('image limits request guard and error handling', () => {
       },
     });
     try {
-      await wait(40);
-      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      await waitFor(() => limitsRaw(env) !== null);
+      const saved = JSON.parse(limitsRaw(env));
       expect(saved.ipBanned).toBe(true);
       expect(saved.ipBanExpiresIn).toBe(3599);
       expect(saved.ipBanExpiresAt - saved.timestamp).toBe(3599000);
@@ -372,8 +385,8 @@ describe('image limits request guard and error handling', () => {
       },
     });
     try {
-      await wait(40);
-      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      await waitFor(() => limitsRaw(env) !== null);
+      const saved = JSON.parse(limitsRaw(env));
       expect(saved.mode).toBe('ip');
       expect(saved.restricted).toBe(false);
       expect(saved.cur).toBeUndefined();
@@ -407,8 +420,8 @@ describe('image limits request guard and error handling', () => {
       },
     });
     try {
-      await wait(40);
-      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      await waitFor(() => limitsRaw(env) !== null);
+      const saved = JSON.parse(limitsRaw(env));
       expect(saved.mode).toBe('ip');
       expect(saved.restricted).toBe(true);
       expect(saved.timestamp).toBeGreaterThan(0);
@@ -437,8 +450,8 @@ describe('image limits request guard and error handling', () => {
       },
     });
     try {
-      await wait(40);
-      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      await waitFor(() => limitsRaw(env) !== null);
+      const saved = JSON.parse(limitsRaw(env));
       expect(saved.mode).toBe('account');
       expect(saved.restricted).toBe(false);
       expect(saved.cur).toBe(0);
@@ -475,8 +488,11 @@ describe('image limits request guard and error handling', () => {
       },
     });
     try {
-      await wait(80);
-      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      await waitFor(() => {
+        const raw = limitsRaw(env);
+        return raw !== null && JSON.parse(raw).lastFetchOk === false;
+      });
+      const saved = JSON.parse(limitsRaw(env));
       expect(saved.lastFetchOk).toBe(false);
       expect(saved.lastError).toBe('network');
       expect(saved.cur).toBe(1200);
@@ -506,8 +522,11 @@ describe('image limits request guard and error handling', () => {
       },
     });
     try {
-      await wait(80);
-      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      await waitFor(() => {
+        const raw = limitsRaw(env);
+        return raw !== null && JSON.parse(raw).lastFetchOk === false;
+      });
+      const saved = JSON.parse(limitsRaw(env));
       expect(saved.lastFetchOk).toBe(false);
       expect(saved.lastError).toBe('timeout');
       const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
@@ -540,8 +559,11 @@ describe('image limits request guard and error handling', () => {
       },
     });
     try {
-      await wait(40);
-      const saved = JSON.parse(env.w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      await waitFor(() => {
+        const raw = limitsRaw(env);
+        return raw !== null && JSON.parse(raw).lastFetchOk === true;
+      });
+      const saved = JSON.parse(limitsRaw(env));
       expect(saved.lastFetchOk).toBe(true);
       expect(saved.lastError).toBeUndefined();
       const shadow = env.w.document.getElementById('ehd-root').shadowRoot;
@@ -562,7 +584,7 @@ describe('image limits request guard and error handling', () => {
       },
     });
     try {
-      await wait(80);
+      await waitFor(() => env.logs.warn.filter((line) => line.includes('Failed to load image limits')).length >= 1 + LIMITS_MAX_RETRIES);
       const homeRequests = env.gmRequests.filter((request) => /\/home\.php$/.test(request.url));
       expect(homeRequests.length).toBe(1 + LIMITS_MAX_RETRIES);
       expect(
@@ -584,7 +606,7 @@ describe('image limits request guard and error handling', () => {
       },
     });
     try {
-      await wait(80);
+      await waitFor(() => env.logs.warn.filter((line) => line.includes('Timeout loading image limits')).length >= 1 + LIMITS_MAX_RETRIES);
       const homeRequests = env.gmRequests.filter((request) => /\/home\.php$/.test(request.url));
       expect(homeRequests.length).toBe(1 + LIMITS_MAX_RETRIES);
       expect(
