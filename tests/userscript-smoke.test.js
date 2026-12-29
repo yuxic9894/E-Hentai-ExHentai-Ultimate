@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.54');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.55');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -2446,6 +2446,8 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
       await waitFor(() => page2Requests() === 3);
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
 
+      pressKey(w, 'Escape');
+      await waitFor(() => !getShadow(w).querySelector('.ehD-viewer'));
       getShadow(w).querySelector('[data-current-page="2"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
         const sr = getShadow(w);

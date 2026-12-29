@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter } from '../src/ui/widget.js';
+import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe } from '../src/ui/widget.js';
 import { normalizeSetting } from '../src/core/settings.js';
 import { resolveSelectedPages } from '../src/core/download-list.js';
 import { renderListTab } from '../src/ui/panel-list.js';
@@ -338,7 +338,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.54');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.55');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1889,46 +1889,34 @@ describe('panel and viewer interaction', () => {
     ],
   };
 
-  it('keeps the panel operable while the viewer is open and closes the viewer only from outside clicks', () => {
+  it('keeps the panel non-interactive while the viewer is open and closes the viewer from panel clicks without triggering panel actions', () => {
     const { shadow, ui } = createHarness({ currentPages: pages });
     click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
     expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    expect(shadow.getElementById('ehd-widget').classList.contains('ehD-viewer-open')).toBe(true);
 
-    click(shadow, '[data-action="tab"][data-tab="settings"]');
-    expect(ui.tab).toBe('settings');
-    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
-    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
-
-    click(shadow, '[data-action="toggle-expand"]');
-    expect(ui.panelExpanded).toBe(true);
-    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
-    click(shadow, '[data-action="toggle-expand"]');
-    expect(ui.panelExpanded).toBe(false);
-
-    click(shadow, '[data-action="settings-tab"][data-subtab="basic"]');
-    const textInput = shadow.querySelector('[data-setting="file-name"]');
-    expect(textInput).not.toBeNull();
-    textInput.focus();
-    ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].forEach((key) => {
-      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-      textInput.dispatchEvent(event);
-      expect(event.defaultPrevented, key).toBe(false);
-    });
-    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
-    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 15 页');
-
-    click(shadow, '[data-action="tab"][data-tab="current"]');
+    clickComposed(shadow, '[data-action="tab"][data-tab="settings"]');
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).toBeNull();
     expect(ui.tab).toBe('current');
-    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    expect(ui.open).toBe(true);
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+    expect(shadow.getElementById('ehd-widget').classList.contains('ehD-viewer-open')).toBe(false);
 
-    const tab = shadow.querySelector('.ehD-tab[data-tab="current"]');
-    tab.focus();
-    tab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
-    expect(ui.tab).toBe('list');
-    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
-    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 15 页');
-    click(shadow, '[data-action="tab"][data-tab="current"]');
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    expect(ui.viewer).not.toBeNull();
+    clickComposed(shadow, '.ehD-panel');
+    expect(ui.viewer).toBeNull();
+    expect(ui.tab).toBe('current');
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
 
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    expect(ui.viewer).toBeNull();
+    expect(ui.tab).toBe('current');
+    expect(ui.open).toBe(true);
+
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
     const stage = shadow.querySelector('.ehD-viewer-stage');
     stage.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(ui.viewer).not.toBeNull();
@@ -1959,6 +1947,9 @@ describe('panel and viewer interaction', () => {
     clickComposed(shadow, '.ehD-viewer-panel');
     expect(ui.viewer).not.toBeNull();
     clickComposed(shadow, '.ehD-panel');
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
     expect(ui.viewer).not.toBeNull();
 
     link.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
@@ -1968,30 +1959,34 @@ describe('panel and viewer interaction', () => {
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
   });
 
-  it('keeps Escape closing the viewer first and minimize closing the panel and viewer', () => {
+  it('keeps Escape closing the viewer first and ignores panel controls until the viewer is closed', () => {
     const { shadow, ui } = createHarness({ currentPages: pages });
     click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
-    click(shadow, '[data-action="tab"][data-tab="settings"]');
-    click(shadow, '[data-action="settings-tab"][data-subtab="basic"]');
-    const textInput = shadow.querySelector('[data-setting="file-name"]');
-    textInput.focus();
-    textInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    shadow.querySelector('.ehD-viewer').dispatchEvent(esc);
+    expect(esc.defaultPrevented).toBe(true);
     expect(ui.viewer).toBeNull();
     expect(ui.open).toBe(true);
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
 
-    click(shadow, '[data-action="tab"][data-tab="current"]');
     click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
     expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
     click(shadow, '[data-action="minimize"]');
     expect(ui.viewer).toBeNull();
+    expect(ui.open).toBe(true);
+    vi.advanceTimersByTime(200);
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer')).toBeNull();
-    vi.advanceTimersByTime(160);
+
+    click(shadow, '[data-action="minimize"]');
+    expect(ui.panelClosing).toBe(true);
+    vi.advanceTimersByTime(200);
+    expect(ui.open).toBe(false);
     expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).toBeNull();
   });
 
-  it('opens the panel from the launcher while the viewer stays open', () => {
+  it('keeps the launcher non-interactive while the viewer is open and closes the viewer on launcher clicks', () => {
     const listing = [
       { gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 2, category: 'Doujinshi', uploader: 'u', thumb: 'https://ehgt.org/t/1.jpg' },
     ];
@@ -2006,10 +2001,14 @@ describe('panel and viewer interaction', () => {
     expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
     clickComposed(shadow, '.ehD-launcher');
+    expect(ui.open).toBe(false);
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).toBeNull();
+    expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
+    click(shadow, '.ehD-launcher');
     expect(ui.open).toBe(true);
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
-    expect(ui.viewer).toEqual({ source: 'listing', id: '4435713', page: 1 });
+    expect(ui.viewer).toBeNull();
   });
 });
 
@@ -2938,12 +2937,39 @@ describe('viewer full-resolution image mode', () => {
     expect(errorHarness.shadow.querySelector('.ehD-viewer-full-status--error').textContent).toContain('缩放图加载失败：网络错误');
   });
 
-  it('shows the fallback badge when the original image fell back to the resampled image', () => {
+  it('shows the fallback badge after the viewer name in the top bar when the original image fell back to the resampled image', () => {
     const { shadow, widget } = fullHarness({ loading: false, error: '', src: 'blob:resample-1', fallback: true, mode: 'resample' });
     widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
     expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:resample-1');
-    expect(shadow.querySelector('.ehD-viewer-fallback-badge').tagName).toBe('SPAN');
-    expect(shadow.querySelector('.ehD-viewer-fallback-badge').textContent).toBe('已回退为缩放图');
+    const badge = shadow.querySelector('.ehD-viewer-fallback-badge');
+    expect(badge.tagName).toBe('SPAN');
+    expect(badge.textContent).toBe('已回退为缩放图');
+    expect(badge.parentElement.classList.contains('ehD-viewer-sub')).toBe(true);
+    expect(badge.previousElementSibling).toBe(shadow.querySelector('.ehD-viewer-name'));
+    expect(shadow.querySelector('.ehD-viewer-stage .ehD-viewer-fallback-badge')).toBeNull();
+  });
+});
+
+describe('viewer fallback badge in header', () => {
+  it('keeps the fallback badge after a long truncated file name in the header', () => {
+    const longName = 'very-long-file-name-'.repeat(8) + '001.jpg';
+    const longQueue = [makeItem(1, { totalPages: 1, pages: 1 })];
+    const longPages = { loading: false, error: '', pages: [{ index: 1, name: longName, thumb: 'https://ehgt.org/t/1.jpg' }] };
+    const { shadow, widget } = createHarness({
+      queue: longQueue,
+      pagesByKey: { [longQueue[0].id]: longPages },
+      splitTotal: 1,
+      viewerImageMode: 'resample',
+      viewerFullImage: { loading: false, error: '', src: 'blob:resample-1', fallback: true },
+    });
+    widget.openViewer({ source: 'queue', id: longQueue[0].id, page: 1, detailKey: longQueue[0].id });
+    const sub = shadow.querySelector('.ehD-viewer-sub');
+    expect(sub.children.length).toBe(3);
+    expect(sub.children[0].classList.contains('ehD-viewer-page')).toBe(true);
+    expect(sub.children[1].classList.contains('ehD-viewer-name')).toBe(true);
+    expect(sub.children[1].textContent).toBe(longName);
+    expect(sub.children[2].classList.contains('ehD-viewer-fallback-badge')).toBe(true);
+    expect(sub.children[2].textContent).toBe('已回退为缩放图');
   });
 });
 
@@ -3010,7 +3036,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.54');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.55');
     widget.destroy();
   });
 
@@ -3499,6 +3525,8 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       expectVisible(shadow.querySelector('.ehD-panel-scroll'), shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
       expectCenteredY(shadow.querySelector('.ehD-panel-scroll'), shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`));
 
+      shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(ui.viewer).toBeNull();
       click(shadow, '[data-action="tab"][data-tab="settings"]');
       expect(ui.tab).toBe('settings');
       expect(shadow.querySelector('.ehD-pick-list')).toBeNull();
@@ -3585,6 +3613,8 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
       expect(ui.tab).toBe('current');
       expect(ui.expandedListingGid).toBe(gid20);
+      shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(ui.viewer).toBeNull();
       click(shadow, '[data-action="open-panel"]');
       expect(ui.open).toBe(true);
       const scroll = shadow.querySelector('.ehD-panel-scroll');
@@ -3797,6 +3827,8 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
       const gid20 = listing[20].gid;
       widget.openViewer({ source: 'listing', id: gid20, page: 1, detailKey: `listing:${gid20}` });
       expect(scroll.scrollTop).toBe(600);
+      shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(ui.viewer).toBeNull();
       click(shadow, '[data-action="minimize"]');
       vi.advanceTimersByTime(200);
       expect(ui.open).toBe(false);
@@ -4642,13 +4674,32 @@ describe('viewer continuous reading mode', () => {
     const { shadow, fullImageRetries } = openFlow({ page: 2, viewerImageMode: 'full', viewerFlowImages: flowImages });
     const nodes = flowPagesOf(shadow);
     expect(nodes[0].querySelector('img.ehD-viewer-flow-img').getAttribute('src')).toBe('blob:flow-1');
-    expect(nodes[0].querySelector('.ehD-viewer-fallback-badge').textContent).toBe('已回退为缩放图');
+    expect(nodes[0].querySelector('.ehD-viewer-fallback-badge')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-flow .ehD-viewer-fallback-badge')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
     expect(nodes[1].querySelector('.ehD-viewer-full-pill').textContent).toContain('正在加载原图');
     expect(nodes[2].querySelector('.ehD-split-error').textContent).toBe('原图加载失败：网络错误');
     const retry = nodes[2].querySelector('[data-action="viewer-full-retry"]');
     expect(retry.getAttribute('data-page')).toBe('3');
     click(shadow, '.ehD-viewer-flow-page[data-flow-page="3"] [data-action="viewer-full-retry"]');
     expect(fullImageRetries).toEqual([3]);
+  });
+
+  it('shows the fallback badge in the top bar after the name for the current flow page only', () => {
+    const flowImages = {
+      1: { loading: false, error: '', src: 'blob:flow-1', mode: 'full', fallback: true },
+      2: { loading: false, error: '', src: 'blob:flow-2', mode: 'full', fallback: false },
+    };
+    const { shadow, ui } = openFlow({ page: 1, viewerImageMode: 'full', viewerFlowImages: flowImages });
+    const badge = shadow.querySelector('.ehD-viewer-fallback-badge');
+    expect(badge).not.toBeNull();
+    expect(badge.textContent).toBe('已回退为缩放图');
+    expect(badge.parentElement.classList.contains('ehD-viewer-sub')).toBe(true);
+    expect(badge.previousElementSibling).toBe(shadow.querySelector('.ehD-viewer-name'));
+    expect(shadow.querySelector('.ehD-viewer-flow .ehD-viewer-fallback-badge')).toBeNull();
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer.page).toBe(2);
+    expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
   });
 
   it('tracks the current page on scroll, keeps only nearby pages mounted and syncs the header and filmstrip', () => {
@@ -4812,6 +4863,337 @@ describe('viewer continuous reading mode', () => {
     flow.dispatchEvent(ctrl);
     expect(ctrl.defaultPrevented).toBe(false);
     expect(ui.viewerZoom.scale).toBe(1);
+  });
+});
+
+describe('viewer swipe gestures', () => {
+  const makePages = (count) => Array.from({ length: count }, (_, i) => ({ index: i + 1, name: 'p' + (i + 1) + '.jpg', thumb: 'https://ehgt.org/t/' + (i + 1) + '.jpg', url: 'https://e-hentai.org/s/p/' + (i + 1) }));
+  const queue = [makeItem(1, { totalPages: 3, pages: 3 }), makeItem(2, { totalPages: 2, pages: 2 })];
+  const pagesByKey = {
+    [queue[0].id]: { loading: false, error: '', pages: makePages(3) },
+    [queue[1].id]: { loading: false, error: '', pages: makePages(2) },
+  };
+
+  function openSingle(overrides = {}) {
+    const harness = createHarness({
+      queue,
+      pagesByKey,
+      splitTotal: 3,
+      settings: { 'viewer-zoom': true, ...(overrides.settings || {}) },
+      viewerImageMode: overrides.viewerImageMode || 'sprite',
+      viewerFlowImages: overrides.viewerFlowImages || null,
+    });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: overrides.page || 1, detailKey: queue[0].id });
+    return harness;
+  }
+
+  function swipePointer(target, x1, y1, x2, y2) {
+    target.dispatchEvent(pointerEvent('pointerdown', x1, y1));
+    target.dispatchEvent(pointerEvent('pointermove', x2, y2));
+    target.dispatchEvent(pointerEvent('pointerup', x2, y2));
+  }
+
+  function swipeTouch(target, x1, y1, x2, y2) {
+    target.dispatchEvent(touchEvent('touchstart', [[x1, y1]]));
+    target.dispatchEvent(touchEvent('touchmove', [[x2, y2]]));
+    target.dispatchEvent(touchEvent('touchend', []));
+  }
+
+  function touchPointerEvent(type, x, y) {
+    const ev = pointerEvent(type, x, y);
+    Object.defineProperty(ev, 'pointerType', { configurable: true, value: 'touch' });
+    return ev;
+  }
+
+  it('maps swipe deltas to page flips and gallery switches with a distance threshold', () => {
+    expect(resolveViewerSwipe(-120, 0)).toBe('next');
+    expect(resolveViewerSwipe(120, 0)).toBe('prev');
+    expect(resolveViewerSwipe(0, -120)).toBe('nextGallery');
+    expect(resolveViewerSwipe(0, 120)).toBe('prevGallery');
+    expect(resolveViewerSwipe(-47, 0)).toBeNull();
+    expect(resolveViewerSwipe(47, 0)).toBeNull();
+    expect(resolveViewerSwipe(0, 47)).toBeNull();
+    expect(resolveViewerSwipe(-48, 0)).toBe('next');
+    expect(resolveViewerSwipe(0, -48)).toBe('nextGallery');
+    expect(resolveViewerSwipe(-100, 40)).toBe('next');
+    expect(resolveViewerSwipe(-40, 100)).toBe('prevGallery');
+    expect(resolveViewerSwipe(0, 0)).toBeNull();
+  });
+
+  it('flips pages with pointer drags left/right and switches galleries with pointer drags up/down', () => {
+    const { shadow, ui } = openSingle();
+    swipePointer(shadow.querySelector('.ehD-viewer-stage'), 300, 200, 180, 200);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 2 });
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 3 页');
+    swipePointer(shadow.querySelector('.ehD-viewer-stage'), 180, 200, 300, 200);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    swipePointer(shadow.querySelector('.ehD-viewer-stage'), 300, 300, 300, 180);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 2');
+    swipePointer(shadow.querySelector('.ehD-viewer-stage'), 300, 180, 300, 300);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+  });
+
+  it('ignores pointer drags below the threshold and drags starting outside the stage', () => {
+    const { shadow, ui } = openSingle();
+    const stage = shadow.querySelector('.ehD-viewer-stage');
+    swipePointer(stage, 300, 200, 270, 200);
+    expect(ui.viewer.page).toBe(1);
+    swipePointer(stage, 300, 200, 270, 250);
+    expect(ui.viewer.page).toBe(1);
+    const nav = shadow.querySelector('.ehD-viewer-nav--next');
+    nav.dispatchEvent(pointerEvent('pointerdown', 300, 200));
+    nav.dispatchEvent(pointerEvent('pointermove', 180, 200));
+    nav.dispatchEvent(pointerEvent('pointerup', 180, 200));
+    expect(ui.viewer.page).toBe(1);
+  });
+
+  it('flips pages and switches galleries with single-finger touch swipes and prevents scrolling past the slop', () => {
+    const { shadow, ui } = openSingle();
+    let stage = shadow.querySelector('.ehD-viewer-stage');
+    stage.dispatchEvent(touchEvent('touchstart', [[300, 200]]));
+    const move = touchEvent('touchmove', [[180, 200]]);
+    stage.dispatchEvent(move);
+    expect(move.defaultPrevented).toBe(true);
+    stage.dispatchEvent(touchEvent('touchend', []));
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 2 });
+    swipeTouch(shadow.querySelector('.ehD-viewer-stage'), 180, 200, 300, 200);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    swipeTouch(shadow.querySelector('.ehD-viewer-stage'), 300, 300, 300, 180);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[1].id, page: 1 });
+    swipeTouch(shadow.querySelector('.ehD-viewer-stage'), 300, 180, 300, 300);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    stage = shadow.querySelector('.ehD-viewer-stage');
+    stage.dispatchEvent(touchEvent('touchstart', [[300, 200]]));
+    const smallMove = touchEvent('touchmove', [[295, 200]]);
+    stage.dispatchEvent(smallMove);
+    expect(smallMove.defaultPrevented).toBe(false);
+    stage.dispatchEvent(touchEvent('touchend', []));
+    expect(ui.viewer.page).toBe(1);
+  });
+
+  it('keeps single-finger pointer drag as pan when zoomed and does not flip pages or galleries', () => {
+    const { shadow, ui } = openSingle();
+    const stage = shadow.querySelector('.ehD-viewer-stage');
+    stage.dispatchEvent(dblclickEvent());
+    expect(ui.viewerZoom.scale).toBe(1.5);
+    swipePointer(stage, 300, 200, 240, 200);
+    expect(ui.viewerZoom.tx).toBe(-60);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    swipePointer(stage, 300, 200, 300, 140);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    swipeTouch(stage, 300, 200, 180, 200);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+  });
+
+  it('still swipes pages when viewer-zoom is disabled', () => {
+    const { shadow, ui } = openSingle({ settings: { 'viewer-zoom': false } });
+    swipeTouch(shadow.querySelector('.ehD-viewer-stage'), 300, 200, 180, 200);
+    expect(ui.viewer.page).toBe(2);
+    swipePointer(shadow.querySelector('.ehD-viewer-stage'), 180, 200, 300, 200);
+    expect(ui.viewer.page).toBe(1);
+    expect(ui.viewerZoom.scale).toBe(1);
+  });
+
+  it('handles touch pointer events only through touch gestures', () => {
+    const { shadow, ui } = openSingle();
+    const stage = shadow.querySelector('.ehD-viewer-stage');
+    stage.dispatchEvent(touchPointerEvent('pointerdown', 300, 200));
+    stage.dispatchEvent(touchPointerEvent('pointermove', 180, 200));
+    stage.dispatchEvent(touchPointerEvent('pointerup', 180, 200));
+    expect(ui.viewer.page).toBe(1);
+    swipeTouch(stage, 300, 200, 180, 200);
+    expect(ui.viewer.page).toBe(2);
+  });
+
+  it('does not attach swipe gestures in continuous reading mode', () => {
+    const harness = createHarness({
+      queue,
+      pagesByKey,
+      splitTotal: 3,
+      settings: { 'viewer-reading': 'continuous', 'viewer-zoom': true },
+    });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    const { shadow, ui } = harness;
+    const flow = shadow.querySelector('.ehD-viewer-flow');
+    flow.dispatchEvent(pointerEvent('pointerdown', 300, 200));
+    flow.dispatchEvent(pointerEvent('pointermove', 180, 200));
+    flow.dispatchEvent(pointerEvent('pointerup', 180, 200));
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    swipeTouch(flow, 300, 200, 180, 200);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+    swipeTouch(flow, 300, 300, 300, 180);
+    expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
+  });
+});
+
+describe('viewer immersive mode and reading toggle', () => {
+  const makePages = (count) => Array.from({ length: count }, (_, i) => ({ index: i + 1, name: 'p' + (i + 1) + '.jpg', thumb: 'https://ehgt.org/t/' + (i + 1) + '.jpg', url: 'https://e-hentai.org/s/p/' + (i + 1) }));
+  const queue = [makeItem(1, { totalPages: 3, pages: 3 }), makeItem(2, { totalPages: 2, pages: 2 })];
+  const pagesByKey = {
+    [queue[0].id]: { loading: false, error: '', pages: makePages(3) },
+    [queue[1].id]: { loading: false, error: '', pages: makePages(2) },
+  };
+
+  function openSingle(settings = {}) {
+    const harness = createHarness({ queue, pagesByKey, splitTotal: 3, settings });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    return harness;
+  }
+
+  it('toggles immersive mode from the header and exits with the floating button', () => {
+    const { shadow, ui } = openSingle();
+    const root = shadow.querySelector('.ehD-viewer');
+    expect(root.getAttribute('data-immersive')).toBe('false');
+    expect(root.classList.contains('ehD-viewer--immersive')).toBe(false);
+    expect(shadow.querySelector('.ehD-viewer-head')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-strip')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-foot')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-immersive-exit')).toBeNull();
+    click(shadow, '.ehD-viewer-actions [data-action="toggle-viewer-immersive"]');
+    expect(ui.viewerImmersive).toBe(true);
+    const immersiveRoot = shadow.querySelector('.ehD-viewer');
+    expect(immersiveRoot.getAttribute('data-immersive')).toBe('true');
+    expect(immersiveRoot.classList.contains('ehD-viewer--immersive')).toBe(true);
+    expect(shadow.querySelector('.ehD-viewer-head')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-strip')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-foot')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-actions [data-action="toggle-viewer-immersive"]').getAttribute('aria-pressed')).toBe('true');
+    const exit = shadow.querySelector('.ehD-viewer-immersive-exit');
+    expect(exit).not.toBeNull();
+    expect(exit.textContent).toContain('退出沉浸');
+    expect(exit.getAttribute('data-action')).toBe('toggle-viewer-immersive');
+    expect(exit.getAttribute('aria-label')).toBe('退出沉浸');
+    click(shadow, '.ehD-viewer-immersive-exit');
+    expect(ui.viewerImmersive).toBe(false);
+    expect(shadow.querySelector('.ehD-viewer-immersive-exit')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer').classList.contains('ehD-viewer--immersive')).toBe(false);
+  });
+
+  it('exits immersive mode on Escape before closing the viewer and resets on close/reopen', () => {
+    const { shadow, ui, widget } = openSingle();
+    click(shadow, '.ehD-viewer-actions [data-action="toggle-viewer-immersive"]');
+    expect(ui.viewerImmersive).toBe(true);
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    shadow.querySelector('.ehD-viewer').dispatchEvent(esc);
+    expect(esc.defaultPrevented).toBe(true);
+    expect(ui.viewerImmersive).toBe(false);
+    expect(ui.viewer).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-immersive-exit')).toBeNull();
+    click(shadow, '.ehD-viewer-actions [data-action="toggle-viewer-immersive"]');
+    expect(ui.viewerImmersive).toBe(true);
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(ui.viewerImmersive).toBe(false);
+    expect(ui.viewer).not.toBeNull();
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(ui.viewer).toBeNull();
+    expect(ui.viewerImmersive).toBe(false);
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(shadow.querySelector('.ehD-viewer').classList.contains('ehD-viewer--immersive')).toBe(false);
+    click(shadow, '.ehD-viewer-actions [data-action="toggle-viewer-immersive"]');
+    click(shadow, '.ehD-viewer-close');
+    expect(ui.viewer).toBeNull();
+    expect(ui.viewerImmersive).toBe(false);
+  });
+
+  it('toggles between single-page and continuous reading from the top bar and saves viewer-reading', () => {
+    const { shadow, ui, widget, savedSettings } = openSingle();
+    const button = shadow.querySelector('.ehD-viewer-actions [data-action="toggle-viewer-reading"]');
+    expect(button).not.toBeNull();
+    expect(button.getAttribute('data-reading')).toBe('single');
+    expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('单页模式');
+    expect(button.getAttribute('aria-label')).toBe('阅读模式：单页模式 (点击切换为连续模式)');
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-reading')).toBe('single');
+    expect(shadow.querySelector('.ehD-viewer-stage')).not.toBeNull();
+    click(shadow, '[data-action="toggle-viewer-reading"]');
+    expect(savedSettings[savedSettings.length - 1]['viewer-reading']).toBe('continuous');
+    expect(ui.settingsSaved['viewer-reading']).toBe('continuous');
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-reading')).toBe('continuous');
+    expect(shadow.querySelector('.ehD-viewer-flow')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-stage')).toBeNull();
+    const flowButton = shadow.querySelector('.ehD-viewer-actions [data-action="toggle-viewer-reading"]');
+    expect(flowButton.getAttribute('data-reading')).toBe('continuous');
+    expect(flowButton.querySelector('.ehD-viewer-mode-label').textContent).toBe('连续模式');
+    expect(flowButton.getAttribute('aria-label')).toBe('阅读模式：连续模式 (点击切换为单页模式)');
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(ui.viewer).toBeNull();
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    click(shadow, '[data-action="settings-tab"][data-subtab="viewer"]');
+    expect(shadow.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-viewer-reading"][data-value="single"]').getAttribute('aria-checked')).toBe('false');
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-reading')).toBe('continuous');
+    click(shadow, '[data-action="toggle-viewer-reading"]');
+    expect(savedSettings[savedSettings.length - 1]['viewer-reading']).toBe('single');
+    expect(ui.settingsSaved['viewer-reading']).toBe('single');
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-reading')).toBe('single');
+    expect(shadow.querySelector('.ehD-viewer-stage')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-flow')).toBeNull();
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(ui.viewer).toBeNull();
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    click(shadow, '[data-action="settings-tab"][data-subtab="viewer"]');
+    expect(shadow.querySelector('[data-action="set-viewer-reading"][data-value="single"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('viewer Home/End navigation', () => {
+  const queue = [makeItem(1, { totalPages: 15, pages: 15 })];
+  const pages = { loading: false, error: '', pages: Array.from({ length: 15 }, (_, i) => ({ index: i + 1, name: (i + 1) + '.jpg', thumb: 'https://ehgt.org/t/' + (i + 1) + '.jpg' })) };
+
+  function openSingle(settings = {}) {
+    const harness = createHarness({ queue, pagesByKey: { [queue[0].id]: pages }, splitTotal: 15, settings });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 2, detailKey: queue[0].id });
+    return harness;
+  }
+
+  it('jumps to the first and last page with Home/End in single-page mode', () => {
+    const { shadow, ui } = openSingle();
+    expect(ui.viewer.page).toBe(2);
+    const endEvent = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+    shadow.querySelector('.ehD-viewer').dispatchEvent(endEvent);
+    expect(endEvent.defaultPrevented).toBe(true);
+    expect(ui.viewer.page).toBe(15);
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 15 / 15 页');
+    const homeEvent = new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true });
+    shadow.querySelector('.ehD-viewer').dispatchEvent(homeEvent);
+    expect(homeEvent.defaultPrevented).toBe(true);
+    expect(ui.viewer.page).toBe(1);
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 15 页');
+  });
+
+  it('leaves Home/End to the flow in continuous mode and to the panel list when it has focus', () => {
+    const flowHarness = openSingle({ 'viewer-reading': 'continuous' });
+    const flowEnd = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+    flowHarness.shadow.querySelector('.ehD-viewer-flow').dispatchEvent(flowEnd);
+    expect(flowEnd.defaultPrevented).toBe(false);
+    expect(flowHarness.ui.viewer.page).toBe(2);
+    const flowHome = new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true });
+    flowHarness.shadow.querySelector('.ehD-viewer-flow').dispatchEvent(flowHome);
+    expect(flowHome.defaultPrevented).toBe(false);
+    expect(flowHarness.ui.viewer.page).toBe(2);
+
+    const { shadow, ui } = openSingle();
+    const panel = shadow.querySelector('.ehD-panel');
+    const panelHome = new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true });
+    panel.dispatchEvent(panelHome);
+    expect(panelHome.defaultPrevented).toBe(false);
+    expect(ui.viewer.page).toBe(2);
+    const panelEnd = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+    panel.dispatchEvent(panelEnd);
+    expect(panelEnd.defaultPrevented).toBe(false);
+    expect(ui.viewer.page).toBe(2);
+    const viewer = shadow.querySelector('.ehD-viewer');
+    const pageDown = new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true });
+    viewer.dispatchEvent(pageDown);
+    expect(pageDown.defaultPrevented).toBe(false);
+    expect(ui.viewer.page).toBe(2);
+    const pageUp = new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true, cancelable: true });
+    viewer.dispatchEvent(pageUp);
+    expect(pageUp.defaultPrevented).toBe(false);
+    expect(ui.viewer.page).toBe(2);
   });
 });
 

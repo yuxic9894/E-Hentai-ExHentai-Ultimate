@@ -65,10 +65,10 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-split-item-cover\s*\{[^}]*width:\s*32px;\s*height:\s*40px/);
     expect(css).toMatch(/\.ehD-split-item\s*\{[^}]*flex-direction:\s*row/);
     expect(css).toMatch(/\.ehD-split-thumb-btn\s*\{[^}]*cursor:\s*zoom-in/);
-    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-mode', '.ehD-viewer-add', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading', '.ehD-viewer-strip-empty--error', '.ehD-viewer-full-img', '.ehD-viewer-full-status', '.ehD-viewer-full-pill', '.ehD-viewer-full-status--error', '.ehD-viewer-fallback-badge']) {
+    for (const selector of ['.ehD-viewer', '.ehD-viewer-backdrop', '.ehD-viewer-panel', '.ehD-viewer-head', '.ehD-viewer-actions', '.ehD-viewer-mode', '.ehD-viewer-reading', '.ehD-viewer-add', '.ehD-viewer-immersive', '.ehD-viewer-immersive-exit', '.ehD-viewer--immersive', '.ehD-viewer-gallery', '.ehD-viewer-page', '.ehD-viewer-body', '.ehD-viewer-stage', '.ehD-viewer-sprite', '.ehD-viewer-img', '.ehD-viewer-nav', '.ehD-viewer-foot', '.ehD-viewer-hint', '.ehD-viewer-strip', '.ehD-viewer-strip-track', '.ehD-viewer-strip-page', '.ehD-viewer-strip-thumb', '.ehD-viewer-strip-thumb-loading', '.ehD-viewer-strip-num', '.ehD-viewer-strip-cover', '.ehD-viewer-strip-cover-sprite', '.ehD-viewer-strip-empty--loading', '.ehD-viewer-strip-empty--error', '.ehD-viewer-full-img', '.ehD-viewer-full-status', '.ehD-viewer-full-pill', '.ehD-viewer-full-status--error', '.ehD-viewer-fallback-badge']) {
       expect(css, selector).toContain(selector);
     }
-    expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40/);
+    expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*46/);
     expect(css).toMatch(/\.ehD-viewer-sprite\s*\{[^}]*position:\s*relative/);
     expect(css).toMatch(/\.ehD-viewer-add\[aria-pressed="true"\]\s*\{[^}]*background:\s*var\(--accent-fill\)/);
     expect(css).toMatch(/\.ehD-toasts\s*\{[^}]*z-index:\s*50/);
@@ -129,7 +129,17 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain('class="ehD-icon-btn ehD-viewer-mode"');
     expect(widgetSource).toContain('class="ehD-icon-btn ehD-viewer-add"');
     expect(widgetSource).toContain('class="ehD-icon-btn ehD-viewer-close"');
-    expect(css).toMatch(/\.ehD-viewer-fallback-badge\s*\{[^}]*position:\s*absolute/);
+    expect(css).toMatch(/\.ehD-viewer-fallback-badge\s*\{[^}]*flex:\s*none;[^}]*display:\s*inline-flex;[^}]*white-space:\s*nowrap/);
+    expect(css).not.toMatch(/\.ehD-viewer-fallback-badge\s*\{[^}]*position:\s*absolute/);
+    expect(css).toMatch(/\.ehD-viewer-name\s*\{[^}]*flex:\s*0 1 auto;[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap/);
+    expect(css).toMatch(/\.ehD-viewer--immersive \.ehD-viewer-head,\s*\.ehD-viewer--immersive \.ehD-viewer-strip,\s*\.ehD-viewer--immersive \.ehD-viewer-foot\s*\{\s*display:\s*none;\s*\}/);
+    expect(css).toMatch(/\.ehD-viewer-immersive-exit\s*\{[^}]*position:\s*absolute;[^}]*top:\s*8px;[^}]*right:\s*8px/);
+    expect(widgetSource).toContain('data-action="toggle-viewer-reading"');
+    expect(widgetSource).toContain('data-action="toggle-viewer-immersive"');
+    expect(widgetSource).toContain("deps.onSaveSettings(nextReadingSaved, ['viewer-reading'])");
+    expect(widgetSource).toContain('ehD-viewer-immersive-exit');
+    expect(widgetSource).toContain('ehD-viewer--immersive');
+    expect(widgetSource).toContain('ehD-viewer-reading');
     expect(css).toMatch(/\.ehD-viewer-full-status\s*\{[^}]*position:\s*absolute/);
     expect(css).toMatch(/\.ehD-viewer-full-status--error \.ehD-viewer-full-pill\s*\{[^}]*flex-direction:\s*column/);
     expect(css).toMatch(/\.ehD-split-thumb--empty\s*\{[^}]*display:\s*grid/);
@@ -374,11 +384,14 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).not.toContain('.ehD-page-scope');
   });
 
-  it('keeps the panel and launcher above a non-modal viewer overlay with 90vw / viewport-minus-32 geometry', () => {
-    expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*z-index:\s*40/);
+  it('keeps the non-modal viewer above the panel and launcher and below toasts with 90vw / viewport-minus-32 geometry', () => {
+    expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*z-index:\s*46/);
     expect(css).toMatch(/\.ehD-panel\s*\{[^}]*z-index:\s*45/);
     expect(css).toMatch(/\.ehD-launcher\s*\{[^}]*z-index:\s*45/);
     expect(css).toMatch(/\.ehD-toasts\s*\{[^}]*z-index:\s*50/);
+    expect(css).toMatch(/\.ehD-viewer-open \.ehD-panel,\s*\.ehD-viewer-open \.ehD-launcher\s*\{\s*pointer-events:\s*none;\s*\}/);
+    expect(widgetSource).toContain("widgetEl.classList.toggle('ehD-viewer-open', !!ui.viewer)");
+    expect(widgetSource).toContain("event.stopPropagation()");
     expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*pointer-events:\s*none/);
     expect(css).toMatch(/\.ehD-viewer-backdrop\s*\{[^}]*background:\s*transparent;[^}]*pointer-events:\s*none/);
     expect(css).toMatch(/\.ehD-viewer-panel\s*\{[^}]*pointer-events:\s*auto;[^}]*width:\s*90vw;\s*max-width:\s*94vw;\s*height:\s*calc\(100vh - 32px\);\s*height:\s*calc\(100dvh - 32px\);\s*max-height:\s*calc\(100vh - 32px\);\s*max-height:\s*calc\(100dvh - 32px\);/);
@@ -395,6 +408,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-viewer-flow\s*\{[^}]*overflow-y:\s*auto/);
     expect(widgetSource).toContain('var panelW = vw * 0.9;');
     expect(widgetSource).toContain('var panelH = vh - 32;');
+    expect(widgetSource).toContain('resolveViewerSwipe');
     expect(widgetSource).not.toContain('viewerPadRight');
     expect(widgetSource).not.toContain('aria-modal="true"');
     expect(widgetSource).toContain('<div class="ehD-viewer-backdrop" aria-hidden="true"></div>');

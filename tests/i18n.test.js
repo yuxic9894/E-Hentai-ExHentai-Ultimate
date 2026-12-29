@@ -45,6 +45,23 @@ describe('i18n tables', () => {
     expect(LANGUAGES).toEqual(['zh-CN', 'en', 'ja', 'ko']);
   });
 
+  it('defines viewer reading mode and immersive labels in all four languages', () => {
+    for (const [name, table] of Object.entries(tables)) {
+      expect(table['viewer.readingMode'], name).toContain('{mode}');
+      expect(table['viewer.readingMode'], name).toContain('{next}');
+      expect(table['viewer.immersiveEnter'], name).toBeTruthy();
+      expect(table['viewer.immersiveExit'], name).toBeTruthy();
+    }
+    expect(zhCN['viewer.readingMode']).toBe('阅读模式：{mode} (点击切换为{next})');
+    expect(en['viewer.readingMode']).toBe('Reading mode: {mode} (click to switch to {next})');
+    expect(ja['viewer.readingMode']).toBe('閲覧モード：{mode}（クリックで{next}に切り替え）');
+    expect(ko['viewer.readingMode']).toBe('읽기 모드: {mode} (클릭하여 전환: {next})');
+    expect(zhCN['viewer.immersiveEnter']).toBe('沉浸模式');
+    expect(zhCN['viewer.immersiveExit']).toBe('退出沉浸');
+    expect(en['viewer.immersiveEnter']).toBe('Immersive mode');
+    expect(en['viewer.immersiveExit']).toBe('Exit immersive');
+  });
+
   it('labels the launcher as EH Ultimate in all four languages', () => {
     for (const [name, table] of Object.entries(tables)) {
       expect(table['launcher.label'], name).toBe('EH Ultimate');
