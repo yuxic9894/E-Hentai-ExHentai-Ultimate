@@ -349,4 +349,36 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(listingCss).not.toMatch(/-(moz|ms|o)-/i);
     expect(css).not.toContain('.ehD-page-scope');
   });
+
+  it('keeps the panel and launcher above a non-modal viewer overlay with 90vw / viewport-minus-32 geometry', () => {
+    expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*z-index:\s*40/);
+    expect(css).toMatch(/\.ehD-panel\s*\{[^}]*z-index:\s*45/);
+    expect(css).toMatch(/\.ehD-launcher\s*\{[^}]*z-index:\s*45/);
+    expect(css).toMatch(/\.ehD-toasts\s*\{[^}]*z-index:\s*50/);
+    expect(css).toMatch(/\.ehD-viewer\s*\{[^}]*pointer-events:\s*none/);
+    expect(css).toMatch(/\.ehD-viewer-backdrop\s*\{[^}]*background:\s*transparent;[^}]*pointer-events:\s*none/);
+    expect(css).toMatch(/\.ehD-viewer-panel\s*\{[^}]*pointer-events:\s*auto;[^}]*width:\s*90vw;\s*max-width:\s*94vw;\s*height:\s*calc\(100vh - 32px\);\s*height:\s*calc\(100dvh - 32px\);\s*max-height:\s*calc\(100vh - 32px\);\s*max-height:\s*calc\(100dvh - 32px\);/);
+    expect(css).not.toContain('.ehD-panel, .ehD-launcher, .ehD-toasts, .ehD-viewer { pointer-events: auto; }');
+    expect(css).not.toContain('min(90vh');
+    expect(css).not.toContain('min(860px, calc(100% - 32px))');
+    expect(css).not.toMatch(/\.ehD-panel \+ \.ehD-viewer/);
+    expect(css).not.toMatch(/\.ehD-panel--expanded \+ \.ehD-viewer/);
+    expect(css).not.toMatch(/\.ehD-viewer-panel\s*\{[^}]*calc\(100vw - 16px\)/);
+    expect(css).toMatch(/\.ehD-viewer-head\s*\{[^}]*flex:\s*none/);
+    expect(css).toMatch(/\.ehD-viewer-strip\s*\{[^}]*flex:\s*none/);
+    expect(css).toMatch(/\.ehD-viewer-foot\s*\{[^}]*flex:\s*none/);
+    expect(css).toMatch(/\.ehD-viewer-body\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*overflow:\s*hidden/);
+    expect(css).toMatch(/\.ehD-viewer-flow\s*\{[^}]*overflow-y:\s*auto/);
+    expect(widgetSource).toContain('var panelW = vw * 0.9;');
+    expect(widgetSource).toContain('var panelH = vh - 32;');
+    expect(widgetSource).not.toContain('viewerPadRight');
+    expect(widgetSource).not.toContain('aria-modal="true"');
+    expect(widgetSource).toContain('<div class="ehD-viewer-backdrop" aria-hidden="true"></div>');
+    expect(widgetSource).toContain('function onDocumentClick(event)');
+    expect(widgetSource).toContain('event.composedPath()');
+    expect(widgetSource).toContain("doc.addEventListener('click', onDocumentClick, true)");
+    expect(widgetSource).toContain("doc.removeEventListener('click', onDocumentClick, true)");
+    expect(widgetSource).toContain('isPanelKeyboardTarget');
+    expect(widgetSource).toContain('onDocumentKeydown');
+  });
 });

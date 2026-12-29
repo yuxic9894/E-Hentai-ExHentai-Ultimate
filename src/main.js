@@ -2437,12 +2437,16 @@ function viewerFullImageKey(detailKey, page) {
 	return String(detailKey || '') + ':' + String(page && page.index || 0) + ':' + String(page && page.url || '');
 }
 
-function resetViewerImageState() {
-	viewerImageGeneration++;
+function stopViewerPrefetchTimer() {
 	if (viewerPrefetchTimer !== null) {
 		clearTimeout(viewerPrefetchTimer);
 		viewerPrefetchTimer = null;
 	}
+}
+
+function resetViewerImageState() {
+	viewerImageGeneration++;
+	stopViewerPrefetchTimer();
 	viewerPrefetchKey = null;
 	viewerImagePending.forEach(function (pending) {
 		if (pending && pending.handle && typeof pending.handle.abort === 'function') {
@@ -2614,7 +2618,7 @@ function scheduleViewerPrefetch(viewer, mode) {
 	if (!nextPage) return;
 	viewerPrefetchTimer = setTimeout(function () {
 		viewerPrefetchTimer = null;
-		if (generation !== viewerImageGeneration) return;
+		if (generation !== viewerImageGeneration || !lastViewerContext) return;
 		if (viewerImageCache.has(nextKey) || viewerImagePending.has(nextKey) || viewerImageErrors.has(nextKey)) {
 			scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : mode);
 			return;
@@ -2899,12 +2903,13 @@ function getViewModel(ui) {
 		}
 	}
 	var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting['viewer-image']) >= 0 ? setting['viewer-image'] : 'resample';
-	var nextViewerGalleryKey = viewer ? (viewer.source + ':' + viewer.id) : '';
+	var nextViewerGalleryKey = viewer ? (viewer.source + ':' + viewer.id) : viewerImageGalleryKey;
 	if (viewerImageMode !== viewerImageModeState || nextViewerGalleryKey !== viewerImageGalleryKey) {
 		resetViewerImageState();
 		viewerImageModeState = viewerImageMode;
 		viewerImageGalleryKey = nextViewerGalleryKey;
 	}
+	if (!viewer) stopViewerPrefetchTimer();
 	var viewerReadingMode = setting['viewer-reading'] === 'continuous' ? 'continuous' : 'single';
 	if (viewer) {
 		viewer.imageMode = viewerImageMode;

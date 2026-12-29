@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.50
+// @version      2.0.51
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -16620,7 +16620,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.50 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.51 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -16727,7 +16727,7 @@ Are you sure to continue downloading?`,
 .ehD-layer :where(button, input, select) { margin: 0; color: inherit; font: inherit; }
 .ehD-layer :where(button) { border: 0; background: none; padding: 0; cursor: pointer; }
 .ehD-layer a { color: inherit; }
-.ehD-panel, .ehD-launcher, .ehD-toasts, .ehD-viewer { pointer-events: auto; }
+.ehD-panel, .ehD-launcher, .ehD-toasts { pointer-events: auto; }
 
 .ehD-icon { display: inline-block; width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 .ehD-icon.is-spinning { animation: ehD-spin 1s linear infinite; }
@@ -16822,7 +16822,7 @@ Are you sure to continue downloading?`,
 
 /* Floating panel */
 .ehD-panel {
-  position: absolute; right: 16px; bottom: 16px; z-index: 10;
+  position: absolute; right: 16px; bottom: 16px; z-index: 45;
   display: flex; flex-direction: column;
   width: min(480px, calc(100% - 32px));
   height: min(680px, calc(100% - 32px));
@@ -16966,7 +16966,7 @@ Are you sure to continue downloading?`,
 
 /* Launcher pill */
 .ehD-launcher {
-  position: absolute; right: 16px; bottom: 16px; z-index: 10;
+  position: absolute; right: 16px; bottom: 16px; z-index: 45;
   display: flex; align-items: center; gap: 8px;
   max-width: calc(100% - 32px); height: 40px; padding: 0 12px 0 8px;
   border: 0; border-radius: 999px;
@@ -17288,11 +17288,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-current-page .ehD-split-page-label { cursor: default; }
 
 /* Page image viewer (lightbox) */
-.ehD-viewer { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.ehD-viewer-backdrop { position: absolute; inset: 0; background: var(--overlay); }
+.ehD-viewer { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }
+.ehD-viewer-backdrop { position: absolute; inset: 0; background: transparent; pointer-events: none; }
 .ehD-viewer-panel {
-  position: relative; display: flex; flex-direction: column;
-  width: min(860px, calc(100% - 32px)); height: min(90vh, calc(100% - 32px)); max-height: calc(100% - 32px);
+  position: relative; display: flex; flex-direction: column; pointer-events: auto;
+  width: 90vw; max-width: 94vw; height: calc(100vh - 32px); height: calc(100dvh - 32px);
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
   overflow: hidden; border-radius: 12px; background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-dialog);
 }
 .ehD-viewer-head { display: flex; align-items: center; flex: none; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border-subtle); }
@@ -17429,8 +17430,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-panel--expanded .ehD-split { grid-template-columns: 1fr; }
   .ehD-split-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; padding-right: 0; }
   .ehD-split-item { flex: 0 0 132px; }
-  .ehD-viewer { padding: 8px; }
-  .ehD-viewer-panel { width: 100%; height: 100%; max-height: 100%; }
   .ehD-viewer-hint { display: none; }
   .ehD-viewer-strip { padding: 5px 8px 3px; gap: 6px; }
   .ehD-account-strip-inner { padding: 5px 12px 6px; gap: 5px; }
@@ -17439,7 +17438,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.50";
+  var VERSION = "2.0.51";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -18501,8 +18500,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var vw = win && win.innerWidth || 1024;
       var vh = win && win.innerHeight || 768;
       var narrow = vw <= 520;
-      var panelW = narrow ? vw - 16 : Math.min(860, vw - 64);
-      var panelH = narrow ? vh - 16 : Math.min(vh * 0.9, vh - 64);
+      var panelW = vw * 0.9;
+      var panelH = vh - 32;
       var chrome = narrow ? VIEWER_STAGE_NARROW_CHROME : VIEWER_STAGE_DESKTOP_CHROME;
       return {
         width: Math.round(Math.max(VIEWER_STAGE_MIN_WIDTH, panelW - VIEWER_STAGE_BODY_PADDING - VIEWER_STAGE_NAV_TOTAL - VIEWER_STAGE_GAP_TOTAL) * 100) / 100,
@@ -19053,7 +19052,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         bodyHtml = '<div class="ehD-viewer-body"><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--prev" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ' aria-label="' + esc(prevLabel) + '" title="' + esc(prevLabel) + '">' + icon("chevronLeft") + '</button><div class="ehD-viewer-stage" style="width:' + stageW + "px;height:" + stageH + 'px">' + imageHtml + '</div><button class="ehD-icon-btn ehD-viewer-nav ehD-viewer-nav--next" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ' aria-label="' + esc(nextLabel) + '" title="' + esc(nextLabel) + '">' + icon("chevronRight") + "</button></div>";
       }
       var viewerHint = zoomEnabled ? t("viewer.hint") + " · " + t("viewer.zoomHint") : t("viewer.hint");
-      return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t("viewer.title")) + '" data-reading="' + readingMode + '" data-zoom="' + zoomScale + '"><div class="ehD-viewer-backdrop" data-action="close-viewer"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><span class="ehD-viewer-info"><span class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</span><span class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></span></span><div class="ehD-viewer-actions">' + viewerModeButton + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + "</button></div></div>" + bodyHtml + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><div class="ehD-viewer-foot-center"><span class="ehD-viewer-hint">' + esc(viewerHint) + '</span></div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
+      return '<div class="ehD-viewer" role="dialog" aria-label="' + esc(t("viewer.title")) + '" data-reading="' + readingMode + '" data-zoom="' + zoomScale + '"><div class="ehD-viewer-backdrop" aria-hidden="true"></div><div class="ehD-viewer-panel"><div class="ehD-viewer-head"><span class="ehD-viewer-info"><span class="ehD-viewer-gallery-row"><span class="ehD-viewer-gallery" title="' + esc(galleryTitle) + '">' + esc(galleryTitle) + "</span>" + galleryCount + '</span><span class="ehD-viewer-sub"><span class="ehD-viewer-page">' + esc(t("viewer.page", { n: pageIndex, total: total || "?" })) + '</span><span class="ehD-viewer-name" title="' + esc(name) + '">' + esc(name) + '</span></span></span><div class="ehD-viewer-actions">' + viewerModeButton + viewerAddButton + '<button class="ehD-icon-btn ehD-viewer-close" id="ehd-viewer-close" type="button" data-action="close-viewer" aria-label="' + esc(closeLabel) + '" title="' + esc(closeLabel) + '">' + icon("x") + "</button></div></div>" + bodyHtml + stripHtml + '<div class="ehD-viewer-foot"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-prev"' + (prevDisabled ? " disabled" : "") + ">" + icon("chevronLeft") + "<span>" + esc(prevLabel) + '</span></button><div class="ehD-viewer-foot-center"><span class="ehD-viewer-hint">' + esc(viewerHint) + '</span></div><button class="ehD-btn ehD-btn--secondary ehD-btn--sm ehD-viewer-step" type="button" data-action="viewer-next"' + (nextDisabled ? " disabled" : "") + ">" + icon("chevronRight") + "<span>" + esc(nextLabel) + "</span></button></div></div></div>";
     }
     function centerViewerStrip() {
       var track = shadow.querySelector(".ehD-viewer-strip-track");
@@ -19673,7 +19672,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "tab") {
         ui.tab = el.dataset.tab || "current";
         ui.confirmClearAll = false;
-        ui.viewer = null;
         render();
         return true;
       }
@@ -19742,7 +19740,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "toggle-split") {
         ui.splitMode = !ui.splitMode;
         ui.expandedItemId = null;
-        ui.viewer = null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         ui.resetScroll = true;
@@ -19766,7 +19763,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "open-split") {
         ui.splitMode = true;
         ui.expandedItemId = null;
-        ui.viewer = null;
         ui.splitSelectedId = el.dataset.id || null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
@@ -19778,7 +19774,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "toggle-listing-split") {
         ui.listingSplitMode = !ui.listingSplitMode;
         ui.expandedListingGid = null;
-        ui.viewer = null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         ui.resetScroll = true;
@@ -19793,7 +19788,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (action === "listing-split-select") {
         ui.listingSplitSelectedGid = el.dataset.gid || null;
-        ui.viewer = null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         if (ui.listingSplitSelectedGid && typeof deps.onSplitRequest === "function") deps.onSplitRequest("listing:" + ui.listingSplitSelectedGid);
@@ -19809,7 +19803,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           ui.expandedListingGid = listingDetailGid;
           if (typeof deps.onSplitRequest === "function") deps.onSplitRequest("listing:" + listingDetailGid);
         }
-        ui.viewer = null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         render();
@@ -19824,7 +19817,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           ui.expandedItemId = detailId;
           if (typeof deps.onSplitRequest === "function") deps.onSplitRequest(detailId);
         }
-        ui.viewer = null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         render();
@@ -19832,7 +19824,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (action === "split-select") {
         ui.splitSelectedId = el.dataset.id || null;
-        ui.viewer = null;
         ui.splitRangeDraft = "";
         ui.splitRangeError = "";
         if (ui.splitSelectedId && typeof deps.onSplitRequest === "function") deps.onSplitRequest(ui.splitSelectedId);
@@ -19881,7 +19872,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         ui.confirmClearAll = false;
         ui.expandedItemId = null;
-        ui.viewer = null;
         if (confirmTimer !== null) {
           clearTimeout(confirmTimer);
           confirmTimer = null;
@@ -19959,33 +19949,44 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         saveSettingsPatch(settingPatch, [key]);
       }
     }
+    function isPanelKeyboardTarget(target) {
+      if (!target || typeof target.closest !== "function") return false;
+      var tag = target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+      if (target.isContentEditable) return true;
+      return !!target.closest(".ehD-tab, .ehD-subtab");
+    }
     function onKeydown(event) {
       if (event.defaultPrevented) return;
+      var target = event.target;
+      var panelTarget = isPanelKeyboardTarget(target);
       if (ui.viewer) {
         if (event.key === "Escape") {
           event.preventDefault();
           closeViewer();
           return;
         }
-        if (event.key === "ArrowLeft") {
-          event.preventDefault();
-          stepViewer(-1);
-          return;
-        }
-        if (event.key === "ArrowRight") {
-          event.preventDefault();
-          stepViewer(1);
-          return;
-        }
-        if (event.key === "ArrowUp") {
-          event.preventDefault();
-          stepViewerGallery(-1);
-          return;
-        }
-        if (event.key === "ArrowDown") {
-          event.preventDefault();
-          stepViewerGallery(1);
-          return;
+        if (!panelTarget) {
+          if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            stepViewer(-1);
+            return;
+          }
+          if (event.key === "ArrowRight") {
+            event.preventDefault();
+            stepViewer(1);
+            return;
+          }
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            stepViewerGallery(-1);
+            return;
+          }
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            stepViewerGallery(1);
+            return;
+          }
         }
       }
       if (event.key === "Escape" && ui.open) {
@@ -19993,7 +19994,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         setPanelOpen(false);
         return;
       }
-      var target = event.target;
       if (!target || typeof target.closest !== "function") return;
       var tab = target.closest(".ehD-tab");
       if (tab && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
@@ -20005,6 +20005,26 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         var next = shadow.getElementById("ehd-tab-" + ui.tab);
         if (next && typeof next.focus === "function") next.focus();
       }
+    }
+    function onDocumentKeydown(event) {
+      if (event.target === host) return;
+      var path = typeof event.composedPath === "function" ? event.composedPath() : null;
+      if (path && path.indexOf(shadow) >= 0) return;
+      onKeydown(event);
+    }
+    function onDocumentClick(event) {
+      if (!ui.viewer) return;
+      var path = typeof event.composedPath === "function" ? event.composedPath() : [];
+      for (var i = 0; i < path.length; i++) {
+        var node = path[i];
+        if (!node || !node.classList) continue;
+        if (node.classList.contains("ehD-viewer-panel") || node.classList.contains("ehD-panel") || node.classList.contains("ehD-launcher")) return;
+      }
+      if (!path.length) {
+        var target = event.target;
+        if (target && typeof target.closest === "function" && (target.closest(".ehD-viewer-panel") || target.closest(".ehD-panel") || target.closest(".ehD-launcher"))) return;
+      }
+      closeViewer();
     }
     shadow.addEventListener("click", onClick);
     shadow.addEventListener("input", onInput);
@@ -20023,7 +20043,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     shadow.addEventListener("pointercancel", onViewerPointerUp);
     shadow.addEventListener("dblclick", onViewerDblClick);
     shadow.addEventListener("keydown", onListingScrollKeydown);
-    doc.addEventListener("keydown", onKeydown);
+    doc.addEventListener("keydown", onDocumentKeydown);
+    doc.addEventListener("click", onDocumentClick, true);
     if (win && typeof win.addEventListener === "function") win.addEventListener("resize", onViewerResize);
     function destroy() {
       destroyed = true;
@@ -20052,7 +20073,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       shadow.removeEventListener("pointercancel", onViewerPointerUp);
       shadow.removeEventListener("dblclick", onViewerDblClick);
       shadow.removeEventListener("keydown", onListingScrollKeydown);
-      doc.removeEventListener("keydown", onKeydown);
+      doc.removeEventListener("keydown", onDocumentKeydown);
+      doc.removeEventListener("click", onDocumentClick, true);
       if (win && typeof win.removeEventListener === "function") win.removeEventListener("resize", onViewerResize);
       if (host.parentNode) host.parentNode.removeChild(host);
     }
@@ -20066,7 +20088,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       },
       setTab: function(tab) {
         ui.tab = tab;
-        ui.viewer = null;
         render();
       },
       toast: toast2,
@@ -22673,12 +22694,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   function viewerFullImageKey(detailKey, page) {
     return String(detailKey || "") + ":" + String(page && page.index || 0) + ":" + String(page && page.url || "");
   }
-  function resetViewerImageState() {
-    viewerImageGeneration++;
+  function stopViewerPrefetchTimer() {
     if (viewerPrefetchTimer !== null) {
       clearTimeout(viewerPrefetchTimer);
       viewerPrefetchTimer = null;
     }
+  }
+  function resetViewerImageState() {
+    viewerImageGeneration++;
+    stopViewerPrefetchTimer();
     viewerPrefetchKey = null;
     viewerImagePending.forEach(function(pending) {
       if (pending && pending.handle && typeof pending.handle.abort === "function") {
@@ -22844,7 +22868,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (!nextPage) return;
     viewerPrefetchTimer = setTimeout(function() {
       viewerPrefetchTimer = null;
-      if (generation !== viewerImageGeneration) return;
+      if (generation !== viewerImageGeneration || !lastViewerContext) return;
       if (viewerImageCache.has(nextKey) || viewerImagePending.has(nextKey) || viewerImageErrors.has(nextKey)) {
         scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : mode);
         return;
@@ -23122,12 +23146,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
     }
     var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting["viewer-image"]) >= 0 ? setting["viewer-image"] : "resample";
-    var nextViewerGalleryKey = viewer ? viewer.source + ":" + viewer.id : "";
+    var nextViewerGalleryKey = viewer ? viewer.source + ":" + viewer.id : viewerImageGalleryKey;
     if (viewerImageMode !== viewerImageModeState || nextViewerGalleryKey !== viewerImageGalleryKey) {
       resetViewerImageState();
       viewerImageModeState = viewerImageMode;
       viewerImageGalleryKey = nextViewerGalleryKey;
     }
+    if (!viewer) stopViewerPrefetchTimer();
     var viewerReadingMode = setting["viewer-reading"] === "continuous" ? "continuous" : "single";
     if (viewer) {
       viewer.imageMode = viewerImageMode;

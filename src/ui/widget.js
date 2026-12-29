@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.50';
+var VERSION = '2.0.51';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function scrollIntoViewMinimal(container, target, options) {
@@ -1251,8 +1251,8 @@ function mountWidget(deps) {
 		var vw = (win && win.innerWidth) || 1024;
 		var vh = (win && win.innerHeight) || 768;
 		var narrow = vw <= 520;
-		var panelW = narrow ? vw - 16 : Math.min(860, vw - 64);
-		var panelH = narrow ? vh - 16 : Math.min(vh * 0.9, vh - 64);
+		var panelW = vw * 0.9;
+		var panelH = vh - 32;
 		var chrome = narrow ? VIEWER_STAGE_NARROW_CHROME : VIEWER_STAGE_DESKTOP_CHROME;
 		return {
 			width: Math.round(Math.max(VIEWER_STAGE_MIN_WIDTH, panelW - VIEWER_STAGE_BODY_PADDING - VIEWER_STAGE_NAV_TOTAL - VIEWER_STAGE_GAP_TOTAL) * 100) / 100,
@@ -1857,8 +1857,8 @@ function mountWidget(deps) {
 			'</div>';
 		}
 		var viewerHint = zoomEnabled ? (t('viewer.hint') + ' · ' + t('viewer.zoomHint')) : t('viewer.hint');
-		return '<div class="ehD-viewer" role="dialog" aria-modal="true" aria-label="' + esc(t('viewer.title')) + '" data-reading="' + readingMode + '" data-zoom="' + zoomScale + '">' +
-			'<div class="ehD-viewer-backdrop" data-action="close-viewer"></div>' +
+		return '<div class="ehD-viewer" role="dialog" aria-label="' + esc(t('viewer.title')) + '" data-reading="' + readingMode + '" data-zoom="' + zoomScale + '">' +
+			'<div class="ehD-viewer-backdrop" aria-hidden="true"></div>' +
 			'<div class="ehD-viewer-panel">' +
 				'<div class="ehD-viewer-head">' +
 					'<span class="ehD-viewer-info">' +
@@ -2532,7 +2532,6 @@ function mountWidget(deps) {
 		if (action === 'tab') {
 			ui.tab = el.dataset.tab || 'current';
 			ui.confirmClearAll = false;
-			ui.viewer = null;
 			render();
 			return true;
 		}
@@ -2598,7 +2597,6 @@ function mountWidget(deps) {
 		if (action === 'toggle-split') {
 			ui.splitMode = !ui.splitMode;
 			ui.expandedItemId = null;
-			ui.viewer = null;
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
 			ui.resetScroll = true;
@@ -2622,7 +2620,6 @@ function mountWidget(deps) {
 		if (action === 'open-split') {
 			ui.splitMode = true;
 			ui.expandedItemId = null;
-			ui.viewer = null;
 			ui.splitSelectedId = el.dataset.id || null;
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
@@ -2634,7 +2631,6 @@ function mountWidget(deps) {
 		if (action === 'toggle-listing-split') {
 			ui.listingSplitMode = !ui.listingSplitMode;
 			ui.expandedListingGid = null;
-			ui.viewer = null;
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
 			ui.resetScroll = true;
@@ -2649,7 +2645,6 @@ function mountWidget(deps) {
 		}
 		if (action === 'listing-split-select') {
 			ui.listingSplitSelectedGid = el.dataset.gid || null;
-			ui.viewer = null;
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
 			if (ui.listingSplitSelectedGid && typeof deps.onSplitRequest === 'function') deps.onSplitRequest('listing:' + ui.listingSplitSelectedGid);
@@ -2666,7 +2661,6 @@ function mountWidget(deps) {
 				ui.expandedListingGid = listingDetailGid;
 				if (typeof deps.onSplitRequest === 'function') deps.onSplitRequest('listing:' + listingDetailGid);
 			}
-			ui.viewer = null;
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
 			render();
@@ -2682,7 +2676,6 @@ function mountWidget(deps) {
 				ui.expandedItemId = detailId;
 				if (typeof deps.onSplitRequest === 'function') deps.onSplitRequest(detailId);
 			}
-			ui.viewer = null;
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
 			render();
@@ -2690,7 +2683,6 @@ function mountWidget(deps) {
 		}
 		if (action === 'split-select') {
 			ui.splitSelectedId = el.dataset.id || null;
-			ui.viewer = null;
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
 			if (ui.splitSelectedId && typeof deps.onSplitRequest === 'function') deps.onSplitRequest(ui.splitSelectedId);
@@ -2739,7 +2731,6 @@ function mountWidget(deps) {
 			}
 			ui.confirmClearAll = false;
 			ui.expandedItemId = null;
-			ui.viewer = null;
 			if (confirmTimer !== null) {
 				clearTimeout(confirmTimer);
 				confirmTimer = null;
@@ -2823,33 +2814,45 @@ function mountWidget(deps) {
 		}
 	}
 
+	function isPanelKeyboardTarget(target) {
+		if (!target || typeof target.closest !== 'function') return false;
+		var tag = target.tagName;
+		if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+		if (target.isContentEditable) return true;
+		return !!target.closest('.ehD-tab, .ehD-subtab');
+	}
+
 	function onKeydown(event) {
 		if (event.defaultPrevented) return;
+		var target = event.target;
+		var panelTarget = isPanelKeyboardTarget(target);
 		if (ui.viewer) {
 			if (event.key === 'Escape') {
 				event.preventDefault();
 				closeViewer();
 				return;
 			}
-			if (event.key === 'ArrowLeft') {
-				event.preventDefault();
-				stepViewer(-1);
-				return;
-			}
-			if (event.key === 'ArrowRight') {
-				event.preventDefault();
-				stepViewer(1);
-				return;
-			}
-			if (event.key === 'ArrowUp') {
-				event.preventDefault();
-				stepViewerGallery(-1);
-				return;
-			}
-			if (event.key === 'ArrowDown') {
-				event.preventDefault();
-				stepViewerGallery(1);
-				return;
+			if (!panelTarget) {
+				if (event.key === 'ArrowLeft') {
+					event.preventDefault();
+					stepViewer(-1);
+					return;
+				}
+				if (event.key === 'ArrowRight') {
+					event.preventDefault();
+					stepViewer(1);
+					return;
+				}
+				if (event.key === 'ArrowUp') {
+					event.preventDefault();
+					stepViewerGallery(-1);
+					return;
+				}
+				if (event.key === 'ArrowDown') {
+					event.preventDefault();
+					stepViewerGallery(1);
+					return;
+				}
 			}
 		}
 		if (event.key === 'Escape' && ui.open) {
@@ -2857,7 +2860,6 @@ function mountWidget(deps) {
 			setPanelOpen(false);
 			return;
 		}
-		var target = event.target;
 		if (!target || typeof target.closest !== 'function') return;
 		var tab = target.closest('.ehD-tab');
 		if (tab && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
@@ -2869,6 +2871,28 @@ function mountWidget(deps) {
 			var next = shadow.getElementById('ehd-tab-' + ui.tab);
 			if (next && typeof next.focus === 'function') next.focus();
 		}
+	}
+
+	function onDocumentKeydown(event) {
+		if (event.target === host) return;
+		var path = typeof event.composedPath === 'function' ? event.composedPath() : null;
+		if (path && path.indexOf(shadow) >= 0) return;
+		onKeydown(event);
+	}
+
+	function onDocumentClick(event) {
+		if (!ui.viewer) return;
+		var path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+		for (var i = 0; i < path.length; i++) {
+			var node = path[i];
+			if (!node || !node.classList) continue;
+			if (node.classList.contains('ehD-viewer-panel') || node.classList.contains('ehD-panel') || node.classList.contains('ehD-launcher')) return;
+		}
+		if (!path.length) {
+			var target = event.target;
+			if (target && typeof target.closest === 'function' && (target.closest('.ehD-viewer-panel') || target.closest('.ehD-panel') || target.closest('.ehD-launcher'))) return;
+		}
+		closeViewer();
 	}
 
 	shadow.addEventListener('click', onClick);
@@ -2888,7 +2912,8 @@ function mountWidget(deps) {
 	shadow.addEventListener('pointercancel', onViewerPointerUp);
 	shadow.addEventListener('dblclick', onViewerDblClick);
 	shadow.addEventListener('keydown', onListingScrollKeydown);
-	doc.addEventListener('keydown', onKeydown);
+	doc.addEventListener('keydown', onDocumentKeydown);
+	doc.addEventListener('click', onDocumentClick, true);
 	if (win && typeof win.addEventListener === 'function') win.addEventListener('resize', onViewerResize);
 
 	function destroy() {
@@ -2918,7 +2943,8 @@ function mountWidget(deps) {
 		shadow.removeEventListener('pointercancel', onViewerPointerUp);
 		shadow.removeEventListener('dblclick', onViewerDblClick);
 		shadow.removeEventListener('keydown', onListingScrollKeydown);
-		doc.removeEventListener('keydown', onKeydown);
+		doc.removeEventListener('keydown', onDocumentKeydown);
+		doc.removeEventListener('click', onDocumentClick, true);
 		if (win && typeof win.removeEventListener === 'function') win.removeEventListener('resize', onViewerResize);
 		if (host.parentNode) host.parentNode.removeChild(host);
 	}
@@ -2930,7 +2956,6 @@ function mountWidget(deps) {
 		close: function () { setPanelOpen(false); },
 		setTab: function (tab) {
 			ui.tab = tab;
-			ui.viewer = null;
 			render();
 		},
 		toast: toast,

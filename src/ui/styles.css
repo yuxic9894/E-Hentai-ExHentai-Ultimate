@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.50 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.51 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -105,7 +105,7 @@
 .ehD-layer :where(button, input, select) { margin: 0; color: inherit; font: inherit; }
 .ehD-layer :where(button) { border: 0; background: none; padding: 0; cursor: pointer; }
 .ehD-layer a { color: inherit; }
-.ehD-panel, .ehD-launcher, .ehD-toasts, .ehD-viewer { pointer-events: auto; }
+.ehD-panel, .ehD-launcher, .ehD-toasts { pointer-events: auto; }
 
 .ehD-icon { display: inline-block; width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 .ehD-icon.is-spinning { animation: ehD-spin 1s linear infinite; }
@@ -200,7 +200,7 @@
 
 /* Floating panel */
 .ehD-panel {
-  position: absolute; right: 16px; bottom: 16px; z-index: 10;
+  position: absolute; right: 16px; bottom: 16px; z-index: 45;
   display: flex; flex-direction: column;
   width: min(480px, calc(100% - 32px));
   height: min(680px, calc(100% - 32px));
@@ -344,7 +344,7 @@
 
 /* Launcher pill */
 .ehD-launcher {
-  position: absolute; right: 16px; bottom: 16px; z-index: 10;
+  position: absolute; right: 16px; bottom: 16px; z-index: 45;
   display: flex; align-items: center; gap: 8px;
   max-width: calc(100% - 32px); height: 40px; padding: 0 12px 0 8px;
   border: 0; border-radius: 999px;
@@ -666,11 +666,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-current-page .ehD-split-page-label { cursor: default; }
 
 /* Page image viewer (lightbox) */
-.ehD-viewer { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.ehD-viewer-backdrop { position: absolute; inset: 0; background: var(--overlay); }
+.ehD-viewer { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }
+.ehD-viewer-backdrop { position: absolute; inset: 0; background: transparent; pointer-events: none; }
 .ehD-viewer-panel {
-  position: relative; display: flex; flex-direction: column;
-  width: min(860px, calc(100% - 32px)); height: min(90vh, calc(100% - 32px)); max-height: calc(100% - 32px);
+  position: relative; display: flex; flex-direction: column; pointer-events: auto;
+  width: 90vw; max-width: 94vw; height: calc(100vh - 32px); height: calc(100dvh - 32px);
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
   overflow: hidden; border-radius: 12px; background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-dialog);
 }
 .ehD-viewer-head { display: flex; align-items: center; flex: none; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border-subtle); }
@@ -807,8 +808,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-panel--expanded .ehD-split { grid-template-columns: 1fr; }
   .ehD-split-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; padding-right: 0; }
   .ehD-split-item { flex: 0 0 132px; }
-  .ehD-viewer { padding: 8px; }
-  .ehD-viewer-panel { width: 100%; height: 100%; max-height: 100%; }
   .ehD-viewer-hint { display: none; }
   .ehD-viewer-strip { padding: 5px 8px 3px; gap: 6px; }
   .ehD-account-strip-inner { padding: 5px 12px 6px; gap: 5px; }

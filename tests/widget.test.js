@@ -269,6 +269,17 @@ function click(shadow, selector) {
   return el;
 }
 
+function clickComposed(shadow, selector) {
+  const el = shadow.querySelector(selector);
+  if (!el) throw new Error(`not found: ${selector}`);
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+  return el;
+}
+
+function clickOutsidePage() {
+  document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+}
+
 function input(shadow, selector, value) {
   const el = shadow.querySelector(selector);
   if (!el) throw new Error(`not found: ${selector}`);
@@ -323,7 +334,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.50');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.51');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1396,7 +1407,7 @@ describe('page image viewer', () => {
     expect(ui.open).toBe(true);
   });
 
-  it('opens from inline detail and closes via close button or backdrop', () => {
+  it('opens from inline detail and closes via close button or outside click', () => {
     const queue = [makeItem(1, { totalPages: 1, pages: 1 })];
     const pages = { loading: false, error: '', pages: [{ index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' }] };
     const { shadow, ui } = createHarness({ queue, splitPages: pages, splitTotal: 1 });
@@ -1409,7 +1420,7 @@ describe('page image viewer', () => {
     expect(ui.viewer).toBeNull();
     expect(shadow.querySelector('.ehD-queue-detail-panel')).not.toBeNull();
     click(shadow, '[data-action="open-page-viewer"][data-page="1"]');
-    click(shadow, '.ehD-viewer-backdrop');
+    clickOutsidePage();
     expect(ui.viewer).toBeNull();
     expect(shadow.querySelector('.ehD-queue-detail-panel')).not.toBeNull();
   });
@@ -1860,6 +1871,141 @@ describe('page image viewer', () => {
     const addedCurrentAdd = addedCurrentHarness.shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="12345"]');
     expect(addedCurrentAdd.getAttribute('aria-pressed')).toBe('true');
     expect(addedCurrentAdd.getAttribute('aria-label')).toBe('已加入清单');
+  });
+});
+
+describe('panel and viewer interaction', () => {
+  const pages = {
+    loading: false,
+    error: '',
+    pages: [
+      { index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' },
+      { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/t/2.jpg' },
+      { index: 3, name: '003.jpg', thumb: 'https://ehgt.org/t/3.jpg' },
+    ],
+  };
+
+  it('keeps the panel operable while the viewer is open and closes the viewer only from outside clicks', () => {
+    const { shadow, ui } = createHarness({ currentPages: pages });
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    expect(ui.tab).toBe('settings');
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+
+    click(shadow, '[data-action="toggle-expand"]');
+    expect(ui.panelExpanded).toBe(true);
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    click(shadow, '[data-action="toggle-expand"]');
+    expect(ui.panelExpanded).toBe(false);
+
+    click(shadow, '[data-action="settings-tab"][data-subtab="basic"]');
+    const textInput = shadow.querySelector('[data-setting="file-name"]');
+    expect(textInput).not.toBeNull();
+    textInput.focus();
+    ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].forEach((key) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      textInput.dispatchEvent(event);
+      expect(event.defaultPrevented, key).toBe(false);
+    });
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 15 页');
+
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    expect(ui.tab).toBe('current');
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+
+    const tab = shadow.querySelector('.ehD-tab[data-tab="current"]');
+    tab.focus();
+    tab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(ui.tab).toBe('list');
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 15 页');
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+
+    const stage = shadow.querySelector('.ehD-viewer-stage');
+    stage.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(ui.viewer).not.toBeNull();
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(ui.viewer.page).toBe(2);
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+
+    clickOutsidePage();
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).toBeNull();
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+    expect(ui.open).toBe(true);
+  });
+
+  it('closes the viewer on composed outside clicks and lets the page receive the click', () => {
+    const { shadow, ui } = createHarness({ currentPages: pages });
+    const link = document.createElement('a');
+    link.href = 'https://example.org/';
+    document.body.appendChild(link);
+    let pageClicks = 0;
+    link.addEventListener('click', (event) => {
+      pageClicks += 1;
+      event.preventDefault();
+    });
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    expect(ui.viewer).not.toBeNull();
+
+    clickComposed(shadow, '.ehD-viewer-panel');
+    expect(ui.viewer).not.toBeNull();
+    clickComposed(shadow, '.ehD-panel');
+    expect(ui.viewer).not.toBeNull();
+
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+    expect(pageClicks).toBe(1);
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).toBeNull();
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+  });
+
+  it('keeps Escape closing the viewer first and minimize closing the panel and viewer', () => {
+    const { shadow, ui } = createHarness({ currentPages: pages });
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    click(shadow, '[data-action="settings-tab"][data-subtab="basic"]');
+    const textInput = shadow.querySelector('[data-setting="file-name"]');
+    textInput.focus();
+    textInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(ui.viewer).toBeNull();
+    expect(ui.open).toBe(true);
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    click(shadow, '[data-action="minimize"]');
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).toBeNull();
+    vi.advanceTimersByTime(160);
+    expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-panel')).toBeNull();
+  });
+
+  it('opens the panel from the launcher while the viewer stays open', () => {
+    const listing = [
+      { gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 2, category: 'Doujinshi', uploader: 'u', thumb: 'https://ehgt.org/t/1.jpg' },
+    ];
+    const pagesByKey = {
+      'listing:4435713': { loading: false, error: '', pages: pages.pages.slice(0, 2) },
+    };
+    const { shadow, ui, widget } = createHarness({ scenario: 'listing', listing, pagesByKey });
+    widget.close();
+    vi.advanceTimersByTime(200);
+    expect(ui.open).toBe(false);
+    widget.openViewer({ source: 'listing', id: '4435713', page: 1, detailKey: 'listing:4435713' });
+    expect(shadow.querySelector('.ehD-launcher')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    clickComposed(shadow, '.ehD-launcher');
+    expect(ui.open).toBe(true);
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(ui.viewer).toEqual({ source: 'listing', id: '4435713', page: 1 });
   });
 });
 
@@ -2776,7 +2922,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.50');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.51');
     widget.destroy();
   });
 
@@ -4165,8 +4311,8 @@ describe('viewer zoom via double-click', () => {
     stage.dispatchEvent(pointerEvent('pointerup', 5000, 5000));
     const stageW = parseFloat(stage.style.width);
     const stageH = parseFloat(stage.style.height);
-    expect(stageW).toBe(752);
-    expect(stageH).toBeCloseTo(473.2, 4);
+    expect(stageW).toBe(813.6);
+    expect(stageH).toBe(518);
     const maxTx = (stageW * ui.viewerZoom.scale - stageW) / 2;
     expect(ui.viewerZoom.tx).toBeCloseTo(maxTx, 4);
     expect(ui.viewerZoom.ty).toBeCloseTo((stageH * ui.viewerZoom.scale - stageH) / 2, 4);
@@ -4260,13 +4406,13 @@ describe('viewer stage sizing', () => {
     const { shadow, ui, widget } = openSpriteViewer();
     const stage = shadow.querySelector('.ehD-viewer-stage');
     const sprite = shadow.querySelector('.ehD-viewer-sprite');
-    expect(stage.style.width).toBe('752px');
-    expect(stage.style.height).toBe('473.2px');
-    expect(sprite.style.width).toBe('752px');
-    expect(sprite.style.height).toBe('473.2px');
+    expect(stage.style.width).toBe('813.6px');
+    expect(stage.style.height).toBe('518px');
+    expect(sprite.style.width).toBe('813.6px');
+    expect(sprite.style.height).toBe('518px');
     let innerStyle = sprite.querySelector('.ehD-sprite-inner').getAttribute('style');
-    expect(innerStyle).toContain('left:207px;top:0px');
-    expect(innerStyle).toContain('transform:scale(1.69)');
+    expect(innerStyle).toContain('left:221.8px;top:0px');
+    expect(innerStyle).toContain('transform:scale(1.85)');
 
     const body = shadow.querySelector('.ehD-viewer-body');
     body.getBoundingClientRect = () => ({ width: 860, height: 612, left: 0, top: 0, right: 860, bottom: 612, x: 0, y: 0 });
@@ -4297,41 +4443,41 @@ describe('viewer stage sizing', () => {
     const { shadow, ui } = openSpriteViewer();
     const stage = shadow.querySelector('.ehD-viewer-stage');
     const sprite = shadow.querySelector('.ehD-viewer-sprite');
-    expect(stage.style.width).toBe('752px');
-    expect(stage.style.height).toBe('592px');
-    expect(sprite.style.width).toBe('752px');
-    expect(sprite.style.height).toBe('592px');
+    expect(stage.style.width).toBe('1188px');
+    expect(stage.style.height).toBe('650px');
+    expect(sprite.style.width).toBe('1188px');
+    expect(sprite.style.height).toBe('650px');
 
     stage.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom.scale).toBe(1.5);
     stage.dispatchEvent(pointerEvent('pointerdown', 100, 100));
     stage.dispatchEvent(pointerEvent('pointermove', 5000, 5000));
     stage.dispatchEvent(pointerEvent('pointerup', 5000, 5000));
-    expect(ui.viewerZoom.tx).toBeCloseTo(188, 4);
-    expect(ui.viewerZoom.ty).toBeCloseTo(148, 4);
+    expect(ui.viewerZoom.tx).toBeCloseTo(297, 4);
+    expect(ui.viewerZoom.ty).toBeCloseTo(162.5, 4);
 
     setViewport(1280, 800);
     window.dispatchEvent(new Event('resize'));
-    expect(stage.style.width).toBe('752px');
-    expect(stage.style.height).toBe('502px');
-    expect(sprite.style.width).toBe('752px');
-    expect(sprite.style.height).toBe('502px');
-    expect(sprite.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('transform:scale(1.7929)');
+    expect(stage.style.width).toBe('1044px');
+    expect(stage.style.height).toBe('550px');
+    expect(sprite.style.width).toBe('1044px');
+    expect(sprite.style.height).toBe('550px');
+    expect(sprite.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('transform:scale(1.9643)');
     expect(ui.viewerZoom.scale).toBe(1.5);
-    expect(ui.viewerZoom.tx).toBeCloseTo(188, 4);
-    expect(ui.viewerZoom.ty).toBeCloseTo(125.5, 4);
-    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('translate(188px, 125.5px) scale(1.5)');
+    expect(ui.viewerZoom.tx).toBeCloseTo(261, 4);
+    expect(ui.viewerZoom.ty).toBeCloseTo(137.5, 4);
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('translate(261px, 137.5px) scale(1.5)');
     expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
 
     setViewport(390, 844);
     window.dispatchEvent(new Event('resize'));
-    expect(stage.style.width).toBe('266px');
-    expect(stage.style.height).toBe('630px');
-    expect(sprite.style.width).toBe('266px');
-    expect(sprite.style.height).toBe('630px');
-    expect(sprite.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('transform:scale(1.33)');
-    expect(ui.viewerZoom.tx).toBeCloseTo(66.5, 4);
-    expect(ui.viewerZoom.ty).toBeCloseTo(125.5, 4);
+    expect(stage.style.width).toBe('243px');
+    expect(stage.style.height).toBe('614px');
+    expect(sprite.style.width).toBe('243px');
+    expect(sprite.style.height).toBe('614px');
+    expect(sprite.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('transform:scale(1.215)');
+    expect(ui.viewerZoom.tx).toBeCloseTo(60.75, 4);
+    expect(ui.viewerZoom.ty).toBeCloseTo(137.5, 4);
     expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
   });
 });
