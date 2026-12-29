@@ -4,7 +4,7 @@
 
 An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.42
+- **Version:** 2.0.43
 - **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -24,8 +24,10 @@ Read directly on the gallery page, listing pages and download list without openi
 
 - **In-page viewer overlay**: a modal overlay covering the page (Esc or clicking the backdrop closes it), opened from page thumbnails (current gallery, listing detail or download-list detail) or the eye button on listing pages.
 - **Page navigation**: ←/→ keys, side and footer buttons, page counter, and click-to-jump from the bottom filmstrip.
+- **Image zoom**: mouse wheel (single-page mode), two-finger pinch, Ctrl/⌘ + wheel (continuous mode) and zoom in / zoom out / reset buttons, 1×–5× with a live percentage; drag to pan when zoomed, reset to 100% on page change in single-page mode, and toggleable in Settings → Viewer.
+- **Waterfall continuous reading**: single-page paging by default; switch to continuous scroll in Settings → Viewer to read pages vertically. Only pages near the viewport are loaded (reusing the viewer image loader and the 40-entry / 100 MB LRU cache) with aspect-ratio placeholders for stable scrolling; the page counter and filmstrip follow the scroll position, and ←/→ keys or filmstrip clicks jump to the previous/next page.
 - **Three image modes**: thumbnail (CSS sprite), 1280x resample, and original image — cycle with one button; originals fall back to 1280x when quota is exhausted; loaded resample/original images use a 40-entry / 100 MB LRU cache.
-- **Preloading**: 1–10 pages before and after the current page (default 5, adjustable in Settings) in resample and original modes.
+- **Preloading**: 1–10 pages before and after the current page (default 5, adjustable in Settings → Viewer) in resample and original modes.
 - **Thumbnail filmstrip**: lazy-loaded page thumbnails (windowed for very large galleries) with prev/next gallery cover buttons; the current page stays centered.
 - **Cross-gallery switching**: ↑/↓ keys or filmstrip covers move between galleries in "This page" or the download list; ←/→ at the first/last page continues into the adjacent gallery; the header shows the gallery position, page n / total and the file name.
 - **Error handling**: failed resample/original loads show the reason and a retry button; the current gallery can be added to the download list from the viewer.
@@ -114,12 +116,10 @@ scripts/               check-userscript.mjs metadata check
 
 ## Credits
 
-- Feature reference: [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader), original author [864907600cc](https://github.com/ccloli).
-- Bundles [JSZip](https://github.com/Stuk/jszip) v3.10.2; file saving uses native Blob download and the File System Access API.
-- Part of the download panel references [JingJang/E-Hentai-Downloader](https://github.com/JingJang/E-Hentai-Downloader).
+- [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader)
+- [JingJang/E-Hentai-Downloader](https://github.com/JingJang/E-Hentai-Downloader)
+- [JSZip](https://github.com/Stuk/jszip)
 
 ## License
 
 Licensed under [GPL-3.0](./LICENSE); see [LICENSE](./LICENSE) for the full terms.
-
-As a derivative of a GPL-3.0 work, redistributions or modifications must keep the GPL-3.0 license and the original author credit.

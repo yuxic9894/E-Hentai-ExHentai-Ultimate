@@ -15,6 +15,8 @@ var DEFAULT_SETTINGS = {
 	'language': 'auto',
 	'viewer-image': 'sprite',
 	'viewer-batch': 5,
+	'viewer-zoom': true,
+	'viewer-reading': 'single',
 	'download-image': 'original'
 };
 var SETTINGS_VERSION = 2;
@@ -60,6 +62,10 @@ var VIEWER_STRIP_WINDOW = 20;
 var VIEWER_STRIP_ALL_LIMIT = 300;
 var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
 var VIEWER_IMAGE_MODES = ['sprite', 'resample', 'full'];
+var VIEWER_READING_MODES = ['single', 'continuous'];
+var VIEWER_ZOOM_MIN = 1;
+var VIEWER_ZOOM_MAX = 5;
+var VIEWER_ZOOM_STEP = 1.25;
 var DOWNLOAD_IMAGE_MODES = ['resample', 'original'];
 var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
 var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
@@ -124,6 +130,10 @@ export {
 	VIEWER_STRIP_ALL_LIMIT,
 	VIEWER_STRIP_LAZY_NEIGHBORS,
 	VIEWER_IMAGE_MODES,
+	VIEWER_READING_MODES,
+	VIEWER_ZOOM_MIN,
+	VIEWER_ZOOM_MAX,
+	VIEWER_ZOOM_STEP,
 	DOWNLOAD_IMAGE_MODES,
 	VIEWER_IMAGE_CACHE_MAX_ENTRIES,
 	VIEWER_IMAGE_CACHE_MAX_BYTES,

@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.42');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.43');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -1242,6 +1242,7 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
       let shadow = getShadow(w);
       shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      shadow.querySelector('[data-action="settings-tab"][data-subtab="viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => JSON.parse(stored['ehD-setting'])['viewer-image'] === 'full');
       expect(JSON.parse(stored['ehD-setting'])['thread-count']).toBe(5);
@@ -1259,6 +1260,8 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       shadow.querySelector('[data-action="minimize"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => !getShadow(w).querySelector('.ehD-panel'));
       shadow.querySelector('.ehD-launcher').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !!getShadow(w).querySelector('.ehD-panel'));
+      getShadow(w).querySelector('[data-action="settings-tab"][data-subtab="basic"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
         const sr = getShadow(w);
         const input = sr && sr.querySelector('[data-setting="thread-count"]');

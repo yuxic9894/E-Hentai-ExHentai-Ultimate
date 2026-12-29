@@ -7,15 +7,29 @@ var SETTINGS_SCHEMA = [
 	{
 		key: 'viewer-image',
 		type: 'segment',
-		group: 'basic',
+		group: 'viewer',
 		default: 'sprite',
 		action: 'set-viewer-image',
 		options: [['sprite', 's.viewer-image.sprite'], ['resample', 's.viewer-image.resample'], ['full', 's.viewer-image.full']]
 	},
 	{
+		key: 'viewer-reading',
+		type: 'segment',
+		group: 'viewer',
+		default: 'single',
+		action: 'set-viewer-reading',
+		options: [['single', 's.viewer-reading.single'], ['continuous', 's.viewer-reading.continuous']]
+	},
+	{
+		key: 'viewer-zoom',
+		type: 'checkbox',
+		group: 'viewer',
+		default: true
+	},
+	{
 		key: 'viewer-batch',
 		type: 'number',
-		group: 'basic',
+		group: 'viewer',
 		min: 1,
 		max: 10,
 		default: 5,
@@ -214,12 +228,19 @@ function renderSegment(label, action, options, current) {
 
 function renderSettingsTab(ctx) {
 	var setting = ctx.settingsDraft || {};
+	var subtabs = [['basic', 'settings.tab.basic'], ['viewer', 'settings.tab.viewer'], ['advanced', 'settings.tab.advanced']];
 	var html = '<div class="ehD-subtabs" role="tablist" aria-label="' + esc(t('tab.settings')) + '">' +
-		'<button class="ehD-subtab" type="button" role="tab" data-action="settings-tab" data-subtab="basic" aria-selected="' + (ctx.settingsTab === 'basic' ? 'true' : 'false') + '">' + esc(t('settings.tab.basic')) + '</button>' +
-		'<button class="ehD-subtab" type="button" role="tab" data-action="settings-tab" data-subtab="advanced" aria-selected="' + (ctx.settingsTab === 'advanced' ? 'true' : 'false') + '">' + esc(t('settings.tab.advanced')) + '</button>' +
+		subtabs.map(function (tab) {
+			return '<button class="ehD-subtab" type="button" role="tab" data-action="settings-tab" data-subtab="' + tab[0] + '" aria-selected="' + (ctx.settingsTab === tab[0] ? 'true' : 'false') + '">' + esc(t(tab[1])) + '</button>';
+		}).join('') +
 	'</div>';
 	html += '<div class="ehD-settings-body">';
-	if (ctx.settingsTab === 'advanced') {
+	if (ctx.settingsTab === 'viewer') {
+		SETTINGS_SCHEMA.filter(function (entry) { return entry.group === 'viewer'; }).forEach(function (entry) {
+			html += renderSettingRow(entry, ctx);
+		});
+	}
+	else if (ctx.settingsTab === 'advanced') {
 		SETTINGS_SCHEMA.filter(function (entry) { return entry.group === 'advanced'; }).forEach(function (entry) {
 			html += renderSettingRow(entry, ctx);
 		});

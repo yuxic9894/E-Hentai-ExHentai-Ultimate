@@ -134,6 +134,44 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain("(ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx)");
   });
 
+  it('styles viewer zoom controls and the continuous flow reader', () => {
+    for (const selector of ['.ehD-viewer-zoom-layer', '.ehD-viewer-foot-center', '.ehD-viewer-zoom', '.ehD-viewer-zoom-btn', '.ehD-viewer-zoom-value', '.ehD-viewer-body--flow', '.ehD-viewer-flow', '.ehD-viewer-flow-page', '.ehD-viewer-flow-placeholder', '.ehD-viewer-flow-sprite', '.ehD-viewer-flow-img']) {
+      expect(css, selector).toContain(selector);
+    }
+    expect(css).toMatch(/\.ehD-viewer-zoom-layer\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0/);
+    expect(css).toMatch(/\.ehD-viewer-zoom-layer\.is-zoomed\s*\{[^}]*cursor:\s*grab/);
+    expect(css).toMatch(/\.ehD-viewer-zoom-layer\.is-dragging\s*\{[^}]*cursor:\s*grabbing/);
+    expect(css).toMatch(/\.ehD-viewer-stage\s*\{[^}]*touch-action:\s*none/);
+    expect(css).toMatch(/\.ehD-viewer-flow\s*\{[^}]*overflow-y:\s*auto;[^}]*overflow-x:\s*auto/);
+    expect(css).toMatch(/\.ehD-viewer-flow-page\s*\{[^}]*width:\s*calc\(100% \* var\(--ehd-viewer-zoom,\s*1\)\)/);
+    expect(css).toMatch(/\.ehD-viewer-flow-img\s*\{[^}]*object-fit:\s*contain/);
+    expect(css).toMatch(/\.ehD-viewer-body--flow\s*\{[^}]*padding:\s*0/);
+    expect(css).toMatch(/\.ehD-viewer-zoom\s*\{[^}]*border:\s*1px solid var\(--border\);[^}]*border-radius:\s*999px/);
+    expect(widgetSource).toContain('ehD-viewer-zoom-layer');
+    expect(widgetSource).toContain('data-action="viewer-zoom-in"');
+    expect(widgetSource).toContain('data-action="viewer-zoom-out"');
+    expect(widgetSource).toContain('data-action="viewer-zoom-reset"');
+    expect(widgetSource).toContain('ehD-viewer-zoom-value');
+    expect(widgetSource).toContain('ehD-viewer-flow');
+    expect(widgetSource).toContain('ehD-viewer-flow-page');
+    expect(widgetSource).toContain('ehD-viewer-foot-center');
+    expect(widgetSource).toContain('VIEWER_ZOOM_MIN');
+    expect(widgetSource).toContain('VIEWER_ZOOM_MAX');
+    expect(widgetSource).toContain('VIEWER_ZOOM_STEP');
+    expect(widgetSource).toContain('onViewerWheel');
+    expect(widgetSource).toContain('onViewerTouchStart');
+    expect(widgetSource).toContain('onViewerPointerDown');
+    expect(widgetSource).toContain('syncViewerFlow');
+    expect(widgetSource).toContain('captureFlowZoomAnchor');
+    expect(widgetSource).toContain("action === 'set-viewer-reading'");
+    expect(panelSettingsSource).toContain("key: 'viewer-reading'");
+    expect(panelSettingsSource).toContain("key: 'viewer-zoom'");
+    expect(panelSettingsSource).toContain("group: 'viewer'");
+    expect(panelSettingsSource).toContain('settings.tab.viewer');
+    expect(mainSource).toContain('getViewerFlowImages');
+    expect(mainSource).toContain('viewer.flowImages');
+  });
+
   it('styles the account status strip under the tabs with collapse animation and toggle', () => {
     for (const selector of ['.ehD-tabs-row', '.ehD-account-toggle', '.ehD-account-dot', '.ehD-account-strip', '.ehD-account-strip-inner', '.ehD-account-quota', '.ehD-account-ip', '.ehD-account-updated', '.ehD-account-refresh']) {
       expect(css, selector).toContain(selector);

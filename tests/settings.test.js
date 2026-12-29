@@ -15,7 +15,7 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION, BUILTIN_SETTINGS } from '../src/cor
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('v2 settings schema', () => {
-  it('keeps only the 17 KEEP keys in DEFAULT_SETTINGS', () => {
+  it('keeps only the 19 KEEP keys in DEFAULT_SETTINGS', () => {
     expect(SETTINGS_VERSION).toBe(2);
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
       'compression-level',
@@ -35,6 +35,8 @@ describe('v2 settings schema', () => {
       'timeout',
       'viewer-batch',
       'viewer-image',
+      'viewer-reading',
+      'viewer-zoom',
     ].sort());
     expect(KEEP_KEYS.sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
   });
@@ -69,6 +71,8 @@ describe('normalizeSetting', () => {
     expect(d['language']).toBe('auto');
     expect(d['viewer-image']).toBe('sprite');
     expect(d['viewer-batch']).toBe(5);
+    expect(d['viewer-zoom']).toBe(true);
+    expect(d['viewer-reading']).toBe('single');
     expect(d['download-image']).toBe('original');
   });
 
@@ -87,6 +91,24 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({ 'viewer-image': 'sprite' })['viewer-image']).toBe('sprite');
     expect(normalizeSetting({ 'viewer-image': 'bad' })['viewer-image']).toBe('sprite');
     expect(normalizeSetting({ 'viewer-image': null })['viewer-image']).toBe('sprite');
+  });
+
+  it('normalizes viewer-reading to single or continuous', () => {
+    expect(normalizeSetting({ 'viewer-reading': 'single' })['viewer-reading']).toBe('single');
+    expect(normalizeSetting({ 'viewer-reading': 'continuous' })['viewer-reading']).toBe('continuous');
+    expect(normalizeSetting({ 'viewer-reading': 'waterfall' })['viewer-reading']).toBe('single');
+    expect(normalizeSetting({ 'viewer-reading': '' })['viewer-reading']).toBe('single');
+    expect(normalizeSetting({ 'viewer-reading': null })['viewer-reading']).toBe('single');
+    expect(normalizeSetting({})['viewer-reading']).toBe('single');
+  });
+
+  it('normalizes viewer-zoom to a boolean with a true default', () => {
+    expect(normalizeSetting({ 'viewer-zoom': false })['viewer-zoom']).toBe(false);
+    expect(normalizeSetting({ 'viewer-zoom': true })['viewer-zoom']).toBe(true);
+    expect(normalizeSetting({ 'viewer-zoom': 'false' })['viewer-zoom']).toBe(true);
+    expect(normalizeSetting({ 'viewer-zoom': 0 })['viewer-zoom']).toBe(true);
+    expect(normalizeSetting({ 'viewer-zoom': null })['viewer-zoom']).toBe(true);
+    expect(normalizeSetting({})['viewer-zoom']).toBe(true);
   });
 
   it('normalizes download-image to original or resample', () => {

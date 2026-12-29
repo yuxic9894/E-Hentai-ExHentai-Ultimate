@@ -30,9 +30,11 @@ function control(panel, key) {
 }
 
 describe('v2 settings schema', () => {
-  it('contains only the KEEP keys (10 rows + viewer-image/theme/language segments)', () => {
+  it('contains only the KEEP keys grouped into viewer, basic and advanced rows', () => {
     expect(SETTINGS_SCHEMA.map((entry) => entry.key)).toEqual([
       'viewer-image',
+      'viewer-reading',
+      'viewer-zoom',
       'viewer-batch',
       'download-image',
       'thread-count',
@@ -45,6 +47,11 @@ describe('v2 settings schema', () => {
       'compression-level',
       'store-in-fs',
     ]);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'viewer').map((entry) => entry.key)).toEqual(['viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['download-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['compression-level', 'store-in-fs']);
+    expect(getSchemaEntry('viewer-reading').default).toBe('single');
+    expect(getSchemaEntry('viewer-zoom').default).toBe(true);
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
       if (key === 'theme' || key === 'language') continue;
       if (key === 'speed-expired' || key === 'speed-min' || key === 'number-separator') continue;
@@ -70,28 +77,63 @@ describe('v2 settings schema', () => {
 });
 
 describe('renderSettingsTab', () => {
-  it('renders theme and language segments plus basic rows', () => {
+  it('renders theme and language segments plus basic rows, with 基础 / 查看器 / 高级 subtabs', () => {
     const panel = renderTab();
-    expect(panel.querySelectorAll('.ehD-subtab').length).toBe(2);
+    const subtabs = Array.from(panel.querySelectorAll('.ehD-subtab'));
+    expect(subtabs.map((el) => el.dataset.subtab)).toEqual(['basic', 'viewer', 'advanced']);
+    expect(subtabs.map((el) => el.textContent)).toEqual(['基础', '查看器', '高级']);
+    expect(subtabs.map((el) => el.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
     expect(panel.querySelector('[data-action="set-theme"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="zh-CN"]').getAttribute('aria-checked')).toBe('false');
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
-    for (const key of ['viewer-batch', 'thread-count', 'timeout', 'speed-detect', 'speed-expired', 'speed-min', 'retry-count', 'number-images', 'number-separator', 'dir-name', 'file-name']) {
+    for (const key of ['thread-count', 'timeout', 'speed-detect', 'speed-expired', 'speed-min', 'retry-count', 'number-images', 'number-separator', 'dir-name', 'file-name']) {
       expect(control(panel, key), key).not.toBeNull();
     }
-    expect(control(panel, 'viewer-batch').getAttribute('min')).toBe('1');
-    expect(control(panel, 'viewer-batch').getAttribute('max')).toBe('10');
-    expect(control(panel, 'viewer-batch').value).toBe('5');
+    for (const key of ['viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']) {
+      expect(panel.querySelector(`[data-setting="${key}"]`), key).toBeNull();
+    }
+    expect(panel.querySelector('[data-action="set-viewer-image"]')).toBeNull();
+    expect(panel.querySelector('[data-action="set-viewer-reading"]')).toBeNull();
     expect(control(panel, 'thread-count').getAttribute('min')).toBe('1');
     expect(control(panel, 'thread-count').value).toBe('5');
     expect(control(panel, 'dir-name').value).toBe('{subtitle} ');
     expect(control(panel, 'file-name').value).toBe('{subtitle} ');
     expect(control(panel, 'compression-level')).toBeNull();
+  });
+
+  it('renders the 查看器 subtab with the moved and new viewer settings', () => {
+    setLanguage('zh-CN');
+    const panel = renderTab({ settingsTab: 'viewer' });
+    expect(Array.from(panel.querySelectorAll('.ehD-subtab')).map((el) => el.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('false');
+    const zoomRow = control(panel, 'viewer-zoom').closest('.ehD-setting-row');
+    expect(zoomRow.textContent).toContain('启用图片缩放');
+    expect(zoomRow.textContent).toContain('1×–5×');
+    expect(control(panel, 'viewer-zoom').checked).toBe(true);
+    const readingRow = panel.querySelector('[data-action="set-viewer-reading"]').closest('.ehD-setting-row');
+    expect(readingRow.textContent).toContain('阅读方式');
+    expect(readingRow.querySelector('[data-value="single"]').textContent).toBe('单页翻页');
+    expect(readingRow.querySelector('[data-value="continuous"]').textContent).toBe('瀑布式连续阅读');
+    expect(control(panel, 'viewer-batch').getAttribute('min')).toBe('1');
+    expect(control(panel, 'viewer-batch').getAttribute('max')).toBe('10');
+    expect(control(panel, 'viewer-batch').value).toBe('5');
+    expect(control(panel, 'thread-count')).toBeNull();
+    expect(control(panel, 'dir-name')).toBeNull();
+    expect(panel.querySelector('[data-action="set-theme"]')).toBeNull();
+    setLanguage('en');
+    const enPanel = renderTab({ settingsTab: 'viewer' });
+    expect(Array.from(enPanel.querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['Basic', 'Viewer', 'Advanced']);
+    expect(enPanel.querySelector('[data-action="set-viewer-reading"]').closest('.ehD-setting-row').textContent).toContain('Reading mode');
+    expect(enPanel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').textContent).toBe('Single page');
+    expect(enPanel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').textContent).toBe('Continuous scroll');
+    expect(control(enPanel, 'viewer-zoom').closest('.ehD-setting-row').textContent).toContain('Enable image zoom');
+    setLanguage('zh-CN');
   });
 
   it('renders the language segment with a localized auto label and native language names', () => {
@@ -112,9 +154,9 @@ describe('renderSettingsTab', () => {
     setLanguage('zh-CN');
   });
 
-  it('renders the viewer image source segment with zh-CN and en labels', () => {
+  it('renders the viewer image source segment with zh-CN and en labels in the viewer subtab', () => {
     setLanguage('zh-CN');
-    const panel = renderTab();
+    const panel = renderTab({ settingsTab: 'viewer' });
     const row = panel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(row.textContent).toContain('图片查看器');
     expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
@@ -123,14 +165,15 @@ describe('renderSettingsTab', () => {
     const batchRow = control(panel, 'viewer-batch').closest('.ehD-setting-row');
     expect(batchRow.textContent).toContain('查看器前后各预加载');
     expect(batchRow.textContent).toContain('1–10');
-    const downloadRow = panel.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
+    expect(Array.from(row.querySelectorAll('[data-action="set-viewer-image"]')).map((el) => el.dataset.value)).toEqual(['sprite', 'resample', 'full']);
+    const basicPanel = renderTab();
+    const downloadRow = basicPanel.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
     expect(downloadRow.textContent).toContain('下载图片');
     expect(downloadRow.querySelector('[data-value="original"]').textContent).toBe('原图');
     expect(downloadRow.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
     expect(Array.from(downloadRow.querySelectorAll('[data-action="set-download-image"]')).map((el) => el.dataset.value)).toEqual(['resample', 'original']);
-    expect(Array.from(row.querySelectorAll('[data-action="set-viewer-image"]')).map((el) => el.dataset.value)).toEqual(['sprite', 'resample', 'full']);
     setLanguage('en');
-    const enPanel = renderTab();
+    const enPanel = renderTab({ settingsTab: 'viewer' });
     const enRow = enPanel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(enRow.textContent).toContain('Image viewer');
     expect(enRow.querySelector('[data-value="sprite"]').textContent).toBe('Thumbnail');
@@ -139,7 +182,8 @@ describe('renderSettingsTab', () => {
     const enBatchRow = control(enPanel, 'viewer-batch').closest('.ehD-setting-row');
     expect(enBatchRow.textContent).toContain('Prefetch');
     expect(enBatchRow.textContent).toContain('1–10');
-    const enDownloadRow = enPanel.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
+    const enBasicPanel = renderTab();
+    const enDownloadRow = enBasicPanel.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
     expect(enDownloadRow.textContent).toContain('Download image');
     expect(enDownloadRow.querySelector('[data-value="original"]').textContent).toBe('Original image');
     expect(enDownloadRow.querySelector('[data-value="resample"]').textContent).toBe('1280x resized image');
@@ -274,6 +318,8 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     theme: 'dark',
     language: 'en',
     'viewer-image': 'full',
+    'viewer-reading': 'continuous',
+    'viewer-zoom': false,
     'viewer-batch': 8,
     'download-image': 'resample',
   });
@@ -281,7 +327,6 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
   it('fills every control from a setting object', () => {
     const panel = renderTab();
     fillSettingsPanel(panel, custom);
-    expect(control(panel, 'viewer-batch').value).toBe('8');
     expect(control(panel, 'thread-count').value).toBe('7');
     expect(control(panel, 'timeout').value).toBe('120');
     expect(control(panel, 'speed-detect').checked).toBe(true);
@@ -294,17 +339,25 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(control(panel, 'file-name').value).toBe('file-{title}');
     expect(panel.querySelector('[data-action="set-theme"][data-value="dark"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="en"]').getAttribute('aria-checked')).toBe('true');
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('false');
+    const viewerPanel = renderTab({ settingsTab: 'viewer' });
+    fillSettingsPanel(viewerPanel, custom);
+    expect(control(viewerPanel, 'viewer-batch').value).toBe('8');
+    expect(control(viewerPanel, 'viewer-zoom').checked).toBe(false);
+    expect(viewerPanel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
+    expect(viewerPanel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
+    expect(viewerPanel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
+    expect(viewerPanel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('true');
+    expect(viewerPanel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').getAttribute('aria-checked')).toBe('false');
   });
 
   it('reads back the same normalized setting', () => {
-    const panel = renderTab();
-    fillSettingsPanel(panel, custom);
-    const raw = readSettingsPanel(panel);
+    const basic = renderTab();
+    fillSettingsPanel(basic, custom);
+    const viewer = renderTab({ settingsTab: 'viewer' });
+    fillSettingsPanel(viewer, custom);
+    const raw = Object.assign({}, readSettingsPanel(basic), readSettingsPanel(viewer));
     expect(normalizeSetting(raw)).toEqual(custom);
   });
 
@@ -325,17 +378,22 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     control(panel, 'thread-count').value = '0';
     control(panel, 'timeout').value = '';
     control(panel, 'retry-count').value = '-5';
-    control(panel, 'viewer-batch').value = '0';
     control(panel, 'number-separator').value = '';
     const raw = readSettingsPanel(panel);
     expect(raw['thread-count']).toBe(1);
     expect(raw['timeout']).toBeUndefined();
     expect(raw['retry-count']).toBe(1);
-    expect(raw['viewer-batch']).toBe(1);
     expect(raw['number-separator']).toBe('');
-    const normalized = normalizeSetting(raw);
+    const viewerPanel = renderTab({ settingsTab: 'viewer' });
+    fillSettingsPanel(viewerPanel, normalizeSetting({}));
+    control(viewerPanel, 'viewer-batch').value = '0';
+    const viewerRaw = readSettingsPanel(viewerPanel);
+    expect(viewerRaw['viewer-batch']).toBe(1);
+    expect(viewerRaw['viewer-zoom']).toBe(true);
+    const normalized = normalizeSetting(Object.assign({}, raw, viewerRaw));
     expect(normalized['timeout']).toBe(300);
     expect(normalized['number-separator']).toBe('');
+    expect(normalized['viewer-batch']).toBe(1);
     const advancedPanel = renderTab({ settingsTab: 'advanced' });
     fillSettingsPanel(advancedPanel, normalizeSetting({}));
     control(advancedPanel, 'compression-level').value = '99';

@@ -2444,6 +2444,26 @@ function retryViewerFullImage(pageIndex) {
 	refreshWidget();
 }
 
+function getViewerFlowImages(viewer, mode, range, total, current) {
+	var images = {};
+	if (!viewer || mode === 'sprite') return images;
+	var limit = total > 0 ? total : current;
+	var start = range && isFinite(Number(range.start)) ? Math.round(Number(range.start)) : current;
+	var end = range && isFinite(Number(range.end)) ? Math.round(Number(range.end)) : current;
+	start = Math.max(1, Math.min(limit || 1, start));
+	end = Math.max(start, Math.min(limit || 1, end));
+	if (end - start > 12) end = start + 12;
+	for (var idx = start; idx <= end; idx++) {
+		var page = findViewerPage(viewer, idx);
+		if (!page || !page.url) {
+			images[idx] = { loading: false, error: '', src: '', unavailable: true, mode: mode, fallback: false };
+			continue;
+		}
+		images[idx] = getViewerFullImageState(viewer, page, mode);
+	}
+	return images;
+}
+
 function viewerBatchSize() {
 	var value = Number(setting['viewer-batch']);
 	if (!isFinite(value)) value = 5;
@@ -2785,17 +2805,21 @@ function getViewModel(ui) {
 		viewerImageModeState = viewerImageMode;
 		viewerImageGalleryKey = nextViewerGalleryKey;
 	}
+	var viewerReadingMode = setting['viewer-reading'] === 'continuous' ? 'continuous' : 'single';
 	if (viewer) {
 		viewer.imageMode = viewerImageMode;
+		viewer.readingMode = viewerReadingMode;
 		var viewerPageTotal = Math.max(Number(viewer.total) || 0, viewer.pages && viewer.pages.pages ? viewer.pages.pages.length : 0);
 		var viewerPageIndex = ui.viewer.page === null ? (viewerPageTotal || 1) : Math.max(1, Math.min(viewerPageTotal || 1, Number(ui.viewer.page) || 1));
 		viewer.pageIndex = viewerPageIndex;
 		if (viewerImageMode !== 'sprite') {
 			var viewerPage = findViewerPage(viewer, viewerPageIndex);
 			viewer.fullImage = getViewerFullImageState(viewer, viewerPage, viewerImageMode);
+			viewer.flowImages = viewerReadingMode === 'continuous' ? getViewerFlowImages(viewer, viewerImageMode, ui.viewerFlowRange, viewerPageTotal, viewerPageIndex) : null;
 		}
 		else {
 			viewer.fullImage = null;
+			viewer.flowImages = null;
 		}
 		var viewerLoader = findPageListLoader(viewer.detailKey);
 		if (viewerLoader) viewerLoader.ensure(viewerPageIndex);

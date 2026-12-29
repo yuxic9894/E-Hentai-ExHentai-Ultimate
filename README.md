@@ -4,7 +4,7 @@
 
 面向 E-Hentai 与 ExHentai 的一站式增强套件，集漫画阅读器、图片管理与高级下载管理于一体。
 
-- **版本：** 2.0.42
+- **版本：** 2.0.43
 - **脚本文件：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **仓库：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 
@@ -24,8 +24,10 @@ E-Hentai / ExHentai Ultimate 是一个完整的浏览器端增强套件，在画
 
 - **页面内查看器浮层**：覆盖整个页面的模态浮层（`Esc` 或点击遮罩关闭），可从当前画廊、列表详情或下载清单详情中的页面缩略图，以及列表页眼睛按钮打开。
 - **翻页导航**：`←` / `→` 键、两侧与底部按钮、页码指示，以及底部胶片条点击跳转。
+- **图片缩放**：鼠标滚轮（单页翻页模式）、双指捏合、`Ctrl/⌘` + 滚轮（连续阅读模式）与底部放大 / 缩小 / 重置按钮，范围 1×–5× 并显示当前百分比；放大后可拖拽平移，单页模式下翻页时重置为 100%，可在「设置 → 查看器」中关闭。
+- **瀑布式连续阅读**：默认「单页翻页」，可在「设置 → 查看器」切换为「瀑布式连续阅读」：页面纵向连续滚动，仅加载视口附近页面（复用查看器图片加载器与 40 项 / 100 MB LRU 缓存），按比例占位保持滚动稳定；页码与胶片条随滚动同步，`←` / `→` 键与胶片条点击跳到上一页 / 下一页。
 - **三档图片模式**：缩略图（CSS sprite）、1280x 缩放图、原图，一键循环切换；原图额度不足时自动回退为 1280x；已加载的缩放图 / 原图使用 40 项 / 100 MB LRU 缓存。
-- **预加载**：在缩放图与原图模式下，前后各预加载 1–10 页（默认 5 页，可在设置中调整）。
+- **预加载**：在缩放图与原图模式下，前后各预加载 1–10 页（默认 5 页，可在「设置 → 查看器」中调整）。
 - **缩略图胶片条**：按需加载页面缩略图（超大画廊分段加载），两侧提供上一个 / 下一个画廊封面按钮，当前页保持居中。
 - **跨画廊切换**：`↑` / `↓` 键或胶片条封面按钮在「本页画廊」或下载清单的画廊之间切换；位于首页 / 末页时，`←` / `→` 会继续进入相邻画廊；顶部显示画廊位置、「第 n / 总页数 页」与文件名。
 - **错误处理**：缩放图 / 原图加载失败时显示原因与重试按钮；查看器内可直接把当前画廊加入下载清单。
@@ -114,12 +116,10 @@ scripts/               check-userscript.mjs 元数据校验
 
 ## 致谢
 
-- 功能参考自 [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader)，原作者 [864907600cc](https://github.com/ccloli)。
-- 内置 [JSZip](https://github.com/Stuk/jszip) v3.10.2；文件保存使用原生 Blob 下载与 File System Access API。
-- 下载面板部分参考了 [JingJang/E-Hentai-Downloader](https://github.com/JingJang/E-Hentai-Downloader)。
+- [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader)
+- [JingJang/E-Hentai-Downloader](https://github.com/JingJang/E-Hentai-Downloader)
+- [JSZip](https://github.com/Stuk/jszip)
 
 ## 许可证
 
 本项目采用 [GPL-3.0](./LICENSE) 许可证，完整条款见 [LICENSE](./LICENSE)。
-
-由于本脚本是 GPL-3.0 作品的衍生版本，分发或修改时请继续保留 GPL-3.0 许可与原作者署名。

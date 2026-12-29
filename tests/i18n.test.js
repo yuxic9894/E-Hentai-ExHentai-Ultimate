@@ -58,7 +58,7 @@ describe('i18n tables', () => {
       'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
       'account.toggle', 'account.quotaLabel', 'account.quotaValue', 'account.quota.ip', 'account.quota.loading', 'account.quota.empty', 'account.ip', 'account.ip.normal', 'account.ip.banned', 'account.ip.bannedRemaining', 'account.ip.restricted', 'account.ip.suspended', 'account.ip.loading', 'account.ip.unknown', 'account.ip.fetchFailed', 'account.fetchFailed', 'account.fetchFailedCache', 'account.updated', 'account.updated.never', 'account.refresh', 'account.duration.hm', 'account.duration.h', 'account.duration.m', 'account.duration.s',
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.imageMode', 'viewer.imageModeShort.sprite', 'viewer.imageModeShort.resample', 'viewer.imageModeShort.full', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
-      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.download-image', 's.download-image.original', 's.download-image.resample',
+      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoom', 'viewer.zoomIn', 'viewer.zoomOut', 'viewer.zoomReset', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample',
       'log.title', 'log.empty', 'log.clear', 'log.gallery.start', 'log.gallery.pause', 'log.gallery.resume', 'log.gallery.done', 'log.gallery.failed', 'log.page.start', 'log.page.done', 'log.page.failed', 'log.page.retry', 'log.quota', 'log.network',
       'launcher.label', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.cost', 'gallery.quotaShort', 'gallery.large.note', 'gallery.large.batchNote',
@@ -243,6 +243,28 @@ describe('i18n tables', () => {
     expect(t('s.download-image.resample')).toBe('1280x resized image');
     expect(t('account.fetchFailedCache', { time: '13:45' })).toBe('Fetch failed · showing cache (13:45)');
     expect(t('viewer.full.error.http', { status: 403 })).toBe('HTTP 403');
+  });
+
+  it('labels viewer zoom and reading mode controls in all four languages', () => {
+    const expected = {
+      'zh-CN': { zoom: '缩放', zoomIn: '放大', zoomOut: '缩小', zoomReset: '重置缩放', tab: '查看器', reading: '阅读方式', single: '单页翻页', continuous: '瀑布式连续阅读' },
+      en: { zoom: 'Zoom', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomReset: 'Reset zoom', tab: 'Viewer', reading: 'Reading mode', single: 'Single page', continuous: 'Continuous scroll' },
+      ja: { zoom: 'ズーム', zoomIn: '拡大', zoomOut: '縮小', zoomReset: 'ズームをリセット', tab: 'ビューアー', reading: '閲覧方式', single: '単ページ', continuous: '連続スクロール' },
+      ko: { zoom: '확대/축소', zoomIn: '확대', zoomOut: '축소', zoomReset: '확대/축소 초기화', tab: '뷰어', reading: '읽기 방식', single: '단일 페이지', continuous: '연속 스크롤' },
+    };
+    for (const [lang, labels] of Object.entries(expected)) {
+      setLanguage(lang);
+      expect(t('viewer.zoom'), lang).toBe(labels.zoom);
+      expect(t('viewer.zoomIn'), lang).toBe(labels.zoomIn);
+      expect(t('viewer.zoomOut'), lang).toBe(labels.zoomOut);
+      expect(t('viewer.zoomReset'), lang).toBe(labels.zoomReset);
+      expect(t('settings.tab.viewer'), lang).toBe(labels.tab);
+      expect(t('s.viewer-reading'), lang).toBe(labels.reading);
+      expect(t('s.viewer-reading.single'), lang).toBe(labels.single);
+      expect(t('s.viewer-reading.continuous'), lang).toBe(labels.continuous);
+      expect(t('s.viewer-zoom'), lang).toContain('1×–5×');
+    }
+    setLanguage('zh-CN');
   });
 
   it('documents viewer keyboard hints in both languages', () => {
