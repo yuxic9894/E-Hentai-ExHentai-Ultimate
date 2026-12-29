@@ -128,9 +128,9 @@ function parseStyledThumb(container, baseUrl) {
 function parsePageTitleName(title) {
 	var text = String(title || '').trim();
 	if (!text) return '';
-	var match = text.match(/^Page\s+\d+\s*:\s*(.+)$/i);
+	var match = text.match(/^(?:Page\s+|第\s*|페이지\s*)?\d+\s*(?:页|頁|ページ|페이지)?\s*[:：]\s*(.*)$/i);
 	if (match) return match[1].trim();
-	if (/^Page\s+\d+$/i.test(text)) return '';
+	if (/^(?:Page\s+|第\s*|페이지\s*)?\d+\s*(?:页|頁|ページ|페이지)?$/i.test(text)) return '';
 	return text;
 }
 

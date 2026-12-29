@@ -186,6 +186,25 @@ describe('parseBackgroundThumb / parsePageTitleName', () => {
     expect(parsePageTitleName('plain-name.png')).toBe('plain-name.png');
     expect(parsePageTitleName('')).toBe('');
   });
+
+  it('extracts page names from translated title attributes', () => {
+    expect(parsePageTitleName('第 1 页: 001.jpg')).toBe('001.jpg');
+    expect(parsePageTitleName('第 1 页：001.jpg')).toBe('001.jpg');
+    expect(parsePageTitleName('第 1 頁：001.jpg')).toBe('001.jpg');
+    expect(parsePageTitleName('1 ページ: 001.jpg')).toBe('001.jpg');
+    expect(parsePageTitleName('페이지 1: 001.jpg')).toBe('001.jpg');
+    expect(parsePageTitleName('第 1 页')).toBe('');
+    expect(parsePageTitleName('1 ページ')).toBe('');
+  });
+
+  it('parses translated page titles in gallery thumbnails', () => {
+    const doc = makeDoc(`<!DOCTYPE html><html><body><div id="gdt">
+<a href="/s/a/1-1"><div title="第 1 页: 001.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/s.webp) 0 0 no-repeat"></div></a>
+<a href="/s/a/2-2"><div title="1 ページ: 002.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/s.webp) -200px 0 no-repeat"></div></a>
+</div></body></html>`);
+    const pages = parseGalleryPages(doc, 'https://e-hentai.org/g/12345/abcdef0123/');
+    expect(pages.map((page) => page.name)).toEqual(['001.jpg', '002.jpg']);
+  });
 });
 
 describe('parseGalleryPageCount', () => {

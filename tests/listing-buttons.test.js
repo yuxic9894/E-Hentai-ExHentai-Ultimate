@@ -132,6 +132,32 @@ describe('listing buttons', () => {
     expect(doc.querySelector('.ehD-listing-bar')).toBeNull();
   });
 
+  it('calls onMount before reading refs so late listing refs are injected', () => {
+    const html = `<!DOCTYPE html><html><body><div class="itg gld">
+<div class="gl1t"><a href="https://e-hentai.org/g/4436004/3e11107b4c/"><div class="gl4t glname glink">Thumb</div></a><div class="gl3t"><a href="https://e-hentai.org/g/4436004/3e11107b4c/"><img src="x"></a></div></div>
+</div></body></html>`;
+    const dom = new JSDOM(html, { url: 'https://e-hentai.org/' });
+    windows.push(dom.window);
+    const doc = dom.window.document;
+    let currentRefs = [];
+    const onMount = vi.fn(() => {
+      currentRefs = refs.slice(0, 1);
+    });
+    const api = mountListingButtons({
+      document: doc,
+      getRefs: () => currentRefs,
+      onMount,
+      onToggle: vi.fn(),
+      onView: vi.fn(),
+      onAddAll: vi.fn(),
+    });
+    expect(onMount).toHaveBeenCalledTimes(1);
+    expect(doc.querySelectorAll('.ehD-add-btn').length).toBe(1);
+    expect(doc.querySelectorAll('.ehD-view-btn').length).toBe(1);
+    expect(doc.querySelector('.ehD-page-addall').textContent).toContain('添加本页全部 (1)');
+    api.destroy();
+  });
+
   it('syncs add state and view labels on refresh', () => {
     let added = false;
     const { doc, api } = setup(views[0].html, refs, { isInList: () => added });

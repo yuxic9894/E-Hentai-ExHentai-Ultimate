@@ -1,6 +1,8 @@
 var GALLERY_PATH_RE = /\/g\/(\d+)\/([0-9a-f]{10})\/?$/i;
 var GALLERY_HREF_RE = /\/g\/(\d+)\/([0-9a-f]{10})\/?/i;
-var PAGES_RE = /^(\d[\d,]*)\s+pages?$/i;
+var PAGES_RE = /^(\d[\d,]*)\s*(?:pages?|p|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)$/i;
+var PAGES_TEXT_RE = /(\d[\d,]*)\s*(?:pages?|p|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)(?![a-z])/i;
+var PAGES_LABEL_RE = /(?:pages?|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)\s*[:：]?\s*(\d[\d,]*)/i;
 
 function trimText(value) {
 	return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
@@ -92,8 +94,8 @@ function findTitle(item, link) {
 
 function parsePagesText(text, allowBare) {
 	var normalized = trimText(text);
-	var match = normalized.match(/(\d[\d,]*)\s*pages?/i);
-	if (!match && allowBare) match = normalized.match(/^(\d[\d,]*)$/);
+	var match = normalized.match(PAGES_TEXT_RE) || normalized.match(PAGES_LABEL_RE);
+	if (!match && allowBare) match = normalized.match(/(\d[\d,]*)/);
 	if (!match) return null;
 	var pages = Number(match[1].replace(/,/g, ''));
 	return isFinite(pages) ? pages : null;
@@ -121,6 +123,9 @@ function findPages(item) {
 			var directPages = parsePagesText(direct.textContent, true);
 			if (directPages !== null) return directPages;
 		}
+		var link = item.querySelector('a[href*="/g/"]');
+		var gidMatch = link ? (link.getAttribute('href') || '').match(/\/g\/(\d+)\//) : null;
+		console.log('[EHD] Listing page count not found for gid ' + (gidMatch ? gidMatch[1] : '?') + ': ' + trimText(gl5t.textContent));
 	}
 	return null;
 }

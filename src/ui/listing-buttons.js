@@ -143,6 +143,7 @@ function mountListingButtons(deps) {
 		if (!container) return;
 		ensureStyle();
 		ensureBar(container);
+		if (typeof deps.onMount === 'function') deps.onMount();
 		var refs = getRefs();
 		var refByGid = {};
 		refs.forEach(function (ref) { refByGid[ref.gid] = ref; });
@@ -182,7 +183,6 @@ function mountListingButtons(deps) {
 			}
 		}
 		syncBar();
-		if (typeof deps.onMount === 'function') deps.onMount();
 	}
 
 	function scheduleMount() {
@@ -253,7 +253,8 @@ function mountListingButtons(deps) {
 	}
 
 	doc.addEventListener('click', onClick, true);
-	if (typeof MutationObserver !== 'undefined' && doc.body) {
+	var observeRoot = doc.documentElement || doc.body;
+	if (typeof MutationObserver !== 'undefined' && observeRoot) {
 		observer = new MutationObserver(function (mutations) {
 			for (var i = 0; i < mutations.length; i++) {
 				var target = mutations[i].target;
@@ -262,7 +263,7 @@ function mountListingButtons(deps) {
 				break;
 			}
 		});
-		observer.observe(doc.body, { childList: true, subtree: true });
+		observer.observe(observeRoot, { childList: true, subtree: true });
 	}
 	mount();
 

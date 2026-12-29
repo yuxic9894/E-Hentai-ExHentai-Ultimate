@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 import {
   parseListingRows,
@@ -73,6 +73,14 @@ const exhentaiDirectPagesHtml = `<!DOCTYPE html><html><body>
 </div>
 </div></div>
 </body></html>`;
+
+function exhentaiPagesHtml(pagesText) {
+  return `<!DOCTYPE html><html><body><div class="itg gld"><div class="gl1t">
+<a href="https://exhentai.org/g/4436004/3e11107b4c/"><div class="gl4t glname glink">Localized Pages Title</div></a>
+<div class="gl3t"><a href="https://exhentai.org/g/4436004/3e11107b4c/"><img alt="Localized Pages Title" title="Localized Pages Title" src="https://ehgt.org/t.jpg" /></a></div>
+<div class="gl5t"><div><div class="cs ct9">Non-H</div><div id="posted_4436004">2026-12-27 14:28</div></div><div><div class="ir"></div><div>${pagesText}</div><div class="gldown"></div></div></div>
+</div></div></body></html>`;
+}
 
 const liveExtendedViewHtml = `<!DOCTYPE html><html><body>
 <table class="itg glte"><tr>
@@ -216,6 +224,42 @@ describe('parseListingRows', () => {
     const rows = parseListingRows(doc, 'https://exhentai.org/');
     expect(rows.length).toBe(1);
     expect(rows[0].pages).toBe(52);
+  });
+
+  it('parses localized page counts from the gl5t cell', () => {
+    const variants = [
+      ['52 页', 52],
+      ['1,237 页', 1237],
+      ['52 ページ', 52],
+      ['52페이지', 52],
+      ['52 Seiten', 52],
+      ['52 páginas', 52],
+      ['52 pagine', 52],
+      ['52 страниц', 52],
+      ['52p', 52],
+      ['Pages: 52', 52],
+      ['52 pages · 1.2 GiB', 52],
+      ['52', 52],
+    ];
+    for (const [text, expected] of variants) {
+      const rows = parseListingRows(docFrom(exhentaiPagesHtml(text)), 'https://exhentai.org/');
+      expect(rows.length).toBe(1);
+      expect(rows[0].pages).toBe(expected);
+    }
+  });
+
+  it('logs a diagnostic when a gl5t row has no parseable page count', () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const rows = parseListingRows(docFrom(exhentaiPagesHtml('unknown')), 'https://exhentai.org/');
+      expect(rows.length).toBe(1);
+      expect(rows[0].pages).toBeNull();
+      const logged = spy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(logged).toContain('4436004');
+      expect(logged).toContain('unknown');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('parses live-style extended view rows (table.itg.glte)', () => {

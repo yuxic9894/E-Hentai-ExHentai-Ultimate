@@ -160,6 +160,101 @@ describe('parseImageLimits', () => {
     expect(parseImageLimits('No restrictions are currently in effect.').mode).toBe('ip');
   });
 
+  it('parses translated account limits and donator power', () => {
+    const html = '您当前已使用 <strong>1,234</strong>，上限为 <strong>5,000</strong>。<table><tr><td>捐赠</td><td>12.5</td></tr></table>';
+    expect(parseImageLimits(html)).toEqual({
+      suspended: false,
+      ipBanned: false,
+      cur: 1234,
+      total: 5000,
+      donatorPower: 12.5,
+      complete: true,
+      ipBanExpiresIn: null,
+      mode: 'account',
+      restricted: false,
+    });
+  });
+
+  it('parses translated account limits without donator power as complete', () => {
+    const html = '您当前已使用 1,234，账号上限为 5,000';
+    expect(parseImageLimits(html)).toEqual({
+      suspended: false,
+      ipBanned: false,
+      cur: 1234,
+      total: 5000,
+      donatorPower: null,
+      complete: true,
+      ipBanExpiresIn: null,
+      mode: 'account',
+      restricted: false,
+    });
+  });
+
+  it('parses translated IP-based limits', () => {
+    expect(parseImageLimits('当前 IP 限制：无限制')).toMatchObject({ mode: 'ip', restricted: false });
+    expect(parseImageLimits('您的 IP 当前受限，仅可查看 1280x 图片')).toMatchObject({ mode: 'ip', restricted: true });
+  });
+
+  it('parses translated suspended accounts and IP bans', () => {
+    expect(parseImageLimits('您的账号已被暂停')).toMatchObject({ suspended: true, ipBanned: false });
+    expect(parseImageLimits('您的 IP 地址已被暂时封禁。封禁将在 59 分钟 59 秒后解除。')).toMatchObject({
+      suspended: false,
+      ipBanned: true,
+      ipBanExpiresIn: 3599,
+    });
+  });
+
+  it('parses EhSyringe-translated account limits and donator power', () => {
+    const html = '当前：<strong>1,234</strong>，账户限制为 <strong>5,000</strong>。<table><tr><td>捐赠</td><td>12.5</td></tr></table>';
+    expect(parseImageLimits(html)).toEqual({
+      suspended: false,
+      ipBanned: false,
+      cur: 1234,
+      total: 5000,
+      donatorPower: 12.5,
+      complete: true,
+      ipBanExpiresIn: null,
+      mode: 'account',
+      restricted: false,
+    });
+    expect(parseImageLimits('当前：1,234，账户限制为 5,000。')).toEqual({
+      suspended: false,
+      ipBanned: false,
+      cur: 1234,
+      total: 5000,
+      donatorPower: null,
+      complete: true,
+      ipBanExpiresIn: null,
+      mode: 'account',
+      restricted: false,
+    });
+  });
+
+  it('parses EhSyringe-translated IP limit phrases', () => {
+    expect(parseImageLimits('您当前使用的是基于 IP 的限制，目前没有任何限制生效。')).toMatchObject({ mode: 'ip', restricted: false });
+    expect(parseImageLimits('由于请求频率过高，您的 IP 目前只能查看低分辨率图像。')).toMatchObject({ mode: 'ip', restricted: true });
+    expect(parseImageLimits('由于批量下载器的滥用，高分辨率图像可能会受到限制。')).toMatchObject({ mode: 'ip', restricted: true });
+  });
+
+  it('parses EhSyringe-translated IP ban text and expiry', () => {
+    const html = '由于请求速率过高，此 IP 地址已被暂时封禁。这可能意味着您正在使用自动镜像/采集软件，或与某人共享 IP 地址。封禁将在 1 小时 2 分钟后解除。';
+    expect(parseImageLimits(html)).toEqual({
+      suspended: false,
+      ipBanned: true,
+      cur: null,
+      total: null,
+      donatorPower: null,
+      complete: true,
+      ipBanExpiresIn: 3720,
+      mode: null,
+      restricted: false,
+    });
+  });
+
+  it('parses translated suspended accounts with account wording', () => {
+    expect(parseImageLimits('您的账户已被暂停')).toMatchObject({ suspended: true, ipBanned: false });
+  });
+
   it('returns null when no limits are present', () => {
     expect(parseImageLimits('<html><body>nothing</body></html>')).toBeNull();
     expect(parseImageLimits('')).toBeNull();

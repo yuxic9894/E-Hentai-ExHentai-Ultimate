@@ -11,7 +11,7 @@ import { applyRangeSelection, togglePageSelection } from '../core/download-list.
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 
-var VERSION = '2.0.22';
+var VERSION = '2.0.23';
 
 function mountWidget(deps) {
 	deps = deps || {};
@@ -644,7 +644,7 @@ function mountWidget(deps) {
 		var galleryTitle = gallery.title || ('#' + (gallery.gid || ''));
 		var vw = (win && win.innerWidth) || 1024;
 		var vh = (win && win.innerHeight) || 768;
-		var stageW = Math.min(720, Math.max(240, vw - 160));
+		var stageW = Math.min(720, Math.max(100, vw - 160));
 		var stageH = Math.min(720, Math.max(240, vh - 300));
 		var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : 'resample';
 		var fullImage = viewer.fullImage || null;

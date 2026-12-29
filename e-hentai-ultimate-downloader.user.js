@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.22
+// @version      2.0.23
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8400,49 +8400,70 @@
 
   // src/core/parse/limits.js
   function parseBanExpirySeconds(text) {
-    var match = String(text || "").match(ehDownloadRegex.IPBanExpires);
-    if (!match) return null;
-    var parts = match[0].match(/\d+\s*(?:hours?|minutes?|seconds?)/gi) || [];
-    var total = 0;
-    parts.forEach(function(part) {
-      var m = part.match(/(\d+)\s*(hours?|minutes?|seconds?)/i);
+    var raw = String(text || "");
+    var match = raw.match(ehDownloadRegex.IPBanExpires);
+    if (match) {
+      var parts = match[0].match(/\d+\s*(?:hours?|minutes?|seconds?)/gi) || [];
+      var total = 0;
+      parts.forEach(function(part) {
+        var m = part.match(/(\d+)\s*(hours?|minutes?|seconds?)/i);
+        if (!m) return;
+        var n = Number(m[1]) || 0;
+        var unit = m[2].toLowerCase();
+        if (unit.indexOf("hour") === 0) total += n * 3600;
+        else if (unit.indexOf("minute") === 0) total += n * 60;
+        else total += n;
+      });
+      return total > 0 ? total : null;
+    }
+    var localized = raw.match(/(\d+)\s*(?:小时|小時|时|時|時間|分钟|分鐘|分|秒)/g);
+    if (!localized) return null;
+    var localizedTotal = 0;
+    localized.forEach(function(part) {
+      var m = part.match(/(\d+)\s*(小时|小時|时|時|時間|分钟|分鐘|分|秒)/);
       if (!m) return;
       var n = Number(m[1]) || 0;
-      var unit = m[2].toLowerCase();
-      if (unit.indexOf("hour") === 0) total += n * 3600;
-      else if (unit.indexOf("minute") === 0) total += n * 60;
-      else total += n;
+      var unit = m[2];
+      if (unit === "小时" || unit === "小時" || unit === "时" || unit === "時" || unit === "時間") localizedTotal += n * 3600;
+      else if (unit === "分钟" || unit === "分鐘" || unit === "分") localizedTotal += n * 60;
+      else localizedTotal += n;
     });
-    return total > 0 ? total : null;
+    return localizedTotal > 0 ? localizedTotal : null;
   }
   function parseDonatorPower(text) {
-    var match = String(text || "").match(ehDownloadRegex.donatorPower);
+    var raw = String(text || "");
+    var match = raw.match(ehDownloadRegex.donatorPower) || raw.match(/<td[^>]*>[^<]*(?:Donations|捐赠|捐贈|捐款)[^<]*<\/td>\s*<td[^>]*>([+-]?[\d.]+)<\/td>/i);
     return match && match.length >= 2 ? +match[1] : null;
   }
   function parseImageLimits(html) {
     var text = String(html || "");
-    if (text.indexOf("as your account has been suspended") >= 0) {
+    var plain = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+    var suspended = text.indexOf("as your account has been suspended") >= 0 || /(?:account|账号|帳號|账户|帳戶)[^<]{0,30}(?:suspended|暂停|暫停|封禁|停用)/i.test(plain);
+    if (suspended) {
       return { suspended: true, ipBanned: false, cur: null, total: null, donatorPower: null, complete: true, ipBanExpiresIn: null, mode: null, restricted: false };
     }
-    if (text.indexOf("Your IP address has been temporarily banned") >= 0) {
+    var ipBanned = text.indexOf("Your IP address has been temporarily banned") >= 0 || /IP\s*(?:address|地址)?[^<]{0,30}(?:temporarily\s+)?(?:banned|封禁|禁用|禁止)/i.test(plain);
+    if (ipBanned) {
       return { suspended: false, ipBanned: true, cur: null, total: null, donatorPower: null, complete: true, ipBanExpiresIn: parseBanExpirySeconds(text), mode: null, restricted: false };
     }
     var data = text.match(ehDownloadRegex.imageLimits);
+    if (!data) {
+      data = plain.match(/([\d,]+)[^\d]{0,40}(?:account\s+limit|账户限制|帳戶限制|账号限制|帳號限制|账户上限|帳戶上限|账号上限|帳號上限|上限|限制)[^\d]{0,20}([\d,]+)/i) || plain.match(/(?:currently at|已使用|已用|当前|當前|目前)[^\d]{0,20}([\d,]+)[^\d]{1,20}([\d,]+)/i);
+    }
     if (data && data.length >= 3) {
       var cur = +data[1].replace(/,/g, "");
       var total = +data[2].replace(/,/g, "");
       var donatorPower = parseDonatorPower(text);
-      var accountFormat = /towards\s+(?:your\s+)?account\s+limit/i.test(text);
+      var accountFormat = /towards\s+(?:your\s+)?account\s+limit/i.test(text) || /(?:account|账号|帳號|账户|帳戶)[^<]{0,20}(?:limit|上限|限制)/i.test(plain);
       if (donatorPower === null && !accountFormat) {
         return { suspended: false, ipBanned: false, cur, total, donatorPower: null, complete: false, ipBanExpiresIn: null, mode: "account", restricted: false };
       }
       return { suspended: false, ipBanned: false, cur, total, donatorPower, complete: true, ipBanExpiresIn: null, mode: "account", restricted: false };
     }
-    var plain = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
-    var ipBased = /IP-based limits/i.test(plain) || /No restrictions/i.test(plain) || /high-resolution images can be limited/i.test(plain) || /restricted to lower-resolution images/i.test(plain) || /currently restricted/i.test(plain) || /1280/i.test(plain);
+    var ipBased = /IP-based limits/i.test(plain) || /No restrictions/i.test(plain) || /high-resolution images can be limited/i.test(plain) || /restricted to lower-resolution images/i.test(plain) || /currently restricted/i.test(plain) || /1280/i.test(plain) || /IP\s*的?限制/i.test(plain) || /基于\s*IP/i.test(plain) || /无限制|無限制/.test(plain) || /没有任何限制|沒有任何限制/.test(plain) || /高分辨率|高解析度/.test(plain) || /低分辨率|低解析度/.test(plain) || /受限/.test(plain);
     if (ipBased) {
-      var unrestricted = /No restrictions/i.test(plain);
-      var restricted = !unrestricted && (/restricted/i.test(plain) || /high-resolution/i.test(plain) || /1280/i.test(plain));
+      var unrestricted = /No restrictions/i.test(plain) || /无限制|無限制/.test(plain) || /没有任何限制|沒有任何限制/.test(plain);
+      var restricted = !unrestricted && (/restricted/i.test(plain) || /high-resolution/i.test(plain) || /1280/i.test(plain) || /受限/.test(plain) || /高分辨率|高解析度/.test(plain) || /低分辨率|低解析度/.test(plain) || /只能查看低分辨率|只能查看低解析度/.test(plain));
       return { suspended: false, ipBanned: false, cur: null, total: null, donatorPower: parseDonatorPower(text), complete: true, ipBanExpiresIn: null, mode: "ip", restricted };
     }
     return null;
@@ -9581,7 +9602,7 @@ Are you sure to continue downloading?`,
       var valueNode = rows[i].querySelector(".gdt2");
       if (!labelNode || !valueNode) continue;
       var label = (labelNode.textContent || "").trim();
-      if (/^Posted:?$/i.test(label)) {
+      if (/^(?:Posted|发布于|發佈於|发布时间|發佈時間|投稿日|投稿時間|Publicado|Publié|Veröffentlicht|Опубликовано|게시)[:：]?$/i.test(label)) {
         posted = (valueNode.textContent || "").trim();
         break;
       }
@@ -9589,7 +9610,7 @@ Are you sure to continue downloading?`,
     if (!posted) {
       var gdd = typeof doc.getElementById === "function" ? doc.getElementById("gdd") : null;
       if (gdd) {
-        var match = (gdd.innerHTML || "").match(ehDownloadRegex.postedTime);
+        var match = (gdd.innerHTML || "").match(ehDownloadRegex.postedTime) || (gdd.innerHTML || "").match(/<td[^>]*>(?:Posted|发布于|發佈於|发布时间|發佈時間|投稿日|投稿時間|Publicado|Publié|Veröffentlicht|Опубликовано|게시)[:：]?<\/td>\s*<td[^>]*>(.*?)<\/td>/i);
         if (match) posted = match[1];
       }
     }
@@ -12534,7 +12555,9 @@ Are you sure to continue downloading?`,
   // src/core/parse/listing.js
   var GALLERY_PATH_RE = /\/g\/(\d+)\/([0-9a-f]{10})\/?$/i;
   var GALLERY_HREF_RE = /\/g\/(\d+)\/([0-9a-f]{10})\/?/i;
-  var PAGES_RE = /^(\d[\d,]*)\s+pages?$/i;
+  var PAGES_RE = /^(\d[\d,]*)\s*(?:pages?|p|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)$/i;
+  var PAGES_TEXT_RE = /(\d[\d,]*)\s*(?:pages?|p|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)(?![a-z])/i;
+  var PAGES_LABEL_RE = /(?:pages?|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)\s*[:：]?\s*(\d[\d,]*)/i;
   function trimText(value) {
     return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
   }
@@ -12603,8 +12626,8 @@ Are you sure to continue downloading?`,
   }
   function parsePagesText(text, allowBare) {
     var normalized = trimText(text);
-    var match = normalized.match(/(\d[\d,]*)\s*pages?/i);
-    if (!match && allowBare) match = normalized.match(/^(\d[\d,]*)$/);
+    var match = normalized.match(PAGES_TEXT_RE) || normalized.match(PAGES_LABEL_RE);
+    if (!match && allowBare) match = normalized.match(/(\d[\d,]*)/);
     if (!match) return null;
     var pages = Number(match[1].replace(/,/g, ""));
     return isFinite(pages) ? pages : null;
@@ -12631,6 +12654,9 @@ Are you sure to continue downloading?`,
         var directPages = parsePagesText(direct.textContent, true);
         if (directPages !== null) return directPages;
       }
+      var link = item.querySelector('a[href*="/g/"]');
+      var gidMatch = link ? (link.getAttribute("href") || "").match(/\/g\/(\d+)\//) : null;
+      console.log("[EHD] Listing page count not found for gid " + (gidMatch ? gidMatch[1] : "?") + ": " + trimText(gl5t.textContent));
     }
     return null;
   }
@@ -12695,15 +12721,41 @@ Are you sure to continue downloading?`,
   }
 
   // src/core/parse/file-size.js
+  var PAGES_TEXT_RE2 = /(\d[\d,]*)\s*(?:pages?|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)(?![a-z])/i;
+  var PAGES_LABEL_RE2 = /(?:pages?|页数|頁數|ページ数|페이지\s*수|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)\s*[:：]?\s*(\d[\d,]*)/i;
+  var IMAGE_COUNT_RE = /(\d[\d,]*)\s*(?:images?|张图片|張圖片|张图像|張圖像|张图|張圖|张|張|枚|장|画像|이미지|Bilder|imágenes|immagini|изображений)(?![a-z])/i;
+  var SIZE_TEXT_RE = /([\d.]+)\s*(Gi?B|Mi?B|Ki?B)/i;
   function parseFileSizeAndLength(gddText, gpcText) {
-    var sizeText = (((gddText || "").split("File Size:")[1] || "").split("Length:")[0] || "").trim();
-    var pageText = (((gddText || "").split("Length:")[1] || "").split("page")[0] || "").trim() || ((gpcText || "").split("of").pop().split("images").shift() || "").trim();
+    var gdd = String(gddText || "");
+    var gpc = String(gpcText || "");
+    var sizeText = ((gdd.split("File Size:")[1] || "").split("Length:")[0] || "").trim();
+    var gddLengthText = ((gdd.split("Length:")[1] || "").split("page")[0] || "").trim();
+    var gpcPageText = (gpc.split("of").pop().split("images").shift() || "").trim();
     var sizeKB;
     if (/Gi?B/.test(sizeText)) sizeKB = (parseFloat(sizeText) + 0.01) * 1024 * 1024;
     else if (/Mi?B/.test(sizeText)) sizeKB = (parseFloat(sizeText) + 0.01) * 1024;
     else sizeKB = parseFloat(sizeText);
+    if (!isFinite(sizeKB) || !sizeKB) {
+      var sizeMatch = gdd.match(SIZE_TEXT_RE);
+      if (sizeMatch) {
+        var sizeValue = parseFloat(sizeMatch[1]);
+        var unit = sizeMatch[2].toLowerCase();
+        if (unit === "gib" || unit === "gb") sizeKB = (sizeValue + 0.01) * 1024 * 1024;
+        else if (unit === "mib" || unit === "mb") sizeKB = (sizeValue + 0.01) * 1024;
+        else sizeKB = sizeValue;
+      }
+    }
     if (!isFinite(sizeKB)) sizeKB = 0;
-    var page = Number(pageText);
+    var page = Number(gddLengthText);
+    if (!isFinite(page) || !page) {
+      var gddPageMatch = gdd.match(PAGES_TEXT_RE2) || gdd.match(PAGES_LABEL_RE2);
+      if (gddPageMatch) page = Number(gddPageMatch[1].replace(/,/g, ""));
+    }
+    if (!isFinite(page) || !page) page = Number(gpcPageText);
+    if (!isFinite(page) || !page) {
+      var gpcPageMatch = gpc.match(PAGES_TEXT_RE2) || gpc.match(IMAGE_COUNT_RE);
+      if (gpcPageMatch) page = Number(gpcPageMatch[1].replace(/,/g, ""));
+    }
     if (!isFinite(page)) page = 0;
     return { sizeKB, sizeMB: sizeKB / 1024, size: sizeKB * 1024, page };
   }
@@ -12820,9 +12872,9 @@ Are you sure to continue downloading?`,
   function parsePageTitleName(title) {
     var text = String(title || "").trim();
     if (!text) return "";
-    var match = text.match(/^Page\s+\d+\s*:\s*(.+)$/i);
+    var match = text.match(/^(?:Page\s+|第\s*|페이지\s*)?\d+\s*(?:页|頁|ページ|페이지)?\s*[:：]\s*(.*)$/i);
     if (match) return match[1].trim();
-    if (/^Page\s+\d+$/i.test(text)) return "";
+    if (/^(?:Page\s+|第\s*|페이지\s*)?\d+\s*(?:页|頁|ページ|페이지)?$/i.test(text)) return "";
     return text;
   }
   function pickImgSrc2(img) {
@@ -14149,7 +14201,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.22 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.23 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -14821,9 +14873,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 }
 .ehD-viewer-head { display: flex; align-items: center; flex: none; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border-subtle); }
 .ehD-viewer-actions { display: flex; align-items: center; flex: none; gap: 4px; }
-.ehD-viewer-mode { display: inline-flex; align-items: center; gap: 4px; width: auto; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-window); color: var(--text-2); font-size: 10px; font-weight: 550; white-space: nowrap; }
+.ehD-viewer-mode { display: inline-flex; align-items: center; gap: 4px; width: auto; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-window); color: var(--text-2); font-size: 11px; font-weight: 550; white-space: nowrap; }
 .ehD-viewer-mode:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.ehD-viewer-mode .ehD-icon { width: 13px; height: 13px; }
+.ehD-viewer-mode .ehD-icon { width: 14px; height: 14px; }
 .ehD-viewer-add { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); }
 .ehD-viewer-add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-add[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
@@ -14835,7 +14887,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-sub { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .ehD-viewer-page { flex: none; color: var(--text-2); font-size: 10.5px; font-weight: 550; line-height: 14px; font-variant-numeric: tabular-nums; }
 .ehD-viewer-name { min-width: 0; overflow: hidden; color: var(--text-3); font-family: var(--font-mono); font-size: 10px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
-.ehD-viewer-body { display: flex; align-items: center; flex: 1 1 auto; gap: 8px; min-height: 0; overflow: hidden; padding: 10px; background: var(--bg-subtle); }
+.ehD-viewer-body { display: flex; align-items: center; justify-content: space-between; flex: 1 1 auto; gap: 8px; min-height: 0; overflow: hidden; padding: 10px; background: var(--bg-subtle); }
 .ehD-viewer-stage { position: relative; display: flex; align-items: center; justify-content: center; flex: none; max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
 .ehD-viewer-sprite { position: relative; flex: none; overflow: hidden; border-radius: 4px; background: var(--thumb-bg); box-shadow: var(--shadow-control); }
 .ehD-viewer-img { display: block; max-width: 100%; max-height: 100%; border-radius: 4px; object-fit: contain; box-shadow: var(--shadow-control); }
@@ -14958,7 +15010,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.22";
+  var VERSION = "2.0.23";
   function mountWidget(deps) {
     deps = deps || {};
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
@@ -15528,7 +15580,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var galleryTitle = gallery.title || "#" + (gallery.gid || "");
       var vw = win && win.innerWidth || 1024;
       var vh = win && win.innerHeight || 768;
-      var stageW = Math.min(720, Math.max(240, vw - 160));
+      var stageW = Math.min(720, Math.max(100, vw - 160));
       var stageH = Math.min(720, Math.max(240, vh - 300));
       var imageMode = VIEWER_IMAGE_MODES.indexOf(viewer.imageMode) >= 0 ? viewer.imageMode : "resample";
       var fullImage = viewer.fullImage || null;
@@ -16641,6 +16693,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!container) return;
       ensureStyle();
       ensureBar(container);
+      if (typeof deps.onMount === "function") deps.onMount();
       var refs = getRefs();
       var refByGid = {};
       refs.forEach(function(ref) {
@@ -16680,7 +16733,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
       }
       syncBar();
-      if (typeof deps.onMount === "function") deps.onMount();
     }
     function scheduleMount() {
       if (destroyed || throttleTimer !== null) return;
@@ -16746,7 +16798,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (style && style.parentNode) style.parentNode.removeChild(style);
     }
     doc.addEventListener("click", onClick, true);
-    if (typeof MutationObserver !== "undefined" && doc.body) {
+    var observeRoot = doc.documentElement || doc.body;
+    if (typeof MutationObserver !== "undefined" && observeRoot) {
       observer = new MutationObserver(function(mutations) {
         for (var i = 0; i < mutations.length; i++) {
           var target = mutations[i].target;
@@ -16755,7 +16808,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           break;
         }
       });
-      observer.observe(doc.body, { childList: true, subtree: true });
+      observer.observe(observeRoot, { childList: true, subtree: true });
     }
     mount();
     return {
@@ -19335,7 +19388,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     applyTheme(setting["theme"], document, widget.getHost());
   }
   function setupListing() {
-    if (detectScenario() !== "listing") return;
+    if (detectScenario() === "gallery") return;
     listingButtons = mountListingButtons({
       getRefs: getListingRefs,
       isInList: function(gid) {

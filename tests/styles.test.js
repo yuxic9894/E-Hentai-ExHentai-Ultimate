@@ -103,6 +103,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(mainSource).toContain('loadViewerFullImage');
     expect(mainSource).toContain('onViewerFullImageRetry');
     expect(mainSource).toContain('viewerImageCache');
+    expect(css).toMatch(/\.ehD-viewer-body\s*\{[^}]*justify-content:\s*space-between/);
     expect(css).toMatch(/\.ehD-viewer-stage\s*\{[^}]*position:\s*relative/);
     expect(css).toMatch(/\.ehD-viewer-stage\s*\{[^}]*flex:\s*none;[^}]*max-width:\s*100%;[^}]*max-height:\s*100%/);
     expect(css).toMatch(/\.ehD-viewer-full-img\s*\{[^}]*max-width:\s*100%;[^}]*max-height:\s*100%/);
@@ -114,6 +115,11 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-viewer-mode\s*\{[^}]*border:\s*1px solid var\(--border\)/);
     expect(css).toMatch(/\.ehD-viewer-mode\s*\{[^}]*background:\s*var\(--bg-window\)/);
     expect(css).toMatch(/\.ehD-viewer-mode:hover:not\(:disabled\)/);
+    expect(css).toMatch(/\.ehD-icon-btn\s*\{[^}]*width:\s*32px;\s*height:\s*32px/);
+    expect(css).toMatch(/\.ehD-viewer-mode\s*\{[^}]*width:\s*auto;\s*height:\s*32px;[^}]*padding:\s*0 8px;[^}]*border-radius:\s*999px/);
+    expect(widgetSource).toContain('class="ehD-icon-btn ehD-viewer-mode"');
+    expect(widgetSource).toContain('class="ehD-icon-btn ehD-viewer-add"');
+    expect(widgetSource).toContain('class="ehD-icon-btn ehD-viewer-close"');
     expect(css).toMatch(/\.ehD-viewer-fallback-badge\s*\{[^}]*position:\s*absolute/);
     expect(css).toMatch(/\.ehD-viewer-full-status\s*\{[^}]*position:\s*absolute/);
     expect(css).toMatch(/\.ehD-viewer-full-status--error \.ehD-viewer-full-pill\s*\{[^}]*flex-direction:\s*column/);

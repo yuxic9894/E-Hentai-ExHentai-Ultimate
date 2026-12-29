@@ -99,6 +99,18 @@ describe('getPostedTime', () => {
     }
   });
 
+  it('reads translated Posted labels from #gdd', () => {
+    document.getElementById('gdd').innerHTML = '<table><tr><td class="gdt1">发布于：</td><td class="gdt2">2026-12-01 12:34</td></tr></table>';
+    resetGalleryMetaCache();
+    expect(getPostedTime()).toBe('2026-12-01 12:34');
+  });
+
+  it('reads translated Posted labels via innerHTML fallback', () => {
+    document.getElementById('gdd').innerHTML = '<table><tr><td>发布于：</td><td>2026-12-01 12:34</td></tr></table>';
+    resetGalleryMetaCache();
+    expect(getPostedTime()).toBe('2026-12-01 12:34');
+  });
+
   it('returns an empty string when no Posted row exists', () => {
     document.getElementById('gdd').innerHTML = '<table><tr><td class="gdt1">Length:</td><td class="gdt2">1 pages</td></tr></table>';
     resetGalleryMetaCache();

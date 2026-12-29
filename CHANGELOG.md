@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.23] - 2026-12-29
+
+- **EhSyringe 中文翻译兼容（用户反馈：安装 EhSyringe 自动翻译后，列表页 `52 pages` 被译成 `52 页`，页数与预计成本读不到）**：`src/core/parse/listing.js` 的 `PAGES_RE` / `PAGES_TEXT_RE` / `PAGES_LABEL_RE` 支持本地化页数单位（`页` / `頁` / `ページ` / `페이지` / `seiten` / `páginas` / `pagine` / `страниц` / `p`）与 `Pages: 52` 标签格式，`parsePagesText` 在 `allowBare` 时回退裸数字，`findPages` 保留 `.gl5t` 直接单元格回退并在无法解析时输出临时诊断日志（含 gid 与单元格文本）；`src/core/parse/file-size.js` 的 `parseFileSizeAndLength` 支持 `文件大小：` / `页数：` 等本地化标签、`GiB` / `MiB` / `KiB` 单位与 `1 - 40，共 120 张图像` 等本地化计数回退；`src/core/gallery-context.js` 的 `parsePageTitleName` 支持 `第 1 页：` / `第 1 頁：` / `1 ページ:` / `페이지 1:`；`src/core/gallery-meta.js` 的 `getPostedTime` 支持 `发布于：` 等本地化标签；`src/core/parse/limits.js` 的 `parseImageLimits` / `parseBanExpirySeconds` / `parseDonatorPower` 支持 EhSyringe 的 `当前：` / `账户限制为` / `基于 IP 的限制` / `没有任何限制` / `只能查看低分辨率图像` / `高分辨率图像可能会受到限制` / `此 IP 地址已被暂时封禁` / `封禁将在 1 小时 2 分钟后解除` / `捐赠` 等文案。
+- **列表页刷新时机加固**：`src/ui/listing-buttons.js` 的 `mount` 先调用 `onMount` 刷新 refs 再注入按钮，`MutationObserver` 改为监听 `document.documentElement`（`doc.body` 未就绪时也可用）；`src/main.js` 的 `setupListing` 仅在画廊页跳过（非画廊页也挂载观察器），列表 DOM 延迟插入或重渲染后自动刷新页数 / 成本 / 按钮。
+- **查看器布局与按钮高度（用户反馈：查看器舞台未居中 / 上一页下一页到边框距离不等 / 查看器图片按钮与加入清单、关闭按钮高度不一致）**：`src/ui/styles.css` 的 `.ehD-viewer-body` 改为 `justify-content: space-between`，舞台居中且上一页 / 下一页按钮到主体边框距离相等；`.ehD-viewer-mode` 高度由 26px 改为 32px（与 `.ehD-icon-btn` 的加入清单 / 关闭按钮一致，保留胶囊形状 `width: auto` / `padding: 0 8px` / `border-radius: 999px`，标签字号 11px、图标 14px）；`src/ui/widget.js` 的查看器舞台最小宽度从 240px 放宽到 100px，窄屏下舞台可适配 320px 视口。
+- **README 精简**：移除「与上游的关系 / 跟进上游」整节与逐版本「本地改动概览」、顶部「基于上游 1.36.2」与「基于：」行、简介中的上游与逐版本叙述；版本历史仅保留在 CHANGELOG.md，底部致谢保留一行参考（功能参考自 ccloli/E-Hentai-Downloader，原作者 864907600cc）与 GPL-3.0 许可 / 原作者署名。
+- **工程与测试**：版本 2.0.23（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `styles.css` 注释）；更新 `tests/{gallery-context,gallery-meta,listing-buttons,listing-parse,parse-file-size,parse-limits,styles,userscript-smoke,widget,image-fetch-smoke}.test.js`；全量测试通过；Playwright 真实浏览器验证（含 EhSyringe 翻译页面解析、查看器舞台居中 / 导航等距 / 三按钮等高 32px、窄屏布局）。
+- 版本 2.0.22 → 2.0.23。
+
 ## [2.0.22] - 2026-12-29
 
 - **下载清单分栏 / 内联详情页码范围修复（用户反馈：输入 `2-`、`9-`、`!1` 没有作用，本页画廊正常）**：`src/core/parse/pages-range.js` 修复开放范围起点超过末页时被错误交换为第 1 页的问题（`2-` 对 1 页、`9-` 对 5 页现在返回空）；`src/core/download-list.js` 的 `applyRangeSelection` 在已知总页数下解析结果为空时返回 `{ error: 'empty' }`，不再静默保存；`src/ui/widget.js` 对 `empty` 显示「未选择任何图片」并保留原选择与输入文本，`currentSplitTotal` 在 `splitTotal` 为 0 时回退到已加载页数；`src/main.js` 的 `getViewModel` 分栏总页数改为 `max(item.totalPages/pages, pages.length)`，`requestSplitPages` / `startGalleryDownload` 在 `ctx.pages` 缺失时用 `pageList.length` 补全 `pages` / `totalPages`，队列分栏优先复用 `listing:<gid>` 页面缓存。

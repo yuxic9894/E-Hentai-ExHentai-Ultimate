@@ -2709,7 +2709,7 @@ function setupWidget() {
 }
 
 function setupListing() {
-	if (detectScenario() !== 'listing') return;
+	if (detectScenario() === 'gallery') return;
 	listingButtons = mountListingButtons({
 		getRefs: getListingRefs,
 		isInList: function (gid) { return !!downloadList.findByGid(gid); },

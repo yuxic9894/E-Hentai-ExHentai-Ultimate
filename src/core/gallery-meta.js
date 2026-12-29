@@ -84,7 +84,7 @@ function readPostedTimeFromDoc(doc) {
 		var valueNode = rows[i].querySelector('.gdt2');
 		if (!labelNode || !valueNode) continue;
 		var label = (labelNode.textContent || '').trim();
-		if (/^Posted:?$/i.test(label)) {
+		if (/^(?:Posted|发布于|發佈於|发布时间|發佈時間|投稿日|投稿時間|Publicado|Publié|Veröffentlicht|Опубликовано|게시)[:：]?$/i.test(label)) {
 			posted = (valueNode.textContent || '').trim();
 			break;
 		}
@@ -92,7 +92,8 @@ function readPostedTimeFromDoc(doc) {
 	if (!posted) {
 		var gdd = typeof doc.getElementById === 'function' ? doc.getElementById('gdd') : null;
 		if (gdd) {
-			var match = (gdd.innerHTML || '').match(ehDownloadRegex.postedTime);
+			var match = (gdd.innerHTML || '').match(ehDownloadRegex.postedTime) ||
+				(gdd.innerHTML || '').match(/<td[^>]*>(?:Posted|发布于|發佈於|发布时间|發佈時間|投稿日|投稿時間|Publicado|Publié|Veröffentlicht|Опубликовано|게시)[:：]?<\/td>\s*<td[^>]*>(.*?)<\/td>/i);
 			if (match) posted = match[1];
 		}
 	}

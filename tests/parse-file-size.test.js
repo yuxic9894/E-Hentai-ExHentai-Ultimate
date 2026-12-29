@@ -39,6 +39,40 @@ describe('parseFileSizeAndLength', () => {
     expect(result.page).toBe(120);
   });
 
+  it('parses translated file size and page labels', () => {
+    const zh = parseFileSizeAndLength('文件大小: 12.34 MiB\n页数: 25 页', '');
+    expect(Math.round(zh.sizeMB * 100) / 100).toBe(12.35);
+    expect(zh.page).toBe(25);
+
+    const zhGiB = parseFileSizeAndLength('文件大小: 1.5 GiB 页数: 100 页', '');
+    expect(Math.round(zhGiB.sizeMB * 100) / 100).toBe(Math.round((1.5 + 0.01) * 1024 * 100) / 100);
+    expect(zhGiB.page).toBe(100);
+
+    const zhKiB = parseFileSizeAndLength('文件大小: 500 KiB 页数: 10 页', '');
+    expect(zhKiB.sizeKB).toBe(500);
+    expect(zhKiB.page).toBe(10);
+
+    const ja = parseFileSizeAndLength('ファイルサイズ: 1.5 GiB ページ数: 100 ページ', '');
+    expect(ja.sizeKB).toBeCloseTo((1.5 + 0.01) * 1024 * 1024);
+    expect(ja.page).toBe(100);
+
+    expect(parseFileSizeAndLength('页数: 1,237 页', '').page).toBe(1237);
+    expect(parseFileSizeAndLength('页数: 52', '').page).toBe(52);
+  });
+
+  it('falls back to translated gpc image counts', () => {
+    expect(parseFileSizeAndLength('文件大小: 2.5 MiB', '显示 1 - 40，共 120 张图片').page).toBe(120);
+    expect(parseFileSizeAndLength('文件大小: 2.5 MiB', '1 - 40 / 120 画像').page).toBe(120);
+    expect(parseFileSizeAndLength('文件大小: 2.5 MiB', '1 - 40 / 120 张').page).toBe(120);
+  });
+
+  it('parses EhSyringe-translated gallery detail labels', () => {
+    const result = parseFileSizeAndLength('文件大小：12.34 MiB\n页数：25 页', '1 - 40，共 120 张图像');
+    expect(Math.round(result.sizeMB * 100) / 100).toBe(12.35);
+    expect(result.page).toBe(25);
+    expect(parseFileSizeAndLength('文件大小：2.5 MiB', '1 - 40，共 120 张图像').page).toBe(120);
+  });
+
   it('handles empty input', () => {
     const result = parseFileSizeAndLength('', '');
     expect(result.sizeKB).toBe(0);
