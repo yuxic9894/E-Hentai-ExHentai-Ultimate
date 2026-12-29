@@ -221,7 +221,7 @@ export default {
 	'list.status.queued': '等待中',
 	'list.status.downloading': '下载中 {percent}%',
 	'list.status.paused': '已暂停 {percent}%',
-	'list.status.done': '已完成',
+	'list.status.done': '已下载',
 	'list.status.failed': '失败',
 	'list.detail.progress': '{done}/{total} 页 · {speed}',
 	'list.detail.paused': '{done}/{total} 页 · 已暂停',

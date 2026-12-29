@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, itemMeta, detectedText, formatCost, formatCostTitle } from './format.js';
+import { esc, itemMeta, detectedText, formatCost, formatCostTitle, addListState } from './format.js';
 import { renderCoverThumb } from './thumb.js';
 import { renderSplitDetail } from './panel-detail.js';
 
@@ -45,8 +45,7 @@ function renderListingTab(ctx) {
 	}
 	var rows = listing.map(function (g) {
 		var item = ctx.queueByGid ? ctx.queueByGid[g.gid] : null;
-		var isAdded = !!item;
-		var label = isAdded ? t('listing.added') : t('listing.addOne');
+		var addState = addListState(item, 'listing.addOne');
 		var cost = costs[g.gid];
 		var selected = ctx.listingSelectedPages ? ctx.listingSelectedPages[g.gid] : undefined;
 		var meta = itemMeta(g, selected);
@@ -66,7 +65,7 @@ function renderListingTab(ctx) {
 				cover +
 				'<div class="ehD-pick-copy"><span class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</span><span class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : '') + '>' + esc(meta) + '</span></div>' +
 				'<button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon('chevronDown') + '</button>' +
-				'<button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" aria-pressed="' + (isAdded ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(isAdded ? 'check' : 'plus') + '</button>' +
+				'<button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" data-add-state="' + addState.state + '" aria-pressed="' + (addState.pressed ? 'true' : 'false') + '" aria-label="' + esc(addState.label) + '" title="' + esc(addState.label) + '">' + icon(addState.icon) + '</button>' +
 			'</div>' +
 			detail +
 		'</article>';

@@ -156,6 +156,12 @@ function statusLabel(item, percent) {
 	return t('list.status.queued');
 }
 
+function addListState(item, notAddedKey) {
+	if (!item) return { state: 'none', pressed: false, label: t(notAddedKey || 'listing.addOne'), icon: 'plus' };
+	if (item.status === 'done') return { state: 'done', pressed: true, label: t('list.status.done'), icon: 'check' };
+	return { state: 'added', pressed: true, label: t('listing.added'), icon: 'download' };
+}
+
 function statusPillClass(item) {
 	if (!item) return '';
 	if (item.status === 'downloading') return 'ehD-state-pill--active';
@@ -274,6 +280,7 @@ export {
 	overallPercent,
 	statusLabel,
 	statusPillClass,
+	addListState,
 	errorText,
 	itemDetail,
 	launcherInfo,

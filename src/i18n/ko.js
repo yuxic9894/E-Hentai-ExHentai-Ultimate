@@ -221,7 +221,7 @@ export default {
 	'list.status.queued': '대기 중',
 	'list.status.downloading': '다운로드 중 {percent}%',
 	'list.status.paused': '일시정지됨 {percent}%',
-	'list.status.done': '완료',
+	'list.status.done': '다운로드됨',
 	'list.status.failed': '실패',
 	'list.detail.progress': '{done}/{total} 페이지 · {speed}',
 	'list.detail.paused': '{done}/{total} 페이지 · 일시정지됨',

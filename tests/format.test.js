@@ -14,6 +14,7 @@ import {
   overallPercent,
   statusLabel,
   statusPillClass,
+  addListState,
   errorText,
   itemDetail,
   itemSelectedTotal,
@@ -112,13 +113,26 @@ describe('format helpers', () => {
     expect(statusLabel({ status: 'queued' })).toBe('等待中');
     expect(statusLabel({ status: 'downloading', progress: 66 })).toBe('下载中 66%');
     expect(statusLabel({ status: 'paused', progress: 33 })).toBe('已暂停 33%');
-    expect(statusLabel({ status: 'done' })).toBe('已完成');
+    expect(statusLabel({ status: 'done' })).toBe('已下载');
     expect(statusLabel({ status: 'failed' })).toBe('失败');
     expect(statusPillClass({ status: 'downloading' })).toBe('ehD-state-pill--active');
     expect(statusPillClass({ status: 'paused' })).toBe('ehD-state-pill--paused');
     expect(statusPillClass({ status: 'done' })).toBe('ehD-state-pill--success');
     expect(statusPillClass({ status: 'failed' })).toBe('ehD-state-pill--danger');
     expect(statusPillClass({ status: 'queued' })).toBe('');
+  });
+
+  it('maps add-to-list states and labels from queue status', () => {
+    expect(addListState(null)).toEqual({ state: 'none', pressed: false, label: '加入清单', icon: 'plus' });
+    expect(addListState(null, 'gallery.addToList')).toEqual({ state: 'none', pressed: false, label: '加入清单', icon: 'plus' });
+    for (const status of ['queued', 'downloading', 'paused', 'failed']) {
+      expect(addListState({ status })).toEqual({ state: 'added', pressed: true, label: '已加入清单', icon: 'download' });
+    }
+    expect(addListState({ status: 'done' })).toEqual({ state: 'done', pressed: true, label: '已下载', icon: 'check' });
+    setLanguage('en');
+    expect(addListState(null, 'gallery.addToList').label).toBe('Add to list');
+    expect(addListState({ status: 'queued' }).label).toBe('Added to list');
+    expect(addListState({ status: 'done' }).label).toBe('Downloaded');
   });
 
   it('formats error text and item details', () => {

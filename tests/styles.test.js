@@ -10,6 +10,9 @@ const mainSource = readFileSync(resolve(process.cwd(), 'src/main.js'), 'utf8');
 const listingButtonsSource = readFileSync(resolve(process.cwd(), 'src/ui/listing-buttons.js'), 'utf8');
 const panelSettingsSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-settings.js'), 'utf8');
 const panelListSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-list.js'), 'utf8');
+const panelDetailSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-detail.js'), 'utf8');
+const panelCurrentSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-current.js'), 'utf8');
+const panelListingSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-listing.js'), 'utf8');
 const panelLogSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-log.js'), 'utf8');
 
 describe('styles.css (v2 Shadow DOM widget)', () => {
@@ -364,6 +367,34 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-sprite-inner\s*\{[^}]*transform-origin:\s*top left/);
     expect(css).toMatch(/\.ehD-page-list\s*\{[^}]*max-height:\s*200px/);
     expect(css).toMatch(/\.ehD-split-pages\s*\{[^}]*max-height:\s*360px/);
+  });
+
+  it('styles the three add states and downloaded pill with accent and success tokens', () => {
+    expect(css).toMatch(/\.ehD-collect-btn\[data-add-state="added"\]\s*\{[^}]*background:\s*var\(--accent-soft\);[^}]*color:\s*var\(--accent\)/);
+    expect(css).toMatch(/\.ehD-collect-btn\[data-add-state="done"\]\s*\{[^}]*background:\s*var\(--success-bg\);[^}]*color:\s*var\(--success\)/);
+    expect(css).toMatch(/\.ehD-add-toggle\[data-add-state="done"\]\s*\{[^}]*background:\s*var\(--success-bg\);[^}]*color:\s*var\(--success\)/);
+    expect(css).toMatch(/\.ehD-viewer-add\[data-add-state="done"\]\s*\{[^}]*background:\s*var\(--success-bg\);[^}]*color:\s*var\(--success\)/);
+    expect(css).toMatch(/\.ehD-state-pill--done::before\s*\{\s*display:\s*none;\s*\}/);
+    expect(css).toMatch(/\.ehD-state-pill--done \.ehD-icon\s*\{[^}]*width:\s*11px/);
+    expect(css).not.toContain('.ehD-split-title');
+    expect(css).toMatch(/\.ehD-split-head\s*\{[^}]*justify-content:\s*flex-end/);
+    expect(listingCss).toContain('--success: #176b36;');
+    expect(listingCss).toContain('--success: #6fd894;');
+    expect(listingCss).toContain('--success-bg: #e7f5eb;');
+    expect(listingCss).toContain('--success-bg: #153321;');
+    expect(listingCss).toMatch(/\.ehD-add-btn\[data-add-state="done"\]\s*\{[^}]*background:\s*var\(--success-bg\);[^}]*color:\s*var\(--success\)/);
+    expect(widgetSource).toContain('data-add-state');
+    expect(widgetSource).toContain("addListState(viewerGid && ctx.queueByGid ? ctx.queueByGid[viewerGid] : null, 'listing.addOne')");
+    expect(panelCurrentSource).toContain("addListState(item, 'gallery.addToList')");
+    expect(panelListingSource).toContain("addListState(item, 'listing.addOne')");
+    expect(panelListSource).toContain('ehD-state-pill--done');
+    expect(panelListSource).toContain("(item.status === 'done' ? icon('check') : '')");
+    expect(panelListSource).not.toContain('outputLine');
+    expect(panelDetailSource).not.toContain('ehD-split-title');
+    expect(panelDetailSource).not.toContain('ehD-queue-cost');
+    expect(panelDetailSource).toContain('ehD-split-count');
+    expect(panelDetailSource).toContain('ehD-queue-output');
+    expect(panelListSource).toContain('ehD-queue-cost');
   });
 
   it('scopes listing-page styles to .ehD-page-scope in a separate stylesheet', () => {

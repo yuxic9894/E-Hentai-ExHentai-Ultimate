@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.57 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.58 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -380,6 +380,9 @@
 .ehD-state-pill--active::before { background: var(--accent); }
 .ehD-state-pill--success { color: var(--success); border-color: transparent; background: var(--success-bg); }
 .ehD-state-pill--success::before { background: var(--success); }
+.ehD-state-pill--done { padding-left: 5px; }
+.ehD-state-pill--done::before { display: none; }
+.ehD-state-pill--done .ehD-icon { width: 11px; height: 11px; stroke-width: 2.4; }
 .ehD-state-pill--danger { color: var(--danger); border-color: transparent; background: var(--danger-bg); }
 .ehD-state-pill--danger::before { background: var(--danger); }
 .ehD-state-pill--paused { color: var(--warning); border-color: transparent; background: var(--warning-bg); }
@@ -420,6 +423,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-collect-row { display: flex; gap: 8px; }
 .ehD-collect-btn { flex: 1; justify-content: flex-start; height: 36px; padding: 0 12px; }
 .ehD-collect-btn span { overflow: hidden; text-overflow: ellipsis; }
+.ehD-collect-btn[data-add-state="added"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent); }
+.ehD-collect-btn[data-add-state="added"]:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-hover); }
+.ehD-collect-btn[data-add-state="done"] { border-color: transparent; background: var(--success-bg); color: var(--success); }
+.ehD-collect-btn[data-add-state="done"]:hover:not(:disabled) { border-color: var(--success); background: var(--success-bg); color: var(--success); }
 .ehD-square-btn { width: 36px; height: 36px; padding: 0; flex: none; }
 .ehD-save-all { width: 100%; }
 .ehD-inline-note {
@@ -562,6 +569,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 }
 .ehD-add-toggle:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .ehD-add-toggle[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
+.ehD-add-toggle[data-add-state="done"] { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+.ehD-add-toggle[data-add-state="done"]:hover { border-color: var(--success); background: var(--success-bg); color: var(--success); }
 .ehD-add-toggle .ehD-icon { width: 14px; height: 14px; }
 
 /* Download list tab */
@@ -643,8 +652,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-item.is-selected .ehD-split-item-meta { color: var(--accent); }
 .ehD-split-detail { min-width: 0; min-height: 0; overflow-y: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .ehD-panel-scroll--split .ehD-split-pages { max-height: none; overflow-y: visible; }
-.ehD-split-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.ehD-split-title { min-width: 0; color: var(--text); font-size: 11px; font-weight: 600; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-split-head { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; }
 .ehD-split-count { flex: none; color: var(--text-3); font-size: 10px; font-variant-numeric: tabular-nums; }
 .ehD-split-range { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
 .ehD-split-range .ehD-text-input { flex: 1; min-width: 0; height: 26px; font-size: 10.5px; }
@@ -705,6 +713,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-add[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
 .ehD-viewer-add[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); color: var(--on-accent); }
+.ehD-viewer-add[data-add-state="done"] { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+.ehD-viewer-add[data-add-state="done"]:hover:not(:disabled) { border-color: var(--success); background: var(--success-bg); color: var(--success); }
 .ehD-viewer-immersive { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); }
 .ehD-viewer-immersive:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-immersive[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }

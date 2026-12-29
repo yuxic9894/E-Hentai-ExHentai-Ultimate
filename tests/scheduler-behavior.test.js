@@ -1520,9 +1520,14 @@ describe('download scheduler behavior (v2)', () => {
     await flushAll();
     clickAction('tab', '[data-tab="list"]');
     await flush();
-    const smallText = panelText();
-    expect(smallText).toContain('12345_abcdef0123/Sample Gallery Title.zip');
-    expect(smallText).not.toContain('.part1.zip');
+    expect(panelText()).not.toContain('12345_abcdef0123/Sample Gallery Title.zip');
+    clickAction('toggle-item-detail');
+    await flush();
+    const smallDetail = getShadow().querySelector('.ehD-queue-detail-panel');
+    expect(smallDetail).not.toBeNull();
+    expect(smallDetail.textContent).toContain('12345_abcdef0123/Sample Gallery Title.zip');
+    expect(smallDetail.textContent).not.toContain('.part1.zip');
+    expect(smallDetail.querySelector('.ehD-split-title')).toBeNull();
   });
 
   it('previews part names for large galleries from the estimated gallery size', async () => {
@@ -1537,8 +1542,12 @@ describe('download scheduler behavior (v2)', () => {
     expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
     clickAction('tab', '[data-tab="list"]');
     await flush();
-    const listText = panelText();
-    expect(listText).toContain('12345_abcdef0123/Sample Gallery Title.part1.zip … Sample Gallery Title.part3.zip');
+    expect(panelText()).not.toContain('Sample Gallery Title.part1.zip');
+    clickAction('toggle-item-detail');
+    await flush();
+    const largeDetail = getShadow().querySelector('.ehD-queue-detail-panel');
+    expect(largeDetail).not.toBeNull();
+    expect(largeDetail.textContent).toContain('12345_abcdef0123/Sample Gallery Title.part1.zip … Sample Gallery Title.part3.zip');
   });
 
   it('cancels without saving when no page has been downloaded yet', async () => {

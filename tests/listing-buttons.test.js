@@ -14,6 +14,7 @@ function setup(html, refs, overrides = {}) {
   const api = mountListingButtons({
     document: doc,
     getRefs: () => refs,
+    getItem: overrides.getItem,
     isInList: overrides.isInList || (() => false),
     onToggle,
     onView,
@@ -169,6 +170,45 @@ describe('listing buttons', () => {
     expect(add.getAttribute('aria-pressed')).toBe('true');
     expect(add.getAttribute('aria-label')).toBe('已加入清单');
     expect(viewBtn.getAttribute('aria-label')).toBe('图片浏览');
+    api.destroy();
+  });
+
+  it('renders not-added, added and downloaded states with matching labels and icons', () => {
+    let item = null;
+    const { doc, api } = setup(views[0].html, refs, { getItem: () => item });
+    const add = doc.querySelector('.ehD-add-btn');
+    expect(add.getAttribute('data-add-state')).toBe('none');
+    expect(add.getAttribute('aria-pressed')).toBe('false');
+    expect(add.getAttribute('aria-label')).toBe('加入清单');
+    expect(add.getAttribute('title')).toBe('加入清单');
+    expect(add.innerHTML).toContain('M12 5v14M5 12h14');
+
+    for (const status of ['queued', 'downloading', 'paused', 'failed']) {
+      item = { status };
+      api.refresh();
+      expect(add.getAttribute('data-add-state'), status).toBe('added');
+      expect(add.getAttribute('aria-pressed'), status).toBe('true');
+      expect(add.getAttribute('aria-label'), status).toBe('已加入清单');
+      expect(add.getAttribute('title'), status).toBe('已加入清单');
+      expect(add.innerHTML, status).toContain('M12 3v12');
+      expect(add.innerHTML, status).not.toContain('m5 12 5 5L20 7');
+    }
+
+    item = { status: 'done' };
+    api.refresh();
+    expect(add.getAttribute('data-add-state')).toBe('done');
+    expect(add.getAttribute('aria-pressed')).toBe('true');
+    expect(add.getAttribute('aria-label')).toBe('已下载');
+    expect(add.getAttribute('title')).toBe('已下载');
+    expect(add.innerHTML).toContain('m5 12 5 5L20 7');
+    expect(add.innerHTML).not.toContain('M12 3v12');
+
+    item = null;
+    api.refresh();
+    expect(add.getAttribute('data-add-state')).toBe('none');
+    expect(add.getAttribute('aria-pressed')).toBe('false');
+    expect(add.getAttribute('aria-label')).toBe('加入清单');
+    expect(add.innerHTML).toContain('M12 5v14M5 12h14');
     api.destroy();
   });
 });

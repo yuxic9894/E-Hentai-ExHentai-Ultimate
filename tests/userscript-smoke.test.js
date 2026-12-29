@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.57');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.58');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -241,12 +241,26 @@ describe('built userscript smoke test', () => {
       buttons[0].dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
       expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+      expect(buttons[0].getAttribute('data-add-state')).toBe('added');
+      expect(buttons[0].getAttribute('aria-label')).toBe('已加入清单');
+      expect(buttons[0].innerHTML).toContain('M12 3v12');
       expect(bar.querySelector('.ehD-page-addall').textContent).toContain('添加本页全部 (1)');
       const saved = JSON.parse(stored['ehD-download-list']);
       expect(saved.items.length).toBe(1);
       expect(saved.items[0].gid).toBe('4435713');
       expect(saved.items[0].title).toBe('First Gallery Title');
       expect(saved.items[0].pages).toBe(15);
+
+      buttons[0].dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-download-list']).items.length === 0);
+      expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
+      expect(buttons[0].getAttribute('data-add-state')).toBe('none');
+      expect(buttons[0].getAttribute('aria-label')).toBe('加入清单');
+      expect(buttons[0].innerHTML).toContain('M12 5v14M5 12h14');
+      expect(bar.querySelector('.ehD-page-addall').textContent).toContain('添加本页全部 (2)');
+      buttons[0].dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-download-list']).items.length === 1);
+      expect(buttons[0].getAttribute('data-add-state')).toBe('added');
 
       bar.querySelector('.ehD-page-addall').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
@@ -348,7 +362,7 @@ describe('built userscript smoke test', () => {
       expect(listingDetail).not.toBeNull();
       expect(listingDetail.querySelectorAll('.ehD-split-page').length).toBe(2);
       expect(listingDetail.querySelector('[data-action="open-page-viewer"][data-page="1"]')).not.toBeNull();
-      expect(listingDetail.querySelector('.ehD-queue-cost').textContent).toContain('预计成本:');
+      expect(listingDetail.querySelector('.ehD-queue-cost')).toBeNull();
       expect(listingDetail.querySelector('.ehD-queue-output').textContent).toContain('Thumbnail View Gallery');
 
       listingDetail.querySelector('[data-action="open-page-viewer"][data-page="1"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -442,8 +456,10 @@ describe('built userscript smoke test', () => {
       const viewerAdd = shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
       expect(viewerAdd).not.toBeNull();
       expect(viewerAdd.getAttribute('aria-pressed')).toBe('false');
+      expect(viewerAdd.getAttribute('data-add-state')).toBe('none');
       expect(viewerAdd.getAttribute('aria-label')).toBe('加入清单');
       expect(viewerAdd.getAttribute('title')).toBe('加入清单');
+      expect(viewerAdd.innerHTML).toContain('M12 5v14M5 12h14');
       viewerAdd.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
         const btn = getShadow(w).querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
@@ -451,7 +467,10 @@ describe('built userscript smoke test', () => {
       });
       expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
       expect(JSON.parse(stored['ehD-download-list']).items[0].gid).toBe('4435713');
-      expect(shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]').getAttribute('aria-label')).toBe('已加入清单');
+      const viewerAdded = shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+      expect(viewerAdded.getAttribute('aria-label')).toBe('已加入清单');
+      expect(viewerAdded.getAttribute('data-add-state')).toBe('added');
+      expect(viewerAdded.innerHTML).toContain('M12 3v12');
       expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
       expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
 
@@ -461,6 +480,10 @@ describe('built userscript smoke test', () => {
         return !!(btn && btn.getAttribute('aria-pressed') === 'false');
       });
       expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(0);
+      const viewerRemoved = shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+      expect(viewerRemoved.getAttribute('data-add-state')).toBe('none');
+      expect(viewerRemoved.getAttribute('aria-label')).toBe('加入清单');
+      expect(viewerRemoved.innerHTML).toContain('M12 5v14M5 12h14');
       expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
       expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
 
@@ -2862,8 +2885,9 @@ describe('built userscript selected page range cost smoke test', () => {
       expect(shadow.querySelector('.ehD-list-head .ehD-helper .ehD-chip--accent').textContent).toContain('预计成本: ' + fmt(rangeCost));
 
       shadow.querySelector('[data-action="toggle-item-detail"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      await waitFor(() => !!shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost'));
-      expect(shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost').textContent).toContain('预计成本: ' + rangeCost);
+      await waitFor(() => !!shadow.querySelector('.ehD-queue-detail-panel .ehD-split-detail'));
+      expect(shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost')).toBeNull();
+      expect(shadow.querySelector('.ehD-queue-cost').textContent).toContain('预计成本: ' + rangeCost);
 
       const splitRange = shadow.querySelector('[data-split-range]');
       splitRange.value = '';
@@ -2875,7 +2899,8 @@ describe('built userscript selected page range cost smoke test', () => {
         return !!(cost && cost.textContent.includes('预计成本: ' + fullCost));
       });
       shadow = getShadow(w);
-      expect(shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost').textContent).toContain('预计成本: ' + fullCost);
+      expect(shadow.querySelector('.ehD-queue-detail-panel .ehD-queue-cost')).toBeNull();
+      expect(shadow.querySelector('.ehD-queue-cost').textContent).toContain('预计成本: ' + fullCost);
       expect(shadow.querySelector('.ehD-list-head .ehD-helper .ehD-chip--accent').textContent).toContain('预计成本: ' + fmt(fullCost));
 
       shadow.querySelector('[data-action="tab"][data-tab="current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -3175,6 +3200,169 @@ describe('built userscript translation-proof smoke test', () => {
       const item = JSON.parse(stored['ehD-download-list']).items[0];
       expect(item.pages).toBe(3);
       expect(item.sizeKB).toBeCloseTo((12.34 + 0.01) * 1024);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+});
+
+
+describe('built userscript add-state and detail dedupe smoke test', () => {
+  function doneItem(overrides = {}) {
+    return {
+      id: '4435713_394ebf9d8b',
+      gid: '4435713',
+      token: '394ebf9d8b',
+      url: 'https://e-hentai.org/g/4435713/394ebf9d8b/',
+      host: 'e-hentai.org',
+      title: 'First Gallery Title',
+      subtitle: '',
+      category: 'Doujinshi',
+      uploader: 'Temporaling',
+      pages: 15,
+      totalPages: 15,
+      thumb: 'https://ehgt.org/t/thumb1.jpg',
+      sizeKB: 1024,
+      posted: '2026-12-27 14:28',
+      addedAt: 1767000000000,
+      status: 'done',
+      progress: 100,
+      downloaded: 15,
+      failed: 0,
+      selectedPages: 15,
+      sizeMB: 86.2,
+      speed: '',
+      error: '',
+      startedAt: 1767000000000,
+      finishedAt: 1767000060000,
+      options: { range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [] },
+      ...overrides,
+    };
+  }
+
+  function setupEnv(w, stored, onRequest) {
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+    w.GM_xmlhttpRequest = (details) => {
+      if (onRequest) return onRequest(details);
+      return { abort() {} };
+    };
+  }
+
+  it('shows downloaded state on listing buttons, listing rows, viewer header and queue rows for done items', async () => {
+    const list = { version: 1, activeId: null, queuePaused: false, updatedAt: 1, items: [doneItem()] };
+    const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
+    const stored = { 'ehD-download-list': JSON.stringify(list) };
+    setupEnv(w, stored, (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/g/4435713/')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: listingGalleryHtml('First Gallery Title', 2), finalUrl: url }), 0);
+      }
+      return { abort() {} };
+    });
+    try {
+      w.eval(script);
+      await waitFor(() => w.document.querySelectorAll('.ehD-add-btn').length === 2 && !!getShadow(w) && !!getShadow(w).querySelector('.ehD-pick-list'));
+      const doneAdd = w.document.querySelector('.ehD-add-btn[data-ehd-add="4435713"]');
+      expect(doneAdd.getAttribute('data-add-state')).toBe('done');
+      expect(doneAdd.getAttribute('aria-pressed')).toBe('true');
+      expect(doneAdd.getAttribute('aria-label')).toBe('已下载');
+      expect(doneAdd.getAttribute('title')).toBe('已下载');
+      expect(doneAdd.innerHTML).toContain('m5 12 5 5L20 7');
+      expect(doneAdd.innerHTML).not.toContain('M12 3v12');
+      const noneAdd = w.document.querySelector('.ehD-add-btn[data-ehd-add="4435725"]');
+      expect(noneAdd.getAttribute('data-add-state')).toBe('none');
+      expect(noneAdd.getAttribute('aria-pressed')).toBe('false');
+      expect(noneAdd.getAttribute('aria-label')).toBe('加入清单');
+      expect(noneAdd.innerHTML).toContain('M12 5v14M5 12h14');
+
+      const shadow = getShadow(w);
+      const doneToggle = shadow.querySelector('.ehD-add-toggle[data-gid="4435713"]');
+      expect(doneToggle.getAttribute('data-add-state')).toBe('done');
+      expect(doneToggle.getAttribute('aria-label')).toBe('已下载');
+      expect(doneToggle.innerHTML).toContain('m5 12 5 5L20 7');
+      const noneToggle = shadow.querySelector('.ehD-add-toggle[data-gid="4435725"]');
+      expect(noneToggle.getAttribute('data-add-state')).toBe('none');
+      expect(noneToggle.getAttribute('aria-label')).toBe('加入清单');
+
+      shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !!getShadow(w).querySelector('.ehD-queue-item[data-item-id="4435713_394ebf9d8b"]'));
+      let row = getShadow(w).querySelector('.ehD-queue-item[data-item-id="4435713_394ebf9d8b"]');
+      const pill = row.querySelector('.ehD-state-pill');
+      expect(pill.textContent).toBe('已下载');
+      expect(pill.className).toContain('ehD-state-pill--success');
+      expect(pill.className).toContain('ehD-state-pill--done');
+      expect(pill.innerHTML).toContain('m5 12 5 5L20 7');
+      expect(row.querySelector('.ehD-queue-output')).toBeNull();
+      expect(row.querySelector('.ehD-split-title')).toBeNull();
+
+      row.querySelector('[data-action="toggle-item-detail"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const detail = getShadow(w).querySelector('.ehD-queue-item[data-item-id="4435713_394ebf9d8b"] .ehD-queue-detail-panel .ehD-split-detail');
+        return !!(detail && detail.querySelector('.ehD-queue-output'));
+      });
+      row = getShadow(w).querySelector('.ehD-queue-item[data-item-id="4435713_394ebf9d8b"]');
+      const detail = row.querySelector('.ehD-queue-detail-panel .ehD-split-detail');
+      expect(detail.querySelector('.ehD-queue-output').textContent).toContain('First Gallery Title');
+      expect(detail.querySelector('.ehD-split-title')).toBeNull();
+      expect(detail.querySelector('.ehD-split-head').children.length).toBe(1);
+      expect(detail.querySelector('.ehD-split-count').textContent).toContain('/15');
+      expect(row.querySelector('.ehD-queue-body > .ehD-queue-output')).toBeNull();
+
+      w.document.querySelector('.ehD-view-btn[data-ehd-view="4435713"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !!getShadow(w).querySelector('.ehD-viewer-add'));
+      const viewerAdd = getShadow(w).querySelector('.ehD-viewer-add');
+      expect(viewerAdd.getAttribute('data-add-state')).toBe('done');
+      expect(viewerAdd.getAttribute('aria-pressed')).toBe('true');
+      expect(viewerAdd.getAttribute('aria-label')).toBe('已下载');
+      expect(viewerAdd.getAttribute('title')).toBe('已下载');
+      expect(viewerAdd.innerHTML).toContain('m5 12 5 5L20 7');
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('shows the downloaded collect button on /g/ pages and keeps the queue detail output', async () => {
+    const list = { version: 1, activeId: null, queuePaused: false, updatedAt: 1, items: [doneItem({ gid: '12345', token: 'abcdef0123', id: '12345_abcdef0123', url: 'https://e-hentai.org/g/12345/abcdef0123/', title: 'Sample Gallery Title', pages: 15, totalPages: 15 })] };
+    const { w, errors } = createWindow(galleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
+    const stored = { 'ehD-download-list': JSON.stringify(list) };
+    setupEnv(w, stored, (details) => {
+      if (details.url && details.url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></body></html>' }), 0);
+      }
+      return { abort() {} };
+    });
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        const btn = shadow && shadow.querySelector('.ehD-collect-btn');
+        return !!(btn && btn.getAttribute('data-add-state') === 'done');
+      });
+      const shadow = getShadow(w);
+      const collect = shadow.querySelector('.ehD-collect-btn');
+      expect(collect.getAttribute('aria-pressed')).toBe('true');
+      expect(collect.textContent).toBe('已下载');
+      expect(collect.innerHTML).toContain('m5 12 5 5L20 7');
+      expect(shadow.querySelector('.ehD-task-well .ehD-state-pill--success').textContent).toBe('已完成');
+
+      collect.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !!getShadow(w).querySelector('.ehD-queue-item[data-item-id="12345_abcdef0123"]'));
+      const row = getShadow(w).querySelector('.ehD-queue-item[data-item-id="12345_abcdef0123"]');
+      expect(row.querySelector('.ehD-state-pill').textContent).toBe('已下载');
+      expect(row.querySelector('.ehD-state-pill').className).toContain('ehD-state-pill--done');
+      expect(row.querySelector('.ehD-queue-output')).toBeNull();
+      row.querySelector('[data-action="toggle-item-detail"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const detail = getShadow(w).querySelector('.ehD-queue-item[data-item-id="12345_abcdef0123"] .ehD-queue-detail-panel .ehD-split-detail');
+        return !!(detail && detail.querySelector('.ehD-queue-output'));
+      });
+      const detail = getShadow(w).querySelector('.ehD-queue-item[data-item-id="12345_abcdef0123"] .ehD-queue-detail-panel .ehD-split-detail');
+      expect(detail.querySelector('.ehD-queue-output').textContent).toContain('Sample Gallery Title');
+      expect(detail.querySelector('.ehD-split-title')).toBeNull();
       expect(errors).toEqual([]);
     } finally {
       w.close();

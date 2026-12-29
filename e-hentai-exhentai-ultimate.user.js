@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.57
+// @version      2.0.58
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -9284,7 +9284,7 @@
     "list.status.queued": "等待中",
     "list.status.downloading": "下载中 {percent}%",
     "list.status.paused": "已暂停 {percent}%",
-    "list.status.done": "已完成",
+    "list.status.done": "已下载",
     "list.status.failed": "失败",
     "list.detail.progress": "{done}/{total} 页 · {speed}",
     "list.detail.paused": "{done}/{total} 页 · 已暂停",
@@ -9725,7 +9725,7 @@ Are you sure to continue downloading?`,
     "list.status.queued": "Queued",
     "list.status.downloading": "Downloading {percent}%",
     "list.status.paused": "Paused {percent}%",
-    "list.status.done": "Done",
+    "list.status.done": "Downloaded",
     "list.status.failed": "Failed",
     "list.detail.progress": "{done}/{total} pages · {speed}",
     "list.detail.paused": "{done}/{total} pages · paused",
@@ -10154,7 +10154,7 @@ Are you sure to continue downloading?`,
     "list.status.queued": "待機中",
     "list.status.downloading": "ダウンロード中 {percent}%",
     "list.status.paused": "一時停止中 {percent}%",
-    "list.status.done": "完了",
+    "list.status.done": "ダウンロード済み",
     "list.status.failed": "失敗",
     "list.detail.progress": "{done}/{total} ページ · {speed}",
     "list.detail.paused": "{done}/{total} ページ · 一時停止中",
@@ -10583,7 +10583,7 @@ Are you sure to continue downloading?`,
     "list.status.queued": "대기 중",
     "list.status.downloading": "다운로드 중 {percent}%",
     "list.status.paused": "일시정지됨 {percent}%",
-    "list.status.done": "완료",
+    "list.status.done": "다운로드됨",
     "list.status.failed": "실패",
     "list.detail.progress": "{done}/{total} 페이지 · {speed}",
     "list.detail.paused": "{done}/{total} 페이지 · 일시정지됨",
@@ -15887,6 +15887,11 @@ Are you sure to continue downloading?`,
     if (item.status === "failed") return t("list.status.failed");
     return t("list.status.queued");
   }
+  function addListState(item, notAddedKey) {
+    if (!item) return { state: "none", pressed: false, label: t(notAddedKey || "listing.addOne"), icon: "plus" };
+    if (item.status === "done") return { state: "done", pressed: true, label: t("list.status.done"), icon: "check" };
+    return { state: "added", pressed: true, label: t("listing.added"), icon: "download" };
+  }
   function statusPillClass(item) {
     if (!item) return "";
     if (item.status === "downloading") return "ehD-state-pill--active";
@@ -16253,6 +16258,10 @@ Are you sure to continue downloading?`,
     }
     return '<section class="ehD-task-well" aria-label="' + esc(t("progress.heading")) + '"><div class="ehD-task-head"><span class="ehD-task-title"><span class="ehD-section-label">' + esc(t("progress.heading")) + '</span><span class="ehD-state-pill ' + (done ? "ehD-state-pill--success" : "ehD-state-pill--danger") + '">' + esc(done ? t("progress.result.done") : t("progress.result.failed")) + '</span></span></div><span class="ehD-progress-head"><span>' + esc(t("progress.overall")) + "</span><strong>" + pct + '%</strong></span><div class="ehD-progress-track ' + (done ? "ehD-progress-track--done" : "ehD-progress-track--failed") + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div><p class="ehD-task-note ' + (done ? "ehD-task-note--success" : "ehD-task-note--danger") + '">' + icon(done ? "check" : "alert") + "<span>" + esc(summary) + '</span></p><div class="ehD-task-actions">' + (done ? '<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="redownload-current">' + icon("retry") + "<span>" + esc(t("progress.result.redownload")) + "</span></button>" : '<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="retry-current">' + icon("retry") + "<span>" + esc(t("progress.result.retryFailed")) + "</span></button>") + '<button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="tab" data-tab="list">' + icon("list") + "<span>" + esc(t("progress.result.viewList")) + "</span></button></div></section>";
   }
+  function renderCollectRow(item) {
+    var state2 = addListState(item, "gallery.addToList");
+    return '<div class="ehD-collect-row"><button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-collect-btn" type="button" data-action="collect-current" data-add-state="' + state2.state + '"' + (state2.pressed ? ' aria-pressed="true"' : "") + ">" + icon(state2.icon) + "<span>" + esc(state2.label) + '</span></button><button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-square-btn" type="button" data-action="tab" data-tab="list" aria-label="' + esc(t("gallery.viewList")) + '" title="' + esc(t("gallery.viewList")) + '">' + icon("list") + "</button></div>";
+  }
   function renderCurrentTab(ctx) {
     var gallery = ctx.gallery;
     if (!gallery) {
@@ -16261,19 +16270,21 @@ Are you sure to continue downloading?`,
     var item = ctx.currentItem;
     var html = renderGallerySummary(gallery, ctx) + renderChips(ctx) + renderWarnings(ctx);
     if (item && (item.status === "downloading" || item.status === "paused")) {
+      html += '<div class="ehD-actions">' + renderCollectRow(item) + "</div>";
       html += renderTaskWell(ctx);
       html += renderOptions(ctx);
       html += renderCurrentPages(ctx);
       return html;
     }
     if (item && (item.status === "done" || item.status === "failed")) {
+      html += '<div class="ehD-actions">' + renderCollectRow(item) + "</div>";
       html += renderResultWell(ctx);
       html += renderOptions(ctx);
       html += renderCurrentPages(ctx);
       return html;
     }
     var inList = !!item;
-    html += '<div class="ehD-actions"><div class="ehD-collect-row"><button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-collect-btn" type="button" data-action="collect-current"' + (inList ? ' aria-pressed="true"' : "") + ">" + icon(inList ? "check" : "plus") + "<span>" + esc(inList ? t("gallery.inList") : t("gallery.addToList")) + '</span></button><button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-square-btn" type="button" data-action="tab" data-tab="list" aria-label="' + esc(t("gallery.viewList")) + '" title="' + esc(t("gallery.viewList")) + '">' + icon("list") + '</button></div><button class="ehD-btn ehD-btn--primary ehD-btn--md ehD-save-all" type="button" data-action="start-current">' + icon("download") + "<span>" + esc(t("gallery.start")) + "</span></button></div>";
+    html += '<div class="ehD-actions">' + renderCollectRow(item) + '<button class="ehD-btn ehD-btn--primary ehD-btn--md ehD-save-all" type="button" data-action="start-current">' + icon("download") + "<span>" + esc(t("gallery.start")) + "</span></button></div>";
     if (inList) {
       html += '<div class="ehD-inline-note">' + icon("clock") + "<span>" + esc(t("gallery.statusInList", { status: ctx.currentStatusLabel || "" })) + '</span><span class="ehD-inline-spacer"></span><button type="button" data-action="tab" data-tab="list">' + esc(t("progress.result.viewList")) + "</button></div>";
     }
@@ -16308,16 +16319,11 @@ Are you sure to continue downloading?`,
     var selectedCount = selected.length;
     var pagesState = ctx.splitPages || {};
     var pages = pagesState.pages || [];
-    var costText = itemCostText(ctx, item);
-    var costTitle = itemCostTitle(ctx, item);
     var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
-    var head = '<div class="ehD-split-head"><span class="ehD-split-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span><span class="ehD-split-count">' + esc(total > 0 ? t("list.split.selected", { selected: fmtNum(selectedCount), total: fmtNum(total) }) : t("list.split.noPages")) + "</span></div>";
+    var head = '<div class="ehD-split-head"><span class="ehD-split-count">' + esc(total > 0 ? t("list.split.selected", { selected: fmtNum(selectedCount), total: fmtNum(total) }) : t("list.split.noPages")) + "</span></div>";
     var metaLine = "";
     if (output && output.outputName) {
       metaLine += '<span class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></span>";
-    }
-    if (costText) {
-      metaLine += '<span class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : "") + ">" + esc(t("list.cost", { cost: costText })) + "</span>";
     }
     var rangeRow = '<div class="ehD-split-range"><input class="ehD-text-input ehD-text-input--mono" type="text" data-split-range value="' + esc(ctx.splitRangeDraft || "") + '" placeholder="' + esc(t("gallery.range.placeholder")) + '" aria-label="' + esc(t("gallery.range")) + '" title="' + esc(t("list.split.rangeTitle")) + '" autocomplete="off" spellcheck="false"><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="split-apply-range">' + esc(t("list.split.rangeApply")) + "</button></div>";
     var rangeError = ctx.splitRangeError ? '<span class="ehD-split-error">' + esc(ctx.splitRangeError) + "</span>" : "";
@@ -16414,8 +16420,7 @@ Are you sure to continue downloading?`,
     }
     var rows = listing.map(function(g) {
       var item = ctx.queueByGid ? ctx.queueByGid[g.gid] : null;
-      var isAdded = !!item;
-      var label = isAdded ? t("listing.added") : t("listing.addOne");
+      var addState = addListState(item, "listing.addOne");
       var cost = costs[g.gid];
       var selected = ctx.listingSelectedPages ? ctx.listingSelectedPages[g.gid] : void 0;
       var meta = itemMeta(g, selected);
@@ -16428,7 +16433,7 @@ Are you sure to continue downloading?`,
       var expanded = !!(ctx.expandedListingGid && String(ctx.expandedListingGid) === String(g.gid));
       var expandLabel = expanded ? t("list.detail.collapse") : t("list.detail.expand");
       var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: ctx.splitItem && String(ctx.splitItem.gid) === String(g.gid) ? ctx.splitItem : null })) + "</div>" : "";
-      return '<article class="ehD-pick-item' + (expanded ? " is-expanded" : "") + '" data-gid="' + esc(g.gid) + '"><div class="ehD-pick-row">' + cover + '<div class="ehD-pick-copy"><span class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</span><span class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : "") + ">" + esc(meta) + '</span></div><button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + '</button><button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" aria-pressed="' + (isAdded ? "true" : "false") + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(isAdded ? "check" : "plus") + "</button></div>" + detail + "</article>";
+      return '<article class="ehD-pick-item' + (expanded ? " is-expanded" : "") + '" data-gid="' + esc(g.gid) + '"><div class="ehD-pick-row">' + cover + '<div class="ehD-pick-copy"><span class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</span><span class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : "") + ">" + esc(meta) + '</span></div><button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + '</button><button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" data-add-state="' + addState.state + '" aria-pressed="' + (addState.pressed ? "true" : "false") + '" aria-label="' + esc(addState.label) + '" title="' + esc(addState.label) + '">' + icon(addState.icon) + "</button></div>" + detail + "</article>";
     }).join("");
     return head + '<div class="ehD-pick-list">' + rows + "</div>";
   }
@@ -16456,8 +16461,6 @@ Are you sure to continue downloading?`,
     var trackClass = item.status === "paused" ? " ehD-progress-track--paused" : item.status === "failed" ? " ehD-progress-track--failed" : item.status === "done" ? " ehD-progress-track--done" : "";
     var showTrack = active || item.status === "failed";
     var activeCls = item.id === ctx.activeId ? " is-active" + (item.status === "paused" ? " is-paused" : "") : "";
-    var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
-    var outputLine = output && output.outputName ? '<span class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></span>" : "";
     var selectedPages = ctx.itemSelectedPages && ctx.itemSelectedPages[item.id];
     var costText = itemCostText(ctx, item);
     var costTitle = itemCostTitle(ctx, item);
@@ -16467,7 +16470,7 @@ Are you sure to continue downloading?`,
     var costSepHtml = costHtml && (detailHtml || itemMeta(item)) ? ' <span class="ehD-queue-sep" aria-hidden="true">·</span> ' : "";
     var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + "</div>" : "";
     var pageProgress = active && !expanded && progress && progress.pageStates && progress.pageStates.length ? '<div class="ehD-queue-pages">' + renderQueuePageList(progress, { retryCount: ctx.retryCount }) + "</div>" : "";
-    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><span class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span><div class="ehD-queue-actions">' + actions + "</div></div>" + outputLine + '<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + '">' + esc(statusLabel(item, pct)) + '</span> <span class="ehD-queue-meta">' + esc(itemMeta(item)) + "</span>" + detailHtml + costSepHtml + costHtml + "</div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + pageProgress + detail + "</div></article>";
+    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><span class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span><div class="ehD-queue-actions">' + actions + '</div></div><div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + (item.status === "done" ? " ehD-state-pill--done" : "") + '">' + (item.status === "done" ? icon("check") : "") + esc(statusLabel(item, pct)) + '</span> <span class="ehD-queue-meta">' + esc(itemMeta(item)) + "</span>" + detailHtml + costSepHtml + costHtml + "</div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + pageProgress + detail + "</div></article>";
   }
   function renderSplitItem(ctx, item) {
     var selected = ctx.splitItem && ctx.splitItem.id === item.id;
@@ -16833,7 +16836,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.57 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.58 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17215,6 +17218,9 @@ Are you sure to continue downloading?`,
 .ehD-state-pill--active::before { background: var(--accent); }
 .ehD-state-pill--success { color: var(--success); border-color: transparent; background: var(--success-bg); }
 .ehD-state-pill--success::before { background: var(--success); }
+.ehD-state-pill--done { padding-left: 5px; }
+.ehD-state-pill--done::before { display: none; }
+.ehD-state-pill--done .ehD-icon { width: 11px; height: 11px; stroke-width: 2.4; }
 .ehD-state-pill--danger { color: var(--danger); border-color: transparent; background: var(--danger-bg); }
 .ehD-state-pill--danger::before { background: var(--danger); }
 .ehD-state-pill--paused { color: var(--warning); border-color: transparent; background: var(--warning-bg); }
@@ -17255,6 +17261,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-collect-row { display: flex; gap: 8px; }
 .ehD-collect-btn { flex: 1; justify-content: flex-start; height: 36px; padding: 0 12px; }
 .ehD-collect-btn span { overflow: hidden; text-overflow: ellipsis; }
+.ehD-collect-btn[data-add-state="added"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent); }
+.ehD-collect-btn[data-add-state="added"]:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-hover); }
+.ehD-collect-btn[data-add-state="done"] { border-color: transparent; background: var(--success-bg); color: var(--success); }
+.ehD-collect-btn[data-add-state="done"]:hover:not(:disabled) { border-color: var(--success); background: var(--success-bg); color: var(--success); }
 .ehD-square-btn { width: 36px; height: 36px; padding: 0; flex: none; }
 .ehD-save-all { width: 100%; }
 .ehD-inline-note {
@@ -17397,6 +17407,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 }
 .ehD-add-toggle:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .ehD-add-toggle[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
+.ehD-add-toggle[data-add-state="done"] { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+.ehD-add-toggle[data-add-state="done"]:hover { border-color: var(--success); background: var(--success-bg); color: var(--success); }
 .ehD-add-toggle .ehD-icon { width: 14px; height: 14px; }
 
 /* Download list tab */
@@ -17478,8 +17490,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-item.is-selected .ehD-split-item-meta { color: var(--accent); }
 .ehD-split-detail { min-width: 0; min-height: 0; overflow-y: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .ehD-panel-scroll--split .ehD-split-pages { max-height: none; overflow-y: visible; }
-.ehD-split-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.ehD-split-title { min-width: 0; color: var(--text); font-size: 11px; font-weight: 600; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-split-head { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; }
 .ehD-split-count { flex: none; color: var(--text-3); font-size: 10px; font-variant-numeric: tabular-nums; }
 .ehD-split-range { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
 .ehD-split-range .ehD-text-input { flex: 1; min-width: 0; height: 26px; font-size: 10.5px; }
@@ -17540,6 +17551,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-add[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
 .ehD-viewer-add[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); color: var(--on-accent); }
+.ehD-viewer-add[data-add-state="done"] { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+.ehD-viewer-add[data-add-state="done"]:hover:not(:disabled) { border-color: var(--success); background: var(--success-bg); color: var(--success); }
 .ehD-viewer-immersive { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); }
 .ehD-viewer-immersive:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-immersive[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
@@ -17813,7 +17826,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.57";
+  var VERSION = "2.0.58";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
@@ -19552,9 +19565,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var nextLabel = nextBoundary ? t("viewer.nextGalleryLabel") : t("viewer.next");
       var closeLabel = t("viewer.close");
       var viewerGid = gallery.gid || (viewer.source === "listing" ? viewer.id : "");
-      var viewerAdded = !!(viewerGid && ctx.queueByGid && ctx.queueByGid[viewerGid]);
-      var viewerAddLabel = viewerAdded ? t("listing.added") : t("listing.addOne");
-      var viewerAddButton = viewerGid ? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" aria-pressed="' + (viewerAdded ? "true" : "false") + '" aria-label="' + esc(viewerAddLabel) + '" title="' + esc(viewerAddLabel) + '">' + icon(viewerAdded ? "check" : "plus") + "</button>" : "";
+      var viewerAddState = addListState(viewerGid && ctx.queueByGid ? ctx.queueByGid[viewerGid] : null, "listing.addOne");
+      var viewerAddButton = viewerGid ? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" data-add-state="' + viewerAddState.state + '" aria-pressed="' + (viewerAddState.pressed ? "true" : "false") + '" aria-label="' + esc(viewerAddState.label) + '" title="' + esc(viewerAddState.label) + '">' + icon(viewerAddState.icon) + "</button>" : "";
       var modeIndex = VIEWER_IMAGE_MODES.indexOf(imageMode);
       if (modeIndex < 0) modeIndex = 1;
       var nextImageMode = VIEWER_IMAGE_MODES[(modeIndex + 1) % VIEWER_IMAGE_MODES.length];
@@ -20823,7 +20835,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/listing-style.css
-  var listing_style_default = '.ehD-page-scope {\n  color-scheme: light;\n  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans", "Helvetica Neue", sans-serif;\n  --bg-window: #ffffff;\n  --bg-subtle: #f5f5f7;\n  --bg-hover: #e9e9ed;\n  --bg-active: #dfdfe5;\n  --border: #d2d2d7;\n  --border-strong: #aeaeb5;\n  --text: #1d1d1f;\n  --text-2: #515154;\n  --text-3: #6e6e73;\n  --accent: #0a66d8;\n  --accent-fill: #0a66d8;\n  --on-accent: #ffffff;\n  --accent-soft: #e8f2ff;\n  --focus: #0a66d8;\n  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.14);\n  font-family: var(--font-sans);\n}\nhtml[data-ehd-theme="dark"] .ehD-page-scope {\n  color-scheme: dark;\n  --bg-window: #1c1c1e;\n  --bg-subtle: #242426;\n  --bg-hover: #2c2c2f;\n  --bg-active: #343438;\n  --border: #3a3a3d;\n  --border-strong: #5c5c61;\n  --text: #f5f5f7;\n  --text-2: #c7c7cc;\n  --text-3: #98989f;\n  --accent: #6baeff;\n  --accent-fill: #1769d2;\n  --on-accent: #ffffff;\n  --accent-soft: #142b46;\n  --focus: #6baeff;\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n}\n@media (prefers-color-scheme: dark) {\n  html:not([data-ehd-theme="light"]) .ehD-page-scope {\n    color-scheme: dark;\n    --bg-window: #1c1c1e;\n    --bg-subtle: #242426;\n    --bg-hover: #2c2c2f;\n    --bg-active: #343438;\n    --border: #3a3a3d;\n    --border-strong: #5c5c61;\n    --text: #f5f5f7;\n    --text-2: #c7c7cc;\n    --text-3: #98989f;\n    --accent: #6baeff;\n    --accent-fill: #1769d2;\n    --on-accent: #ffffff;\n    --accent-soft: #142b46;\n    --focus: #6baeff;\n    --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n  }\n}\n.ehD-page-scope *, .ehD-page-scope *::before, .ehD-page-scope *::after { box-sizing: border-box; }\n.ehD-listing-bar { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 4px 0 6px; }\n.ehD-page-scope .ehD-page-addall {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex; align-items: center; gap: 5px;\n  height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px;\n  background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-control);\n  font-family: var(--font-sans); font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n.ehD-page-scope .ehD-page-addall:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--accent); color: var(--accent); }\n.ehD-page-scope .ehD-page-addall:disabled { opacity: .6; cursor: default; }\n.ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: scale(0.97); }\n.ehD-page-scope .ehD-page-addall .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn,\n.ehD-view-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-grid; place-items: center; flex: none;\n  float: left; width: 24px; height: 24px; margin: 1px 6px 0 0; border: 1px solid transparent; border-radius: 50%;\n  background: var(--bg-window); color: var(--text-2);\n  box-shadow: var(--shadow-control);\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n.ehD-view-btn { position: relative; margin-left: 0; }\n.ehD-view-btn::before {\n  content: ""; position: absolute; left: -4px; top: 50%; width: 1px; height: 14px; margin-top: -7px;\n  background: var(--border-strong); opacity: .65; pointer-events: none;\n}\n@media (hover: hover) and (pointer: fine) {\n  .ehD-add-btn:hover, .ehD-view-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: scale(1.06); }\n}\n.ehD-add-btn[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }\n.ehD-add-btn:active, .ehD-view-btn:active { transform: scale(0.97); }\n.ehD-add-btn .ehD-icon, .ehD-view-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn:focus-visible, .ehD-view-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }\n.ehD-thumb-host { position: relative; }\n.ehD-thumb-host > .ehD-add-btn, .ehD-thumb-host > .ehD-view-btn { position: absolute; top: 6px; float: none; margin: 0; z-index: 2; }\n.ehD-thumb-host > .ehD-add-btn { left: 6px; }\n.ehD-thumb-host > .ehD-view-btn { left: 36px; }\n@media (prefers-reduced-motion: reduce) {\n  .ehD-add-btn:active, .ehD-view-btn:active, .ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: none; }\n  @media (hover: hover) and (pointer: fine) { .ehD-add-btn:hover, .ehD-view-btn:hover { transform: none; } }\n}\n';
+  var listing_style_default = '.ehD-page-scope {\n  color-scheme: light;\n  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans", "Helvetica Neue", sans-serif;\n  --bg-window: #ffffff;\n  --bg-subtle: #f5f5f7;\n  --bg-hover: #e9e9ed;\n  --bg-active: #dfdfe5;\n  --border: #d2d2d7;\n  --border-strong: #aeaeb5;\n  --text: #1d1d1f;\n  --text-2: #515154;\n  --text-3: #6e6e73;\n  --accent: #0a66d8;\n  --accent-fill: #0a66d8;\n  --on-accent: #ffffff;\n  --accent-soft: #e8f2ff;\n  --success: #176b36;\n  --success-bg: #e7f5eb;\n  --focus: #0a66d8;\n  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.14);\n  font-family: var(--font-sans);\n}\nhtml[data-ehd-theme="dark"] .ehD-page-scope {\n  color-scheme: dark;\n  --bg-window: #1c1c1e;\n  --bg-subtle: #242426;\n  --bg-hover: #2c2c2f;\n  --bg-active: #343438;\n  --border: #3a3a3d;\n  --border-strong: #5c5c61;\n  --text: #f5f5f7;\n  --text-2: #c7c7cc;\n  --text-3: #98989f;\n  --accent: #6baeff;\n  --accent-fill: #1769d2;\n  --on-accent: #ffffff;\n  --accent-soft: #142b46;\n  --success: #6fd894;\n  --success-bg: #153321;\n  --focus: #6baeff;\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n}\n@media (prefers-color-scheme: dark) {\n  html:not([data-ehd-theme="light"]) .ehD-page-scope {\n    color-scheme: dark;\n    --bg-window: #1c1c1e;\n    --bg-subtle: #242426;\n    --bg-hover: #2c2c2f;\n    --bg-active: #343438;\n    --border: #3a3a3d;\n    --border-strong: #5c5c61;\n    --text: #f5f5f7;\n    --text-2: #c7c7cc;\n    --text-3: #98989f;\n    --accent: #6baeff;\n    --accent-fill: #1769d2;\n    --on-accent: #ffffff;\n    --accent-soft: #142b46;\n    --success: #6fd894;\n    --success-bg: #153321;\n    --focus: #6baeff;\n    --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n  }\n}\n.ehD-page-scope *, .ehD-page-scope *::before, .ehD-page-scope *::after { box-sizing: border-box; }\n.ehD-listing-bar { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 4px 0 6px; }\n.ehD-page-scope .ehD-page-addall {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex; align-items: center; gap: 5px;\n  height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px;\n  background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-control);\n  font-family: var(--font-sans); font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n.ehD-page-scope .ehD-page-addall:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--accent); color: var(--accent); }\n.ehD-page-scope .ehD-page-addall:disabled { opacity: .6; cursor: default; }\n.ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: scale(0.97); }\n.ehD-page-scope .ehD-page-addall .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn,\n.ehD-view-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-grid; place-items: center; flex: none;\n  float: left; width: 24px; height: 24px; margin: 1px 6px 0 0; border: 1px solid transparent; border-radius: 50%;\n  background: var(--bg-window); color: var(--text-2);\n  box-shadow: var(--shadow-control);\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n.ehD-view-btn { position: relative; margin-left: 0; }\n.ehD-view-btn::before {\n  content: ""; position: absolute; left: -4px; top: 50%; width: 1px; height: 14px; margin-top: -7px;\n  background: var(--border-strong); opacity: .65; pointer-events: none;\n}\n@media (hover: hover) and (pointer: fine) {\n  .ehD-add-btn:hover, .ehD-view-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: scale(1.06); }\n}\n.ehD-add-btn[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }\n.ehD-add-btn[data-add-state="done"] { border-color: var(--success); background: var(--success-bg); color: var(--success); }\n@media (hover: hover) and (pointer: fine) {\n  .ehD-add-btn[data-add-state="done"]:hover { border-color: var(--success); background: var(--success-bg); color: var(--success); }\n}\n.ehD-add-btn:active, .ehD-view-btn:active { transform: scale(0.97); }\n.ehD-add-btn .ehD-icon, .ehD-view-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn:focus-visible, .ehD-view-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }\n.ehD-thumb-host { position: relative; }\n.ehD-thumb-host > .ehD-add-btn, .ehD-thumb-host > .ehD-view-btn { position: absolute; top: 6px; float: none; margin: 0; z-index: 2; }\n.ehD-thumb-host > .ehD-add-btn { left: 6px; }\n.ehD-thumb-host > .ehD-view-btn { left: 36px; }\n@media (prefers-reduced-motion: reduce) {\n  .ehD-add-btn:active, .ehD-view-btn:active, .ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: none; }\n  @media (hover: hover) and (pointer: fine) { .ehD-add-btn:hover, .ehD-view-btn:hover { transform: none; } }\n}\n';
 
   // src/ui/listing-buttons.js
   function mountListingButtons(deps) {
@@ -20835,6 +20847,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     };
     var isInList = deps.isInList || function() {
       return false;
+    };
+    var getItem = deps.getItem || function(gid) {
+      return isInList(gid) ? { status: "queued" } : null;
     };
     var onToggle = deps.onToggle || function() {
     };
@@ -20851,9 +20866,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       style.id = "ehd-listing-style";
       style.textContent = listing_style_default;
       (doc.head || doc.documentElement).appendChild(style);
-    }
-    function buttonLabel(added) {
-      return added ? t("listing.added") : t("listing.addOne");
     }
     function createAddButton(gid) {
       var btn = doc.createElement("button");
@@ -20876,16 +20888,18 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return btn;
     }
     function syncButton(btn, gid) {
-      var added = !!isInList(gid);
-      var label = buttonLabel(added);
-      var pressed = added ? "true" : "false";
-      if (btn.getAttribute("aria-pressed") !== pressed) {
+      var state2 = addListState(getItem(gid), "listing.addOne");
+      var pressed = state2.pressed ? "true" : "false";
+      if (btn.getAttribute("data-add-state") !== state2.state) {
+        btn.setAttribute("data-add-state", state2.state);
         btn.setAttribute("aria-pressed", pressed);
-        btn.innerHTML = icon(added ? "check" : "plus");
+        btn.innerHTML = icon(state2.icon);
+      } else if (btn.getAttribute("aria-pressed") !== pressed) {
+        btn.setAttribute("aria-pressed", pressed);
       }
-      if (btn.getAttribute("aria-label") !== label) {
-        btn.setAttribute("aria-label", label);
-        btn.setAttribute("title", label);
+      if (btn.getAttribute("aria-label") !== state2.label) {
+        btn.setAttribute("aria-label", state2.label);
+        btn.setAttribute("title", state2.label);
       }
     }
     function ensureBar(container) {
@@ -24073,6 +24087,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (detectScenario() === "gallery") return;
     listingButtons = mountListingButtons({
       getRefs: getListingRefs,
+      getItem: function(gid) {
+        return downloadList.findByGid(gid);
+      },
       isInList: function(gid) {
         return !!downloadList.findByGid(gid);
       },

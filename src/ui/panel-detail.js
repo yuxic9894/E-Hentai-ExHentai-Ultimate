@@ -32,19 +32,13 @@ function renderSplitDetail(ctx) {
 	var selectedCount = selected.length;
 	var pagesState = ctx.splitPages || {};
 	var pages = pagesState.pages || [];
-	var costText = itemCostText(ctx, item);
-	var costTitle = itemCostTitle(ctx, item);
 	var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
 	var head = '<div class="ehD-split-head">' +
-		'<span class="ehD-split-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span>' +
 		'<span class="ehD-split-count">' + esc(total > 0 ? t('list.split.selected', { selected: fmtNum(selectedCount), total: fmtNum(total) }) : t('list.split.noPages')) + '</span>' +
 	'</div>';
 	var metaLine = '';
 	if (output && output.outputName) {
 		metaLine += '<span class="ehD-queue-output" title="' + esc(t('list.output', { name: output.outputName })) + '">' + icon('file') + '<span>' + esc(output.outputName) + '</span></span>';
-	}
-	if (costText) {
-		metaLine += '<span class="ehD-queue-cost"' + (costTitle ? ' title="' + esc(costTitle) + '"' : '') + '>' + esc(t('list.cost', { cost: costText })) + '</span>';
 	}
 	var rangeRow = '<div class="ehD-split-range">' +
 		'<input class="ehD-text-input ehD-text-input--mono" type="text" data-split-range value="' + esc(ctx.splitRangeDraft || '') + '" placeholder="' + esc(t('gallery.range.placeholder')) + '" aria-label="' + esc(t('gallery.range')) + '" title="' + esc(t('list.split.rangeTitle')) + '" autocomplete="off" spellcheck="false">' +

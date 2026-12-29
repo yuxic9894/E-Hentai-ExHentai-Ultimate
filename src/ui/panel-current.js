@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, formatSize, tp, galleryMetaHtml, formatDuration, formatCost, formatCostTitle } from './format.js';
+import { esc, fmtNum, formatSize, tp, galleryMetaHtml, formatDuration, formatCost, formatCostTitle, addListState } from './format.js';
 import { renderCoverThumb, spriteInnerHtml, sharedThumbUrls, isSheetThumb, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
 import { PAGE_LIST_WINDOW_ROWS, SPLIT_PAGE_WINDOW } from '../core/constants.js';
 
@@ -323,6 +323,14 @@ function renderResultWell(ctx) {
 	'</section>';
 }
 
+function renderCollectRow(item) {
+	var state = addListState(item, 'gallery.addToList');
+	return '<div class="ehD-collect-row">' +
+		'<button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-collect-btn" type="button" data-action="collect-current" data-add-state="' + state.state + '"' + (state.pressed ? ' aria-pressed="true"' : '') + '>' + icon(state.icon) + '<span>' + esc(state.label) + '</span></button>' +
+		'<button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-square-btn" type="button" data-action="tab" data-tab="list" aria-label="' + esc(t('gallery.viewList')) + '" title="' + esc(t('gallery.viewList')) + '">' + icon('list') + '</button>' +
+	'</div>';
+}
+
 function renderCurrentTab(ctx) {
 	var gallery = ctx.gallery;
 	if (!gallery) {
@@ -335,12 +343,14 @@ function renderCurrentTab(ctx) {
 	var item = ctx.currentItem;
 	var html = renderGallerySummary(gallery, ctx) + renderChips(ctx) + renderWarnings(ctx);
 	if (item && (item.status === 'downloading' || item.status === 'paused')) {
+		html += '<div class="ehD-actions">' + renderCollectRow(item) + '</div>';
 		html += renderTaskWell(ctx);
 		html += renderOptions(ctx);
 		html += renderCurrentPages(ctx);
 		return html;
 	}
 	if (item && (item.status === 'done' || item.status === 'failed')) {
+		html += '<div class="ehD-actions">' + renderCollectRow(item) + '</div>';
 		html += renderResultWell(ctx);
 		html += renderOptions(ctx);
 		html += renderCurrentPages(ctx);
@@ -348,10 +358,7 @@ function renderCurrentTab(ctx) {
 	}
 	var inList = !!item;
 	html += '<div class="ehD-actions">' +
-		'<div class="ehD-collect-row">' +
-			'<button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-collect-btn" type="button" data-action="collect-current"' + (inList ? ' aria-pressed="true"' : '') + '>' + icon(inList ? 'check' : 'plus') + '<span>' + esc(inList ? t('gallery.inList') : t('gallery.addToList')) + '</span></button>' +
-			'<button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-square-btn" type="button" data-action="tab" data-tab="list" aria-label="' + esc(t('gallery.viewList')) + '" title="' + esc(t('gallery.viewList')) + '">' + icon('list') + '</button>' +
-		'</div>' +
+		renderCollectRow(item) +
 		'<button class="ehD-btn ehD-btn--primary ehD-btn--md ehD-save-all" type="button" data-action="start-current">' + icon('download') + '<span>' + esc(t('gallery.start')) + '</span></button>' +
 	'</div>';
 	if (inList) {

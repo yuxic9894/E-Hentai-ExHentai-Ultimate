@@ -14,6 +14,8 @@
   --accent-fill: #0a66d8;
   --on-accent: #ffffff;
   --accent-soft: #e8f2ff;
+  --success: #176b36;
+  --success-bg: #e7f5eb;
   --focus: #0a66d8;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.14);
@@ -34,6 +36,8 @@ html[data-ehd-theme="dark"] .ehD-page-scope {
   --accent-fill: #1769d2;
   --on-accent: #ffffff;
   --accent-soft: #142b46;
+  --success: #6fd894;
+  --success-bg: #153321;
   --focus: #6baeff;
   --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
@@ -53,6 +57,8 @@ html[data-ehd-theme="dark"] .ehD-page-scope {
     --accent-fill: #1769d2;
     --on-accent: #ffffff;
     --accent-soft: #142b46;
+    --success: #6fd894;
+    --success-bg: #153321;
     --focus: #6baeff;
     --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);
   }
@@ -91,6 +97,10 @@ html[data-ehd-theme="dark"] .ehD-page-scope {
   .ehD-add-btn:hover, .ehD-view-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: scale(1.06); }
 }
 .ehD-add-btn[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
+.ehD-add-btn[data-add-state="done"] { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+@media (hover: hover) and (pointer: fine) {
+  .ehD-add-btn[data-add-state="done"]:hover { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+}
 .ehD-add-btn:active, .ehD-view-btn:active { transform: scale(0.97); }
 .ehD-add-btn .ehD-icon, .ehD-view-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ehD-add-btn:focus-visible, .ehD-view-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

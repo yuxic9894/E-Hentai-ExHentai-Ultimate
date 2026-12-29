@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc } from './format.js';
+import { esc, addListState } from './format.js';
 import listingStyle from './listing-style.css';
 
 function mountListingButtons(deps) {
@@ -9,6 +9,7 @@ function mountListingButtons(deps) {
 	if (!doc) return null;
 	var getRefs = deps.getRefs || function () { return []; };
 	var isInList = deps.isInList || function () { return false; };
+	var getItem = deps.getItem || function (gid) { return isInList(gid) ? { status: 'queued' } : null; };
 	var onToggle = deps.onToggle || function () {};
 	var onView = deps.onView || function () {};
 	var onAddAll = deps.onAddAll || function () {};
@@ -22,10 +23,6 @@ function mountListingButtons(deps) {
 		style.id = 'ehd-listing-style';
 		style.textContent = listingStyle;
 		(doc.head || doc.documentElement).appendChild(style);
-	}
-
-	function buttonLabel(added) {
-		return added ? t('listing.added') : t('listing.addOne');
 	}
 
 	function createAddButton(gid) {
@@ -51,16 +48,19 @@ function mountListingButtons(deps) {
 	}
 
 	function syncButton(btn, gid) {
-		var added = !!isInList(gid);
-		var label = buttonLabel(added);
-		var pressed = added ? 'true' : 'false';
-		if (btn.getAttribute('aria-pressed') !== pressed) {
+		var state = addListState(getItem(gid), 'listing.addOne');
+		var pressed = state.pressed ? 'true' : 'false';
+		if (btn.getAttribute('data-add-state') !== state.state) {
+			btn.setAttribute('data-add-state', state.state);
 			btn.setAttribute('aria-pressed', pressed);
-			btn.innerHTML = icon(added ? 'check' : 'plus');
+			btn.innerHTML = icon(state.icon);
 		}
-		if (btn.getAttribute('aria-label') !== label) {
-			btn.setAttribute('aria-label', label);
-			btn.setAttribute('title', label);
+		else if (btn.getAttribute('aria-pressed') !== pressed) {
+			btn.setAttribute('aria-pressed', pressed);
+		}
+		if (btn.getAttribute('aria-label') !== state.label) {
+			btn.setAttribute('aria-label', state.label);
+			btn.setAttribute('title', state.label);
 		}
 	}
 

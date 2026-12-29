@@ -221,7 +221,7 @@ export default {
 	'list.status.queued': '待機中',
 	'list.status.downloading': 'ダウンロード中 {percent}%',
 	'list.status.paused': '一時停止中 {percent}%',
-	'list.status.done': '完了',
+	'list.status.done': 'ダウンロード済み',
 	'list.status.failed': '失敗',
 	'list.detail.progress': '{done}/{total} ページ · {speed}',
 	'list.detail.paused': '{done}/{total} ページ · 一時停止中',

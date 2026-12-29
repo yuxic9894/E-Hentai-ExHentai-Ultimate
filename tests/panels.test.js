@@ -178,9 +178,58 @@ describe('panel-current', () => {
       currentItem: { id: '4435713_394ebf9d8b', gid: '4435713', status: 'queued', title: 'Sample Gallery', pages: 15 },
       currentStatusLabel: '等待中',
     })));
-    expect(inList.querySelector('[data-action="collect-current"]').getAttribute('aria-pressed')).toBe('true');
-    expect(inList.querySelector('[data-action="collect-current"]').textContent).toContain('已在清单中');
+    const inListBtn = inList.querySelector('[data-action="collect-current"]');
+    expect(inListBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(inListBtn.getAttribute('data-add-state')).toBe('added');
+    expect(inListBtn.textContent).toContain('已加入清单');
+    expect(inListBtn.innerHTML).toContain('M12 3v12');
     expect(inList.querySelector('.ehD-inline-note').textContent).toContain('已在清单中 · 等待中');
+  });
+
+  it('renders the collect button in three states for not added, added and downloaded', () => {
+    const none = toDom(renderCurrentTab(baseCtx()));
+    const noneBtn = none.querySelector('[data-action="collect-current"]');
+    expect(noneBtn.getAttribute('data-add-state')).toBe('none');
+    expect(noneBtn.getAttribute('aria-pressed')).toBeNull();
+    expect(noneBtn.textContent).toBe('加入清单');
+    expect(noneBtn.innerHTML).toContain('M12 5v14M5 12h14');
+
+    const added = toDom(renderCurrentTab(baseCtx({
+      currentItem: { id: 'a', gid: '4435713', status: 'queued', title: 'Sample Gallery', pages: 15 },
+    })));
+    const addedBtn = added.querySelector('[data-action="collect-current"]');
+    expect(addedBtn.getAttribute('data-add-state')).toBe('added');
+    expect(addedBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(addedBtn.textContent).toBe('已加入清单');
+    expect(addedBtn.innerHTML).toContain('M12 3v12');
+    expect(addedBtn.innerHTML).not.toContain('m5 12 5 5L20 7');
+
+    for (const status of ['downloading', 'paused', 'failed']) {
+      const dom = toDom(renderCurrentTab(baseCtx({
+        currentItem: { id: 'a', gid: '4435713', status, progress: 20, downloaded: 3, failed: status === 'failed' ? 1 : 0, totalPages: 15, title: 'Sample Gallery', pages: 15 },
+        currentProgress: status === 'downloading' ? { percent: 20, done: 3, failed: 0, total: 15, activity: { kind: 'downloading' } } : null,
+        currentResult: status === 'failed' ? { failed: 1, done: 3, pages: 15 } : null,
+      })));
+      const btn = dom.querySelector('[data-action="collect-current"]');
+      expect(btn, status).not.toBeNull();
+      expect(btn.getAttribute('data-add-state'), status).toBe('added');
+      expect(btn.getAttribute('aria-pressed'), status).toBe('true');
+      expect(btn.textContent, status).toBe('已加入清单');
+      expect(btn.innerHTML, status).toContain('M12 3v12');
+    }
+
+    const done = toDom(renderCurrentTab(baseCtx({
+      currentItem: { id: 'a', gid: '4435713', status: 'done', progress: 100, downloaded: 15, totalPages: 15, sizeMB: 2.5, startedAt: 1000, finishedAt: 4000, title: 'Sample Gallery', pages: 15 },
+      currentResult: { durationMs: 3000, pages: 15, sizeMB: 2.5 },
+    })));
+    const doneBtn = done.querySelector('[data-action="collect-current"]');
+    expect(doneBtn).not.toBeNull();
+    expect(doneBtn.getAttribute('data-add-state')).toBe('done');
+    expect(doneBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(doneBtn.textContent).toBe('已下载');
+    expect(doneBtn.innerHTML).toContain('m5 12 5 5L20 7');
+    expect(doneBtn.innerHTML).not.toContain('M12 3v12');
+    expect(done.querySelector('.ehD-task-well .ehD-state-pill--success').textContent).toBe('已完成');
   });
 
   it('renders options with range only; numbering and file/folder fields live in settings', () => {
@@ -424,6 +473,37 @@ describe('panel-listing', () => {
     expect(dom.querySelector('[data-action="add-all"]').disabled).toBe(false);
   });
 
+  it('renders listing add toggles in three states synced to queue status', () => {
+    const dom = toDom(renderListingTab(baseCtx({
+      scenario: 'listing',
+      listing,
+      listingAdded: 2,
+      queueByGid: {
+        4435713: { id: '4435713_394ebf9d8b', gid: '4435713', status: 'downloading' },
+        4435725: { id: '4435725_a529d7c71d', gid: '4435725', status: 'done' },
+      },
+    })));
+    const toggles = dom.querySelectorAll('.ehD-add-toggle');
+    expect(toggles[0].getAttribute('data-add-state')).toBe('added');
+    expect(toggles[0].getAttribute('aria-pressed')).toBe('true');
+    expect(toggles[0].getAttribute('aria-label')).toBe('已加入清单');
+    expect(toggles[0].getAttribute('title')).toBe('已加入清单');
+    expect(toggles[0].innerHTML).toContain('M12 3v12');
+    expect(toggles[1].getAttribute('data-add-state')).toBe('done');
+    expect(toggles[1].getAttribute('aria-pressed')).toBe('true');
+    expect(toggles[1].getAttribute('aria-label')).toBe('已下载');
+    expect(toggles[1].getAttribute('title')).toBe('已下载');
+    expect(toggles[1].innerHTML).toContain('m5 12 5 5L20 7');
+
+    const none = toDom(renderListingTab(baseCtx({ scenario: 'listing', listing })));
+    const noneToggle = none.querySelector('.ehD-add-toggle');
+    expect(noneToggle.getAttribute('data-add-state')).toBe('none');
+    expect(noneToggle.getAttribute('aria-pressed')).toBe('false');
+    expect(noneToggle.getAttribute('aria-label')).toBe('加入清单');
+    expect(noneToggle.getAttribute('title')).toBe('加入清单');
+    expect(noneToggle.innerHTML).toContain('M12 5v14M5 12h14');
+  });
+
   it('clarifies GP cost in listing meta with tooltip', () => {
     const dom = toDom(renderListingTab(baseCtx({
       scenario: 'listing',
@@ -489,8 +569,11 @@ describe('panel-listing', () => {
     expect(detail.querySelectorAll('.ehD-split-page').length).toBe(15);
     expect(detail.querySelector('[data-split-page="1"] .ehD-split-thumb-btn[data-action="open-page-viewer"]').getAttribute('data-page')).toBe('1');
     expect(detail.querySelector('[data-split-page="2"]').className).toContain('is-excluded');
-    expect(detail.querySelector('.ehD-queue-cost').textContent).toBe('预计成本: 123');
+    expect(detail.querySelector('.ehD-queue-cost')).toBeNull();
     expect(detail.querySelector('.ehD-queue-output').textContent).toContain('dir/First.zip');
+    expect(detail.querySelector('.ehD-split-title')).toBeNull();
+    expect(detail.querySelector('.ehD-split-head').children.length).toBe(1);
+    expect(detail.querySelector('.ehD-split-head .ehD-split-count').textContent).toBe('已选 1/15 页');
   });
 
   it('renders listing split view with cover nav items and detail pane', () => {
@@ -519,9 +602,11 @@ describe('panel-listing', () => {
     expect(navItems[0].getAttribute('data-action')).toBe('listing-split-select');
     expect(navItems[0].querySelector('.ehD-split-item-cover img').getAttribute('src')).toBe('https://ehgt.org/t/1.jpg');
     expect(navItems[1].querySelector('.ehD-split-item-cover').children.length).toBe(0);
-    expect(dom.querySelector('.ehD-split-detail .ehD-split-title').textContent).toBe('First');
+    expect(dom.querySelector('.ehD-split-detail .ehD-split-title')).toBeNull();
+    expect(dom.querySelector('.ehD-split-detail .ehD-split-head').children.length).toBe(1);
+    expect(dom.querySelector('.ehD-split-detail .ehD-split-count').textContent).toBe('已选 2/15 页');
     expect(dom.querySelectorAll('.ehD-split-detail .ehD-split-page').length).toBe(15);
-    expect(dom.querySelector('.ehD-split-detail .ehD-queue-cost').textContent).toBe('预计成本: 123');
+    expect(dom.querySelector('.ehD-split-detail .ehD-queue-cost')).toBeNull();
     expect(dom.querySelector('.ehD-split-detail .ehD-queue-output').textContent).toContain('dir/First.zip');
   });
 });
@@ -586,7 +671,7 @@ describe('panel-list', () => {
     expect(dom.querySelector('.ehD-chips')).toBeNull();
     const items = dom.querySelectorAll('.ehD-queue-item');
     expect(items[0].className).toContain('is-active');
-    expect(items[0].querySelector('.ehD-queue-output').textContent).toContain('dir/Sample Gallery.zip');
+    expect(items[0].querySelector('.ehD-queue-output')).toBeNull();
     expect(items[0].querySelector('.ehD-queue-meta').textContent).toBe('Doujinshi · 15 页');
     expect(items[0].querySelector('.ehD-queue-cost').textContent).toBe('预计成本: 123');
     expect(items[0].querySelector('.ehD-queue-status').textContent).toBe('下载中 66% Doujinshi · 15 页 · 9/15 页 · 1.8 MB/s · 预计成本: 123');
@@ -598,9 +683,30 @@ describe('panel-list', () => {
     expect(items[1].querySelector('.ehD-state-pill').textContent).toBe('失败');
     expect(items[1].querySelector('.ehD-queue-detail').textContent).toBe('网络错误 · 已下载 6/84 页');
     expect(items[1].querySelector('.ehD-queue-detail--danger')).not.toBeNull();
-    expect(items[2].querySelector('.ehD-state-pill').textContent).toBe('已完成');
+    const donePill = items[2].querySelector('.ehD-state-pill');
+    expect(donePill.textContent).toBe('已下载');
+    expect(donePill.className).toContain('ehD-state-pill--success');
+    expect(donePill.className).toContain('ehD-state-pill--done');
+    expect(donePill.innerHTML).toContain('m5 12 5 5L20 7');
     expect(items[2].querySelector('.ehD-queue-detail').textContent).toContain('86.2 MB');
     expect(dom.querySelector('[data-action="pause-all"]')).not.toBeNull();
+  });
+
+  it('labels completed queue rows as downloaded in all four languages', () => {
+    const queue = [item({ status: 'done', progress: 100, downloaded: 15, sizeMB: 86.2, finishedAt: '12:41' })];
+    const expected = { 'zh-CN': '已下载', en: 'Downloaded', ja: 'ダウンロード済み', ko: '다운로드됨' };
+    for (const [lang, label] of Object.entries(expected)) {
+      setLanguage(lang);
+      const dom = toDom(renderListTab(baseCtx({ queue })));
+      const pill = dom.querySelector('.ehD-queue-item .ehD-state-pill');
+      expect(pill.textContent, lang).toBe(label);
+      expect(pill.className, lang).toContain('ehD-state-pill--success');
+      expect(pill.className, lang).toContain('ehD-state-pill--done');
+      expect(pill.querySelector('.ehD-icon'), lang).not.toBeNull();
+    }
+    setLanguage('zh-CN');
+    const split = toDom(renderListTab(baseCtx({ queue, splitMode: true, splitItem: queue[0] })));
+    expect(split.querySelector('.ehD-split-item-meta').textContent).toBe('已下载');
   });
 
   it('sorts done items after non-done items stably in list and split views', () => {
@@ -790,16 +896,14 @@ describe('panel-list', () => {
     expect(list.querySelector('.ehD-queue-list')).not.toBeNull();
   });
 
-  it('clarifies GP cost on queue items and split detail with tooltip', () => {
+  it('clarifies GP cost on queue items with tooltip and omits it from split detail', () => {
     const queue = [item()];
     const dom = toDom(renderListTab(baseCtx({ queue, itemCosts: { [queue[0].id]: { cost: '35 + 243 GP' } } })));
     const cost = dom.querySelector('.ehD-queue-cost');
     expect(cost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
     expect(cost.getAttribute('title')).toBe('预计成本：35 Image Limits (图片浏览额度) + 243 GP (Gallery Points，下载原图所需)');
     const detail = toDom(renderSplitDetail(baseCtx({ splitItem: queue[0], splitPages: { loading: false, error: '', pages: [] }, splitTotal: 15, itemCosts: { [queue[0].id]: { cost: '35 + 243 GP' } } })));
-    const detailCost = detail.querySelector('.ehD-queue-cost');
-    expect(detailCost.textContent).toBe('预计成本: 35 Image Limits + 243 GP');
-    expect(detailCost.getAttribute('title')).toBe('预计成本：35 Image Limits (图片浏览额度) + 243 GP (Gallery Points，下载原图所需)');
+    expect(detail.querySelector('.ehD-queue-cost')).toBeNull();
   });
 
   it('hides per-item cost when the cost is unknown', () => {
@@ -910,8 +1014,14 @@ describe('panel-list', () => {
     expect(items[0].querySelector('.ehD-queue-detail-panel [data-split-range]')).not.toBeNull();
     expect(items[0].querySelector('.ehD-queue-detail-panel [data-action="split-apply-range"]').textContent).toContain('应用');
     expect(items[0].querySelectorAll('.ehD-queue-detail-panel .ehD-split-page').length).toBe(15);
-    expect(items[0].querySelector('.ehD-queue-detail-panel .ehD-queue-cost').textContent).toContain('预计成本: 123');
+    expect(items[0].querySelector('.ehD-queue-detail-panel .ehD-queue-cost')).toBeNull();
     expect(items[0].querySelector('.ehD-queue-detail-panel .ehD-queue-output').textContent).toContain('dir/Sample Gallery.zip');
+    expect(items[0].querySelector('.ehD-queue-cost').textContent).toContain('预计成本: 123');
+    expect(items[0].querySelector('.ehD-queue-detail-panel .ehD-split-title')).toBeNull();
+    expect(items[0].querySelector('.ehD-queue-detail-panel .ehD-split-head').children.length).toBe(1);
+    const rowOutputs = Array.from(items[0].querySelectorAll('.ehD-queue-output'));
+    expect(rowOutputs.every((el) => el.closest('.ehD-queue-detail-panel'))).toBe(true);
+    expect(items[1].querySelector('.ehD-queue-output')).toBeNull();
     expect(items[0].querySelector('.ehD-queue-detail-panel [data-split-page="2"]').className).toContain('is-excluded');
     expect(items[1].classList.contains('is-expanded')).toBe(false);
     expect(items[1].querySelector('.ehD-queue-detail-panel')).toBeNull();
@@ -945,6 +1055,7 @@ describe('panel-list', () => {
     expect(dom.querySelector('[data-action="open-page-viewer"][data-page="1"]').getAttribute('aria-label')).toBe('查看第 1 页');
     expect(dom.querySelector('[data-action="open-page-viewer"][data-page="1"] .ehD-split-thumb img').getAttribute('src')).toBe('https://ehgt.org/t/1.jpg');
     expect(dom.querySelector('.ehD-split-count').textContent).toBe('已选 14/15 页');
+    expect(dom.querySelector('.ehD-split-title')).toBeNull();
     expect(dom.querySelector('.ehD-split-actions')).toBeNull();
     expect(dom.querySelector('[data-action="split-select-all"]')).toBeNull();
     expect(dom.querySelector('[data-action="split-invert"]')).toBeNull();
@@ -956,7 +1067,8 @@ describe('panel-list', () => {
     expect(dom.querySelector('[data-split-page="2"] input').checked).toBe(false);
     expect(dom.querySelector('[data-split-page="1"] input').checked).toBe(true);
     expect(dom.querySelector('.ehD-split-detail .ehD-queue-output').textContent).toContain('dir/Sample Gallery.zip');
-    expect(dom.querySelector('.ehD-split-detail .ehD-queue-cost').textContent).toContain('预计成本: 123');
+    expect(dom.querySelector('.ehD-split-detail .ehD-queue-cost')).toBeNull();
+    expect(dom.querySelector('.ehD-queue-cost')).toBeNull();
   });
 
   it('renders sprite page thumbnails and placeholders for pages without parsed thumbnails', () => {
@@ -1222,7 +1334,7 @@ describe('DOM structure semantics', () => {
     expect(Array.from(head.children).map((el) => el.tagName)).toEqual(['SPAN', 'SPAN', 'BUTTON', 'BUTTON']);
     expect(dom.querySelector('.ehD-queue-title').tagName).toBe('SPAN');
     expect(dom.querySelector('.ehD-queue-meta').tagName).toBe('SPAN');
-    expect(dom.querySelector('.ehD-queue-output').tagName).toBe('SPAN');
+    expect(dom.querySelector('.ehD-queue-output')).toBeNull();
     expect(dom.querySelector('.ehD-queue-status').tagName).toBe('DIV');
   });
 
@@ -1237,7 +1349,7 @@ describe('DOM structure semantics', () => {
       splitRangeError: '范围无效',
     })));
     expect(detail.querySelector('.ehD-queue-output').tagName).toBe('SPAN');
-    expect(detail.querySelector('.ehD-queue-cost').tagName).toBe('SPAN');
+    expect(detail.querySelector('.ehD-queue-cost')).toBeNull();
     expect(detail.querySelector('.ehD-split-error').tagName).toBe('SPAN');
     const listing = toDom(renderListingTab(baseCtx({
       scenario: 'listing',

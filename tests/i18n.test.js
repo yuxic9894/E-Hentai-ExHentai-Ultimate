@@ -62,6 +62,13 @@ describe('i18n tables', () => {
     expect(en['viewer.immersiveExit']).toBe('Exit immersive');
   });
 
+  it('uses the downloaded label for list.status.done in all four languages', () => {
+    expect(zhCN['list.status.done']).toBe('已下载');
+    expect(en['list.status.done']).toBe('Downloaded');
+    expect(ja['list.status.done']).toBe('ダウンロード済み');
+    expect(ko['list.status.done']).toBe('다운로드됨');
+  });
+
   it('labels the launcher as EH Ultimate in all four languages', () => {
     for (const [name, table] of Object.entries(tables)) {
       expect(table['launcher.label'], name).toBe('EH Ultimate');

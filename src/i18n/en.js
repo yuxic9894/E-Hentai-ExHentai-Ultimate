@@ -221,7 +221,7 @@ export default {
 	'list.status.queued': 'Queued',
 	'list.status.downloading': 'Downloading {percent}%',
 	'list.status.paused': 'Paused {percent}%',
-	'list.status.done': 'Done',
+	'list.status.done': 'Downloaded',
 	'list.status.failed': 'Failed',
 	'list.detail.progress': '{done}/{total} pages · {speed}',
 	'list.detail.paused': '{done}/{total} pages · paused',

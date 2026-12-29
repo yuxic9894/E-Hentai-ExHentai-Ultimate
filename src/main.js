@@ -3143,6 +3143,7 @@ function setupListing() {
 	if (detectScenario() === 'gallery') return;
 	listingButtons = mountListingButtons({
 		getRefs: getListingRefs,
+		getItem: function (gid) { return downloadList.findByGid(gid); },
 		isInList: function (gid) { return !!downloadList.findByGid(gid); },
 		onToggle: toggleGallery,
 		onView: function (gid) {

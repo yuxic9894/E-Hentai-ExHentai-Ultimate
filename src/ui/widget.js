@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, formatTime } from './format.js';
+import { esc, fmtNum, formatTime, addListState } from './format.js';
 import { renderCurrentTab } from './panel-current.js';
 import { renderListingTab } from './panel-listing.js';
 import { renderListTab, renderListItems, renderListFooter } from './panel-list.js';
@@ -12,7 +12,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.57';
+var VERSION = '2.0.58';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function resolveViewerSwipe(dx, dy) {
@@ -1976,10 +1976,9 @@ function mountWidget(deps) {
 		var nextLabel = nextBoundary ? t('viewer.nextGalleryLabel') : t('viewer.next');
 		var closeLabel = t('viewer.close');
 		var viewerGid = gallery.gid || (viewer.source === 'listing' ? viewer.id : '');
-		var viewerAdded = !!(viewerGid && ctx.queueByGid && ctx.queueByGid[viewerGid]);
-		var viewerAddLabel = viewerAdded ? t('listing.added') : t('listing.addOne');
+		var viewerAddState = addListState(viewerGid && ctx.queueByGid ? ctx.queueByGid[viewerGid] : null, 'listing.addOne');
 		var viewerAddButton = viewerGid
-			? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" aria-pressed="' + (viewerAdded ? 'true' : 'false') + '" aria-label="' + esc(viewerAddLabel) + '" title="' + esc(viewerAddLabel) + '">' + icon(viewerAdded ? 'check' : 'plus') + '</button>'
+			? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" data-add-state="' + viewerAddState.state + '" aria-pressed="' + (viewerAddState.pressed ? 'true' : 'false') + '" aria-label="' + esc(viewerAddState.label) + '" title="' + esc(viewerAddState.label) + '">' + icon(viewerAddState.icon) + '</button>'
 			: '';
 		var modeIndex = VIEWER_IMAGE_MODES.indexOf(imageMode);
 		if (modeIndex < 0) modeIndex = 1;
