@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.52
+// @version      2.0.53
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8074,6 +8074,10 @@
   var DOWNLOAD_IMAGE_MODES = ["resample", "original"];
   var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
   var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
+  var VIEWER_IMAGE_CONCURRENCY = 3;
+  var VIEWER_IMAGE_MAX_AUTO_RETRIES = 2;
+  var VIEWER_IMAGE_RETRY_ATTEMPTS = 2;
+  var VIEWER_IMAGE_RETRY_DELAY_MS = 300;
   var ACCOUNT_STRIP_AUTO_HIDE_MS = 7e3;
   var FS_STREAM_THRESHOLD_MB = 200;
   var LARGE_GALLERY_WARN_MB = 300;
@@ -12283,8 +12287,10 @@ Are you sure to continue downloading?`,
   function fetchPageWithRetry(url, options) {
     options = options || {};
     var maxRetries = options.maxRetries === void 0 ? 0 : Math.max(0, Number(options.maxRetries) || 0);
+    var retryDelayMs = Math.max(0, Number(options.retryDelayMs) || 0);
     var attempt = 0;
     var current2 = null;
+    var retryTimer = null;
     var stopped = false;
     var settled = false;
     var resolvePromise;
@@ -12293,6 +12299,12 @@ Are you sure to continue downloading?`,
       resolvePromise = resolve;
       rejectPromise = reject;
     });
+    function clearRetryTimer() {
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    }
     function isActive2() {
       if (stopped) return false;
       if (typeof options.isActive === "function") {
@@ -12307,12 +12319,26 @@ Are you sure to continue downloading?`,
     function finishResolve(value) {
       if (settled) return;
       settled = true;
+      clearRetryTimer();
       resolvePromise(value);
     }
     function finishReject(error) {
       if (settled) return;
       settled = true;
+      clearRetryTimer();
       rejectPromise(error);
+    }
+    function scheduleRetry() {
+      var delay = retryDelayMs * Math.pow(2, Math.max(0, attempt - 1));
+      if (delay <= 0) {
+        start();
+        return;
+      }
+      retryTimer = setTimeout(function() {
+        retryTimer = null;
+        if (settled || stopped) return;
+        start();
+      }, delay);
     }
     function handleError(error) {
       if (settled || stopped) return;
@@ -12335,7 +12361,7 @@ Are you sure to continue downloading?`,
             console.error("[EHD] Error in page retry handler.", e);
           }
         }
-        start();
+        scheduleRetry();
         return;
       }
       finishReject(error);
@@ -12372,6 +12398,7 @@ Are you sure to continue downloading?`,
     function abort() {
       if (settled) return;
       stopped = true;
+      clearRetryTimer();
       var handle = current2;
       current2 = null;
       if (handle && typeof handle.abort === "function") {
@@ -14619,6 +14646,12 @@ Are you sure to continue downloading?`,
   }
 
   // src/core/viewer-image.js
+  function isTransientViewerImageError(error) {
+    if (!error) return false;
+    if (error.kind === "abort" || error.name === "AbortError") return false;
+    if (error.retryable === false) return false;
+    return error.kind === "error" || error.kind === "timeout" || error.kind === "network";
+  }
   function createViewerImageError(kind, message, extra) {
     var error = new Error(message || "Viewer image error");
     error.name = "ViewerImageError";
@@ -14749,13 +14782,34 @@ Are you sure to continue downloading?`,
     var revokeObjectURL = options.revokeObjectURL || (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function" ? URL.revokeObjectURL.bind(URL) : null);
     var timeout = options.timeout === void 0 ? 3e4 : Number(options.timeout);
     var mode = options.mode === "resample" ? "resample" : "full";
-    var fallbackOnQuota = mode === "full" && options.fallbackOnQuota !== false;
+    var maxRetries = options.maxRetries === void 0 ? 1 : Math.max(0, Number(options.maxRetries) || 0);
+    var imageRetries = options.imageRetries === void 0 ? VIEWER_IMAGE_RETRY_ATTEMPTS : Math.max(0, Number(options.imageRetries) || 0);
+    var retryDelay = options.retryDelay === void 0 ? VIEWER_IMAGE_RETRY_DELAY_MS : Math.max(0, Number(options.retryDelay) || 0);
     var aborted = false;
     var pageHandle = null;
     var imageHandle = null;
+    var retryTimer = null;
+    var cancelRetry = null;
     var promise = new Promise(function(resolve, reject) {
       function rejectAbort() {
         reject(createViewerImageError("abort", "Aborted"));
+      }
+      function isStillActive() {
+        if (aborted) return false;
+        if (typeof options.isActive === "function") {
+          try {
+            return !!options.isActive();
+          } catch (e) {
+            return false;
+          }
+        }
+        return true;
+      }
+      function shouldFallbackToResample(error) {
+        if (mode !== "full" || !error) return false;
+        if (error.kind === "quota") return options.fallbackOnQuota !== false;
+        if (isTransientViewerImageError(error)) return options.fallbackOnNetwork !== false;
+        return false;
       }
       function parseHtml(html, forceResized) {
         var parsed;
@@ -14775,7 +14829,28 @@ Are you sure to continue downloading?`,
         }
         return parsed;
       }
-      function requestImage(imageURL) {
+      function waitForRetry(delay) {
+        return new Promise(function(retryResolve, retryReject) {
+          if (delay <= 0) {
+            retryResolve();
+            return;
+          }
+          retryTimer = setTimeout(function() {
+            retryTimer = null;
+            cancelRetry = null;
+            retryResolve();
+          }, delay);
+          cancelRetry = function() {
+            if (retryTimer !== null) {
+              clearTimeout(retryTimer);
+              retryTimer = null;
+            }
+            cancelRetry = null;
+            retryReject(createViewerImageError("abort", "Aborted"));
+          };
+        });
+      }
+      function requestImageOnce(imageURL) {
         var handle;
         try {
           handle = requestFn({
@@ -14832,11 +14907,29 @@ Are you sure to continue downloading?`,
           };
         });
       }
+      function requestImage(imageURL) {
+        var attempt = 0;
+        function run() {
+          if (!isStillActive()) return Promise.reject(createViewerImageError("abort", "Aborted"));
+          return requestImageOnce(imageURL).then(function(entry) {
+            return entry;
+          }, function(error) {
+            if (!isStillActive()) throw createViewerImageError("abort", "Aborted");
+            if (isTransientViewerImageError(error) && attempt < imageRetries) {
+              attempt++;
+              return waitForRetry(retryDelay * Math.pow(2, attempt - 1)).then(run);
+            }
+            throw error;
+          });
+        }
+        return run();
+      }
       try {
         pageHandle = fetchPageFn(page.url, {
           transport: options.transport || "gm",
           timeout,
-          maxRetries: options.maxRetries === void 0 ? 1 : options.maxRetries,
+          maxRetries,
+          retryDelayMs: retryDelay,
           isActive: options.isActive
         });
       } catch (error) {
@@ -14863,11 +14956,15 @@ Are you sure to continue downloading?`,
             rejectAbort();
             return;
           }
-          if (error && error.kind === "quota" && fallbackOnQuota) {
+          if (shouldFallbackToResample(error)) {
             var fallbackParsed;
             try {
               fallbackParsed = parseHtml(html, true);
             } catch (parseError) {
+              reject(error);
+              return;
+            }
+            if (fallbackParsed.imageURL === parsed.imageURL) {
               reject(error);
               return;
             }
@@ -14894,6 +14991,16 @@ Are you sure to continue downloading?`,
     function abort() {
       if (aborted) return;
       aborted = true;
+      if (cancelRetry) {
+        try {
+          cancelRetry();
+        } catch (e) {
+        }
+      }
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
       if (pageHandle && typeof pageHandle.abort === "function") {
         try {
           pageHandle.abort();
@@ -16624,7 +16731,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.52 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.53 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17461,7 +17568,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.52";
+  var VERSION = "2.0.53";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function prefersReducedMotion(container) {
     try {
@@ -20503,6 +20610,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   var viewerImageCache = createViewerImageCache(VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES);
   var viewerImagePending = /* @__PURE__ */ new Map();
   var viewerImageErrors = /* @__PURE__ */ new Map();
+  var viewerImageAutoRetries = /* @__PURE__ */ new Map();
+  var viewerImageVisibleKeys = /* @__PURE__ */ new Set();
+  var viewerImageVisibleNow = null;
+  var viewerImageQueue = [];
+  var viewerImageActiveCount = 0;
+  var viewerImagePumpTimer = null;
   var viewerImageGeneration = 0;
   var viewerImageGalleryKey = "";
   var viewerImageModeState = "resample";
@@ -22751,8 +22864,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     applyTheme(setting["theme"], document, widget ? widget.getHost() : null);
     state.needNumberImages = !!setting["number-images"];
   }
-  function viewerFullImageKey(detailKey, page) {
-    return String(detailKey || "") + ":" + String(page && page.index || 0) + ":" + String(page && page.url || "");
+  function viewerGalleryKey(viewer) {
+    if (!viewer) return "";
+    var gallery = viewer.gallery || {};
+    var gid = gallery.gid !== void 0 && gallery.gid !== null ? String(gallery.gid) : "";
+    if (!gid && viewer.id !== void 0 && viewer.id !== null) gid = String(viewer.id);
+    return gid;
+  }
+  function viewerFullImageKey(galleryKey, page) {
+    return String(galleryKey || "") + ":" + String(page && page.index || 0) + ":" + String(page && page.url || "");
   }
   function stopViewerPrefetchTimer() {
     if (viewerPrefetchTimer !== null) {
@@ -22760,9 +22880,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       viewerPrefetchTimer = null;
     }
   }
+  function stopViewerImagePumpTimer() {
+    if (viewerImagePumpTimer !== null) {
+      clearTimeout(viewerImagePumpTimer);
+      viewerImagePumpTimer = null;
+    }
+  }
   function resetViewerImageState() {
     viewerImageGeneration++;
     stopViewerPrefetchTimer();
+    stopViewerImagePumpTimer();
     viewerPrefetchKey = null;
     viewerImagePending.forEach(function(pending) {
       if (pending && pending.handle && typeof pending.handle.abort === "function") {
@@ -22773,7 +22900,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
     });
     viewerImagePending.clear();
+    viewerImageQueue = [];
+    viewerImageActiveCount = 0;
     viewerImageErrors.clear();
+    viewerImageAutoRetries.clear();
+    viewerImageVisibleKeys = /* @__PURE__ */ new Set();
     viewerImageCache.clear();
   }
   function viewerFullImageErrorReason(error) {
@@ -22794,58 +22925,130 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     return pages[Number(pageIndex) - 1] || null;
   }
-  function scheduleViewerFullImageLoad(viewer, page, key, mode) {
-    if (!viewer || !page || !page.url || viewerImagePending.has(key)) return;
+  function scheduleViewerImagePump() {
+    if (viewerImagePumpTimer !== null) return;
+    viewerImagePumpTimer = setTimeout(function() {
+      viewerImagePumpTimer = null;
+      pumpViewerImageQueue();
+    }, 0);
+  }
+  function enqueueViewerImageLoad(viewer, page, key, mode, prefetch) {
+    if (!viewer || !page || !page.url) return false;
+    if (viewerImagePending.has(key) || viewerImageCache.has(key)) return false;
     var generation = viewerImageGeneration;
-    var pending = { generation, handle: null, mode };
+    var pending = { generation, handle: null, mode, prefetch: !!prefetch, started: false };
     viewerImagePending.set(key, pending);
-    setTimeout(function() {
-      if (generation !== viewerImageGeneration || !viewerImagePending.has(key)) return;
-      var handle;
-      try {
-        handle = loadViewerFullImage(page, {
-          transport: transportFor(page.url),
-          timeout: 3e4,
-          maxRetries: 1,
-          mode,
-          isLoggedIn: readGalleryMeta().loggedIn,
-          isActive: function() {
-            return generation === viewerImageGeneration;
-          }
-        });
-      } catch (error) {
-        viewerImagePending.delete(key);
-        viewerImageErrors.set(key, viewerFullImageErrorReason(error));
-        refreshWidget();
+    viewerImageQueue.push({ key, page, mode, generation, prefetch: !!prefetch });
+    scheduleViewerImagePump();
+    return true;
+  }
+  function nextViewerImageQueueIndex() {
+    for (var i = 0; i < viewerImageQueue.length; i++) {
+      if (!viewerImageQueue[i].prefetch) return i;
+    }
+    return viewerImageQueue.length ? 0 : -1;
+  }
+  function startViewerImageTask(task) {
+    if (task.generation !== viewerImageGeneration) return;
+    var pending = viewerImagePending.get(task.key);
+    if (!pending || pending.started) return;
+    pending.started = true;
+    viewerImageActiveCount++;
+    var handle;
+    try {
+      handle = loadViewerFullImage(task.page, {
+        transport: transportFor(task.page.url),
+        timeout: 3e4,
+        maxRetries: 2,
+        mode: task.mode,
+        retryDelay: VIEWER_IMAGE_RETRY_DELAY_MS,
+        isLoggedIn: readGalleryMeta().loggedIn,
+        isActive: function() {
+          return task.generation === viewerImageGeneration;
+        }
+      });
+    } catch (error) {
+      viewerImageActiveCount = Math.max(0, viewerImageActiveCount - 1);
+      if (viewerImagePending.get(task.key) === pending) viewerImagePending.delete(task.key);
+      if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
+      viewerImageErrors.set(task.key, viewerFullImageErrorReason(error));
+      if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+      pumpViewerImageQueue();
+      if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
+      return;
+    }
+    pending.handle = handle;
+    handle.promise.then(function(entry) {
+      if (task.generation !== viewerImageGeneration) {
+        revokeViewerImageEntry(entry);
         return;
       }
-      pending.handle = handle;
-      handle.promise.then(function(entry) {
-        if (generation !== viewerImageGeneration) {
-          revokeViewerImageEntry(entry);
-          return;
-        }
-        viewerImagePending.delete(key);
-        viewerImageErrors.delete(key);
-        viewerImageCache.set(key, entry);
-        refreshWidget();
-      }, function(error) {
-        if (generation !== viewerImageGeneration) return;
-        viewerImagePending.delete(key);
-        if (isAbortError(error)) return;
-        viewerImageErrors.set(key, viewerFullImageErrorReason(error));
-        refreshWidget();
-      });
-    }, 0);
+      viewerImageActiveCount = Math.max(0, viewerImageActiveCount - 1);
+      if (viewerImagePending.get(task.key) === pending) viewerImagePending.delete(task.key);
+      if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
+      viewerImageErrors.delete(task.key);
+      viewerImageAutoRetries.delete(task.key);
+      viewerImageCache.set(task.key, entry);
+      if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+      pumpViewerImageQueue();
+      if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
+    }, function(error) {
+      if (task.generation !== viewerImageGeneration) return;
+      viewerImageActiveCount = Math.max(0, viewerImageActiveCount - 1);
+      if (viewerImagePending.get(task.key) === pending) viewerImagePending.delete(task.key);
+      if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
+      if (!isAbortError(error)) {
+        viewerImageErrors.set(task.key, viewerFullImageErrorReason(error));
+        if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+      }
+      pumpViewerImageQueue();
+      if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
+    });
+  }
+  function pumpViewerImageQueue() {
+    while (viewerImageActiveCount < VIEWER_IMAGE_CONCURRENCY) {
+      var index = nextViewerImageQueueIndex();
+      if (index < 0) return;
+      var task = viewerImageQueue.splice(index, 1)[0];
+      if (task.generation !== viewerImageGeneration) continue;
+      startViewerImageTask(task);
+    }
+  }
+  function cancelQueuedViewerImageLoads() {
+    if (!viewerImageQueue.length) return;
+    var queued = viewerImageQueue;
+    viewerImageQueue = [];
+    for (var i = 0; i < queued.length; i++) {
+      var task = queued[i];
+      var pending = viewerImagePending.get(task.key);
+      if (pending && !pending.started) viewerImagePending.delete(task.key);
+      if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
+    }
+  }
+  function scheduleViewerFullImageLoad(viewer, page, key, mode) {
+    if (!viewer || !page || !page.url || viewerImagePending.has(key) || viewerImageCache.has(key)) return;
+    enqueueViewerImageLoad(viewer, page, key, mode, false);
   }
   function getViewerFullImageState(viewer, page, mode) {
     mode = mode === "resample" ? "resample" : "full";
     if (!page || !page.url) return { loading: false, error: "", src: "", unavailable: true, mode, fallback: false };
-    var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
+    var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
+    var wasVisible = viewerImageVisibleKeys.has(key);
+    if (viewerImageVisibleNow) viewerImageVisibleNow.add(key);
+    else viewerImageVisibleKeys.add(key);
     var cached = viewerImageCache.get(key);
     if (cached) return { loading: false, error: "", src: cached.src, imageURL: cached.imageURL, key, mode: cached.mode || mode, fallback: !!cached.fallback };
     if (viewerImagePending.has(key)) return { loading: true, error: "", src: "", key, mode, fallback: false };
-    if (viewerImageErrors.has(key)) return { loading: false, error: viewerImageErrors.get(key), src: "", key, mode, fallback: false };
+    if (viewerImageErrors.has(key)) {
+      var retries = viewerImageAutoRetries.get(key) || 0;
+      if (!wasVisible && retries < VIEWER_IMAGE_MAX_AUTO_RETRIES) {
+        viewerImageAutoRetries.set(key, retries + 1);
+        viewerImageErrors.delete(key);
+        scheduleViewerFullImageLoad(viewer, page, key, mode);
+        return { loading: true, error: "", src: "", key, mode, fallback: false };
+      }
+      return { loading: false, error: viewerImageErrors.get(key), src: "", key, mode, fallback: false };
+    }
     scheduleViewerFullImageLoad(viewer, page, key, mode);
     return { loading: true, error: "", src: "", key, mode, fallback: false };
   }
@@ -22855,9 +23058,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var index = Number(pageIndex) || 1;
     var page = findViewerPage(viewer, index);
     if (!page || !page.url) return;
-    var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
+    var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
     var mode = viewer.imageMode === "resample" ? "resample" : "full";
     viewerImageErrors.delete(key);
+    viewerImageAutoRetries.delete(key);
     if (viewerImagePending.has(key)) return;
     scheduleViewerFullImageLoad(viewer, page, key, mode);
     refreshWidget();
@@ -22907,7 +23111,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (!lastViewerContext) return false;
     var page = findViewerPage(lastViewerContext, lastViewerContext.pageIndex || 1);
     if (!page) return false;
-    return viewerFullImageKey(lastViewerContext.detailKey || lastViewerContext.id, page) === key;
+    return viewerFullImageKey(viewerGalleryKey(lastViewerContext), page) === key;
   }
   function scheduleViewerPrefetch(viewer, mode) {
     if (!viewer || mode === "sprite") return;
@@ -22919,7 +23123,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     for (var i = 0; i < candidates.length; i++) {
       var page = findViewerPage(viewer, candidates[i]);
       if (!page || !page.url) continue;
-      var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
+      var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
       if (viewerImageCache.has(key) || viewerImagePending.has(key) || viewerImageErrors.has(key)) continue;
       nextPage = page;
       nextKey = key;
@@ -22937,45 +23141,14 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }, 0);
   }
   function startViewerPrefetch(viewer, page, key, mode, generation) {
-    var pending = { generation, handle: null, mode, prefetch: true };
-    viewerImagePending.set(key, pending);
+    if (generation !== viewerImageGeneration || !lastViewerContext) return false;
     viewerPrefetchKey = key;
-    var handle;
-    try {
-      handle = loadViewerFullImage(page, {
-        transport: transportFor(page.url),
-        timeout: 3e4,
-        maxRetries: 1,
-        mode,
-        isLoggedIn: readGalleryMeta().loggedIn,
-        isActive: function() {
-          return generation === viewerImageGeneration;
-        }
-      });
-    } catch (error) {
-      viewerImagePending.delete(key);
+    if (!enqueueViewerImageLoad(viewer, page, key, mode, true)) {
       viewerPrefetchKey = null;
-      return;
-    }
-    pending.handle = handle;
-    handle.promise.then(function(entry) {
-      if (generation !== viewerImageGeneration) {
-        revokeViewerImageEntry(entry);
-        return;
-      }
-      viewerImagePending.delete(key);
-      viewerPrefetchKey = null;
-      viewerImageErrors.delete(key);
-      viewerImageCache.set(key, entry);
-      if (isCurrentViewerPageKey(key)) refreshWidget();
       scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : mode);
-    }, function(error) {
-      if (generation !== viewerImageGeneration) return;
-      viewerImagePending.delete(key);
-      viewerPrefetchKey = null;
-      if (isAbortError(error)) return;
-      if (isCurrentViewerPageKey(key)) refreshWidget();
-    });
+      return false;
+    }
+    return true;
   }
   function getViewModel(ui) {
     var scenario = detectScenario();
@@ -23206,14 +23379,18 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
     }
     var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting["viewer-image"]) >= 0 ? setting["viewer-image"] : "resample";
-    var nextViewerGalleryKey = viewer ? viewer.source + ":" + viewer.id : viewerImageGalleryKey;
+    var nextViewerGalleryKey = viewer ? viewerGalleryKey(viewer) : viewerImageGalleryKey;
     if (viewerImageMode !== viewerImageModeState || nextViewerGalleryKey !== viewerImageGalleryKey) {
       resetViewerImageState();
       viewerImageModeState = viewerImageMode;
       viewerImageGalleryKey = nextViewerGalleryKey;
     }
-    if (!viewer) stopViewerPrefetchTimer();
+    if (!viewer) {
+      stopViewerPrefetchTimer();
+      cancelQueuedViewerImageLoads();
+    }
     var viewerReadingMode = setting["viewer-reading"] === "continuous" ? "continuous" : "single";
+    viewerImageVisibleNow = /* @__PURE__ */ new Set();
     if (viewer) {
       viewer.imageMode = viewerImageMode;
       viewer.readingMode = viewerReadingMode;
@@ -23232,6 +23409,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (viewerLoader) viewerLoader.ensure(viewerPageIndex);
     }
     lastViewerContext = viewer;
+    viewerImageVisibleKeys = viewerImageVisibleNow;
+    viewerImageVisibleNow = null;
     if (viewer && viewerImageMode !== "sprite") scheduleViewerPrefetch(viewer, viewerImageMode);
     var currentStatusLabel = currentItem ? currentItem.status === "downloading" ? t("list.status.downloading", { percent: currentItem.progress || 0 }) : currentItem.status === "paused" ? t("list.status.paused", { percent: currentItem.progress || 0 }) : currentItem.status === "done" ? t("list.status.done") : currentItem.status === "failed" ? t("list.status.failed") : t("list.status.queued") : "";
     return {

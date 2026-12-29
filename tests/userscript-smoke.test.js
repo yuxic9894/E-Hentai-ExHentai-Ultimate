@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.52');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.53');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -982,7 +982,7 @@ describe('built userscript full-resolution viewer smoke test', () => {
     const stored = {};
     const pageRequests = [];
     const imageRequests = [];
-    let page2FailCount = 0;
+    let page2ShouldFail = true;
     let blobSeq = 0;
     const revoked = [];
     w.URL.createObjectURL = () => 'blob:full-' + (++blobSeq);
@@ -1024,8 +1024,7 @@ describe('built userscript full-resolution viewer smoke test', () => {
       const url = details && details.url ? String(details.url) : '';
       if (url.includes('ehgt.org/full/')) {
         imageRequests.push(url);
-        if (url.includes('/full/2.jpg') && page2FailCount < 2) {
-          page2FailCount++;
+        if (url.includes('/full/2.jpg') && page2ShouldFail) {
           setTimeout(() => details.onerror && details.onerror({ error: 'network', status: 0 }), 0);
           return { abort() {} };
         }
@@ -1070,8 +1069,9 @@ describe('built userscript full-resolution viewer smoke test', () => {
       expect(sr.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 2 页');
       expect(sr.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
       expect(sr.querySelector('.ehD-viewer-full-img')).toBeNull();
-      expect(imageRequests.filter((url) => url.includes('/full/2.jpg')).length).toBe(2);
+      expect(imageRequests.filter((url) => url.includes('/full/2.jpg')).length).toBe(3);
 
+      page2ShouldFail = false;
       sr.querySelector('.ehD-viewer-full-status--error [data-action="viewer-full-retry"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
         const current = getShadow(w);
@@ -1080,7 +1080,7 @@ describe('built userscript full-resolution viewer smoke test', () => {
       });
       sr = getShadow(w);
       expect(sr.querySelector('.ehD-viewer-full-status')).toBeNull();
-      expect(imageRequests.filter((url) => url.includes('/full/2.jpg')).length).toBe(3);
+      expect(imageRequests.filter((url) => url.includes('/full/2.jpg')).length).toBe(4);
 
       sr.querySelector('.ehD-viewer').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
       await waitFor(() => {
@@ -1106,12 +1106,12 @@ describe('built userscript full-resolution viewer smoke test', () => {
       });
       expect(pageRequests.filter((url) => url.includes('-1')).length).toBe(1);
       expect(imageRequests.filter((url) => url.includes('/full/1.jpg')).length).toBe(1);
-      expect(imageRequests.filter((url) => url.includes('/full/2.jpg')).length).toBe(3);
+      expect(imageRequests.filter((url) => url.includes('/full/2.jpg')).length).toBe(4);
       expect(errors).toEqual([]);
     } finally {
       w.close();
     }
-  });
+  }, 15000);
 
 });
 
@@ -1950,6 +1950,543 @@ describe('built userscript viewer prefetch smoke test', () => {
       w.close();
     }
   });
+});
+
+describe('built userscript viewer cache stability and retry smoke test', () => {
+  function cacheGalleryHtml(title, gid, pageCount) {
+    let anchors = '';
+    for (let i = 1; i <= pageCount; i++) {
+      anchors += `<a href="https://e-hentai.org/s/${gid}-${i}"><div title="Page ${i}: ${String(i).padStart(3, '0')}.jpg" style="width:200px;height:283px;background:transparent url(https://ehgt.org/w/sprite.webp) -${(i - 1) * 200}px 0 no-repeat"></div></a>`;
+    }
+    return `<!DOCTYPE html><html><head><title>${title}</title></head><body>
+<div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>
+<div id="gd1"><div style="width:236px; height:375px; background:transparent url(https://ehgt.org/w/02/909/83100-vecs82f6.webp) 0 0 no-repeat"></div></div>
+<div id="gdd"><table><tr><td class="gdt1">Length:</td><td class="gdt2">${pageCount} pages</td></tr></table></div>
+<div class="gpc">Showing 1 - ${pageCount} of ${pageCount} images</div>
+<h1 id="gn">${title}</h1>
+<div id="gdc"><div class="cs">Doujinshi</div></div>
+<div id="gdn">uploader</div>
+<div id="gdt" class="gt200">${anchors}</div>
+</body></html>`;
+  }
+
+  function cachePageHtml(gid, n) {
+    return `<html><body><div id="i3"><a href="https://e-hentai.org/fullimg.php?gid=${gid}&amp;page=${n}&amp;key=abc"><img id="img" src="https://ehgt.org/h/resample-${gid}-${n}.jpg"></a></div><div>00${n}.jpg :: 1000 x 1500 :: 1.2 MiB</div></body></html>`;
+  }
+
+  function setupListingCacheEnv(settings, options = {}) {
+    const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
+    const stored = {};
+    if (options.list) stored['ehD-download-list'] = JSON.stringify(options.list);
+    const pageRequests = [];
+    const imageRequests = [];
+    const revoked = [];
+    const aborted = [];
+    let blobSeq = 0;
+    w.URL.createObjectURL = () => 'blob:cache-' + (++blobSeq);
+    w.URL.revokeObjectURL = (url) => revoked.push(url);
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? (stored['ehD-setting'] !== undefined ? stored['ehD-setting'] : JSON.stringify(settings)) : stored[key]);
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+    const galleries = options.galleries || {
+      '4435713': { title: 'First Gallery Title', pages: 1 },
+      '4435725': { title: 'Second Gallery Title', pages: 2 },
+    };
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></body></html>' }), 0);
+        return { abort() {} };
+      }
+      const galleryMatch = url.match(/\/g\/(\d+)\//);
+      if (galleryMatch && galleries[galleryMatch[1]]) {
+        const gallery = galleries[galleryMatch[1]];
+        const html = cacheGalleryHtml(gallery.title, galleryMatch[1], gallery.pages);
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: html, finalUrl: url }), 0);
+        return { abort() {} };
+      }
+      if (url.includes('/s/')) {
+        pageRequests.push(url);
+        const match = url.match(/\/(\d+)-(\d+)$/) || [];
+        const gid = match[1] || '4435713';
+        const n = match[2] || '1';
+        const timer = setTimeout(() => details.onload && details.onload({ status: 200, responseText: cachePageHtml(gid, n), finalUrl: url }), 0);
+        return { abort() { clearTimeout(timer); aborted.push(url); } };
+      }
+      if (url.includes('ehgt.org/h/') || url.includes('ehgt.org/full/')) {
+        imageRequests.push(url);
+        if (typeof options.onImage === 'function') {
+          const handled = options.onImage(url, details, { imageRequests, aborted });
+          if (handled) return handled;
+        }
+        const timer = setTimeout(() => details.onload && details.onload({
+          status: 200,
+          response: new Uint8Array([1, 2, 3]).buffer,
+          responseHeaders: 'content-type: image/jpeg',
+          finalUrl: url,
+        }), 0);
+        return { abort() { clearTimeout(timer); aborted.push(url); } };
+      }
+      return { abort() {} };
+    };
+    return { w, errors, stored, pageRequests, imageRequests, revoked, aborted };
+  }
+
+  function setupCurrentCacheEnv(settings, options = {}) {
+    const gid = options.gid || '4436003';
+    const pageCount = options.pageCount || 2;
+    const { w, errors } = createWindow(cacheGalleryHtml(options.title || 'Current Gallery', gid, pageCount), `https://e-hentai.org/g/${gid}/222b534d34/`);
+    const stored = {};
+    if (options.list) stored['ehD-download-list'] = JSON.stringify(options.list);
+    const pageRequests = [];
+    const imageRequests = [];
+    const revoked = [];
+    const aborted = [];
+    let blobSeq = 0;
+    w.URL.createObjectURL = () => 'blob:cache-' + (++blobSeq);
+    w.URL.revokeObjectURL = (url) => revoked.push(url);
+    class CacheXHR {
+      constructor() {
+        this.status = 0;
+        this.responseText = '';
+        this.timeout = 0;
+        this.onload = null;
+        this.onerror = null;
+        this.ontimeout = null;
+        this.onabort = null;
+        this.aborted = false;
+      }
+      open(method, url) {
+        this.method = method;
+        this.url = url;
+      }
+      send() {
+        if (this.url.includes('/g/')) {
+          const match = this.url.match(/\/g\/(\d+)\//);
+          const targetGid = match ? match[1] : gid;
+          const html = cacheGalleryHtml(targetGid === gid ? (options.title || 'Current Gallery') : 'Queued Gallery', targetGid, pageCount);
+          const timer = setTimeout(() => {
+            if (this.aborted) return;
+            this.status = 200;
+            this.responseText = html;
+            if (typeof this.onload === 'function') this.onload();
+          }, 0);
+          this._timer = timer;
+          return;
+        }
+        if (!this.url.includes('/s/')) return;
+        pageRequests.push(this.url);
+        const match = this.url.match(/\/(\d+)-(\d+)$/) || [];
+        const targetGid = match[1] || gid;
+        const n = match[2] || '1';
+        const timer = setTimeout(() => {
+          if (this.aborted) return;
+          this.status = 200;
+          this.responseText = cachePageHtml(targetGid, n);
+          if (typeof this.onload === 'function') this.onload();
+        }, 0);
+        this._timer = timer;
+      }
+      abort() {
+        this.aborted = true;
+        if (this._timer) clearTimeout(this._timer);
+        aborted.push(this.url);
+        if (typeof this.onabort === 'function') this.onabort();
+      }
+    }
+    w.XMLHttpRequest = CacheXHR;
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? (stored['ehD-setting'] !== undefined ? stored['ehD-setting'] : JSON.stringify(settings)) : stored[key]);
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></body></html>' }), 0);
+        return { abort() {} };
+      }
+      if (url.includes('ehgt.org/h/') || url.includes('ehgt.org/full/') || url.includes('fullimg.php')) {
+        imageRequests.push(url);
+        if (typeof options.onImage === 'function') {
+          const handled = options.onImage(url, details, { imageRequests, aborted });
+          if (handled) return handled;
+        }
+        const timer = setTimeout(() => details.onload && details.onload({
+          status: 200,
+          response: new Uint8Array([1, 2, 3]).buffer,
+          responseHeaders: 'content-type: image/jpeg',
+          finalUrl: url,
+        }), 0);
+        return { abort() { clearTimeout(timer); aborted.push(url); } };
+      }
+      return { abort() {} };
+    };
+    return { w, errors, stored, pageRequests, imageRequests, revoked, aborted };
+  }
+
+  function pressKey(w, key) {
+    getShadow(w).querySelector('.ehD-viewer').dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true }));
+  }
+
+  it('keeps the viewer image cache when adding or removing the gallery from the download list', async () => {
+    const env = setupListingCacheEnv({ 'viewer-image': 'resample', 'viewer-batch': 1 }, {
+      galleries: { '4435713': { title: 'First Gallery Title', pages: 1 } },
+    });
+    const { w, errors, stored, pageRequests, imageRequests, revoked } = env;
+    try {
+      w.eval(script);
+      await waitFor(() => w.document.querySelectorAll('.ehD-view-btn').length === 2);
+      w.document.querySelector('.ehD-view-btn[data-ehd-view="4435713"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src') === 'blob:cache-1');
+      });
+      expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(1);
+      expect(pageRequests.filter((url) => url.includes('4435713-1')).length).toBe(1);
+
+      let shadow = getShadow(w);
+      shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const btn = sr && sr.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(btn && btn.getAttribute('aria-pressed') === 'true' && saved.items && saved.items.length === 1);
+      });
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 80));
+      shadow = getShadow(w);
+      let img = shadow.querySelector('.ehD-viewer-full-img');
+      expect(img).not.toBeNull();
+      expect(img.getAttribute('src')).toBe('blob:cache-1');
+      expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(1);
+      expect(pageRequests.filter((url) => url.includes('4435713-1')).length).toBe(1);
+      expect(revoked).not.toContain('blob:cache-1');
+
+      shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const btn = sr && sr.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(btn && btn.getAttribute('aria-pressed') === 'false' && saved.items && saved.items.length === 0);
+      });
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 80));
+      shadow = getShadow(w);
+      img = shadow.querySelector('.ehD-viewer-full-img');
+      expect(img).not.toBeNull();
+      expect(img.getAttribute('src')).toBe('blob:cache-1');
+      expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(1);
+      expect(pageRequests.filter((url) => url.includes('4435713-1')).length).toBe(1);
+      expect(revoked).not.toContain('blob:cache-1');
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('reuses the cached viewer image across listing and queue sources and resets for a different gallery', async () => {
+    const list = {
+      version: 1,
+      activeId: null,
+      queuePaused: false,
+      updatedAt: 1,
+      items: [
+        { gid: '4435713', token: '394ebf9d8b', url: 'https://e-hentai.org/g/4435713/394ebf9d8b/', title: 'First Gallery Title', status: 'queued', pages: 2, totalPages: 2, options: { range: '', excludedPages: [] } },
+        { gid: '4435725', token: 'a529d7c71d', url: 'https://e-hentai.org/g/4435725/a529d7c71d/', title: 'Second Gallery Title', status: 'queued', pages: 2, totalPages: 2, options: { range: '', excludedPages: [] } },
+      ],
+    };
+    const env = setupListingCacheEnv({ 'viewer-image': 'resample', 'viewer-batch': 1 }, {
+      list,
+      galleries: {
+        '4435713': { title: 'First Gallery Title', pages: 2 },
+        '4435725': { title: 'Second Gallery Title', pages: 2 },
+      },
+    });
+    const { w, errors, pageRequests, imageRequests, revoked } = env;
+    try {
+      w.eval(script);
+      await waitFor(() => w.document.querySelectorAll('.ehD-view-btn').length === 2);
+      w.document.querySelector('.ehD-view-btn[data-ehd-view="4435713"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src') === 'blob:cache-1');
+      });
+      expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(1);
+      expect(pageRequests.filter((url) => url.includes('4435713-1')).length).toBe(1);
+      pressKey(w, 'Escape');
+      await waitFor(() => !getShadow(w).querySelector('.ehD-viewer'));
+
+      if (!getShadow(w).querySelector('.ehD-panel')) {
+        getShadow(w).querySelector('.ehD-launcher').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+        await waitFor(() => !!getShadow(w).querySelector('.ehD-panel'));
+      }
+      getShadow(w).querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => getShadow(w).querySelectorAll('.ehD-queue-item').length === 2);
+      getShadow(w).querySelector('[data-action="toggle-item-detail"][data-id="4435713_394ebf9d8b"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        return !!(sr && sr.querySelector('.ehD-queue-detail-panel [data-action="open-page-viewer"][data-page="1"]'));
+      });
+      getShadow(w).querySelector('.ehD-queue-detail-panel [data-action="open-page-viewer"][data-page="1"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const gallery = sr && sr.querySelector('.ehD-viewer-gallery');
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(gallery && gallery.textContent === 'First Gallery Title' && img && img.getAttribute('src') === 'blob:cache-1');
+      });
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 80));
+      expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(1);
+      expect(pageRequests.filter((url) => url.includes('4435713-1')).length).toBe(1);
+      expect(revoked).not.toContain('blob:cache-1');
+
+      pressKey(w, 'ArrowDown');
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const gallery = sr && sr.querySelector('.ehD-viewer-gallery');
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(gallery && gallery.textContent === 'Second Gallery Title' && img && img.getAttribute('src').startsWith('blob:cache-') && img.getAttribute('src') !== 'blob:cache-1');
+      });
+      expect(revoked).toContain('blob:cache-1');
+      expect(imageRequests.filter((url) => url.includes('resample-4435725-1.jpg')).length).toBe(1);
+
+      pressKey(w, 'ArrowUp');
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const gallery = sr && sr.querySelector('.ehD-viewer-gallery');
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(gallery && gallery.textContent === 'First Gallery Title' && img && img.getAttribute('src').startsWith('blob:cache-') && img.getAttribute('src') !== 'blob:cache-1');
+      });
+      expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(2);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('reuses the cached viewer image across current and queue sources for the same gallery', async () => {
+    const gid = '4436003';
+    const list = {
+      version: 1,
+      activeId: null,
+      queuePaused: false,
+      updatedAt: 1,
+      items: [
+        { gid, token: '222b534d34', url: `https://e-hentai.org/g/${gid}/222b534d34/`, title: 'Current Gallery', status: 'queued', pages: 2, totalPages: 2, options: { range: '', excludedPages: [] } },
+      ],
+    };
+    const env = setupCurrentCacheEnv({ 'viewer-image': 'resample', 'viewer-batch': 1 }, { list, title: 'Current Gallery', pageCount: 2 });
+    const { w, errors, pageRequests, imageRequests, revoked } = env;
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const sr = getShadow(w);
+        return !!(sr && sr.querySelector('[data-current-page="1"] [data-action="open-page-viewer"]'));
+      });
+      getShadow(w).querySelector('[data-current-page="1"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src') === 'blob:cache-1');
+      });
+      expect(imageRequests.filter((url) => url.includes('resample-4436003-1.jpg')).length).toBe(1);
+      expect(pageRequests.filter((url) => url.includes('4436003-1')).length).toBe(1);
+      pressKey(w, 'Escape');
+      await waitFor(() => !getShadow(w).querySelector('.ehD-viewer'));
+
+      if (!getShadow(w).querySelector('.ehD-panel')) {
+        getShadow(w).querySelector('.ehD-launcher').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+        await waitFor(() => !!getShadow(w).querySelector('.ehD-panel'));
+      }
+      getShadow(w).querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => getShadow(w).querySelectorAll('.ehD-queue-item').length === 1);
+      getShadow(w).querySelector('[data-action="toggle-item-detail"][data-id="4436003_222b534d34"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        return !!(sr && sr.querySelector('.ehD-queue-detail-panel [data-action="open-page-viewer"][data-page="1"]'));
+      });
+      getShadow(w).querySelector('.ehD-queue-detail-panel [data-action="open-page-viewer"][data-page="1"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const gallery = sr && sr.querySelector('.ehD-viewer-gallery');
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(gallery && gallery.textContent === 'Current Gallery' && img && img.getAttribute('src') === 'blob:cache-1');
+      });
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 80));
+      expect(imageRequests.filter((url) => url.includes('resample-4436003-1.jpg')).length).toBe(1);
+      expect(pageRequests.filter((url) => url.includes('4436003-1')).length).toBe(1);
+      expect(revoked).not.toContain('blob:cache-1');
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('re-attempts failed viewer images on navigation and reopen, bounds auto retries and keeps manual retry', async () => {
+    let failPage2 = true;
+    const env = setupCurrentCacheEnv({ 'viewer-image': 'resample', 'viewer-batch': 1 }, {
+      pageCount: 2,
+      onImage(url, details) {
+        if (url.includes('resample-4436003-2.jpg') && failPage2) {
+          setTimeout(() => details.onerror && details.onerror({ error: 'network', status: 0 }), 0);
+          return { abort() {} };
+        }
+        return null;
+      },
+    });
+    const { w, errors, imageRequests } = env;
+    const page2Requests = () => imageRequests.filter((url) => url.includes('resample-4436003-2.jpg')).length;
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const sr = getShadow(w);
+        return !!(sr && sr.querySelector('[data-current-page="1"] [data-action="open-page-viewer"]'));
+      });
+      getShadow(w).querySelector('[data-current-page="1"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src').startsWith('blob:'));
+      });
+      await waitFor(() => page2Requests() === 3);
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
+
+      getShadow(w).querySelector('[data-current-page="2"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const status = sr && sr.querySelector('.ehD-viewer-full-status--error');
+        return !!(status && status.textContent.includes('缩放图加载失败：网络错误'));
+      });
+      expect(page2Requests()).toBe(6);
+
+      pressKey(w, 'Escape');
+      await waitFor(() => !getShadow(w).querySelector('.ehD-viewer'));
+      getShadow(w).querySelector('[data-current-page="2"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const status = sr && sr.querySelector('.ehD-viewer-full-status--error');
+        return !!(status && status.textContent.includes('缩放图加载失败：网络错误'));
+      });
+      expect(page2Requests()).toBe(9);
+
+      pressKey(w, 'Escape');
+      await waitFor(() => !getShadow(w).querySelector('.ehD-viewer'));
+      getShadow(w).querySelector('[data-current-page="2"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const status = sr && sr.querySelector('.ehD-viewer-full-status--error');
+        return !!(status && status.textContent.includes('缩放图加载失败：网络错误'));
+      });
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 120));
+      expect(page2Requests()).toBe(9);
+
+      failPage2 = false;
+      getShadow(w).querySelector('.ehD-viewer-full-status--error [data-action="viewer-full-retry"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src').startsWith('blob:'));
+      });
+      expect(page2Requests()).toBe(10);
+      expect(getShadow(w).querySelector('.ehD-viewer-full-status')).toBeNull();
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  }, 15000);
+
+  it('falls back to the resampled image with a badge when the original fails with a network error', async () => {
+    const env = setupCurrentCacheEnv({ 'viewer-image': 'full', 'viewer-batch': 1 }, {
+      pageCount: 1,
+      onImage(url, details) {
+        if (url.includes('fullimg.php')) {
+          setTimeout(() => details.onerror && details.onerror({ error: 'network', status: 0 }), 0);
+          return { abort() {} };
+        }
+        return null;
+      },
+    });
+    const { w, errors, imageRequests } = env;
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const sr = getShadow(w);
+        return !!(sr && sr.querySelector('[data-current-page="1"] [data-action="open-page-viewer"]'));
+      });
+      getShadow(w).querySelector('[data-current-page="1"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src').startsWith('blob:'));
+      });
+      const shadow = getShadow(w);
+      expect(shadow.querySelector('.ehD-viewer-fallback-badge').textContent).toBe('已回退为缩放图');
+      expect(imageRequests.filter((url) => url.includes('fullimg.php')).length).toBe(3);
+      expect(imageRequests.filter((url) => url.includes('resample-4436003-1.jpg')).length).toBe(1);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  }, 10000);
+
+  it('bounds concurrent viewer image loads in continuous mode and loads every visible page', async () => {
+    let activeImages = 0;
+    let peakImages = 0;
+    const env = setupCurrentCacheEnv({ 'viewer-image': 'resample', 'viewer-batch': 1, 'viewer-reading': 'continuous' }, {
+      pageCount: 6,
+      onImage(url, details) {
+        activeImages++;
+        if (activeImages > peakImages) peakImages = activeImages;
+        const timer = setTimeout(() => {
+          activeImages = Math.max(0, activeImages - 1);
+          if (typeof details.onload === 'function') details.onload({
+            status: 200,
+            response: new Uint8Array([1, 2, 3]).buffer,
+            responseHeaders: 'content-type: image/jpeg',
+            finalUrl: url,
+          });
+        }, 25);
+        return { abort() { clearTimeout(timer); activeImages = Math.max(0, activeImages - 1); } };
+      },
+    });
+    const { w, errors, imageRequests } = env;
+    Object.defineProperty(w.HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get() { return this.classList && this.classList.contains('ehD-viewer-flow') ? 600 : 0; },
+    });
+    Object.defineProperty(w.HTMLElement.prototype, 'offsetTop', {
+      configurable: true,
+      get() {
+        const page = Number(this.getAttribute && this.getAttribute('data-flow-page'));
+        return page ? (page - 1) * 300 : 0;
+      },
+    });
+    Object.defineProperty(w.HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() { return this.classList && this.classList.contains('ehD-viewer-flow-page') ? 300 : 0; },
+    });
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const sr = getShadow(w);
+        return !!(sr && sr.querySelector('[data-current-page="1"] [data-action="open-page-viewer"]'));
+      });
+      getShadow(w).querySelector('[data-current-page="1"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => ['1', '2', '3', '4'].every((n) => imageRequests.some((url) => url.includes(`resample-4436003-${n}.jpg`))));
+      expect(peakImages).toBeLessThanOrEqual(3);
+      expect(peakImages).toBeGreaterThanOrEqual(2);
+      await waitFor(() => {
+        const sr = getShadow(w);
+        return !!(sr && sr.querySelectorAll('.ehD-viewer-flow-page.is-mounted img.ehD-viewer-flow-img').length >= 4);
+      });
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 80));
+      for (const n of ['1', '2', '3', '4']) {
+        expect(imageRequests.filter((url) => url.includes(`resample-4436003-${n}.jpg`)).length).toBe(1);
+      }
+      expect(imageRequests.filter((url) => url.includes('resample-4436003-5.jpg')).length).toBe(0);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  }, 10000);
 });
 
 describe('built userscript download-image cost smoke test', () => {

@@ -311,6 +311,139 @@ describe('loadViewerFullImage', () => {
     const handle = loadViewerFullImage({ index: 1, url: '' });
     await expect(handle.promise).rejects.toMatchObject({ kind: 'missing-page' });
   });
+
+  it('retries transient network and timeout image failures with backoff and resolves', async () => {
+    const fetchPage = () => ({ promise: Promise.resolve({ status: 200, responseText: '<html>page</html>' }), abort: vi.fn() });
+    const parseImagePage = () => ({ imageURL: 'https://ehgt.org/h/resample-1.jpg' });
+    const calls = [];
+    const gmRequest = vi.fn(() => {
+      calls.push(calls.length + 1);
+      if (calls.length === 1) return { promise: Promise.reject(Object.assign(new Error('network'), { kind: 'error', retryable: true })), abort: vi.fn() };
+      if (calls.length === 2) return { promise: Promise.reject(Object.assign(new Error('timeout'), { kind: 'timeout' })), abort: vi.fn() };
+      return {
+        promise: Promise.resolve({ status: 200, response: new Uint8Array([1, 2, 3]).buffer, responseHeaders: 'content-type: image/jpeg' }),
+        abort: vi.fn(),
+      };
+    });
+    const started = Date.now();
+    const handle = loadViewerFullImage(page, {
+      fetchPage,
+      parseImagePage,
+      gmRequest,
+      createObjectURL: () => 'blob:retry-ok',
+      imageRetries: 2,
+      retryDelay: 5,
+      mode: 'resample',
+    });
+    const entry = await handle.promise;
+    expect(gmRequest).toHaveBeenCalledTimes(3);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(10);
+    expect(entry).toMatchObject({ src: 'blob:retry-ok', mode: 'resample', fallback: false });
+  });
+
+  it('stops after the configured image retry budget and does not retry non-transient errors', async () => {
+    const fetchPage = () => ({ promise: Promise.resolve({ status: 200, responseText: '<html>page</html>' }), abort: vi.fn() });
+    const parseImagePage = () => ({ imageURL: 'https://ehgt.org/h/resample-1.jpg' });
+    const failing = vi.fn(() => ({
+      promise: Promise.reject(Object.assign(new Error('network'), { kind: 'error', retryable: true })),
+      abort: vi.fn(),
+    }));
+    const exhausted = loadViewerFullImage(page, { fetchPage, parseImagePage, gmRequest: failing, mode: 'resample', imageRetries: 2, retryDelay: 0 });
+    await expect(exhausted.promise).rejects.toMatchObject({ kind: 'error' });
+    expect(failing).toHaveBeenCalledTimes(3);
+
+    const forbidden = vi.fn(() => ({
+      promise: Promise.resolve({ status: 200, response: new Uint8Array([1]).buffer, responseHeaders: 'content-type: text/html' }),
+      abort: vi.fn(),
+    }));
+    const rejected = loadViewerFullImage(page, {
+      fetchPage,
+      parseImagePage,
+      gmRequest: forbidden,
+      classifyImageResponse: () => ({ kind: 'forbidden' }),
+      imageRetries: 2,
+      retryDelay: 0,
+    });
+    await expect(rejected.promise).rejects.toMatchObject({ kind: 'forbidden' });
+    expect(forbidden).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts while waiting between image retries without issuing another request', async () => {
+    const fetchPage = () => ({ promise: Promise.resolve({ status: 200, responseText: '<html>page</html>' }), abort: vi.fn() });
+    const parseImagePage = () => ({ imageURL: 'https://ehgt.org/h/resample-1.jpg' });
+    const gmRequest = vi.fn(() => ({
+      promise: Promise.reject(Object.assign(new Error('network'), { kind: 'error', retryable: true })),
+      abort: vi.fn(),
+    }));
+    const handle = loadViewerFullImage(page, { fetchPage, parseImagePage, gmRequest, imageRetries: 2, retryDelay: 40 });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(gmRequest).toHaveBeenCalledTimes(1);
+    handle.abort();
+    await expect(handle.promise).rejects.toMatchObject({ kind: 'abort' });
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 60));
+    expect(gmRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the resampled image when the original fails with a network error', async () => {
+    const fetchPage = vi.fn(() => ({ promise: Promise.resolve({ status: 200, responseText: '<html>page</html>' }), abort: vi.fn() }));
+    const parseImagePage = vi.fn((html, opts) => ({
+      imageURL: opts.forceResized ? 'https://ehgt.org/h/resample-1280.jpg' : 'https://e-hentai.org/fullimg.php?gid=1&page=1&key=x',
+    }));
+    const requested = [];
+    const gmRequest = vi.fn((opts) => {
+      requested.push(opts.url);
+      if (opts.url.includes('fullimg.php')) {
+        return {
+          promise: Promise.reject(Object.assign(new Error('network'), { kind: 'error', retryable: true })),
+          abort: vi.fn(),
+        };
+      }
+      return {
+        promise: Promise.resolve({ status: 200, response: new Uint8Array([1, 2, 3]).buffer, responseHeaders: 'content-type: image/jpeg' }),
+        abort: vi.fn(),
+      };
+    });
+    const handle = loadViewerFullImage(page, {
+      fetchPage,
+      parseImagePage,
+      gmRequest,
+      createObjectURL: () => 'blob:network-fallback',
+      isLoggedIn: true,
+      mode: 'full',
+      imageRetries: 1,
+      retryDelay: 0,
+    });
+    const entry = await handle.promise;
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+    expect(parseImagePage).toHaveBeenNthCalledWith(1, '<html>page</html>', expect.objectContaining({ forceResized: false }));
+    expect(parseImagePage).toHaveBeenNthCalledWith(2, '<html>page</html>', expect.objectContaining({ forceResized: true }));
+    expect(requested).toEqual([
+      'https://e-hentai.org/fullimg.php?gid=1&page=1&key=x',
+      'https://e-hentai.org/fullimg.php?gid=1&page=1&key=x',
+      'https://ehgt.org/h/resample-1280.jpg',
+    ]);
+    expect(entry).toMatchObject({
+      src: 'blob:network-fallback',
+      imageURL: 'https://ehgt.org/h/resample-1280.jpg',
+      mode: 'resample',
+      fallback: true,
+    });
+  });
+
+  it('does not fall back to resample on network errors in resample mode', async () => {
+    const fetchPage = () => ({ promise: Promise.resolve({ status: 200, responseText: '<html>page</html>' }), abort: vi.fn() });
+    const parseImagePage = vi.fn(() => ({ imageURL: 'https://ehgt.org/h/resample-1280.jpg' }));
+    const gmRequest = vi.fn(() => ({
+      promise: Promise.reject(Object.assign(new Error('network'), { kind: 'error', retryable: true })),
+      abort: vi.fn(),
+    }));
+    const handle = loadViewerFullImage(page, { fetchPage, parseImagePage, gmRequest, mode: 'resample', imageRetries: 0, retryDelay: 0 });
+    await expect(handle.promise).rejects.toMatchObject({ kind: 'error' });
+    expect(parseImagePage).toHaveBeenCalledTimes(1);
+    expect(gmRequest).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('inferMimeFromUrl', () => {

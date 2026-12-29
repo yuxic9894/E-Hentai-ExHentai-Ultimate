@@ -27,7 +27,7 @@ import { createDownloadHelpers } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
 import { state, resetDownloadState, isPageDone } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
-import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES } from './core/constants.js';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES, VIEWER_IMAGE_CONCURRENCY, VIEWER_IMAGE_MAX_AUTO_RETRIES, VIEWER_IMAGE_RETRY_DELAY_MS } from './core/constants.js';
 import { createPageListCache } from './core/page-list-cache.js';
 import { createPageListLoader } from './core/page-list-loader.js';
 import { createViewerImageCache, loadViewerFullImage, revokeViewerImageEntry } from './core/viewer-image.js';
@@ -111,6 +111,12 @@ function logEvent(key, params, level) {
 var viewerImageCache = createViewerImageCache(VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES);
 var viewerImagePending = new Map();
 var viewerImageErrors = new Map();
+var viewerImageAutoRetries = new Map();
+var viewerImageVisibleKeys = new Set();
+var viewerImageVisibleNow = null;
+var viewerImageQueue = [];
+var viewerImageActiveCount = 0;
+var viewerImagePumpTimer = null;
 var viewerImageGeneration = 0;
 var viewerImageGalleryKey = '';
 var viewerImageModeState = 'resample';
@@ -2433,8 +2439,16 @@ function applySettingToUi() {
 	state.needNumberImages = !!setting['number-images'];
 }
 
-function viewerFullImageKey(detailKey, page) {
-	return String(detailKey || '') + ':' + String(page && page.index || 0) + ':' + String(page && page.url || '');
+function viewerGalleryKey(viewer) {
+	if (!viewer) return '';
+	var gallery = viewer.gallery || {};
+	var gid = gallery.gid !== undefined && gallery.gid !== null ? String(gallery.gid) : '';
+	if (!gid && viewer.id !== undefined && viewer.id !== null) gid = String(viewer.id);
+	return gid;
+}
+
+function viewerFullImageKey(galleryKey, page) {
+	return String(galleryKey || '') + ':' + String(page && page.index || 0) + ':' + String(page && page.url || '');
 }
 
 function stopViewerPrefetchTimer() {
@@ -2444,9 +2458,17 @@ function stopViewerPrefetchTimer() {
 	}
 }
 
+function stopViewerImagePumpTimer() {
+	if (viewerImagePumpTimer !== null) {
+		clearTimeout(viewerImagePumpTimer);
+		viewerImagePumpTimer = null;
+	}
+}
+
 function resetViewerImageState() {
 	viewerImageGeneration++;
 	stopViewerPrefetchTimer();
+	stopViewerImagePumpTimer();
 	viewerPrefetchKey = null;
 	viewerImagePending.forEach(function (pending) {
 		if (pending && pending.handle && typeof pending.handle.abort === 'function') {
@@ -2454,7 +2476,11 @@ function resetViewerImageState() {
 		}
 	});
 	viewerImagePending.clear();
+	viewerImageQueue = [];
+	viewerImageActiveCount = 0;
 	viewerImageErrors.clear();
+	viewerImageAutoRetries.clear();
+	viewerImageVisibleKeys = new Set();
 	viewerImageCache.clear();
 }
 
@@ -2478,58 +2504,136 @@ function findViewerPage(viewer, pageIndex) {
 	return pages[Number(pageIndex) - 1] || null;
 }
 
-function scheduleViewerFullImageLoad(viewer, page, key, mode) {
-	if (!viewer || !page || !page.url || viewerImagePending.has(key)) return;
+function scheduleViewerImagePump() {
+	if (viewerImagePumpTimer !== null) return;
+	viewerImagePumpTimer = setTimeout(function () {
+		viewerImagePumpTimer = null;
+		pumpViewerImageQueue();
+	}, 0);
+}
+
+function enqueueViewerImageLoad(viewer, page, key, mode, prefetch) {
+	if (!viewer || !page || !page.url) return false;
+	if (viewerImagePending.has(key) || viewerImageCache.has(key)) return false;
 	var generation = viewerImageGeneration;
-	var pending = { generation: generation, handle: null, mode: mode };
+	var pending = { generation: generation, handle: null, mode: mode, prefetch: !!prefetch, started: false };
 	viewerImagePending.set(key, pending);
-	setTimeout(function () {
-		if (generation !== viewerImageGeneration || !viewerImagePending.has(key)) return;
-		var handle;
-		try {
-			handle = loadViewerFullImage(page, {
-				transport: transportFor(page.url),
-				timeout: 30000,
-				maxRetries: 1,
-				mode: mode,
-				isLoggedIn: readGalleryMeta().loggedIn,
-				isActive: function () { return generation === viewerImageGeneration; }
-			});
-		}
-		catch (error) {
-			viewerImagePending.delete(key);
-			viewerImageErrors.set(key, viewerFullImageErrorReason(error));
-			refreshWidget();
+	viewerImageQueue.push({ key: key, page: page, mode: mode, generation: generation, prefetch: !!prefetch });
+	scheduleViewerImagePump();
+	return true;
+}
+
+function nextViewerImageQueueIndex() {
+	for (var i = 0; i < viewerImageQueue.length; i++) {
+		if (!viewerImageQueue[i].prefetch) return i;
+	}
+	return viewerImageQueue.length ? 0 : -1;
+}
+
+function startViewerImageTask(task) {
+	if (task.generation !== viewerImageGeneration) return;
+	var pending = viewerImagePending.get(task.key);
+	if (!pending || pending.started) return;
+	pending.started = true;
+	viewerImageActiveCount++;
+	var handle;
+	try {
+		handle = loadViewerFullImage(task.page, {
+			transport: transportFor(task.page.url),
+			timeout: 30000,
+			maxRetries: 2,
+			mode: task.mode,
+			retryDelay: VIEWER_IMAGE_RETRY_DELAY_MS,
+			isLoggedIn: readGalleryMeta().loggedIn,
+			isActive: function () { return task.generation === viewerImageGeneration; }
+		});
+	}
+	catch (error) {
+		viewerImageActiveCount = Math.max(0, viewerImageActiveCount - 1);
+		if (viewerImagePending.get(task.key) === pending) viewerImagePending.delete(task.key);
+		if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
+		viewerImageErrors.set(task.key, viewerFullImageErrorReason(error));
+		if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+		pumpViewerImageQueue();
+		if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
+		return;
+	}
+	pending.handle = handle;
+	handle.promise.then(function (entry) {
+		if (task.generation !== viewerImageGeneration) {
+			revokeViewerImageEntry(entry);
 			return;
 		}
-		pending.handle = handle;
-		handle.promise.then(function (entry) {
-			if (generation !== viewerImageGeneration) {
-				revokeViewerImageEntry(entry);
-				return;
-			}
-			viewerImagePending.delete(key);
-			viewerImageErrors.delete(key);
-			viewerImageCache.set(key, entry);
-			refreshWidget();
-		}, function (error) {
-			if (generation !== viewerImageGeneration) return;
-			viewerImagePending.delete(key);
-			if (isAbortError(error)) return;
-			viewerImageErrors.set(key, viewerFullImageErrorReason(error));
-			refreshWidget();
-		});
-	}, 0);
+		viewerImageActiveCount = Math.max(0, viewerImageActiveCount - 1);
+		if (viewerImagePending.get(task.key) === pending) viewerImagePending.delete(task.key);
+		if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
+		viewerImageErrors.delete(task.key);
+		viewerImageAutoRetries.delete(task.key);
+		viewerImageCache.set(task.key, entry);
+		if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+		pumpViewerImageQueue();
+		if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
+	}, function (error) {
+		if (task.generation !== viewerImageGeneration) return;
+		viewerImageActiveCount = Math.max(0, viewerImageActiveCount - 1);
+		if (viewerImagePending.get(task.key) === pending) viewerImagePending.delete(task.key);
+		if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
+		if (!isAbortError(error)) {
+			viewerImageErrors.set(task.key, viewerFullImageErrorReason(error));
+			if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+		}
+		pumpViewerImageQueue();
+		if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
+	});
+}
+
+function pumpViewerImageQueue() {
+	while (viewerImageActiveCount < VIEWER_IMAGE_CONCURRENCY) {
+		var index = nextViewerImageQueueIndex();
+		if (index < 0) return;
+		var task = viewerImageQueue.splice(index, 1)[0];
+		if (task.generation !== viewerImageGeneration) continue;
+		startViewerImageTask(task);
+	}
+}
+
+function cancelQueuedViewerImageLoads() {
+	if (!viewerImageQueue.length) return;
+	var queued = viewerImageQueue;
+	viewerImageQueue = [];
+	for (var i = 0; i < queued.length; i++) {
+		var task = queued[i];
+		var pending = viewerImagePending.get(task.key);
+		if (pending && !pending.started) viewerImagePending.delete(task.key);
+		if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
+	}
+}
+
+function scheduleViewerFullImageLoad(viewer, page, key, mode) {
+	if (!viewer || !page || !page.url || viewerImagePending.has(key) || viewerImageCache.has(key)) return;
+	enqueueViewerImageLoad(viewer, page, key, mode, false);
 }
 
 function getViewerFullImageState(viewer, page, mode) {
 	mode = mode === 'resample' ? 'resample' : 'full';
 	if (!page || !page.url) return { loading: false, error: '', src: '', unavailable: true, mode: mode, fallback: false };
-	var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
+	var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
+	var wasVisible = viewerImageVisibleKeys.has(key);
+	if (viewerImageVisibleNow) viewerImageVisibleNow.add(key);
+	else viewerImageVisibleKeys.add(key);
 	var cached = viewerImageCache.get(key);
 	if (cached) return { loading: false, error: '', src: cached.src, imageURL: cached.imageURL, key: key, mode: cached.mode || mode, fallback: !!cached.fallback };
 	if (viewerImagePending.has(key)) return { loading: true, error: '', src: '', key: key, mode: mode, fallback: false };
-	if (viewerImageErrors.has(key)) return { loading: false, error: viewerImageErrors.get(key), src: '', key: key, mode: mode, fallback: false };
+	if (viewerImageErrors.has(key)) {
+		var retries = viewerImageAutoRetries.get(key) || 0;
+		if (!wasVisible && retries < VIEWER_IMAGE_MAX_AUTO_RETRIES) {
+			viewerImageAutoRetries.set(key, retries + 1);
+			viewerImageErrors.delete(key);
+			scheduleViewerFullImageLoad(viewer, page, key, mode);
+			return { loading: true, error: '', src: '', key: key, mode: mode, fallback: false };
+		}
+		return { loading: false, error: viewerImageErrors.get(key), src: '', key: key, mode: mode, fallback: false };
+	}
 	scheduleViewerFullImageLoad(viewer, page, key, mode);
 	return { loading: true, error: '', src: '', key: key, mode: mode, fallback: false };
 }
@@ -2540,9 +2644,10 @@ function retryViewerFullImage(pageIndex) {
 	var index = Number(pageIndex) || 1;
 	var page = findViewerPage(viewer, index);
 	if (!page || !page.url) return;
-	var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
+	var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
 	var mode = viewer.imageMode === 'resample' ? 'resample' : 'full';
 	viewerImageErrors.delete(key);
+	viewerImageAutoRetries.delete(key);
 	if (viewerImagePending.has(key)) return;
 	scheduleViewerFullImageLoad(viewer, page, key, mode);
 	refreshWidget();
@@ -2596,7 +2701,7 @@ function isCurrentViewerPageKey(key) {
 	if (!lastViewerContext) return false;
 	var page = findViewerPage(lastViewerContext, lastViewerContext.pageIndex || 1);
 	if (!page) return false;
-	return viewerFullImageKey(lastViewerContext.detailKey || lastViewerContext.id, page) === key;
+	return viewerFullImageKey(viewerGalleryKey(lastViewerContext), page) === key;
 }
 
 function scheduleViewerPrefetch(viewer, mode) {
@@ -2609,7 +2714,7 @@ function scheduleViewerPrefetch(viewer, mode) {
 	for (var i = 0; i < candidates.length; i++) {
 		var page = findViewerPage(viewer, candidates[i]);
 		if (!page || !page.url) continue;
-		var key = viewerFullImageKey(viewer.detailKey || viewer.id, page);
+		var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
 		if (viewerImageCache.has(key) || viewerImagePending.has(key) || viewerImageErrors.has(key)) continue;
 		nextPage = page;
 		nextKey = key;
@@ -2628,44 +2733,14 @@ function scheduleViewerPrefetch(viewer, mode) {
 }
 
 function startViewerPrefetch(viewer, page, key, mode, generation) {
-	var pending = { generation: generation, handle: null, mode: mode, prefetch: true };
-	viewerImagePending.set(key, pending);
+	if (generation !== viewerImageGeneration || !lastViewerContext) return false;
 	viewerPrefetchKey = key;
-	var handle;
-	try {
-		handle = loadViewerFullImage(page, {
-			transport: transportFor(page.url),
-			timeout: 30000,
-			maxRetries: 1,
-			mode: mode,
-			isLoggedIn: readGalleryMeta().loggedIn,
-			isActive: function () { return generation === viewerImageGeneration; }
-		});
-	}
-	catch (error) {
-		viewerImagePending.delete(key);
+	if (!enqueueViewerImageLoad(viewer, page, key, mode, true)) {
 		viewerPrefetchKey = null;
-		return;
-	}
-	pending.handle = handle;
-	handle.promise.then(function (entry) {
-		if (generation !== viewerImageGeneration) {
-			revokeViewerImageEntry(entry);
-			return;
-		}
-		viewerImagePending.delete(key);
-		viewerPrefetchKey = null;
-		viewerImageErrors.delete(key);
-		viewerImageCache.set(key, entry);
-		if (isCurrentViewerPageKey(key)) refreshWidget();
 		scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : mode);
-	}, function (error) {
-		if (generation !== viewerImageGeneration) return;
-		viewerImagePending.delete(key);
-		viewerPrefetchKey = null;
-		if (isAbortError(error)) return;
-		if (isCurrentViewerPageKey(key)) refreshWidget();
-	});
+		return false;
+	}
+	return true;
 }
 
 function getViewModel(ui) {
@@ -2903,14 +2978,18 @@ function getViewModel(ui) {
 		}
 	}
 	var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting['viewer-image']) >= 0 ? setting['viewer-image'] : 'resample';
-	var nextViewerGalleryKey = viewer ? (viewer.source + ':' + viewer.id) : viewerImageGalleryKey;
+	var nextViewerGalleryKey = viewer ? viewerGalleryKey(viewer) : viewerImageGalleryKey;
 	if (viewerImageMode !== viewerImageModeState || nextViewerGalleryKey !== viewerImageGalleryKey) {
 		resetViewerImageState();
 		viewerImageModeState = viewerImageMode;
 		viewerImageGalleryKey = nextViewerGalleryKey;
 	}
-	if (!viewer) stopViewerPrefetchTimer();
+	if (!viewer) {
+		stopViewerPrefetchTimer();
+		cancelQueuedViewerImageLoads();
+	}
 	var viewerReadingMode = setting['viewer-reading'] === 'continuous' ? 'continuous' : 'single';
+	viewerImageVisibleNow = new Set();
 	if (viewer) {
 		viewer.imageMode = viewerImageMode;
 		viewer.readingMode = viewerReadingMode;
@@ -2930,6 +3009,8 @@ function getViewModel(ui) {
 		if (viewerLoader) viewerLoader.ensure(viewerPageIndex);
 	}
 	lastViewerContext = viewer;
+	viewerImageVisibleKeys = viewerImageVisibleNow;
+	viewerImageVisibleNow = null;
 	if (viewer && viewerImageMode !== 'sprite') scheduleViewerPrefetch(viewer, viewerImageMode);
 	var currentStatusLabel = currentItem ? (currentItem.status === 'downloading' ? t('list.status.downloading', { percent: currentItem.progress || 0 }) : (currentItem.status === 'paused' ? t('list.status.paused', { percent: currentItem.progress || 0 }) : (currentItem.status === 'done' ? t('list.status.done') : (currentItem.status === 'failed' ? t('list.status.failed') : t('list.status.queued'))))) : '';
 	return {

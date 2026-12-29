@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.53] - 2026-12-30
+
+- **图片浏览加载可靠性 — 网络错误 / 超时自动重试与退避 (用户 20:10)**：`src/core/viewer-image.js` 的 `loadViewerFullImage` 对图片请求的瞬时失败 (GM 网络错误 `error`、超时 `timeout`) 增加最多 2 次自动重试 (共 3 次尝试)，退避延迟 300 ms / 600 ms (`VIEWER_IMAGE_RETRY_ATTEMPTS` / `VIEWER_IMAGE_RETRY_DELAY_MS`)，支持 `abort()` 中止退避计时器并立即以 `abort` 拒绝；`src/core/net/fetch-page.js` 的 `fetchPageWithRetry` 新增 `retryDelayMs` 指数退避选项 (默认 0，保持现有调用行为)，中止时清除退避计时器；`src/main.js` 查看器页面请求改为 `maxRetries: 2` 并传入退避延迟。HTTP / 额度 / 禁止访问 / MIME 等非瞬时错误不重试。
+- **原图网络错误也回退为 1280x 缩放图**：`loadViewerFullImage` 在 `full` 模式下图片请求因网络错误 / 超时重试耗尽后，使用同一页 HTML 以 `forceResized: true` 重新解析并请求缩放图，成功后标记 `fallback: true` 并显示「已回退为缩放图」徽标；若回退地址与原图地址相同则直接报错，避免重复请求同一 URL；`resample` 模式不触发回退。
+- **查看器图片错误不再永久粘滞**：`src/main.js` 记录每页自动重试次数 (`VIEWER_IMAGE_MAX_AUTO_RETRIES = 2`) 与当前渲染可见页集合；页面离开可见范围后再次进入 (翻页返回、连续模式滚回、关闭后重新打开浏览) 会自动清除错误并重试，超过上限后保持错误显示不再自动请求；手动「重试」按钮仍会重置计数并立即重新加载。预取失败也记录错误并跳过，待页面变为可见时按同一上限自动重试。
+- **查看器图片加载并发上限**：`src/main.js` 将当前页 / 连续模式窗口 / 预取统一排入查看器加载队列，最多同时加载 `VIEWER_IMAGE_CONCURRENCY = 3` 个页面图片任务 (每任务含页面 HTML 与图片请求)，当前页与连续窗口任务优先于预取，预取仍串行且每次只排一个；切换漫画或图片模式时清空队列并中止在途请求，关闭浏览时取消尚未开始的排队任务 (在途任务继续完成并写入缓存)。
+- **加入 / 移出下载清单不再清空图片浏览缓存 (用户 20:14)**：`src/main.js` 的查看器图片缓存 key 由 `viewerFullImageKey(viewer.detailKey || viewer.id, page)` 改为基于稳定漫画标识 `viewerGalleryKey(viewer)` (优先 `viewer.gallery.gid`) 的 `gid:index:url`，不再随 `listing:<gid>` / `<gid>_<token>` / `current:<gid>` 变化；重置判断 `viewerImageGalleryKey` 同样改用 `gid`，同一本漫画从当前画廊 / 列表 / 下载清单不同入口打开不再触发 `resetViewerImageState()`，只有真正切换漫画或修改 `viewer-image` 模式才清空缓存并撤销对象 URL；旧 detailKey key 不再产生，LRU 额度不会被残留条目占用。
+- **测试与工程**：`tests/viewer-image.test.js` 新增网络 / 超时退避重试成功、重试上限耗尽、非瞬时错误不重试、退避等待期间中止、原图网络错误回退缩放图、resample 模式不回退用例；`tests/fetch-page.test.js` 新增 `retryDelayMs` 指数退避与中止退避计时器用例；`tests/userscript-smoke.test.js` 新增 6 项构建产物冒烟用例 (列表页加入 / 移出清单后同一页缓存命中且不重新请求、listing↔queue 与 current↔queue 跨来源同漫画复用缓存、换漫画才重置并撤销旧 blob、错误页导航 / 重新打开自动重试且有上限、手动重试保留、原图网络错误回退缩放图徽标、连续模式并发峰值 ≤ 3 且可见页全部加载)，并更新全分辨率浏览用例为每次加载 3 次尝试 (原图失败 3 次后手动重试第 4 次成功)；版本 2.0.53 (`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释 / 四个 README 版本行)；`npm run lint` 0 errors，Vitest 53 文件 / 1089 测试全部通过；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.52 → 2.0.53。
+
 ## [2.0.52] - 2026-12-30
 
 - **/g/ 当前画廊图片列表随面板高度伸缩 (用户 19:04)**：`src/ui/widget.js` 在 `scenario === 'gallery'` 的当前标签给 `.ehD-panel-scroll` 增加 `ehD-panel-scroll--gallery`；`src/ui/styles.css` 将 `.ehD-panel-scroll--gallery` 设为纵向 flex 容器 (`display: flex; flex-direction: column; overflow-y: auto`)，直接子项 `flex: none`，`.ehD-current-pages` 改为 `display: flex; flex-direction: column` 并在画廊滚动区内 `flex: 1 1 0; min-height: 180px`，其 `.ehD-split-pages` 改为 `flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto` (移除 240px 固定上限)，列表随面板展开 / 窗口缩放增长并在内部滚动；内容超出时由外层 `.ehD-panel-scroll` 滚动；同时保留当前画廊列表滚动位置 (`oldCurrentPages` / `newCurrentPages`)，并把分栏详情页列表滚动捕获限定到 `.ehD-split-detail .ehD-split-pages`。

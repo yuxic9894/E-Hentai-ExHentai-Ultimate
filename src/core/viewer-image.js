@@ -2,7 +2,14 @@ import { fetchPageWithRetry } from './net/fetch-page.js';
 import { parseImagePage } from './parse/image-page.js';
 import { classifyImageResponse } from './parse/response.js';
 import { gmRequest } from './net/gm-request.js';
-import { VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES } from './constants.js';
+import { VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_RETRY_ATTEMPTS, VIEWER_IMAGE_RETRY_DELAY_MS } from './constants.js';
+
+function isTransientViewerImageError(error) {
+	if (!error) return false;
+	if (error.kind === 'abort' || error.name === 'AbortError') return false;
+	if (error.retryable === false) return false;
+	return error.kind === 'error' || error.kind === 'timeout' || error.kind === 'network';
+}
 
 function createViewerImageError(kind, message, extra) {
 	var error = new Error(message || 'Viewer image error');
@@ -133,13 +140,35 @@ function loadViewerFullImage(page, options) {
 	var revokeObjectURL = options.revokeObjectURL || (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function' ? URL.revokeObjectURL.bind(URL) : null);
 	var timeout = options.timeout === undefined ? 30000 : Number(options.timeout);
 	var mode = options.mode === 'resample' ? 'resample' : 'full';
-	var fallbackOnQuota = mode === 'full' && options.fallbackOnQuota !== false;
+	var maxRetries = options.maxRetries === undefined ? 1 : Math.max(0, Number(options.maxRetries) || 0);
+	var imageRetries = options.imageRetries === undefined ? VIEWER_IMAGE_RETRY_ATTEMPTS : Math.max(0, Number(options.imageRetries) || 0);
+	var retryDelay = options.retryDelay === undefined ? VIEWER_IMAGE_RETRY_DELAY_MS : Math.max(0, Number(options.retryDelay) || 0);
 	var aborted = false;
 	var pageHandle = null;
 	var imageHandle = null;
+	var retryTimer = null;
+	var cancelRetry = null;
 	var promise = new Promise(function (resolve, reject) {
 		function rejectAbort() {
 			reject(createViewerImageError('abort', 'Aborted'));
+		}
+		function isStillActive() {
+			if (aborted) return false;
+			if (typeof options.isActive === 'function') {
+				try {
+					return !!options.isActive();
+				}
+				catch (e) {
+					return false;
+				}
+			}
+			return true;
+		}
+		function shouldFallbackToResample(error) {
+			if (mode !== 'full' || !error) return false;
+			if (error.kind === 'quota') return options.fallbackOnQuota !== false;
+			if (isTransientViewerImageError(error)) return options.fallbackOnNetwork !== false;
+			return false;
 		}
 		function parseHtml(html, forceResized) {
 			var parsed;
@@ -160,7 +189,28 @@ function loadViewerFullImage(page, options) {
 			}
 			return parsed;
 		}
-		function requestImage(imageURL) {
+		function waitForRetry(delay) {
+			return new Promise(function (retryResolve, retryReject) {
+				if (delay <= 0) {
+					retryResolve();
+					return;
+				}
+				retryTimer = setTimeout(function () {
+					retryTimer = null;
+					cancelRetry = null;
+					retryResolve();
+				}, delay);
+				cancelRetry = function () {
+					if (retryTimer !== null) {
+						clearTimeout(retryTimer);
+						retryTimer = null;
+					}
+					cancelRetry = null;
+					retryReject(createViewerImageError('abort', 'Aborted'));
+				};
+			});
+		}
+		function requestImageOnce(imageURL) {
 			var handle;
 			try {
 				handle = requestFn({
@@ -219,11 +269,29 @@ function loadViewerFullImage(page, options) {
 				};
 			});
 		}
+		function requestImage(imageURL) {
+			var attempt = 0;
+			function run() {
+				if (!isStillActive()) return Promise.reject(createViewerImageError('abort', 'Aborted'));
+				return requestImageOnce(imageURL).then(function (entry) {
+					return entry;
+				}, function (error) {
+					if (!isStillActive()) throw createViewerImageError('abort', 'Aborted');
+					if (isTransientViewerImageError(error) && attempt < imageRetries) {
+						attempt++;
+						return waitForRetry(retryDelay * Math.pow(2, attempt - 1)).then(run);
+					}
+					throw error;
+				});
+			}
+			return run();
+		}
 		try {
 			pageHandle = fetchPageFn(page.url, {
 				transport: options.transport || 'gm',
 				timeout: timeout,
-				maxRetries: options.maxRetries === undefined ? 1 : options.maxRetries,
+				maxRetries: maxRetries,
+				retryDelayMs: retryDelay,
 				isActive: options.isActive
 			});
 		}
@@ -252,12 +320,16 @@ function loadViewerFullImage(page, options) {
 					rejectAbort();
 					return;
 				}
-				if (error && error.kind === 'quota' && fallbackOnQuota) {
+				if (shouldFallbackToResample(error)) {
 					var fallbackParsed;
 					try {
 						fallbackParsed = parseHtml(html, true);
 					}
 					catch (parseError) {
+						reject(error);
+						return;
+					}
+					if (fallbackParsed.imageURL === parsed.imageURL) {
 						reject(error);
 						return;
 					}
@@ -284,6 +356,13 @@ function loadViewerFullImage(page, options) {
 	function abort() {
 		if (aborted) return;
 		aborted = true;
+		if (cancelRetry) {
+			try { cancelRetry(); } catch (e) {}
+		}
+		if (retryTimer !== null) {
+			clearTimeout(retryTimer);
+			retryTimer = null;
+		}
 		if (pageHandle && typeof pageHandle.abort === 'function') {
 			try { pageHandle.abort(); } catch (e) {}
 		}

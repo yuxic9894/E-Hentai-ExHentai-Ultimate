@@ -209,6 +209,33 @@ describe('fetchPageWithRetry', () => {
     await expectation;
   });
 
+  it('waits for retryDelayMs between retries and aborts a pending retry timer', async () => {
+    const onRetry = vi.fn();
+    const delayed = fetchPageWithRetry('https://e-hentai.org/g/1/?p=0', { timeout: 1000, maxRetries: 2, retryDelayMs: 15, onRetry });
+    expect(FakeXHR.instances.length).toBe(1);
+    FakeXHR.instances[0].fail();
+    await wait(5);
+    expect(FakeXHR.instances.length).toBe(1);
+    await wait(20);
+    expect(FakeXHR.instances.length).toBe(2);
+    FakeXHR.instances[1].fail();
+    await wait(5);
+    expect(FakeXHR.instances.length).toBe(2);
+    await wait(40);
+    expect(FakeXHR.instances.length).toBe(3);
+    FakeXHR.instances[2].respond(200, '<html>ok</html>');
+    await expect(delayed.promise).resolves.toMatchObject({ responseText: '<html>ok</html>' });
+    expect(onRetry).toHaveBeenCalledTimes(2);
+
+    const aborted = fetchPageWithRetry('https://e-hentai.org/g/1/?p=1', { timeout: 1000, maxRetries: 2, retryDelayMs: 25 });
+    FakeXHR.instances[3].fail();
+    await wait(2);
+    aborted.abort();
+    await expect(aborted.promise).rejects.toMatchObject({ kind: 'abort' });
+    await wait(40);
+    expect(FakeXHR.instances.length).toBe(4);
+  });
+
   it('does not retry non-retryable errors', async () => {
     const onRetry = vi.fn();
     const handle = fetchPageWithRetry('https://e-hentai.org/g/1/?p=0', {

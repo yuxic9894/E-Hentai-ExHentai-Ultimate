@@ -193,8 +193,10 @@ function fetchPage(url, options) {
 function fetchPageWithRetry(url, options) {
 	options = options || {};
 	var maxRetries = options.maxRetries === undefined ? 0 : Math.max(0, Number(options.maxRetries) || 0);
+	var retryDelayMs = Math.max(0, Number(options.retryDelayMs) || 0);
 	var attempt = 0;
 	var current = null;
+	var retryTimer = null;
 	var stopped = false;
 	var settled = false;
 	var resolvePromise;
@@ -203,6 +205,13 @@ function fetchPageWithRetry(url, options) {
 		resolvePromise = resolve;
 		rejectPromise = reject;
 	});
+
+	function clearRetryTimer() {
+		if (retryTimer !== null) {
+			clearTimeout(retryTimer);
+			retryTimer = null;
+		}
+	}
 
 	function isActive() {
 		if (stopped) return false;
@@ -220,13 +229,28 @@ function fetchPageWithRetry(url, options) {
 	function finishResolve(value) {
 		if (settled) return;
 		settled = true;
+		clearRetryTimer();
 		resolvePromise(value);
 	}
 
 	function finishReject(error) {
 		if (settled) return;
 		settled = true;
+		clearRetryTimer();
 		rejectPromise(error);
+	}
+
+	function scheduleRetry() {
+		var delay = retryDelayMs * Math.pow(2, Math.max(0, attempt - 1));
+		if (delay <= 0) {
+			start();
+			return;
+		}
+		retryTimer = setTimeout(function () {
+			retryTimer = null;
+			if (settled || stopped) return;
+			start();
+		}, delay);
 	}
 
 	function handleError(error) {
@@ -251,7 +275,7 @@ function fetchPageWithRetry(url, options) {
 					console.error('[EHD] Error in page retry handler.', e);
 				}
 			}
-			start();
+			scheduleRetry();
 			return;
 		}
 		finishReject(error);
@@ -291,6 +315,7 @@ function fetchPageWithRetry(url, options) {
 	function abort() {
 		if (settled) return;
 		stopped = true;
+		clearRetryTimer();
 		var handle = current;
 		current = null;
 		if (handle && typeof handle.abort === 'function') {
