@@ -8043,7 +8043,7 @@
     "language": "auto",
     "viewer-image": "sprite",
     "viewer-batch": 5,
-    "viewer-zoom": true,
+    "viewer-zoom": false,
     "viewer-reading": "single",
     "download-image": "original"
   };
@@ -9193,9 +9193,9 @@
     "account.duration.h": "{hours} 小时",
     "account.duration.m": "{minutes} 分钟",
     "account.duration.s": "{seconds} 秒",
-    "launcher.label": "EX MANAGE",
-    "launcher.open": "打开 EX MANAGE",
-    "launcher.aria": "EX MANAGE，{meta}",
+    "launcher.label": "EH Ultimate",
+    "launcher.open": "打开 EH Ultimate",
+    "launcher.aria": "EH Ultimate，{meta}",
     "launcher.active": "下载中 {percent}%",
     "launcher.paused": "已暂停 {percent}%",
     "launcher.queued": "队列 {n}",
@@ -9633,9 +9633,9 @@ Are you sure to continue downloading?`,
     "account.duration.h": "{hours}h",
     "account.duration.m": "{minutes}m",
     "account.duration.s": "{seconds}s",
-    "launcher.label": "EX MANAGE",
-    "launcher.open": "Open EX MANAGE",
-    "launcher.aria": "EX MANAGE, {meta}",
+    "launcher.label": "EH Ultimate",
+    "launcher.open": "Open EH Ultimate",
+    "launcher.aria": "EH Ultimate, {meta}",
     "launcher.active": "Downloading {percent}%",
     "launcher.paused": "Paused {percent}%",
     "launcher.queued": "Queue {n}",
@@ -10061,9 +10061,9 @@ Are you sure to continue downloading?`,
     "account.duration.h": "{hours} 時間",
     "account.duration.m": "{minutes} 分",
     "account.duration.s": "{seconds} 秒",
-    "launcher.label": "EX MANAGE",
-    "launcher.open": "EX MANAGE を開く",
-    "launcher.aria": "EX MANAGE、{meta}",
+    "launcher.label": "EH Ultimate",
+    "launcher.open": "EH Ultimate を開く",
+    "launcher.aria": "EH Ultimate、{meta}",
     "launcher.active": "ダウンロード中 {percent}%",
     "launcher.paused": "一時停止中 {percent}%",
     "launcher.queued": "キュー {n}",
@@ -10489,9 +10489,9 @@ Are you sure to continue downloading?`,
     "account.duration.h": "{hours}시간",
     "account.duration.m": "{minutes}분",
     "account.duration.s": "{seconds}초",
-    "launcher.label": "EX MANAGE",
-    "launcher.open": "EX MANAGE 열기",
-    "launcher.aria": "EX MANAGE, {meta}",
+    "launcher.label": "EH Ultimate",
+    "launcher.open": "EH Ultimate 열기",
+    "launcher.aria": "EH Ultimate, {meta}",
     "launcher.active": "다운로드 중 {percent}%",
     "launcher.paused": "일시정지됨 {percent}%",
     "launcher.queued": "대기열 {n}",
@@ -16238,7 +16238,7 @@ Are you sure to continue downloading?`,
       key: "viewer-zoom",
       type: "checkbox",
       group: "viewer",
-      default: true
+      default: false
     },
     {
       key: "viewer-batch",
@@ -18146,7 +18146,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return ui.settingsSaved && ui.settingsSaved["viewer-reading"] === "continuous" ? "continuous" : "single";
     }
     function viewerZoomEnabled() {
-      return !(ui.settingsSaved && ui.settingsSaved["viewer-zoom"] === false);
+      return !!(ui.settingsSaved && ui.settingsSaved["viewer-zoom"] === true);
     }
     function viewerZoomPercent() {
       return Math.round((Number(ui.viewerZoom.scale) || 1) * 100) + "%";

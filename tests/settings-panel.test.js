@@ -51,7 +51,7 @@ describe('v2 settings schema', () => {
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['download-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['compression-level', 'store-in-fs']);
     expect(getSchemaEntry('viewer-reading').default).toBe('single');
-    expect(getSchemaEntry('viewer-zoom').default).toBe(true);
+    expect(getSchemaEntry('viewer-zoom').default).toBe(false);
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
       if (key === 'theme' || key === 'language') continue;
       if (key === 'speed-expired' || key === 'speed-min' || key === 'number-separator') continue;
@@ -116,7 +116,7 @@ describe('renderSettingsTab', () => {
     expect(zoomRow.textContent).toContain('启用图片缩放');
     expect(zoomRow.textContent).toContain('100% ↔ 150%');
     expect(zoomRow.textContent).not.toContain('滚轮');
-    expect(control(panel, 'viewer-zoom').checked).toBe(true);
+    expect(control(panel, 'viewer-zoom').checked).toBe(false);
     const readingRow = panel.querySelector('[data-action="set-viewer-reading"]').closest('.ehD-setting-row');
     expect(readingRow.textContent).toContain('阅读方式');
     expect(readingRow.querySelector('[data-value="single"]').textContent).toBe('单页翻页');
@@ -390,7 +390,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     control(viewerPanel, 'viewer-batch').value = '0';
     const viewerRaw = readSettingsPanel(viewerPanel);
     expect(viewerRaw['viewer-batch']).toBe(1);
-    expect(viewerRaw['viewer-zoom']).toBe(true);
+    expect(viewerRaw['viewer-zoom']).toBe(false);
     const normalized = normalizeSetting(Object.assign({}, raw, viewerRaw));
     expect(normalized['timeout']).toBe(300);
     expect(normalized['number-separator']).toBe('');

@@ -149,9 +149,9 @@ export default {
 	'account.duration.m': '{minutes}m',
 	'account.duration.s': '{seconds}s',
 
-	'launcher.label': 'EX MANAGE',
-	'launcher.open': 'Open EX MANAGE',
-	'launcher.aria': 'EX MANAGE, {meta}',
+	'launcher.label': 'EH Ultimate',
+	'launcher.open': 'Open EH Ultimate',
+	'launcher.aria': 'EH Ultimate, {meta}',
 	'launcher.active': 'Downloading {percent}%',
 	'launcher.paused': 'Paused {percent}%',
 	'launcher.queued': 'Queue {n}',

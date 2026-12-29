@@ -1024,7 +1024,7 @@ function mountWidget(deps) {
 	}
 
 	function viewerZoomEnabled() {
-		return !(ui.settingsSaved && ui.settingsSaved['viewer-zoom'] === false);
+		return !!(ui.settingsSaved && ui.settingsSaved['viewer-zoom'] === true);
 	}
 
 	function viewerZoomPercent() {

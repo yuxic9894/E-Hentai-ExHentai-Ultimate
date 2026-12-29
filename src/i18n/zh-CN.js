@@ -149,9 +149,9 @@ export default {
 	'account.duration.m': '{minutes} 分钟',
 	'account.duration.s': '{seconds} 秒',
 
-	'launcher.label': 'EX MANAGE',
-	'launcher.open': '打开 EX MANAGE',
-	'launcher.aria': 'EX MANAGE，{meta}',
+	'launcher.label': 'EH Ultimate',
+	'launcher.open': '打开 EH Ultimate',
+	'launcher.aria': 'EH Ultimate，{meta}',
 	'launcher.active': '下载中 {percent}%',
 	'launcher.paused': '已暂停 {percent}%',
 	'launcher.queued': '队列 {n}',

@@ -149,9 +149,9 @@ export default {
 	'account.duration.m': '{minutes} 分',
 	'account.duration.s': '{seconds} 秒',
 
-	'launcher.label': 'EX MANAGE',
-	'launcher.open': 'EX MANAGE を開く',
-	'launcher.aria': 'EX MANAGE、{meta}',
+	'launcher.label': 'EH Ultimate',
+	'launcher.open': 'EH Ultimate を開く',
+	'launcher.aria': 'EH Ultimate、{meta}',
 	'launcher.active': 'ダウンロード中 {percent}%',
 	'launcher.paused': '一時停止中 {percent}%',
 	'launcher.queued': 'キュー {n}',

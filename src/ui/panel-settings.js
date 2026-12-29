@@ -24,7 +24,7 @@ var SETTINGS_SCHEMA = [
 		key: 'viewer-zoom',
 		type: 'checkbox',
 		group: 'viewer',
-		default: true
+		default: false
 	},
 	{
 		key: 'viewer-batch',

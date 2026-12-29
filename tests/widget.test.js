@@ -562,20 +562,20 @@ describe('widget shell', () => {
     expect(shadow.querySelector('.ehD-panel--enter')).toBeNull();
   });
 
-  it('labels the launcher as EX MANAGE in every language', () => {
+  it('labels the launcher as EH Ultimate in every language', () => {
     const { shadow, widget } = createHarness();
     click(shadow, '[data-action="minimize"]');
     vi.advanceTimersByTime(160);
     const launcher = shadow.querySelector('.ehD-launcher');
-    expect(launcher.querySelector('.ehD-launcher-label').textContent).toBe('EX MANAGE');
-    expect(launcher.getAttribute('title')).toBe('打开 EX MANAGE');
-    expect(launcher.getAttribute('aria-label')).toBe('打开 EX MANAGE');
+    expect(launcher.querySelector('.ehD-launcher-label').textContent).toBe('EH Ultimate');
+    expect(launcher.getAttribute('title')).toBe('打开 EH Ultimate');
+    expect(launcher.getAttribute('aria-label')).toBe('打开 EH Ultimate');
     setLanguage('en');
     widget.refresh();
     const enLauncher = shadow.querySelector('.ehD-launcher');
-    expect(enLauncher.querySelector('.ehD-launcher-label').textContent).toBe('EX MANAGE');
-    expect(enLauncher.getAttribute('title')).toBe('Open EX MANAGE');
-    expect(enLauncher.getAttribute('aria-label')).toBe('Open EX MANAGE');
+    expect(enLauncher.querySelector('.ehD-launcher-label').textContent).toBe('EH Ultimate');
+    expect(enLauncher.getAttribute('title')).toBe('Open EH Ultimate');
+    expect(enLauncher.getAttribute('aria-label')).toBe('Open EH Ultimate');
     setLanguage('zh-CN');
     widget.destroy();
   });
@@ -1075,9 +1075,10 @@ describe('settings tab', () => {
     batch.dispatchEvent(new Event('change', { bubbles: true }));
     expect(savedSettings[savedSettings.length - 1]['viewer-batch']).toBe(10);
     const zoom = shadow.querySelector('[data-setting="viewer-zoom"]');
-    zoom.checked = false;
+    expect(zoom.checked).toBe(false);
+    zoom.checked = true;
     zoom.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(savedSettings[savedSettings.length - 1]['viewer-zoom']).toBe(false);
+    expect(savedSettings[savedSettings.length - 1]['viewer-zoom']).toBe(true);
   });
 
   it('renders the viewer image source segment and saves full-resolution mode', () => {
@@ -1100,7 +1101,7 @@ describe('settings tab', () => {
     expect(batch.value).toBe('5');
     expect(shadow.querySelector('[data-action="set-viewer-reading"][data-value="single"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('false');
-    expect(shadow.querySelector('[data-setting="viewer-zoom"]').checked).toBe(true);
+    expect(shadow.querySelector('[data-setting="viewer-zoom"]').checked).toBe(false);
     click(shadow, '[data-action="set-viewer-image"][data-value="full"]');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
@@ -3984,16 +3985,34 @@ describe('viewer zoom controls', () => {
     ],
   };
 
-  function openSingle(settings = {}) {
+  function openSingle(overrides = {}) {
     const harness = createHarness({
       queue,
       pagesByKey: { [queue[0].id]: pages },
       splitTotal: 3,
-      settings,
+      settings: { 'viewer-zoom': true, ...overrides },
     });
     harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
     return harness;
   }
+
+  it('hides zoom controls by default on a fresh install', () => {
+    const harness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: pages },
+      splitTotal: 3,
+    });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(harness.ui.settingsSaved['viewer-zoom']).toBe(false);
+    expect(harness.shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
+    expect(harness.shadow.querySelector('[data-action="viewer-zoom-toggle"]')).toBeNull();
+    const stage = harness.shadow.querySelector('.ehD-viewer-stage');
+    const move = touchEvent('touchmove', [[50, 100], [250, 100]]);
+    stage.dispatchEvent(touchEvent('touchstart', [[100, 100], [200, 100]]));
+    stage.dispatchEvent(move);
+    expect(move.defaultPrevented).toBe(false);
+    expect(harness.ui.viewerZoom.scale).toBe(1);
+  });
 
   it('renders a single zoom toggle at 100% and a disabled reset button', () => {
     const { shadow, ui } = openSingle();
@@ -4157,7 +4176,7 @@ describe('viewer continuous reading mode', () => {
       queue,
       pagesByKey,
       splitTotal: 8,
-      settings: { 'viewer-reading': 'continuous', ...(overrides.settings || {}) },
+      settings: { 'viewer-reading': 'continuous', 'viewer-zoom': true, ...(overrides.settings || {}) },
       viewerImageMode: overrides.viewerImageMode || 'sprite',
       viewerFlowImages: overrides.viewerFlowImages || null,
     });
@@ -4347,19 +4366,19 @@ describe('viewer continuous reading mode', () => {
   });
 
   it('switches between single-page and continuous reading when the setting changes while open', () => {
-    const harness = createHarness({ queue, pagesByKey: { [queue[0].id]: { loading: false, error: '', pages: makePages(8) } }, splitTotal: 8 });
+    const harness = createHarness({ queue, pagesByKey: { [queue[0].id]: { loading: false, error: '', pages: makePages(8) } }, splitTotal: 8, settings: { 'viewer-zoom': true } });
     const { widget, shadow, ui } = harness;
     widget.openViewer({ source: 'queue', id: queue[0].id, page: 3, detailKey: queue[0].id });
     expect(shadow.querySelector('.ehD-viewer-stage')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer-flow')).toBeNull();
-    widget.syncSettings(normalizeSetting({ 'viewer-reading': 'continuous' }));
+    widget.syncSettings(normalizeSetting({ 'viewer-reading': 'continuous', 'viewer-zoom': true }));
     widget.refresh();
     expect(shadow.querySelector('.ehD-viewer-flow')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer-stage')).toBeNull();
     expect(ui.viewer.page).toBe(3);
     expect(flowPagesOf(shadow).length).toBe(8);
     expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 3 / 8 页');
-    widget.syncSettings(normalizeSetting({ 'viewer-reading': 'single' }));
+    widget.syncSettings(normalizeSetting({ 'viewer-reading': 'single', 'viewer-zoom': true }));
     widget.refresh();
     expect(shadow.querySelector('.ehD-viewer-stage')).not.toBeNull();
     expect(shadow.querySelector('.ehD-viewer-flow')).toBeNull();

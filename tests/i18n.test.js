@@ -45,18 +45,18 @@ describe('i18n tables', () => {
     expect(LANGUAGES).toEqual(['zh-CN', 'en', 'ja', 'ko']);
   });
 
-  it('labels the launcher as EX MANAGE in all four languages', () => {
+  it('labels the launcher as EH Ultimate in all four languages', () => {
     for (const [name, table] of Object.entries(tables)) {
-      expect(table['launcher.label'], name).toBe('EX MANAGE');
+      expect(table['launcher.label'], name).toBe('EH Ultimate');
     }
-    expect(zhCN['launcher.open']).toBe('打开 EX MANAGE');
-    expect(zhCN['launcher.aria']).toBe('EX MANAGE，{meta}');
-    expect(en['launcher.open']).toBe('Open EX MANAGE');
-    expect(en['launcher.aria']).toBe('EX MANAGE, {meta}');
-    expect(ja['launcher.open']).toBe('EX MANAGE を開く');
-    expect(ja['launcher.aria']).toBe('EX MANAGE、{meta}');
-    expect(ko['launcher.open']).toBe('EX MANAGE 열기');
-    expect(ko['launcher.aria']).toBe('EX MANAGE, {meta}');
+    expect(zhCN['launcher.open']).toBe('打开 EH Ultimate');
+    expect(zhCN['launcher.aria']).toBe('EH Ultimate，{meta}');
+    expect(en['launcher.open']).toBe('Open EH Ultimate');
+    expect(en['launcher.aria']).toBe('EH Ultimate, {meta}');
+    expect(ja['launcher.open']).toBe('EH Ultimate を開く');
+    expect(ja['launcher.aria']).toBe('EH Ultimate、{meta}');
+    expect(ko['launcher.open']).toBe('EH Ultimate 열기');
+    expect(ko['launcher.aria']).toBe('EH Ultimate, {meta}');
     expect(zhCN['box.title']).toBe('E-Hentai 下载器');
     expect(en['panel.title']).toBe('E-Hentai / ExHentai Ultimate');
   });

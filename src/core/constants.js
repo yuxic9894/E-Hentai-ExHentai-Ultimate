@@ -15,7 +15,7 @@ var DEFAULT_SETTINGS = {
 	'language': 'auto',
 	'viewer-image': 'sprite',
 	'viewer-batch': 5,
-	'viewer-zoom': true,
+	'viewer-zoom': false,
 	'viewer-reading': 'single',
 	'download-image': 'original'
 };
