@@ -400,12 +400,13 @@ export default {
 	'settings.template.gid': '<code>{gid}</code> 画廊 GID',
 	'settings.template.gid.title': '可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/',
 	'settings.template.token': '<code>{token}</code> 画廊 token',
+	'settings.template.token.title': '画廊 token，可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/',
 	'settings.template.title': '<code>{title}</code> 画廊标题',
 	'settings.template.title.title': '英文标题或拉丁转写，通常是标题第一行。',
 	'settings.template.subtitle': '<code>{subtitle}</code> 画廊副标题',
 	'settings.template.subtitle.title': '原语言标题，通常是标题第二行。',
-	'settings.template.category': '<code>{tag}</code>、<code>{category}</code> 画廊分类',
-	'settings.template.category.title': '画廊分类名称，输出为大写。',
+	'settings.template.category': '<code>{tag}</code>、<code>{category}</code> 画廊分类（两者相同，如 DOUJINSHI）',
+	'settings.template.category.title': '画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写；{tag} 与 {category} 完全等效。',
 	'settings.template.uploader': '<code>{uploader}</code> 上传者',
 	'settings.template.uploader.title': '可在画廊页面左侧找到。',
 
@@ -428,6 +429,6 @@ export default {
 	's.store-in-fs': '使用 File System Access API 流式保存大型 Zip',
 	's.store-in-fs.unsupported': '仅 Chrome / Edge 支持此功能',
 
-	'n.compression': '(1) 更高的压缩级别可以得到更小的文件且不损失数据，但更耗时。CPU 较好可设高一些；macOS 建议至少设为 1。',
-	'n.storeInFs': '(2) 需要 Chrome / Edge。启用后会在开始下载前选择保存位置，并以流式方式写入 Zip，内存占用更低，可保存更大的 Zip。'
+	'n.compression': '更高的压缩级别可以得到更小的文件且不损失数据，但更耗时。CPU 较好可设高一些；macOS 建议至少设为 1。',
+	'n.storeInFs': '需要 Chrome / Edge。启用后会在开始下载前选择保存位置，并以流式方式写入 Zip，内存占用更低，可保存更大的 Zip。'
 };

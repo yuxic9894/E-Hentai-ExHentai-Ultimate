@@ -49,7 +49,8 @@ describe('i18n tables', () => {
       'list.summary.one', 'list.summary.g1', 'list.summary.p1', 'list.split',
       'list.output', 'list.cost',
       'progress.result.doneSummary', 'progress.result.failedSummary', 'progress.page.moreBefore',
-      'settings.savedToast', 'settings.builtin.title', 'settings.template.gid',
+      'settings.savedToast', 'settings.builtin.title', 'settings.template.gid', 'settings.template.token.title',
+      'settings.template.category', 'settings.template.category.title',
       's.number-images', 's.dir-name', 's.file-name', 's.store-in-fs', 'n.compression', 'n.storeInFs',
     ]) {
       expect(zhCN[key], `zh-CN ${key}`).toBeDefined();
@@ -71,6 +72,17 @@ describe('i18n tables', () => {
       expect(zhCN[key], `removed ${key}`).toBeUndefined();
       expect(en[key], `removed ${key}`).toBeUndefined();
     }
+  });
+
+  it('explains {tag} as an alias of {category} and documents the token tooltip', () => {
+    setLanguage('zh-CN');
+    expect(t('settings.template.category')).toBe('<code>{tag}</code>、<code>{category}</code> 画廊分类（两者相同，如 DOUJINSHI）');
+    expect(t('settings.template.category.title')).toBe('画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写；{tag} 与 {category} 完全等效。');
+    expect(t('settings.template.token.title')).toBe('画廊 token，可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/');
+    setLanguage('en');
+    expect(t('settings.template.category')).toBe('<code>{tag}</code>, <code>{category}</code> Gallery category (identical, e.g. DOUJINSHI)');
+    expect(t('settings.template.category.title')).toBe('Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase; {tag} and {category} are interchangeable.');
+    expect(t('settings.template.token.title')).toBe('Gallery token, found in the address bar like exhentai.org/g/[GID]/[Token]/');
   });
 
   it('uses the simplified number-images separator label', () => {

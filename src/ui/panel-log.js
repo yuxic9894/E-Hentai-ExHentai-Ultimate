@@ -23,7 +23,7 @@ function renderLogSection(ctx) {
 	}
 	return '<section class="ehD-log' + (open ? ' is-open' : '') + '" aria-label="' + esc(t('log.title')) + '">' +
 		'<div class="ehD-log-head">' +
-			'<button class="ehD-log-toggle" type="button" data-action="toggle-log" aria-expanded="' + (open ? 'true' : 'false') + '">' + icon('chevronDown', 'ehD-log-chevron') + '<span>' + esc(t('log.title')) + '</span><span class="ehD-log-count">' + fmtNum(logs.length) + '</span></button>' +
+			'<button class="ehD-log-toggle" type="button" data-action="toggle-log" aria-expanded="' + (open ? 'true' : 'false') + '"><span class="ehD-log-count">' + fmtNum(logs.length) + '</span><span>' + esc(t('log.title')) + '</span>' + icon('chevronDown', 'ehD-log-chevron') + '</button>' +
 			'<button class="ehD-btn ehD-btn--ghost ehD-btn--sm ehD-log-clear" type="button" data-action="clear-logs"' + (logs.length ? '' : ' disabled') + '>' + icon('trash') + '<span>' + esc(t('log.clear')) + '</span></button>' +
 		'</div>' +
 		(open ? '<div class="ehD-log-body" id="ehd-log-body" role="log" aria-live="polite">' + rows + '</div>' : '') +

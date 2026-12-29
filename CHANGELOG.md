@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.31] - 2026-12-29
+
+- **默认文件夹 / Zip 名称改为 `{subtitle} `（用户 11:12 需求）**：`src/core/constants.js` 的 `DEFAULT_SETTINGS` 与 `src/ui/panel-settings.js` 的 `dir-name` / `file-name` 默认值由空字符串改为 `'{subtitle} '`（保留尾部空格，与用户已保存设置一致；`getSafeName` / `sanitizeZipPath` / `sanitizeZipFileName` 会去除首尾空格，输出文件名不受影响）；占位符 `{gid}_{token}` / `{title}` 不变；`src/core/filename.js` 的 `computeOutputName` 与 `src/main.js` 的回退值仍保留，仅在用户显式清空设置时生效；已保存的用户设置保持不变。
+- **设置 → 高级的日志按钮元素顺序调整（用户 11:13 需求）**：`src/ui/panel-log.js` 的 `renderLogSection` 将 `.ehD-log-toggle` 子元素顺序改为 `span.ehD-log-count` → `span`（日志）→ 下拉箭头 `svg.ehD-icon.ehD-log-chevron`，与用户给出的 HTML 一致；保留类名、`data-action="toggle-log"`、`aria-expanded` 与全部既有样式（包括展开旋转），无 CSS 改动。
+- **移除设置 → 高级中的 `(1)` / `(2)` 脚注标记（用户 11:12 需求）**：删除 `src/ui/panel-settings.js` 的 `sup` 标记与 `getNoteNumbers` / `noteKey` / `noteNumbers` 编号机制（`src/ui/settings-panel.js` 同步移除导出），修复 `(2)` 因复选框行 `label.ehD-check-row` 为块级弹性布局而单独占一行的问题；保留默认收起的「说明」折叠区与两段说明文字，并去掉 `n.compression` / `n.storeInFs` 文案开头的 `(1) ` / `(2) ` 前缀（zh-CN 与 en）。
+- **解释模板 `{tag}` 并补全 token 提示（用户 11:13 需求）**：`src/i18n/zh-CN.js` 与 `src/i18n/en.js` 的 `settings.template.category` 改为「画廊分类（两者相同，如 DOUJINSHI）」/ `Gallery category (identical, e.g. DOUJINSHI)`，`settings.template.category.title` 说明 `{tag}` 与 `{category}` 完全等效及示例；新增缺失的 `settings.template.token.title`（画廊 token，可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/ / Gallery token, found in the address bar like exhentai.org/g/[GID]/[Token]/），修复 token 模板 chip 的 `title` 显示原始 key 的问题。
+- **工程与测试**：版本 2.0.31（`src/meta.js` / `package.json` / `package-lock.json` / `src/ui/widget.js` / `src/ui/styles.css` 注释 / `README.md`）；`tests/settings.test.js` 更新默认模板断言；`tests/settings-panel.test.js` 替换脚注编号测试为无 `sup` / `(1)` / `(2)` 且保留两段说明的测试，新增默认模板与模板 chip 文案 / tooltip 断言、日志按钮子元素顺序断言；`tests/panels.test.js` 新增日志按钮子元素顺序（计数 → 日志 → 箭头）断言；`tests/i18n.test.js` 新增 `{tag}` 说明与 token tooltip 断言；更新版本断言与依赖旧默认空模板的冒烟测试夹具；重建 `e-hentai-ultimate-downloader.user.js`。
+- 版本 2.0.30 → 2.0.31。
+
 ## [2.0.30] - 2026-12-29
 
 - **本页画廊滚动到正在查看的整个展开条目（用户 10:05 反馈）**：`src/ui/widget.js` 的 `findListingScrollTarget` 在非分栏模式改为返回整个 `article.ehD-pick-item[data-gid]`（行 + 展开详情，不再只取 `.ehD-pick-row`）；`scrollListingItemIntoView` 使用既有 `scrollIntoViewMinimal(container, target, { padding: LISTING_SCROLL_PADDING })` 对整条做最近边缘最小滚动（整条已在 8px 内边距可视区域内则不动；顶部高于可视区域时上滚使其顶部对齐顶部内边距；底部低于可视区域时下滚使其底部对齐底部内边距；不强制置顶），保留缩放变换归一化与横向最小滚动；分栏模式仍滚动 `.ehD-split-list` 到 `.ehD-split-item[data-gid]`。

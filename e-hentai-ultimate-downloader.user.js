@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/E-Hentai-Ultimate-Downloader/issues
-// @version      2.0.30
+// @version      2.0.31
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/E-Hentai-Ultimate-Downloader/main/e-hentai-ultimate-downloader.user.js
@@ -8276,8 +8276,8 @@
     "retry-count": 3,
     "number-images": false,
     "number-separator": "",
-    "dir-name": "",
-    "file-name": "",
+    "dir-name": "{subtitle} ",
+    "file-name": "{subtitle} ",
     "compression-level": 0,
     "store-in-fs": false,
     "theme": "auto",
@@ -8867,12 +8867,13 @@
     "settings.template.gid": "<code>{gid}</code> 画廊 GID",
     "settings.template.gid.title": "可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/",
     "settings.template.token": "<code>{token}</code> 画廊 token",
+    "settings.template.token.title": "画廊 token，可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/",
     "settings.template.title": "<code>{title}</code> 画廊标题",
     "settings.template.title.title": "英文标题或拉丁转写，通常是标题第一行。",
     "settings.template.subtitle": "<code>{subtitle}</code> 画廊副标题",
     "settings.template.subtitle.title": "原语言标题，通常是标题第二行。",
-    "settings.template.category": "<code>{tag}</code>、<code>{category}</code> 画廊分类",
-    "settings.template.category.title": "画廊分类名称，输出为大写。",
+    "settings.template.category": "<code>{tag}</code>、<code>{category}</code> 画廊分类（两者相同，如 DOUJINSHI）",
+    "settings.template.category.title": "画廊分类名称，例如 Doujinshi、Manga、Non-H，输出为大写；{tag} 与 {category} 完全等效。",
     "settings.template.uploader": "<code>{uploader}</code> 上传者",
     "settings.template.uploader.title": "可在画廊页面左侧找到。",
     "s.viewer-image": "图片查看器",
@@ -8893,8 +8894,8 @@
     "s.compression-level": "压缩级别设为 {input}（0 ~ 9，0 表示仅存储）",
     "s.store-in-fs": "使用 File System Access API 流式保存大型 Zip",
     "s.store-in-fs.unsupported": "仅 Chrome / Edge 支持此功能",
-    "n.compression": "(1) 更高的压缩级别可以得到更小的文件且不损失数据，但更耗时。CPU 较好可设高一些；macOS 建议至少设为 1。",
-    "n.storeInFs": "(2) 需要 Chrome / Edge。启用后会在开始下载前选择保存位置，并以流式方式写入 Zip，内存占用更低，可保存更大的 Zip。"
+    "n.compression": "更高的压缩级别可以得到更小的文件且不损失数据，但更耗时。CPU 较好可设高一些；macOS 建议至少设为 1。",
+    "n.storeInFs": "需要 Chrome / Edge。启用后会在开始下载前选择保存位置，并以流式方式写入 Zip，内存占用更低，可保存更大的 Zip。"
   };
 
   // src/i18n/en.js
@@ -9298,12 +9299,13 @@ Are you sure to continue downloading?`,
     "settings.template.gid": "<code>{gid}</code> Gallery GID",
     "settings.template.gid.title": "You can find GID and token at the address bar like this: exhentai.org/g/[GID]/[Token]/",
     "settings.template.token": "<code>{token}</code> Gallery token",
+    "settings.template.token.title": "Gallery token, found in the address bar like exhentai.org/g/[GID]/[Token]/",
     "settings.template.title": "<code>{title}</code> Gallery title",
     "settings.template.title.title": "English title or romanized title, usually the first line of the title.",
     "settings.template.subtitle": "<code>{subtitle}</code> Gallery subtitle",
     "settings.template.subtitle.title": "Original language title, usually the second line of the title.",
-    "settings.template.category": "<code>{tag}</code>, <code>{category}</code> Gallery category",
-    "settings.template.category.title": "Gallery category name, output in uppercase.",
+    "settings.template.category": "<code>{tag}</code>, <code>{category}</code> Gallery category (identical, e.g. DOUJINSHI)",
+    "settings.template.category.title": "Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase; {tag} and {category} are interchangeable.",
     "settings.template.uploader": "<code>{uploader}</code> Uploader",
     "settings.template.uploader.title": "Can be found on the left side of the gallery page.",
     "s.viewer-image": "Image viewer",
@@ -9324,8 +9326,8 @@ Are you sure to continue downloading?`,
     "s.compression-level": "Set compression level as {input} (0 ~ 9, 0 is only store)",
     "s.store-in-fs": "Use File System Access API to stream large Zip files",
     "s.store-in-fs.unsupported": "Only Chrome / Edge supports this feature",
-    "n.compression": "(1) Higher compression level can get smaller file without losing any data, but may take more time. If you have a decent CPU you can set it higher, and if you're using macOS set it to at least 1.",
-    "n.storeInFs": "(2) Requires Chrome / Edge. When enabled, you choose the save location before downloading starts and the Zip is streamed to disk, using less memory and allowing larger Zip files."
+    "n.compression": "Higher compression level can get smaller file without losing any data, but may take more time. If you have a decent CPU you can set it higher, and if you're using macOS set it to at least 1.",
+    "n.storeInFs": "Requires Chrome / Edge. When enabled, you choose the save location before downloading starts and the Zip is streamed to disk, using less memory and allowing larger Zip files."
   };
 
   // src/i18n/index.js
@@ -14559,7 +14561,7 @@ Are you sure to continue downloading?`,
         }).join("");
       }
     }
-    return '<section class="ehD-log' + (open ? " is-open" : "") + '" aria-label="' + esc(t("log.title")) + '"><div class="ehD-log-head"><button class="ehD-log-toggle" type="button" data-action="toggle-log" aria-expanded="' + (open ? "true" : "false") + '">' + icon("chevronDown", "ehD-log-chevron") + "<span>" + esc(t("log.title")) + '</span><span class="ehD-log-count">' + fmtNum(logs.length) + '</span></button><button class="ehD-btn ehD-btn--ghost ehD-btn--sm ehD-log-clear" type="button" data-action="clear-logs"' + (logs.length ? "" : " disabled") + ">" + icon("trash") + "<span>" + esc(t("log.clear")) + "</span></button></div>" + (open ? '<div class="ehD-log-body" id="ehd-log-body" role="log" aria-live="polite">' + rows + "</div>" : "") + "</section>";
+    return '<section class="ehD-log' + (open ? " is-open" : "") + '" aria-label="' + esc(t("log.title")) + '"><div class="ehD-log-head"><button class="ehD-log-toggle" type="button" data-action="toggle-log" aria-expanded="' + (open ? "true" : "false") + '"><span class="ehD-log-count">' + fmtNum(logs.length) + "</span><span>" + esc(t("log.title")) + "</span>" + icon("chevronDown", "ehD-log-chevron") + '</button><button class="ehD-btn ehD-btn--ghost ehD-btn--sm ehD-log-clear" type="button" data-action="clear-logs"' + (logs.length ? "" : " disabled") + ">" + icon("trash") + "<span>" + esc(t("log.clear")) + "</span></button></div>" + (open ? '<div class="ehD-log-body" id="ehd-log-body" role="log" aria-live="polite">' + rows + "</div>" : "") + "</section>";
   }
 
   // src/ui/panel-settings.js
@@ -14637,7 +14639,7 @@ Are you sure to continue downloading?`,
       type: "text",
       group: "basic",
       placeholder: "{gid}_{token}",
-      default: "",
+      default: "{subtitle} ",
       inputWidth: "112px"
     },
     {
@@ -14645,7 +14647,7 @@ Are you sure to continue downloading?`,
       type: "text",
       group: "basic",
       placeholder: "{title}",
-      default: "",
+      default: "{subtitle} ",
       inputWidth: "112px"
     },
     {
@@ -14655,15 +14657,13 @@ Are you sure to continue downloading?`,
       min: 0,
       max: 9,
       default: 0,
-      inputWidth: "46px",
-      noteKey: "n.compression"
+      inputWidth: "46px"
     },
     {
       key: "store-in-fs",
       type: "checkbox",
       group: "advanced",
       default: false,
-      noteKey: "n.storeInFs",
       disabled: function(ctx) {
         return !ctx.isFileSystemAccessSupported;
       },
@@ -14673,15 +14673,6 @@ Are you sure to continue downloading?`,
   var THEME_OPTIONS = ["auto", "light", "dark"];
   var LANGUAGE_OPTIONS = [["zh-CN", "简体中文"], ["en", "English"]];
   var TEMPLATE_KEYS = ["gid", "token", "title", "subtitle", "category", "uploader"];
-  function getNoteNumbers() {
-    var numbers = {};
-    var next = 1;
-    SETTINGS_SCHEMA.forEach(function(entry) {
-      if (!entry.noteKey) return;
-      if (numbers[entry.noteKey] === void 0) numbers[entry.noteKey] = next++;
-    });
-    return numbers;
-  }
   function renderControl(entry, setting2) {
     var value = setting2[entry.key];
     var attrs = 'class="ehD-text-input ehD-text-input--sm ehD-setting-num" data-setting="' + esc(entry.key) + '"';
@@ -14696,7 +14687,7 @@ Are you sure to continue downloading?`,
     if (entry.type === "text") {
       attrs = 'type="text" class="ehD-text-input ehD-text-input--sm ehD-setting-text" data-setting="' + esc(entry.key) + '"';
       if (entry.placeholder !== void 0) attrs += ' placeholder="' + esc(entry.placeholder) + '"';
-      attrs += ' value="' + esc(value === void 0 || value === null ? "" : value) + '" autocomplete="off" spellcheck="false"';
+      attrs += ' value="' + esc(value === void 0 || value === null ? entry.default === void 0 ? "" : entry.default : value) + '" autocomplete="off" spellcheck="false"';
       return "<input " + attrs + ">";
     }
     if (entry.type === "checkbox") {
@@ -14717,7 +14708,7 @@ Are you sure to continue downloading?`,
       return '<span title="' + esc(t("settings.template." + key + ".title")) + '">' + t("settings.template." + key) + "</span>";
     }).join("") + "</div>";
   }
-  function renderSettingRow(entry, ctx, noteNumbers) {
+  function renderSettingRow(entry, ctx) {
     var setting2 = ctx.settingsDraft || {};
     if (entry.type === "segment") {
       var options = (entry.options || []).map(function(option) {
@@ -14726,7 +14717,6 @@ Are you sure to continue downloading?`,
       return renderSegment(t("s." + entry.key), entry.action, options, setting2[entry.key] || entry.default);
     }
     var label = t("s." + entry.key);
-    var sup = entry.noteKey ? "<sup>(" + noteNumbers[entry.noteKey] + ")</sup>" : "";
     var disabled = typeof entry.disabled === "function" && entry.disabled(ctx);
     var disabledClass = disabled ? " ehD-setting-row--disabled" : "";
     var disabledTitle = disabled && entry.disabledTitleKey ? ' title="' + esc(t(entry.disabledTitleKey)) + '"' : "";
@@ -14737,10 +14727,10 @@ Are you sure to continue downloading?`,
         controls[sub.paramName || sub.key] = renderControl(sub, setting2);
       });
       var inner = entry.inline && entry.inline.length ? interpolateLabel(label, controls) : esc(label);
-      content = '<label class="ehD-check-row"><input class="ehD-input-check" type="checkbox" data-setting="' + esc(entry.key) + '"' + (setting2[entry.key] ? " checked" : "") + (disabled ? " disabled" : "") + "><span>" + inner + "</span></label>" + (sup ? " " + sup : "");
+      content = '<label class="ehD-check-row"><input class="ehD-input-check" type="checkbox" data-setting="' + esc(entry.key) + '"' + (setting2[entry.key] ? " checked" : "") + (disabled ? " disabled" : "") + "><span>" + inner + "</span></label>";
     } else if (entry.type === "number" || entry.type === "text") {
       var input = renderControl(entry, setting2);
-      content = "<label>" + interpolateLabel(label, { input }) + "</label>" + (sup ? " " + sup : "");
+      content = "<label>" + interpolateLabel(label, { input }) + "</label>";
     } else {
       content = esc(label);
     }
@@ -14755,14 +14745,13 @@ Are you sure to continue downloading?`,
   }
   function renderSettingsTab(ctx) {
     var setting2 = ctx.settingsDraft || {};
-    var noteNumbers = getNoteNumbers();
     var html = '<div class="ehD-subtabs" role="tablist" aria-label="' + esc(t("tab.settings")) + '"><button class="ehD-subtab" type="button" role="tab" data-action="settings-tab" data-subtab="basic" aria-selected="' + (ctx.settingsTab === "basic" ? "true" : "false") + '">' + esc(t("settings.tab.basic")) + '</button><button class="ehD-subtab" type="button" role="tab" data-action="settings-tab" data-subtab="advanced" aria-selected="' + (ctx.settingsTab === "advanced" ? "true" : "false") + '">' + esc(t("settings.tab.advanced")) + "</button></div>";
     html += '<div class="ehD-settings-body">';
     if (ctx.settingsTab === "advanced") {
       SETTINGS_SCHEMA.filter(function(entry) {
         return entry.group === "advanced";
       }).forEach(function(entry) {
-        html += renderSettingRow(entry, ctx, noteNumbers);
+        html += renderSettingRow(entry, ctx);
       });
       html += '<div class="ehD-inline-note" style="margin-top:10px;align-items:flex-start">' + icon("info") + "<span><strong>" + esc(t("settings.builtin.title")) + "</strong><br>" + esc(t("settings.builtin.list")) + "</span></div>";
       html += '<div class="ehD-disclosure ehD-notes"><button class="ehD-disclosure-trigger" type="button" data-action="toggle-notes" aria-expanded="' + (ctx.notesOpen ? "true" : "false") + '">' + icon("info") + '<span class="ehD-disclosure-label">' + esc(t("settings.notes")) + "</span>" + icon("chevronDown", "ehD-disclosure-chevron") + '</button><div class="ehD-notes-body"' + (ctx.notesOpen ? "" : " hidden") + "><p>" + esc(t("n.compression")) + "</p><p>" + esc(t("n.storeInFs")) + "</p></div></div>";
@@ -14776,7 +14765,7 @@ Are you sure to continue downloading?`,
       SETTINGS_SCHEMA.filter(function(entry) {
         return entry.group === "basic";
       }).forEach(function(entry) {
-        html += renderSettingRow(entry, ctx, noteNumbers);
+        html += renderSettingRow(entry, ctx);
       });
       html += '<div class="ehD-setting-templates ehD-setting-templates--shared"><p class="ehD-helper">' + esc(t("settings.template.note")) + "</p>" + renderTemplateList() + "</div>";
     }
@@ -14785,7 +14774,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.30 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai Ultimate Downloader v2.0.31 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -15582,7 +15571,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 `;
 
   // src/ui/widget.js
-  var VERSION = "2.0.30";
+  var VERSION = "2.0.31";
   var LISTING_SCROLL_PADDING = 8;
   function scrollIntoViewMinimal(container, target, options) {
     if (!container || !target) return false;

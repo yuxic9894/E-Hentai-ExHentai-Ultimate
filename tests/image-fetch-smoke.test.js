@@ -113,6 +113,8 @@ function createEnv(options = {}) {
     'thread-count': 1,
     'retry-count': 1,
     'store-in-fs': false,
+    'dir-name': '',
+    'file-name': '',
     ...(options.settings || {}),
   };
   const settingsJson = JSON.stringify(settings);

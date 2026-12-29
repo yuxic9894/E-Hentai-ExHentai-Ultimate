@@ -114,6 +114,8 @@ async function setupGallery(options = {}) {
     'save-info': 'none',
     'checksum': false,
     'thread-count': 1,
+    'dir-name': '',
+    'file-name': '',
     ...(options.settings || {}),
   };
   const settingsJson = JSON.stringify(settings);

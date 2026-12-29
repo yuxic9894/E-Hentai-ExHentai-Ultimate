@@ -4,7 +4,6 @@ export {
 	LANGUAGE_OPTIONS,
 	TEMPLATE_KEYS,
 	getSchemaEntry,
-	getNoteNumbers,
 	renderSettingsTab,
 	fillSettingsPanel,
 	readSettingsPanel

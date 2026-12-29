@@ -658,9 +658,20 @@ describe('panel-list', () => {
       { id: 3, timestamp: new Date(2026, 11, 28, 9, 5, 9).getTime(), key: 'log.page.retry', params: { page: 2, current: 1, max: 3 }, level: 'warn' },
     ];
     const collapsed = toDom(renderLogSection(baseCtx({ logs })));
-    expect(collapsed.querySelector('.ehD-log-toggle').textContent).toContain('日志');
+    const toggle = collapsed.querySelector('.ehD-log-toggle');
+    expect(toggle.textContent).toContain('日志');
     expect(collapsed.querySelector('.ehD-log-count').textContent).toBe('3');
-    expect(collapsed.querySelector('.ehD-log-toggle').getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    const toggleChildren = Array.from(toggle.children);
+    expect(toggleChildren.length).toBe(3);
+    expect(toggleChildren[0].tagName).toBe('SPAN');
+    expect(toggleChildren[0].className).toBe('ehD-log-count');
+    expect(toggleChildren[0].textContent).toBe('3');
+    expect(toggleChildren[1].tagName).toBe('SPAN');
+    expect(toggleChildren[1].textContent).toBe('日志');
+    expect(toggleChildren[2].tagName.toLowerCase()).toBe('svg');
+    expect(toggleChildren[2].classList.contains('ehD-log-chevron')).toBe(true);
+    expect(toggleChildren[2].querySelector('path').getAttribute('d')).toBe('m6 9 6 6 6-6');
     expect(collapsed.querySelector('.ehD-log-body')).toBeNull();
     expect(collapsed.querySelector('[data-action="clear-logs"]').disabled).toBe(false);
 

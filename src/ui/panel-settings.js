@@ -77,7 +77,7 @@ var SETTINGS_SCHEMA = [
 		type: 'text',
 		group: 'basic',
 		placeholder: '{gid}_{token}',
-		default: '',
+		default: '{subtitle} ',
 		inputWidth: '112px'
 	},
 	{
@@ -85,7 +85,7 @@ var SETTINGS_SCHEMA = [
 		type: 'text',
 		group: 'basic',
 		placeholder: '{title}',
-		default: '',
+		default: '{subtitle} ',
 		inputWidth: '112px'
 	},
 	{
@@ -95,15 +95,13 @@ var SETTINGS_SCHEMA = [
 		min: 0,
 		max: 9,
 		default: 0,
-		inputWidth: '46px',
-		noteKey: 'n.compression'
+		inputWidth: '46px'
 	},
 	{
 		key: 'store-in-fs',
 		type: 'checkbox',
 		group: 'advanced',
 		default: false,
-		noteKey: 'n.storeInFs',
 		disabled: function (ctx) { return !ctx.isFileSystemAccessSupported; },
 		disabledTitleKey: 's.store-in-fs.unsupported'
 	}
@@ -120,16 +118,6 @@ function getSchemaEntry(key) {
 	return null;
 }
 
-function getNoteNumbers() {
-	var numbers = {};
-	var next = 1;
-	SETTINGS_SCHEMA.forEach(function (entry) {
-		if (!entry.noteKey) return;
-		if (numbers[entry.noteKey] === undefined) numbers[entry.noteKey] = next++;
-	});
-	return numbers;
-}
-
 function renderControl(entry, setting) {
 	var value = setting[entry.key];
 	var attrs = 'class="ehD-text-input ehD-text-input--sm ehD-setting-num" data-setting="' + esc(entry.key) + '"';
@@ -144,7 +132,7 @@ function renderControl(entry, setting) {
 	if (entry.type === 'text') {
 		attrs = 'type="text" class="ehD-text-input ehD-text-input--sm ehD-setting-text" data-setting="' + esc(entry.key) + '"';
 		if (entry.placeholder !== undefined) attrs += ' placeholder="' + esc(entry.placeholder) + '"';
-		attrs += ' value="' + esc(value === undefined || value === null ? '' : value) + '" autocomplete="off" spellcheck="false"';
+		attrs += ' value="' + esc(value === undefined || value === null ? (entry.default === undefined ? '' : entry.default) : value) + '" autocomplete="off" spellcheck="false"';
 		return '<input ' + attrs + '>';
 	}
 	if (entry.type === 'checkbox') {
@@ -168,14 +156,13 @@ function renderTemplateList() {
 	}).join('') + '</div>';
 }
 
-function renderSettingRow(entry, ctx, noteNumbers) {
+function renderSettingRow(entry, ctx) {
 	var setting = ctx.settingsDraft || {};
 	if (entry.type === 'segment') {
 		var options = (entry.options || []).map(function (option) { return [option[0], t(option[1])]; });
 		return renderSegment(t('s.' + entry.key), entry.action, options, setting[entry.key] || entry.default);
 	}
 	var label = t('s.' + entry.key);
-	var sup = entry.noteKey ? '<sup>(' + noteNumbers[entry.noteKey] + ')</sup>' : '';
 	var disabled = typeof entry.disabled === 'function' && entry.disabled(ctx);
 	var disabledClass = disabled ? ' ehD-setting-row--disabled' : '';
 	var disabledTitle = disabled && entry.disabledTitleKey ? ' title="' + esc(t(entry.disabledTitleKey)) + '"' : '';
@@ -186,11 +173,11 @@ function renderSettingRow(entry, ctx, noteNumbers) {
 			controls[sub.paramName || sub.key] = renderControl(sub, setting);
 		});
 		var inner = entry.inline && entry.inline.length ? interpolateLabel(label, controls) : esc(label);
-		content = '<label class="ehD-check-row"><input class="ehD-input-check" type="checkbox" data-setting="' + esc(entry.key) + '"' + (setting[entry.key] ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span>' + inner + '</span></label>' + (sup ? ' ' + sup : '');
+		content = '<label class="ehD-check-row"><input class="ehD-input-check" type="checkbox" data-setting="' + esc(entry.key) + '"' + (setting[entry.key] ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span>' + inner + '</span></label>';
 	}
 	else if (entry.type === 'number' || entry.type === 'text') {
 		var input = renderControl(entry, setting);
-		content = '<label>' + interpolateLabel(label, { input: input }) + '</label>' + (sup ? ' ' + sup : '');
+		content = '<label>' + interpolateLabel(label, { input: input }) + '</label>';
 	}
 	else {
 		content = esc(label);
@@ -213,7 +200,6 @@ function renderSegment(label, action, options, current) {
 
 function renderSettingsTab(ctx) {
 	var setting = ctx.settingsDraft || {};
-	var noteNumbers = getNoteNumbers();
 	var html = '<div class="ehD-subtabs" role="tablist" aria-label="' + esc(t('tab.settings')) + '">' +
 		'<button class="ehD-subtab" type="button" role="tab" data-action="settings-tab" data-subtab="basic" aria-selected="' + (ctx.settingsTab === 'basic' ? 'true' : 'false') + '">' + esc(t('settings.tab.basic')) + '</button>' +
 		'<button class="ehD-subtab" type="button" role="tab" data-action="settings-tab" data-subtab="advanced" aria-selected="' + (ctx.settingsTab === 'advanced' ? 'true' : 'false') + '">' + esc(t('settings.tab.advanced')) + '</button>' +
@@ -221,7 +207,7 @@ function renderSettingsTab(ctx) {
 	html += '<div class="ehD-settings-body">';
 	if (ctx.settingsTab === 'advanced') {
 		SETTINGS_SCHEMA.filter(function (entry) { return entry.group === 'advanced'; }).forEach(function (entry) {
-			html += renderSettingRow(entry, ctx, noteNumbers);
+			html += renderSettingRow(entry, ctx);
 		});
 		html += '<div class="ehD-inline-note" style="margin-top:10px;align-items:flex-start">' + icon('info') + '<span><strong>' + esc(t('settings.builtin.title')) + '</strong><br>' + esc(t('settings.builtin.list')) + '</span></div>';
 		html += '<div class="ehD-disclosure ehD-notes">' +
@@ -238,7 +224,7 @@ function renderSettingsTab(ctx) {
 		html += renderSegment(t('settings.theme'), 'set-theme', THEME_OPTIONS.map(function (value) { return [value, t('settings.theme.' + value)]; }), setting.theme);
 		html += renderSegment(t('settings.language'), 'set-lang', LANGUAGE_OPTIONS, setting.language);
 		SETTINGS_SCHEMA.filter(function (entry) { return entry.group === 'basic'; }).forEach(function (entry) {
-			html += renderSettingRow(entry, ctx, noteNumbers);
+			html += renderSettingRow(entry, ctx);
 		});
 		html += '<div class="ehD-setting-templates ehD-setting-templates--shared"><p class="ehD-helper">' + esc(t('settings.template.note')) + '</p>' + renderTemplateList() + '</div>';
 	}
@@ -346,7 +332,6 @@ export {
 	LANGUAGE_OPTIONS,
 	TEMPLATE_KEYS,
 	getSchemaEntry,
-	getNoteNumbers,
 	renderSettingsTab,
 	fillSettingsPanel,
 	readSettingsPanel

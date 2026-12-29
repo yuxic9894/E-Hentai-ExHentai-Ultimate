@@ -62,14 +62,23 @@ describe('normalizeSetting', () => {
     expect(d['compression-level']).toBe(0);
     expect(d['number-images']).toBe(false);
     expect(d['number-separator']).toBe('');
-    expect(d['dir-name']).toBe('');
-    expect(d['file-name']).toBe('');
+    expect(d['dir-name']).toBe('{subtitle} ');
+    expect(d['file-name']).toBe('{subtitle} ');
     expect(d['store-in-fs']).toBe(false);
     expect(d['theme']).toBe('auto');
     expect(d['language']).toBe('zh-CN');
     expect(d['viewer-image']).toBe('sprite');
     expect(d['viewer-batch']).toBe(5);
     expect(d['download-image']).toBe('original');
+  });
+
+  it('keeps stored dir-name and file-name values including explicitly cleared ones', () => {
+    const saved = normalizeSetting({ 'dir-name': '{subtitle} ', 'file-name': '{gid}_{token}' });
+    expect(saved['dir-name']).toBe('{subtitle} ');
+    expect(saved['file-name']).toBe('{gid}_{token}');
+    const cleared = normalizeSetting({ 'dir-name': '', 'file-name': '' });
+    expect(cleared['dir-name']).toBe('');
+    expect(cleared['file-name']).toBe('');
   });
 
   it('normalizes viewer-image to sprite, resample or full', () => {

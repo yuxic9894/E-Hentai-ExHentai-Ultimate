@@ -8,6 +8,7 @@ import {
   sanitizeZipPath,
   sanitizeZipFileName,
 } from '../src/core/filename.js';
+import { DEFAULT_SETTINGS } from '../src/core/constants.js';
 
 describe('getSafeName', () => {
   it('replaces danger characters with dashes', () => {
@@ -310,6 +311,17 @@ describe('computeOutputName', () => {
       fileName: '[Argon (Kuzuya)] Sample Title',
       outputName: '4435713_394ebf9d8b/[Argon (Kuzuya)] Sample Title.zip',
     });
+  });
+
+  it('uses the {subtitle} default templates from DEFAULT_SETTINGS and trims the trailing space', () => {
+    const result = computeOutputName(meta, {}, DEFAULT_SETTINGS);
+    expect(result.dirName).toBe('副标题');
+    expect(result.fileName).toBe('副标题');
+    expect(result.outputName).toBe('副标题/副标题.zip');
+    const noSubtitle = computeOutputName({ ...meta, subtitle: '' }, {}, DEFAULT_SETTINGS);
+    expect(noSubtitle.dirName).toBe('[Argon (Kuzuya)] Sample Title');
+    expect(noSubtitle.fileName).toBe('[Argon (Kuzuya)] Sample Title');
+    expect(noSubtitle.outputName).toBe('[Argon (Kuzuya)] Sample Title/[Argon (Kuzuya)] Sample Title.zip');
   });
 
   it('prefers per-item options over global settings', () => {

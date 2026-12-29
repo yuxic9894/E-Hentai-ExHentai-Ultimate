@@ -400,12 +400,13 @@ export default {
 	'settings.template.gid': '<code>{gid}</code> Gallery GID',
 	'settings.template.gid.title': 'You can find GID and token at the address bar like this: exhentai.org/g/[GID]/[Token]/',
 	'settings.template.token': '<code>{token}</code> Gallery token',
+	'settings.template.token.title': 'Gallery token, found in the address bar like exhentai.org/g/[GID]/[Token]/',
 	'settings.template.title': '<code>{title}</code> Gallery title',
 	'settings.template.title.title': 'English title or romanized title, usually the first line of the title.',
 	'settings.template.subtitle': '<code>{subtitle}</code> Gallery subtitle',
 	'settings.template.subtitle.title': 'Original language title, usually the second line of the title.',
-	'settings.template.category': '<code>{tag}</code>, <code>{category}</code> Gallery category',
-	'settings.template.category.title': 'Gallery category name, output in uppercase.',
+	'settings.template.category': '<code>{tag}</code>, <code>{category}</code> Gallery category (identical, e.g. DOUJINSHI)',
+	'settings.template.category.title': 'Gallery category name, e.g. Doujinshi, Manga, Non-H, output in uppercase; {tag} and {category} are interchangeable.',
 	'settings.template.uploader': '<code>{uploader}</code> Uploader',
 	'settings.template.uploader.title': 'Can be found on the left side of the gallery page.',
 
@@ -428,6 +429,6 @@ export default {
 	's.store-in-fs': 'Use File System Access API to stream large Zip files',
 	's.store-in-fs.unsupported': 'Only Chrome / Edge supports this feature',
 
-	'n.compression': '(1) Higher compression level can get smaller file without losing any data, but may take more time. If you have a decent CPU you can set it higher, and if you\'re using macOS set it to at least 1.',
-	'n.storeInFs': '(2) Requires Chrome / Edge. When enabled, you choose the save location before downloading starts and the Zip is streamed to disk, using less memory and allowing larger Zip files.'
+	'n.compression': 'Higher compression level can get smaller file without losing any data, but may take more time. If you have a decent CPU you can set it higher, and if you\'re using macOS set it to at least 1.',
+	'n.storeInFs': 'Requires Chrome / Edge. When enabled, you choose the save location before downloading starts and the Zip is streamed to disk, using less memory and allowing larger Zip files.'
 };

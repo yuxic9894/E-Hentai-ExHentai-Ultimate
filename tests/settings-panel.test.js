@@ -5,7 +5,6 @@ import {
   LANGUAGE_OPTIONS,
   TEMPLATE_KEYS,
   getSchemaEntry,
-  getNoteNumbers,
   renderSettingsTab,
   fillSettingsPanel,
   readSettingsPanel,
@@ -56,9 +55,17 @@ describe('v2 settings schema', () => {
     expect(TEMPLATE_KEYS).toEqual(['gid', 'token', 'title', 'subtitle', 'category', 'uploader']);
   });
 
-  it('numbers the two advanced notes', () => {
-    const numbers = getNoteNumbers();
-    expect(numbers).toEqual({ 'n.compression': 1, 'n.storeInFs': 2 });
+  it('defaults dir-name and file-name templates to {subtitle} ', () => {
+    expect(getSchemaEntry('dir-name').default).toBe('{subtitle} ');
+    expect(getSchemaEntry('file-name').default).toBe('{subtitle} ');
+    expect(getSchemaEntry('dir-name').placeholder).toBe('{gid}_{token}');
+    expect(getSchemaEntry('file-name').placeholder).toBe('{title}');
+    const rawPanel = renderTab({ settingsDraft: {} });
+    expect(control(rawPanel, 'dir-name').value).toBe('{subtitle} ');
+    expect(control(rawPanel, 'file-name').value).toBe('{subtitle} ');
+    const clearedPanel = renderTab({ settingsDraft: normalizeSetting({ 'dir-name': '', 'file-name': '' }) });
+    expect(control(clearedPanel, 'dir-name').value).toBe('');
+    expect(control(clearedPanel, 'file-name').value).toBe('');
   });
 });
 
@@ -81,6 +88,8 @@ describe('renderSettingsTab', () => {
     expect(control(panel, 'viewer-batch').value).toBe('5');
     expect(control(panel, 'thread-count').getAttribute('min')).toBe('1');
     expect(control(panel, 'thread-count').value).toBe('5');
+    expect(control(panel, 'dir-name').value).toBe('{subtitle} ');
+    expect(control(panel, 'file-name').value).toBe('{subtitle} ');
     expect(control(panel, 'compression-level')).toBeNull();
   });
 
@@ -162,6 +171,16 @@ describe('renderSettingsTab', () => {
     expect(text).toContain('画廊副标题');
     expect(text).toContain('画廊分类');
     expect(text).toContain('上传者');
+    expect(text).toContain('画廊分类（两者相同，如 DOUJINSHI）');
+    for (const token of tokens) {
+      expect(token.getAttribute('title')).toBeTruthy();
+      expect(token.getAttribute('title')).not.toContain('settings.');
+    }
+    const category = Array.from(tokens).find((token) => token.textContent.includes('画廊分类'));
+    expect(category.getAttribute('title')).toContain('Doujinshi、Manga、Non-H');
+    expect(category.getAttribute('title')).toContain('{tag} 与 {category} 完全等效');
+    const tokenChip = Array.from(tokens).find((token) => token.textContent.includes('{token}'));
+    expect(tokenChip.getAttribute('title')).toBe('画廊 token，可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/');
   });
 
   it('renders advanced rows, builtin note and notes disclosure', () => {
@@ -183,6 +202,32 @@ describe('renderSettingsTab', () => {
     expect(feedback.querySelector('svg')).not.toBeNull();
     expect(panel.lastElementChild.contains(feedback)).toBe(true);
     expect(control(panel, 'thread-count')).toBeNull();
+  });
+
+  it('renders no (1)/(2) footnote markers in the advanced tab and keeps both notes paragraphs', () => {
+    setLanguage('zh-CN');
+    const panel = renderTab({ settingsTab: 'advanced', notesOpen: true });
+    expect(panel.querySelectorAll('sup').length).toBe(0);
+    expect(panel.textContent).not.toContain('(1)');
+    expect(panel.textContent).not.toContain('(2)');
+    const notes = panel.querySelector('.ehD-notes-body');
+    expect(notes.hasAttribute('hidden')).toBe(false);
+    const paragraphs = Array.from(notes.querySelectorAll('p')).map((p) => p.textContent);
+    expect(paragraphs).toEqual([t('n.compression'), t('n.storeInFs')]);
+    expect(paragraphs[0].startsWith('(1)')).toBe(false);
+    expect(paragraphs[1].startsWith('(2)')).toBe(false);
+    expect(paragraphs[0]).toContain('更高的压缩级别');
+    expect(paragraphs[1]).toContain('需要 Chrome / Edge');
+    setLanguage('en');
+    const enPanel = renderTab({ settingsTab: 'advanced', notesOpen: true });
+    expect(enPanel.querySelectorAll('sup').length).toBe(0);
+    expect(enPanel.textContent).not.toContain('(1)');
+    expect(enPanel.textContent).not.toContain('(2)');
+    const enParagraphs = Array.from(enPanel.querySelectorAll('.ehD-notes-body p')).map((p) => p.textContent);
+    expect(enParagraphs).toEqual([t('n.compression'), t('n.storeInFs')]);
+    expect(enParagraphs[0]).toContain('Higher compression level');
+    expect(enParagraphs[1]).toContain('Requires Chrome / Edge');
+    setLanguage('zh-CN');
   });
 
   it('marks store-in-fs as disabled when File System Access is unsupported', () => {
@@ -293,7 +338,13 @@ describe('settings auto-save layout', () => {
     const advanced = renderTab({ settingsTab: 'advanced', logs, logOpen: false });
     expect(advanced.querySelector('.ehD-log')).not.toBeNull();
     expect(advanced.querySelector('.ehD-log-count').textContent).toBe('1');
-    expect(advanced.querySelector('[data-action="toggle-log"]')).not.toBeNull();
+    const toggle = advanced.querySelector('[data-action="toggle-log"]');
+    expect(toggle).not.toBeNull();
+    const toggleChildren = Array.from(toggle.children);
+    expect(toggleChildren.length).toBe(3);
+    expect(toggleChildren[0].className).toBe('ehD-log-count');
+    expect(toggleChildren[1].textContent).toBe('日志');
+    expect(toggleChildren[2].classList.contains('ehD-log-chevron')).toBe(true);
     expect(advanced.querySelector('[data-action="clear-logs"]')).not.toBeNull();
     const feedback = advanced.querySelector('[data-action="feedback"]');
     expect(feedback).not.toBeNull();
