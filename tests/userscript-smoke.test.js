@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.59');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.60');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -1535,6 +1535,44 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       shadow.querySelector('[data-action="set-download-image"][data-value="resample"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => JSON.parse(stored['ehD-setting'])['download-image'] === 'resample');
       expect(shadow.querySelector('[data-action="settings-save"]')).toBeNull();
+      expect(shadow.querySelector('.ehD-dirty-dot')).toBeNull();
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('renders and immediately saves the image format conversion segment next to download-image', async () => {
+    const { w, errors, stored } = setupViewerEnv({ 'thread-count': 5 });
+    stored['ehD-setting'] = JSON.stringify({ 'thread-count': 5 });
+    try {
+      w.eval(script);
+      await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
+      let shadow = getShadow(w);
+      shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      shadow = getShadow(w);
+      const downloadRow = shadow.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
+      const convertRow = shadow.querySelector('[data-action="set-convert-image"]').closest('.ehD-setting-row');
+      expect(convertRow).toBe(downloadRow);
+      expect(downloadRow.classList.contains('ehD-setting-row--pair')).toBe(true);
+      expect(Array.from(convertRow.querySelectorAll('[data-action="set-convert-image"]')).map((el) => [el.dataset.value, el.textContent])).toEqual([
+        ['none', '不转换'],
+        ['jpeg', 'JPEG'],
+        ['png', 'PNG'],
+      ]);
+      expect(shadow.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('true');
+      expect(shadow.querySelector('[data-action="set-theme"]').closest('.ehD-setting-row')).toBe(shadow.querySelector('[data-action="set-lang"]').closest('.ehD-setting-row'));
+      expect(shadow.querySelector('[data-action="set-gallery-title"]')).toBeNull();
+      shadow.querySelector('[data-action="set-convert-image"][data-value="jpeg"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-setting'])['convert-image'] === 'jpeg');
+      shadow = getShadow(w);
+      expect(shadow.querySelector('[data-action="set-convert-image"][data-value="jpeg"]').getAttribute('aria-checked')).toBe('true');
+      expect(shadow.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('false');
+      shadow.querySelector('[data-action="set-convert-image"][data-value="png"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-setting'])['convert-image'] === 'png');
+      shadow = getShadow(w);
+      expect(shadow.querySelector('[data-action="set-convert-image"][data-value="png"]').getAttribute('aria-checked')).toBe('true');
+      expect(shadow.querySelector('[data-action="set-convert-image"][data-value="jpeg"]').getAttribute('aria-checked')).toBe('false');
       expect(shadow.querySelector('.ehD-dirty-dot')).toBeNull();
       expect(errors).toEqual([]);
     } finally {
@@ -3307,8 +3345,8 @@ describe('built userscript add-state and detail dedupe smoke test', () => {
       const detail = row.querySelector('.ehD-queue-detail-panel .ehD-split-detail');
       expect(detail.querySelector('.ehD-queue-output').textContent).toContain('First Gallery Title');
       expect(detail.querySelector('.ehD-split-title')).toBeNull();
-      expect(detail.querySelector('.ehD-split-head').children.length).toBe(1);
-      expect(detail.querySelector('.ehD-split-count').textContent).toContain('/15');
+      expect(detail.querySelector('.ehD-split-head')).toBeNull();
+      expect(detail.querySelector('.ehD-split-count')).toBeNull();
       expect(row.querySelector('.ehD-queue-body > .ehD-queue-output')).toBeNull();
 
       w.document.querySelector('.ehD-view-btn[data-ehd-view="4435713"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -3431,8 +3469,11 @@ describe('built userscript gallery display name smoke test', () => {
       let shadow = getShadow(w);
       clickAction(w, '[data-action="tab"][data-tab="settings"]');
       shadow = getShadow(w);
+      expect(shadow.querySelector('[data-action="set-gallery-title"]')).toBeNull();
+      clickAction(w, '[data-action="settings-tab"][data-subtab="viewer"]');
+      shadow = getShadow(w);
       expect(shadow.querySelector('[data-action="set-gallery-title"]')).not.toBeNull();
-      expect(shadow.querySelectorAll('[data-action="set-lang"]').length).toBe(5);
+      expect(shadow.querySelector('[data-action="set-lang"]')).toBeNull();
       expect(shadow.querySelector('[data-action="set-gallery-title"][data-value="default"]').getAttribute('aria-checked')).toBe('true');
       expect(shadow.querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('false');
 
@@ -3444,6 +3485,8 @@ describe('built userscript gallery display name smoke test', () => {
       await waitFor(() => getShadow(w).querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked') === 'true');
       const saved = JSON.parse(stored['ehD-setting']);
       expect(saved.language).toBe('auto');
+      clickAction(w, '[data-action="settings-tab"][data-subtab="basic"]');
+      expect(getShadow(w).querySelectorAll('[data-action="set-lang"]').length).toBe(5);
       expect(getShadow(w).querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
 
       clickAction(w, '[data-action="tab"][data-tab="current"]');
@@ -3482,6 +3525,7 @@ describe('built userscript gallery display name smoke test', () => {
       await waitFor(() => !getShadow(w).querySelector('.ehD-viewer'));
 
       clickAction(w, '[data-action="tab"][data-tab="settings"]');
+      clickAction(w, '[data-action="settings-tab"][data-subtab="viewer"]');
       clickAction(w, '[data-action="set-gallery-title"][data-value="default"]');
       await waitFor(() => {
         const savedNow = stored['ehD-setting'] ? JSON.parse(stored['ehD-setting']) : null;
@@ -3517,6 +3561,7 @@ describe('built userscript gallery display name smoke test', () => {
       const shadow = getShadow(w);
       expect(shadow.querySelector('.ehD-gallery-title').getAttribute('title')).toBe('English Gallery Title');
       clickAction(w, '[data-action="tab"][data-tab="settings"]');
+      clickAction(w, '[data-action="settings-tab"][data-subtab="viewer"]');
       expect(getShadow(w).querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('true');
       expect(errors).toEqual([]);
     } finally {

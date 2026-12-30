@@ -62,6 +62,23 @@ describe('i18n tables', () => {
     expect(en['viewer.immersiveExit']).toBe('Exit immersive');
   });
 
+  it('labels the image format conversion setting in all four languages', () => {
+    const expected = {
+      'zh-CN': ['图片格式转换', '不转换', 'JPEG', 'PNG'],
+      en: ['Image format conversion', 'None', 'JPEG', 'PNG'],
+      ja: ['画像形式の変換', '変換なし', 'JPEG', 'PNG'],
+      ko: ['이미지 형식 변환', '변환 안 함', 'JPEG', 'PNG'],
+    };
+    for (const [lang, labels] of Object.entries(expected)) {
+      setLanguage(lang);
+      expect(t('s.convert-image'), lang).toBe(labels[0]);
+      expect(t('s.convert-image.none'), lang).toBe(labels[1]);
+      expect(t('s.convert-image.jpeg'), lang).toBe(labels[2]);
+      expect(t('s.convert-image.png'), lang).toBe(labels[3]);
+    }
+    setLanguage('zh-CN');
+  });
+
   it('labels the gallery display name setting in all four languages', () => {
     const expected = {
       'zh-CN': ['图库显示名称', '默认标题', '日文标题'],
@@ -114,7 +131,7 @@ describe('i18n tables', () => {
       'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
       'account.toggle', 'account.quotaLabel', 'account.quotaValue', 'account.quota.ip', 'account.quota.loading', 'account.quota.empty', 'account.ip', 'account.ip.normal', 'account.ip.banned', 'account.ip.bannedRemaining', 'account.ip.restricted', 'account.ip.suspended', 'account.ip.loading', 'account.ip.unknown', 'account.ip.fetchFailed', 'account.fetchFailed', 'account.fetchFailedCache', 'account.updated', 'account.updated.never', 'account.refresh', 'account.duration.hm', 'account.duration.h', 'account.duration.m', 'account.duration.s',
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.imageMode', 'viewer.imageModeShort.sprite', 'viewer.imageModeShort.resample', 'viewer.imageModeShort.full', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
-      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoomHint', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample', 's.gallery-title', 's.gallery-title.default', 's.gallery-title.japanese',
+      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoomHint', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample', 's.convert-image', 's.convert-image.none', 's.convert-image.jpeg', 's.convert-image.png', 's.gallery-title', 's.gallery-title.default', 's.gallery-title.japanese',
       'log.title', 'log.empty', 'log.clear', 'log.gallery.start', 'log.gallery.pause', 'log.gallery.resume', 'log.gallery.done', 'log.gallery.failed', 'log.page.start', 'log.page.done', 'log.page.failed', 'log.page.retry', 'log.quota', 'log.network',
       'launcher.label', 'launcher.open', 'launcher.aria', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.cost', 'gallery.quotaShort', 'gallery.large.note', 'gallery.large.batchNote',

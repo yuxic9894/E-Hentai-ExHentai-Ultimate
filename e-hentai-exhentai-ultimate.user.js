@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.59
+// @version      2.0.60
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8047,7 +8047,8 @@
     "viewer-batch": 5,
     "viewer-zoom": false,
     "viewer-reading": "single",
-    "download-image": "original"
+    "download-image": "original",
+    "convert-image": "none"
   };
   var SETTINGS_VERSION = 2;
   var NUMERIC_SETTING_LIMITS = {
@@ -8077,6 +8078,8 @@
   var VIEWER_SWIPE_THRESHOLD = 48;
   var VIEWER_SWIPE_SLOP = 8;
   var DOWNLOAD_IMAGE_MODES = ["resample", "original"];
+  var IMAGE_CONVERT_MODES = ["none", "jpeg", "png"];
+  var IMAGE_CONVERT_JPEG_QUALITY = 0.92;
   var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
   var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
   var VIEWER_IMAGE_CONCURRENCY = 3;
@@ -9488,6 +9491,10 @@
     "s.download-image": "下载图片",
     "s.download-image.original": "原图",
     "s.download-image.resample": "1280x 缩放图",
+    "s.convert-image": "图片格式转换",
+    "s.convert-image.none": "不转换",
+    "s.convert-image.jpeg": "JPEG",
+    "s.convert-image.png": "PNG",
     "s.gallery-title": "图库显示名称",
     "s.gallery-title.default": "默认标题",
     "s.gallery-title.japanese": "日文标题",
@@ -9932,6 +9939,10 @@ Are you sure to continue downloading?`,
     "s.download-image": "Download image",
     "s.download-image.original": "Original image",
     "s.download-image.resample": "1280x resized image",
+    "s.convert-image": "Image format conversion",
+    "s.convert-image.none": "None",
+    "s.convert-image.jpeg": "JPEG",
+    "s.convert-image.png": "PNG",
     "s.gallery-title": "Gallery display name",
     "s.gallery-title.default": "Default title",
     "s.gallery-title.japanese": "Japanese title",
@@ -10364,6 +10375,10 @@ Are you sure to continue downloading?`,
     "s.download-image": "ダウンロードする画像",
     "s.download-image.original": "原画像",
     "s.download-image.resample": "1280x リサイズ画像",
+    "s.convert-image": "画像形式の変換",
+    "s.convert-image.none": "変換なし",
+    "s.convert-image.jpeg": "JPEG",
+    "s.convert-image.png": "PNG",
     "s.gallery-title": "ギャラリー表示名",
     "s.gallery-title.default": "デフォルトタイトル",
     "s.gallery-title.japanese": "日本語タイトル",
@@ -10796,6 +10811,10 @@ Are you sure to continue downloading?`,
     "s.download-image": "다운로드할 이미지",
     "s.download-image.original": "원본 이미지",
     "s.download-image.resample": "1280x 리사이즈 이미지",
+    "s.convert-image": "이미지 형식 변환",
+    "s.convert-image.none": "변환 안 함",
+    "s.convert-image.jpeg": "JPEG",
+    "s.convert-image.png": "PNG",
     "s.gallery-title": "갤러리 표시 이름",
     "s.gallery-title.default": "기본 제목",
     "s.gallery-title.japanese": "일본어 제목",
@@ -10940,6 +10959,7 @@ Are you sure to continue downloading?`,
     if (VIEWER_READING_MODES.indexOf(s["viewer-reading"]) < 0) s["viewer-reading"] = "single";
     if (typeof s["viewer-zoom"] !== "boolean") s["viewer-zoom"] = DEFAULT_SETTINGS["viewer-zoom"];
     if (DOWNLOAD_IMAGE_MODES.indexOf(s["download-image"]) < 0) s["download-image"] = "original";
+    if (IMAGE_CONVERT_MODES.indexOf(s["convert-image"]) < 0) s["convert-image"] = DEFAULT_SETTINGS["convert-image"];
     if (typeof s["number-separator"] !== "string") s["number-separator"] = String(s["number-separator"] == null ? "" : s["number-separator"]);
     if (typeof s["dir-name"] !== "string") s["dir-name"] = String(s["dir-name"] == null ? "" : s["dir-name"]);
     if (typeof s["file-name"] !== "string") s["file-name"] = String(s["file-name"] == null ? "" : s["file-name"]);
@@ -12834,6 +12854,17 @@ Are you sure to continue downloading?`,
   }
 
   // src/core/download/image-fetcher.js
+  function resolveContentType(ctx) {
+    var headers = ctx && ctx.res ? ctx.res.responseHeaders : null;
+    if (typeof headers === "string") {
+      var match = headers.match(/content-type:\s*([^\r\n;]+)/i);
+      if (match) return match[1].trim();
+    }
+    if (ctx && Array.isArray(ctx.mime) && ctx.mime[0] && ctx.mime[1]) {
+      return (ctx.mime[0] + "/" + ctx.mime[1]).trim();
+    }
+    return "";
+  }
   function createImageResponseHandlers(deps) {
     deps = deps || {};
     var getImageList = deps.getImageList || function() {
@@ -13030,6 +13061,7 @@ Are you sure to continue downloading?`,
       var response = ctx.response;
       var imageList = getImageList();
       var myId = ctx.downloadId !== void 0 ? ctx.downloadId : getDownloadId();
+      var contentType = resolveContentType(ctx);
       try {
         var imageName = imageList[index]["imageName"];
         if (ehDownloadRegex.resFileName.test(res.responseHeaders)) {
@@ -13080,7 +13112,7 @@ Are you sure to continue downloading?`,
               return failedFetching2(index, nodeList);
             }
             markSucceeded2(nodeList, index);
-            storeRes2(response, index);
+            storeRes2(response, index, { contentType });
             releaseResponse2(res);
             response = null;
           }).catch(function(error) {
@@ -13099,7 +13131,7 @@ Are you sure to continue downloading?`,
         }
       }
       markSucceeded2(nodeList, index);
-      storeRes2(response, index);
+      storeRes2(response, index, { contentType });
       releaseResponse2(res);
       response = null;
     }
@@ -13144,6 +13176,398 @@ Are you sure to continue downloading?`,
       handleOk,
       handleUnknownError
     };
+  }
+
+  // src/core/download/image-convert.js
+  var TARGET_FORMATS = {
+    jpeg: { mode: "jpeg", mime: "image/jpeg", ext: "jpg", quality: IMAGE_CONVERT_JPEG_QUALITY },
+    png: { mode: "png", mime: "image/png", ext: "png" }
+  };
+  var MIME_FORMATS = {
+    "image/jpeg": "jpeg",
+    "image/jpg": "jpeg",
+    "image/pjpeg": "jpeg",
+    "image/png": "png",
+    "image/apng": "png",
+    "image/x-png": "png",
+    "image/gif": "gif",
+    "image/webp": "webp",
+    "image/bmp": "bmp",
+    "image/x-ms-bmp": "bmp",
+    "image/avif": "avif",
+    "image/tiff": "tiff",
+    "image/svg+xml": "svg",
+    "image/heic": "heic",
+    "image/heif": "heif",
+    "image/x-icon": "ico",
+    "image/vnd.microsoft.icon": "ico"
+  };
+  var EXTENSION_FORMATS = {
+    jpg: "jpeg",
+    jpeg: "jpeg",
+    jpe: "jpeg",
+    jfif: "jpeg",
+    pjpeg: "jpeg",
+    png: "png",
+    apng: "png",
+    gif: "gif",
+    webp: "webp",
+    bmp: "bmp",
+    dib: "bmp",
+    avif: "avif",
+    tif: "tiff",
+    tiff: "tiff",
+    svg: "svg",
+    heic: "heic",
+    heif: "heif",
+    ico: "ico",
+    jxl: "jxl"
+  };
+  function normalizeConvertMode(mode) {
+    return IMAGE_CONVERT_MODES.indexOf(mode) >= 0 ? mode : "none";
+  }
+  function formatFromContentType(contentType) {
+    if (!contentType) return null;
+    var value = String(contentType).trim().toLowerCase();
+    if (!value) return null;
+    var semi = value.indexOf(";");
+    if (semi >= 0) value = value.slice(0, semi).trim();
+    if (MIME_FORMATS[value]) return MIME_FORMATS[value];
+    if (value.indexOf("image/") === 0) {
+      var subtype = value.slice(6).trim();
+      if (!subtype) return null;
+      return EXTENSION_FORMATS[subtype] || subtype;
+    }
+    return null;
+  }
+  function getFileExtension(fileName) {
+    var name = String(fileName == null ? "" : fileName);
+    var slash = Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\"));
+    var base = slash >= 0 ? name.slice(slash + 1) : name;
+    var dot = base.lastIndexOf(".");
+    if (dot <= 0 || dot === base.length - 1) return "";
+    return base.slice(dot + 1).toLowerCase();
+  }
+  function formatFromFileName(fileName) {
+    var ext = getFileExtension(fileName);
+    if (!ext) return null;
+    return EXTENSION_FORMATS[ext] || ext;
+  }
+  function detectImageFormat(contentType, fileName) {
+    var fromType = formatFromContentType(contentType);
+    if (fromType) return fromType;
+    return formatFromFileName(fileName);
+  }
+  function needsImageConversion(mode, contentType, fileName) {
+    var target = normalizeConvertMode(mode);
+    if (target === "none") return false;
+    return detectImageFormat(contentType, fileName) !== target;
+  }
+  function replaceFileExtension(fileName, ext) {
+    var name = String(fileName == null ? "" : fileName);
+    if (!name) return name;
+    var slash = Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\"));
+    var dir = slash >= 0 ? name.slice(0, slash + 1) : "";
+    var base = slash >= 0 ? name.slice(slash + 1) : name;
+    var dot = base.lastIndexOf(".");
+    if (dot > 0) base = base.slice(0, dot);
+    var previousDot = base.lastIndexOf(".");
+    if (previousDot > 0 && EXTENSION_FORMATS[base.slice(previousDot + 1).toLowerCase()]) {
+      base = base.slice(0, previousDot);
+    }
+    return dir + base + "." + ext;
+  }
+  function mimeForFormat(format) {
+    if (!format) return "";
+    if (format === "jpeg") return "image/jpeg";
+    if (format === "png") return "image/png";
+    if (format === "gif") return "image/gif";
+    if (format === "webp") return "image/webp";
+    if (format === "bmp") return "image/bmp";
+    if (format === "avif") return "image/avif";
+    if (format === "svg") return "image/svg+xml";
+    if (format === "tiff") return "image/tiff";
+    return "image/" + format;
+  }
+  function toArrayBuffer(data) {
+    if (data === null || data === void 0) return Promise.resolve(new ArrayBuffer(0));
+    var tag = Object.prototype.toString.call(data);
+    if (tag === "[object ArrayBuffer]") return Promise.resolve(data);
+    if (ArrayBuffer.isView(data)) {
+      return Promise.resolve(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+    }
+    if (typeof data.arrayBuffer === "function") {
+      return Promise.resolve().then(function() {
+        return data.arrayBuffer();
+      });
+    }
+    if (typeof FileReader !== "undefined") {
+      return new Promise(function(resolve, reject) {
+        try {
+          var reader = new FileReader();
+          reader.onload = function() {
+            resolve(reader.result);
+          };
+          reader.onerror = function() {
+            reject(reader.error || new Error("Failed to read image data"));
+          };
+          reader.readAsArrayBuffer(data);
+        } catch (error) {
+          reject(error);
+        }
+      });
+    }
+    return Promise.reject(new Error("Unsupported image data"));
+  }
+  function decodeWithBitmap(blob, createBitmap) {
+    return Promise.resolve().then(function() {
+      return createBitmap(blob);
+    }).then(function(bitmap) {
+      if (!bitmap || !(bitmap.width > 0) || !(bitmap.height > 0)) {
+        if (bitmap && typeof bitmap.close === "function") {
+          try {
+            bitmap.close();
+          } catch (e) {
+          }
+        }
+        throw new Error("Decoded image has invalid dimensions");
+      }
+      return {
+        source: bitmap,
+        width: bitmap.width,
+        height: bitmap.height,
+        release: function() {
+          try {
+            if (typeof bitmap.close === "function") bitmap.close();
+          } catch (e) {
+          }
+        }
+      };
+    });
+  }
+  function resolveUrlApi(win) {
+    var urlApi = win && win.URL ? win.URL : typeof URL !== "undefined" ? URL : null;
+    return {
+      create: urlApi && typeof urlApi.createObjectURL === "function" ? urlApi.createObjectURL.bind(urlApi) : null,
+      revoke: urlApi && typeof urlApi.revokeObjectURL === "function" ? urlApi.revokeObjectURL.bind(urlApi) : null
+    };
+  }
+  function decodeWithImageElement(blob, options, win, doc) {
+    return new Promise(function(resolve, reject) {
+      var createImage = options.createImage || function() {
+        return doc.createElement("img");
+      };
+      var urls = resolveUrlApi(win);
+      var createUrl = options.createObjectURL || urls.create;
+      var revokeUrl = options.revokeObjectURL || urls.revoke;
+      if (!createUrl) {
+        reject(new Error("URL.createObjectURL is unavailable"));
+        return;
+      }
+      var img = null;
+      var url = null;
+      var settled = false;
+      function revoke() {
+        if (!url) return;
+        var target = url;
+        url = null;
+        try {
+          if (revokeUrl) revokeUrl(target);
+        } catch (e) {
+        }
+      }
+      function cleanup() {
+        try {
+          if (img) {
+            img.onload = null;
+            img.onerror = null;
+          }
+        } catch (e) {
+        }
+        revoke();
+      }
+      try {
+        img = createImage();
+        img.onload = function() {
+          if (settled) return;
+          settled = true;
+          var width = img.naturalWidth || img.width;
+          var height = img.naturalHeight || img.height;
+          if (!(width > 0) || !(height > 0)) {
+            cleanup();
+            reject(new Error("Decoded image has invalid dimensions"));
+            return;
+          }
+          resolve({
+            source: img,
+            width,
+            height,
+            release: function() {
+              try {
+                img.onload = null;
+                img.onerror = null;
+              } catch (e) {
+              }
+              try {
+                if ("src" in img) img.src = "";
+              } catch (e) {
+              }
+              revoke();
+            }
+          });
+        };
+        img.onerror = function() {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(new Error("Image decode failed"));
+        };
+        url = createUrl(blob);
+        img.src = url;
+      } catch (error) {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(error);
+      }
+    });
+  }
+  function decodeImage(blob, options, win, doc) {
+    var createBitmap;
+    if (options.createImageBitmap !== void 0) createBitmap = options.createImageBitmap;
+    else createBitmap = win && typeof win.createImageBitmap === "function" ? win.createImageBitmap.bind(win) : null;
+    if (typeof createBitmap === "function") return decodeWithBitmap(blob, createBitmap);
+    return decodeWithImageElement(blob, options, win, doc);
+  }
+  function encodeCanvas(canvas, target) {
+    return new Promise(function(resolve, reject) {
+      if (typeof canvas.toBlob !== "function") {
+        reject(new Error("canvas.toBlob is unavailable"));
+        return;
+      }
+      var settled = false;
+      function done(blob) {
+        if (settled) return;
+        settled = true;
+        if (!blob) {
+          reject(new Error("canvas.toBlob returned null"));
+          return;
+        }
+        resolve(blob);
+      }
+      try {
+        if (target.quality !== void 0) canvas.toBlob(done, target.mime, target.quality);
+        else canvas.toBlob(done, target.mime);
+      } catch (error) {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      }
+    });
+  }
+  function defaultLog(message, error) {
+    if (typeof console !== "undefined" && typeof console.warn === "function") {
+      console.warn(message, error);
+    }
+  }
+  function convertImageBytes(data, options) {
+    options = options || {};
+    var mode = normalizeConvertMode(options.mode);
+    var fileName = options.fileName == null ? "" : String(options.fileName);
+    var target = TARGET_FORMATS[mode];
+    if (!target) {
+      return Promise.resolve({ data, converted: false, mode: "none", fileName, skipped: true });
+    }
+    var contentType = options.contentType ? String(options.contentType) : "";
+    var sourceFormat = detectImageFormat(contentType, fileName);
+    if (sourceFormat === mode) {
+      return Promise.resolve({
+        data,
+        converted: false,
+        mode,
+        fileName,
+        mime: target.mime,
+        format: mode,
+        skipped: true
+      });
+    }
+    var log = typeof options.log === "function" ? options.log : defaultLog;
+    var win = options.win !== void 0 ? options.win : typeof window !== "undefined" ? window : null;
+    var doc = options.document !== void 0 ? options.document : win && win.document ? win.document : typeof document !== "undefined" ? document : null;
+    var decoded = null;
+    var canvas = null;
+    return Promise.resolve().then(function() {
+      return toArrayBuffer(data);
+    }).then(function(bytes) {
+      var blobType = contentType || mimeForFormat(sourceFormat);
+      var blob = blobType ? new Blob([bytes], { type: blobType }) : new Blob([bytes]);
+      return decodeImage(blob, options, win, doc);
+    }).then(function(result) {
+      decoded = result;
+      if (!result || !(result.width > 0) || !(result.height > 0)) {
+        throw new Error("Decoded image has invalid dimensions");
+      }
+      var createCanvas = options.createCanvas || function() {
+        if (!doc || typeof doc.createElement !== "function") throw new Error("Canvas is unavailable");
+        return doc.createElement("canvas");
+      };
+      canvas = createCanvas();
+      if (!canvas) throw new Error("Canvas is unavailable");
+      canvas.width = result.width;
+      canvas.height = result.height;
+      var ctx = typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
+      if (!ctx) throw new Error("Canvas 2D context is unavailable");
+      if (mode === "jpeg") {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, result.width, result.height);
+      } else if (typeof ctx.clearRect === "function") {
+        ctx.clearRect(0, 0, result.width, result.height);
+      }
+      ctx.drawImage(result.source, 0, 0, result.width, result.height);
+      return encodeCanvas(canvas, target);
+    }).then(function(outputBlob) {
+      return toArrayBuffer(outputBlob);
+    }).then(function(outBytes) {
+      return {
+        data: outBytes,
+        converted: true,
+        mode,
+        mime: target.mime,
+        ext: target.ext,
+        format: mode,
+        sourceFormat,
+        fileName: replaceFileExtension(fileName, target.ext),
+        byteLength: outBytes.byteLength
+      };
+    }).catch(function(error) {
+      log("[EHD] Image conversion failed; keeping original bytes.", error);
+      return {
+        data,
+        converted: false,
+        failed: true,
+        mode,
+        fileName,
+        sourceFormat,
+        error
+      };
+    }).then(function(result) {
+      if (decoded && typeof decoded.release === "function") {
+        try {
+          decoded.release();
+        } catch (e) {
+        }
+      }
+      decoded = null;
+      if (canvas) {
+        try {
+          canvas.width = 0;
+          canvas.height = 0;
+        } catch (e) {
+        }
+      }
+      canvas = null;
+      return result;
+    });
   }
 
   // src/core/state.js
@@ -16352,11 +16776,9 @@ Are you sure to continue downloading?`,
     var total = Number(ctx.splitTotal) || 0;
     var selected = ctx.splitSelected || [];
     var selectedSet = new Set(selected);
-    var selectedCount = selected.length;
     var pagesState = ctx.splitPages || {};
     var pages = pagesState.pages || [];
     var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
-    var head = '<div class="ehD-split-head"><span class="ehD-split-count">' + esc(total > 0 ? t("list.split.selected", { selected: fmtNum(selectedCount), total: fmtNum(total) }) : t("list.split.noPages")) + "</span></div>";
     var metaLine = "";
     if (output && output.outputName) {
       metaLine += '<span class="ehD-queue-output" title="' + esc(t("list.output", { name: output.outputName })) + '">' + icon("file") + "<span>" + esc(output.outputName) + "</span></span>";
@@ -16429,7 +16851,7 @@ Are you sure to continue downloading?`,
       body = '<div class="ehD-split-pages">' + rows + notes + "</div>";
     }
     var hint = '<p class="ehD-helper" style="margin-top:5px">' + esc(t("list.split.hint")) + "</p>";
-    return '<div class="ehD-split-detail" data-page-list-key="' + esc(item.id) + '">' + head + metaLine + rangeRow + rangeError + pageProgress + hint + body + "</div>";
+    return '<div class="ehD-split-detail" data-page-list-key="' + esc(item.id) + '">' + metaLine + rangeRow + rangeError + pageProgress + hint + body + "</div>";
   }
 
   // src/ui/panel-listing.js
@@ -16637,6 +17059,14 @@ Are you sure to continue downloading?`,
   // src/ui/panel-settings.js
   var SETTINGS_SCHEMA = [
     {
+      key: "gallery-title",
+      type: "segment",
+      group: "viewer",
+      default: "default",
+      action: "set-gallery-title",
+      options: [["default", "s.gallery-title.default"], ["japanese", "s.gallery-title.japanese"]]
+    },
+    {
       key: "viewer-image",
       type: "segment",
       group: "viewer",
@@ -16668,20 +17098,22 @@ Are you sure to continue downloading?`,
       inputWidth: "46px"
     },
     {
-      key: "gallery-title",
-      type: "segment",
-      group: "basic",
-      default: "default",
-      action: "set-gallery-title",
-      options: [["default", "s.gallery-title.default"], ["japanese", "s.gallery-title.japanese"]]
-    },
-    {
       key: "download-image",
       type: "segment",
       group: "basic",
+      row: "download",
       default: "original",
       action: "set-download-image",
       options: [["resample", "s.download-image.resample"], ["original", "s.download-image.original"]]
+    },
+    {
+      key: "convert-image",
+      type: "segment",
+      group: "basic",
+      row: "download",
+      default: "none",
+      action: "set-convert-image",
+      options: [["none", "s.convert-image.none"], ["jpeg", "s.convert-image.jpeg"], ["png", "s.convert-image.png"]]
     },
     {
       key: "thread-count",
@@ -16848,6 +17280,26 @@ Are you sure to continue downloading?`,
       return '<button type="button" role="radio" aria-checked="' + (current2 === value ? "true" : "false") + '" data-action="' + action + '" data-value="' + esc(value) + '">' + esc(text) + "</button>";
     }).join("") + "</div></div>";
   }
+  function renderSegmentField(label, action, options, current2) {
+    return '<div class="ehD-setting-field"><span class="ehD-setting-label">' + esc(label) + '</span><div class="ehD-seg" role="radiogroup" aria-label="' + esc(label) + '">' + options.map(function(option) {
+      var value = option[0];
+      var text = option[1];
+      return '<button type="button" role="radio" aria-checked="' + (current2 === value ? "true" : "false") + '" data-action="' + action + '" data-value="' + esc(value) + '">' + esc(text) + "</button>";
+    }).join("") + "</div></div>";
+  }
+  function renderSegmentPair(fields) {
+    return '<div class="ehD-setting-row ehD-setting-row--pair">' + fields.join("") + "</div>";
+  }
+  function renderSchemaSegmentGroup(entries, ctx) {
+    var setting2 = ctx.settingsDraft || {};
+    var fields = entries.map(function(entry) {
+      var options = (entry.options || []).map(function(option) {
+        return [option[0], t(option[1])];
+      });
+      return renderSegmentField(t("s." + entry.key), entry.action, options, setting2[entry.key] || entry.default);
+    });
+    return renderSegmentPair(fields);
+  }
   function renderSettingsTab(ctx) {
     var setting2 = ctx.settingsDraft || {};
     var subtabs = [["basic", "settings.tab.basic"], ["viewer", "settings.tab.viewer"], ["advanced", "settings.tab.advanced"]];
@@ -16856,31 +17308,43 @@ Are you sure to continue downloading?`,
     }).join("") + "</div>";
     html += '<div class="ehD-settings-body">';
     if (ctx.settingsTab === "viewer") {
-      SETTINGS_SCHEMA.filter(function(entry) {
-        return entry.group === "viewer";
-      }).forEach(function(entry) {
-        html += renderSettingRow(entry, ctx);
+      SETTINGS_SCHEMA.filter(function(entry2) {
+        return entry2.group === "viewer";
+      }).forEach(function(entry2) {
+        html += renderSettingRow(entry2, ctx);
       });
     } else if (ctx.settingsTab === "advanced") {
-      SETTINGS_SCHEMA.filter(function(entry) {
-        return entry.group === "advanced";
-      }).forEach(function(entry) {
-        html += renderSettingRow(entry, ctx);
+      SETTINGS_SCHEMA.filter(function(entry2) {
+        return entry2.group === "advanced";
+      }).forEach(function(entry2) {
+        html += renderSettingRow(entry2, ctx);
       });
       html += '<div class="ehD-inline-note" style="margin-top:10px;align-items:flex-start">' + icon("info") + "<span><strong>" + esc(t("settings.builtin.title")) + "</strong><br>" + esc(t("settings.builtin.list")) + "</span></div>";
       html += '<div class="ehD-disclosure ehD-notes"><button class="ehD-disclosure-trigger" type="button" data-action="toggle-notes" aria-expanded="' + (ctx.notesOpen ? "true" : "false") + '">' + icon("info") + '<span class="ehD-disclosure-label">' + esc(t("settings.notes")) + "</span>" + icon("chevronDown", "ehD-disclosure-chevron") + '</button><div class="ehD-notes-body"' + (ctx.notesOpen ? "" : " hidden") + "><p>" + esc(t("n.compression")) + "</p><p>" + esc(t("n.storeInFs")) + "</p></div></div>";
       html += renderLogSection(ctx);
       html += '<div class="ehD-settings-feedback"><button class="ehD-btn ehD-btn--text ehD-btn--sm" type="button" data-action="feedback">' + icon("external") + "<span>" + esc(t("settings.feedback")) + "</span></button></div>";
     } else {
-      html += renderSegment(t("settings.theme"), "set-theme", THEME_OPTIONS.map(function(value) {
-        return [value, t("settings.theme." + value)];
-      }), setting2.theme);
-      html += renderSegment(t("settings.language"), "set-lang", resolveLanguageOptions(), setting2.language);
-      SETTINGS_SCHEMA.filter(function(entry) {
-        return entry.group === "basic";
-      }).forEach(function(entry) {
-        html += renderSettingRow(entry, ctx);
+      html += renderSegmentPair([
+        renderSegmentField(t("settings.theme"), "set-theme", THEME_OPTIONS.map(function(value) {
+          return [value, t("settings.theme." + value)];
+        }), setting2.theme),
+        renderSegmentField(t("settings.language"), "set-lang", resolveLanguageOptions(), setting2.language)
+      ]);
+      var basicEntries = SETTINGS_SCHEMA.filter(function(entry2) {
+        return entry2.group === "basic";
       });
+      for (var i = 0; i < basicEntries.length; i++) {
+        var entry = basicEntries[i];
+        if (entry.type === "segment" && entry.row) {
+          var group = [entry];
+          while (i + 1 < basicEntries.length && basicEntries[i + 1].type === "segment" && basicEntries[i + 1].row === entry.row) {
+            group.push(basicEntries[++i]);
+          }
+          html += renderSchemaSegmentGroup(group, ctx);
+        } else {
+          html += renderSettingRow(entry, ctx);
+        }
+      }
       html += '<div class="ehD-setting-templates ehD-setting-templates--shared"><p class="ehD-helper">' + esc(t("settings.template.note")) + "</p>" + renderTemplateList() + "</div>";
     }
     html += "</div>";
@@ -16888,7 +17352,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.59 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.60 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17542,8 +18006,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-item.is-selected .ehD-split-item-meta { color: var(--accent); }
 .ehD-split-detail { min-width: 0; min-height: 0; overflow-y: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .ehD-panel-scroll--split .ehD-split-pages { max-height: none; overflow-y: visible; }
-.ehD-split-head { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; }
-.ehD-split-count { flex: none; color: var(--text-3); font-size: 10px; font-variant-numeric: tabular-nums; }
 .ehD-split-range { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
 .ehD-split-range .ehD-text-input { flex: 1; min-width: 0; height: 26px; font-size: 10.5px; }
 .ehD-split-error { display: block; margin-top: 5px; color: var(--danger); font-size: 10px; line-height: 14px; }
@@ -17679,6 +18141,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-setting-text { width: 112px; height: 26px; padding: 0 6px; font-size: 11px; }
 .ehD-setting-row--stack { display: flex; flex-direction: column; gap: 6px; }
 .ehD-setting-row--stack .ehD-setting-label { font-weight: 500; }
+.ehD-setting-row--pair { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 14px; }
+.ehD-setting-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
+.ehD-setting-field .ehD-setting-label { font-weight: 500; }
+.ehD-setting-field .ehD-seg { max-width: 100%; flex-wrap: wrap; }
 .ehD-setting-row--disabled { opacity: 0.5; }
 .ehD-seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-inset); align-self: flex-start; }
 .ehD-seg button { height: 24px; padding: 0 9px; border-radius: 5px; background: transparent; color: var(--text-2); font-size: 11px; font-weight: 500; white-space: nowrap; }
@@ -17878,7 +18344,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.59";
+  var VERSION = "2.0.60";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
@@ -20412,6 +20878,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         saveSettingsPatch({ "download-image": downloadImageValue }, ["download-image"]);
         return true;
       }
+      if (action === "set-convert-image") {
+        var convertImageValue = IMAGE_CONVERT_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : "none";
+        saveSettingsPatch({ "convert-image": convertImageValue }, ["convert-image"]);
+        return true;
+      }
       if (action === "feedback") {
         if (win && typeof win.open === "function") {
           try {
@@ -21819,17 +22290,22 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       errorHandler(error);
     }
   }
-  function storeRes(res, index) {
+  function commitStoredImage(data, index, convertedName) {
     if (!state.isDownloading) return;
     if (isPageDone(index)) return;
     if (state.userAborted.has(index) || state.failed.has(index)) return;
+    var item = state.imageList[index];
+    if (convertedName && item) {
+      item._imageName = convertedName;
+      item.imageName = convertedName;
+    }
     var entry = null;
-    if (!state.zipLegacy && zipSession) entry = createPageEntry(res, zipSession.compressionLevel);
+    if (!state.zipLegacy && zipSession) entry = createPageEntry(data, zipSession.compressionLevel);
     if (!state.zipLegacy && zipSession && entry) {
       state.results.set(index, true);
       zipSession.add(index, entry);
     } else {
-      state.results.set(index, entry || res);
+      state.results.set(index, entry || data);
       if (entry && zipSession) zipSession.add(index, entry);
     }
     state.failed.delete(index);
@@ -21837,10 +22313,41 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     state.inFlight.delete(index);
     state.downloadedCount++;
     delete state.speeds[index];
-    if (res && typeof res.byteLength === "number") state.downloadedBytes += res.byteLength;
+    if (data && typeof data.byteLength === "number") state.downloadedBytes += data.byteLength;
     console.log("[EHD] Index >", index + 1, " | RealIndex >", state.imageList[index]["realIndex"], " | Name >", state.imageList[index]["imageName"], " | RetryCount >", state.retryCount[index], " | DownloadedCount >", state.downloadedCount, " | FetchCount >", state.inFlight.size, " | FailedCount >", state.failedCount);
     updateTotalStatus();
     if (!state.isPausing) checkFailed();
+  }
+  function storeRes(res, index, meta) {
+    if (!state.isDownloading) return;
+    if (isPageDone(index)) return;
+    if (state.userAborted.has(index) || state.failed.has(index)) return;
+    var mode = normalizeConvertMode(setting["convert-image"]);
+    if (mode === "none") {
+      commitStoredImage(res, index, "");
+      return;
+    }
+    var item = state.imageList[index] || {};
+    var sourceName = item._imageName != null ? item._imageName : item.imageName;
+    var contentType = meta && meta.contentType ? meta.contentType : "";
+    if (!needsImageConversion(mode, contentType, sourceName)) {
+      commitStoredImage(res, index, "");
+      return;
+    }
+    var myId = state.downloadId;
+    return convertImageBytes(res, {
+      mode,
+      fileName: sourceName,
+      contentType,
+      log: function(message, error) {
+        var text = String(message == null ? "" : message).replace(/^\[EHD\]\s*/, "");
+        console.warn("[EHD] #" + (item.realIndex || index + 1) + ": " + text, error || "");
+      }
+    }).then(function(result) {
+      if (myId !== state.downloadId) return;
+      if (result && result.converted) commitStoredImage(result.data, index, result.fileName);
+      else commitStoredImage(res, index, "");
+    });
   }
   function getCurrentProgress() {
     var total = state.totalCount || 0;

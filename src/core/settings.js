@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, SETTINGS_VERSION, NUMERIC_SETTING_LIMITS, GALLERY_TITLE_MODES, VIEWER_IMAGE_MODES, VIEWER_READING_MODES, DOWNLOAD_IMAGE_MODES } from './constants.js';
+import { DEFAULT_SETTINGS, SETTINGS_VERSION, NUMERIC_SETTING_LIMITS, GALLERY_TITLE_MODES, VIEWER_IMAGE_MODES, VIEWER_READING_MODES, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES } from './constants.js';
 import { setLanguage, LANGUAGES, AUTO_LANGUAGE } from '../i18n/index.js';
 
 var SETTING_KEY = 'ehD-setting';
@@ -93,6 +93,7 @@ function normalizeSetting(raw) {
 	if (VIEWER_READING_MODES.indexOf(s['viewer-reading']) < 0) s['viewer-reading'] = 'single';
 	if (typeof s['viewer-zoom'] !== 'boolean') s['viewer-zoom'] = DEFAULT_SETTINGS['viewer-zoom'];
 	if (DOWNLOAD_IMAGE_MODES.indexOf(s['download-image']) < 0) s['download-image'] = 'original';
+	if (IMAGE_CONVERT_MODES.indexOf(s['convert-image']) < 0) s['convert-image'] = DEFAULT_SETTINGS['convert-image'];
 	if (typeof s['number-separator'] !== 'string') s['number-separator'] = String(s['number-separator'] == null ? '' : s['number-separator']);
 	if (typeof s['dir-name'] !== 'string') s['dir-name'] = String(s['dir-name'] == null ? '' : s['dir-name']);
 	if (typeof s['file-name'] !== 'string') s['file-name'] = String(s['file-name'] == null ? '' : s['file-name']);

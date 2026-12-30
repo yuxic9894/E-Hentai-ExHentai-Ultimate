@@ -26,6 +26,7 @@ import { gmRequest, gmXmlHttpRequest } from './core/net/gm-request.js';
 import { fetchPage, fetchPageWithRetry, fetchPagesPool, PAGE_FETCH_CONCURRENCY, isAbortError } from './core/net/fetch-page.js';
 import { createDownloadHelpers } from './core/download/helpers.js';
 import { createImageResponseHandlers } from './core/download/image-fetcher.js';
+import { normalizeConvertMode, needsImageConversion, convertImageBytes } from './core/download/image-convert.js';
 import { state, resetDownloadState, isPageDone } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
 import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES, VIEWER_IMAGE_CONCURRENCY, VIEWER_IMAGE_MAX_AUTO_RETRIES, VIEWER_IMAGE_RETRY_DELAY_MS } from './core/constants.js';
@@ -775,18 +776,23 @@ function generateZip(isRetry, forced) {
 	}
 }
 
-function storeRes(res, index) {
+function commitStoredImage(data, index, convertedName) {
 	if (!state.isDownloading) return;
 	if (isPageDone(index)) return;
 	if (state.userAborted.has(index) || state.failed.has(index)) return;
+	var item = state.imageList[index];
+	if (convertedName && item) {
+		item._imageName = convertedName;
+		item.imageName = convertedName;
+	}
 	var entry = null;
-	if (!state.zipLegacy && zipSession) entry = createPageEntry(res, zipSession.compressionLevel);
+	if (!state.zipLegacy && zipSession) entry = createPageEntry(data, zipSession.compressionLevel);
 	if (!state.zipLegacy && zipSession && entry) {
 		state.results.set(index, true);
 		zipSession.add(index, entry);
 	}
 	else {
-		state.results.set(index, entry || res);
+		state.results.set(index, entry || data);
 		if (entry && zipSession) zipSession.add(index, entry);
 	}
 	state.failed.delete(index);
@@ -794,10 +800,42 @@ function storeRes(res, index) {
 	state.inFlight.delete(index);
 	state.downloadedCount++;
 	delete state.speeds[index];
-	if (res && typeof res.byteLength === 'number') state.downloadedBytes += res.byteLength;
+	if (data && typeof data.byteLength === 'number') state.downloadedBytes += data.byteLength;
 	console.log('[EHD] Index >', index + 1, ' | RealIndex >', state.imageList[index]['realIndex'], ' | Name >', state.imageList[index]['imageName'], ' | RetryCount >', state.retryCount[index], ' | DownloadedCount >', state.downloadedCount, ' | FetchCount >', state.inFlight.size, ' | FailedCount >', state.failedCount);
 	updateTotalStatus();
 	if (!state.isPausing) checkFailed();
+}
+
+function storeRes(res, index, meta) {
+	if (!state.isDownloading) return;
+	if (isPageDone(index)) return;
+	if (state.userAborted.has(index) || state.failed.has(index)) return;
+	var mode = normalizeConvertMode(setting['convert-image']);
+	if (mode === 'none') {
+		commitStoredImage(res, index, '');
+		return;
+	}
+	var item = state.imageList[index] || {};
+	var sourceName = item._imageName != null ? item._imageName : item.imageName;
+	var contentType = meta && meta.contentType ? meta.contentType : '';
+	if (!needsImageConversion(mode, contentType, sourceName)) {
+		commitStoredImage(res, index, '');
+		return;
+	}
+	var myId = state.downloadId;
+	return convertImageBytes(res, {
+		mode: mode,
+		fileName: sourceName,
+		contentType: contentType,
+		log: function (message, error) {
+			var text = String(message == null ? '' : message).replace(/^\[EHD\]\s*/, '');
+			console.warn('[EHD] #' + (item.realIndex || (index + 1)) + ': ' + text, error || '');
+		}
+	}).then(function (result) {
+		if (myId !== state.downloadId) return;
+		if (result && result.converted) commitStoredImage(result.data, index, result.fileName);
+		else commitStoredImage(res, index, '');
+	});
 }
 
 function getCurrentProgress() {

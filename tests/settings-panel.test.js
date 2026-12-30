@@ -32,12 +32,13 @@ function control(panel, key) {
 describe('v2 settings schema', () => {
   it('contains only the KEEP keys grouped into viewer, basic and advanced rows', () => {
     expect(SETTINGS_SCHEMA.map((entry) => entry.key)).toEqual([
+      'gallery-title',
       'viewer-image',
       'viewer-reading',
       'viewer-zoom',
       'viewer-batch',
-      'gallery-title',
       'download-image',
+      'convert-image',
       'thread-count',
       'timeout',
       'speed-detect',
@@ -48,8 +49,8 @@ describe('v2 settings schema', () => {
       'compression-level',
       'store-in-fs',
     ]);
-    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'viewer').map((entry) => entry.key)).toEqual(['viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']);
-    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['gallery-title', 'download-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'viewer').map((entry) => entry.key)).toEqual(['gallery-title', 'viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['download-image', 'convert-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['compression-level', 'store-in-fs']);
     expect(getSchemaEntry('viewer-image').default).toBe('resample');
     expect(getSchemaEntry('viewer-reading').default).toBe('single');
@@ -57,6 +58,10 @@ describe('v2 settings schema', () => {
     expect(getSchemaEntry('gallery-title').default).toBe('default');
     expect(getSchemaEntry('gallery-title').action).toBe('set-gallery-title');
     expect(getSchemaEntry('gallery-title').options.map((option) => option[0])).toEqual(['default', 'japanese']);
+    expect(getSchemaEntry('convert-image').default).toBe('none');
+    expect(getSchemaEntry('convert-image').action).toBe('set-convert-image');
+    expect(getSchemaEntry('convert-image').options.map((option) => option[0])).toEqual(['none', 'jpeg', 'png']);
+    expect(getSchemaEntry('convert-image').row).toBe(getSchemaEntry('download-image').row);
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
       if (key === 'theme' || key === 'language') continue;
       if (key === 'speed-expired' || key === 'speed-min' || key === 'number-separator') continue;
@@ -91,10 +96,12 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('[data-action="set-theme"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="zh-CN"]').getAttribute('aria-checked')).toBe('false');
-    expect(panel.querySelector('[data-action="set-gallery-title"][data-value="default"]').getAttribute('aria-checked')).toBe('true');
-    expect(panel.querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-gallery-title"]')).toBeNull();
     expect(panel.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-convert-image"][data-value="jpeg"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-convert-image"][data-value="png"]').getAttribute('aria-checked')).toBe('false');
     for (const key of ['thread-count', 'timeout', 'speed-detect', 'speed-expired', 'speed-min', 'retry-count', 'number-images', 'number-separator', 'dir-name', 'file-name']) {
       expect(control(panel, key), key).not.toBeNull();
     }
@@ -102,6 +109,7 @@ describe('renderSettingsTab', () => {
       expect(panel.querySelector(`[data-setting="${key}"]`), key).toBeNull();
     }
     expect(panel.querySelector('[data-action="set-viewer-image"]')).toBeNull();
+    expect(panel.querySelector('[data-action="set-gallery-title"]')).toBeNull();
     expect(panel.querySelector('[data-action="set-viewer-reading"]')).toBeNull();
     expect(control(panel, 'thread-count').getAttribute('min')).toBe('1');
     expect(control(panel, 'thread-count').value).toBe('5');
@@ -114,6 +122,14 @@ describe('renderSettingsTab', () => {
     setLanguage('zh-CN');
     const panel = renderTab({ settingsTab: 'viewer' });
     expect(Array.from(panel.querySelectorAll('.ehD-subtab')).map((el) => el.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
+    const viewerKeys = Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row')).map((row) => {
+      const first = row.querySelector('.ehD-setting-label, [data-setting]');
+      return first ? first.textContent.trim() : '';
+    });
+    expect(viewerKeys.slice(0, 2)).toEqual(['图库显示名称', '图片浏览']);
+    const galleryTitleRow = panel.querySelector('[data-action="set-gallery-title"]').closest('.ehD-setting-row');
+    const viewerImageRow = panel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
+    expect(galleryTitleRow.nextElementSibling).toBe(viewerImageRow);
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
@@ -156,7 +172,7 @@ describe('renderSettingsTab', () => {
     };
     for (const [lang, labels] of Object.entries(expected)) {
       setLanguage(lang);
-      const panel = renderTab();
+      const panel = renderTab({ settingsTab: 'viewer' });
       const row = panel.querySelector('[data-action="set-gallery-title"]').closest('.ehD-setting-row');
       expect(row.textContent, lang).toContain(labels.label);
       const buttons = Array.from(panel.querySelectorAll('[data-action="set-gallery-title"]'));
@@ -164,14 +180,62 @@ describe('renderSettingsTab', () => {
       expect(buttons.map((el) => el.textContent), lang).toEqual(labels.options);
       expect(buttons[0].getAttribute('aria-checked'), lang).toBe('true');
       expect(buttons[1].getAttribute('aria-checked'), lang).toBe('false');
-      expect(panel.querySelectorAll('[data-action="set-lang"]').length, lang).toBe(5);
-      expect(panel.querySelector('[data-action="set-lang"][data-value="ja"]').textContent, lang).toBe('日本語');
+      const basicPanel = renderTab();
+      expect(basicPanel.querySelector('[data-action="set-gallery-title"]'), lang).toBeNull();
+      expect(basicPanel.querySelectorAll('[data-action="set-lang"]').length, lang).toBe(5);
+      expect(basicPanel.querySelector('[data-action="set-lang"][data-value="ja"]').textContent, lang).toBe('日本語');
     }
     setLanguage('zh-CN');
-    const japanesePanel = renderTab({ settingsDraft: normalizeSetting({ 'gallery-title': 'japanese' }) });
+    const japanesePanel = renderTab({ settingsTab: 'viewer', settingsDraft: normalizeSetting({ 'gallery-title': 'japanese' }) });
     expect(japanesePanel.querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('true');
     expect(japanesePanel.querySelector('[data-action="set-gallery-title"][data-value="default"]').getAttribute('aria-checked')).toBe('false');
-    expect(japanesePanel.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
+    const basicDraft = renderTab({ settingsDraft: normalizeSetting({ 'gallery-title': 'japanese' }) });
+    expect(basicDraft.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
+    expect(basicDraft.querySelector('[data-action="set-gallery-title"]')).toBeNull();
+  });
+
+  it('renders theme + language and download-image + convert-image in shared side-by-side rows', () => {
+    setLanguage('zh-CN');
+    const panel = renderTab();
+    const rows = Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row'));
+    const themeRow = panel.querySelector('[data-action="set-theme"]').closest('.ehD-setting-row');
+    const langRow = panel.querySelector('[data-action="set-lang"]').closest('.ehD-setting-row');
+    expect(themeRow).toBe(langRow);
+    expect(themeRow.classList.contains('ehD-setting-row--pair')).toBe(true);
+    expect(Array.from(themeRow.querySelectorAll('.ehD-setting-field')).map((el) => el.querySelector('.ehD-setting-label').textContent)).toEqual(['界面主题', '界面语言']);
+    const downloadRow = panel.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
+    const convertRow = panel.querySelector('[data-action="set-convert-image"]').closest('.ehD-setting-row');
+    expect(downloadRow).toBe(convertRow);
+    expect(downloadRow.classList.contains('ehD-setting-row--pair')).toBe(true);
+    expect(Array.from(downloadRow.querySelectorAll('.ehD-setting-field')).map((el) => el.querySelector('.ehD-setting-label').textContent)).toEqual(['下载图片', '图片格式转换']);
+    expect(Array.from(downloadRow.querySelectorAll('[data-action="set-convert-image"]')).map((el) => [el.dataset.value, el.textContent])).toEqual([
+      ['none', '不转换'],
+      ['jpeg', 'JPEG'],
+      ['png', 'PNG'],
+    ]);
+    expect(rows.indexOf(themeRow) + 1).toBe(rows.indexOf(downloadRow));
+    const threadRow = control(panel, 'thread-count').closest('.ehD-setting-row');
+    expect(threadRow.classList.contains('ehD-setting-row--pair')).toBe(false);
+    expect(panel.querySelectorAll('.ehD-setting-row--pair').length).toBe(2);
+    setLanguage('en');
+    const enPanel = renderTab();
+    const enDownloadRow = enPanel.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
+    expect(enDownloadRow).toBe(enPanel.querySelector('[data-action="set-convert-image"]').closest('.ehD-setting-row'));
+    expect(enDownloadRow.querySelector('[data-action="set-convert-image"]').closest('.ehD-setting-field').querySelector('.ehD-setting-label').textContent).toBe('Image format conversion');
+    expect(Array.from(enDownloadRow.querySelectorAll('[data-action="set-convert-image"]')).map((el) => [el.dataset.value, el.textContent])).toEqual([
+      ['none', 'None'],
+      ['jpeg', 'JPEG'],
+      ['png', 'PNG'],
+    ]);
+    setLanguage('ja');
+    const jaRow = renderTab().querySelector('[data-action="set-convert-image"]').closest('.ehD-setting-row');
+    expect(jaRow.querySelector('[data-action="set-convert-image"]').closest('.ehD-setting-field').querySelector('.ehD-setting-label').textContent).toBe('画像形式の変換');
+    expect(Array.from(jaRow.querySelectorAll('[data-action="set-convert-image"]')).map((el) => el.textContent)).toEqual(['変換なし', 'JPEG', 'PNG']);
+    setLanguage('ko');
+    const koRow = renderTab().querySelector('[data-action="set-convert-image"]').closest('.ehD-setting-row');
+    expect(koRow.querySelector('[data-action="set-convert-image"]').closest('.ehD-setting-field').querySelector('.ehD-setting-label').textContent).toBe('이미지 형식 변환');
+    expect(Array.from(koRow.querySelectorAll('[data-action="set-convert-image"]')).map((el) => el.textContent)).toEqual(['변환 안 함', 'JPEG', 'PNG']);
+    setLanguage('zh-CN');
   });
 
   it('renders the language segment with a localized auto label and native language names', () => {
@@ -361,6 +425,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     'viewer-zoom': false,
     'viewer-batch': 8,
     'download-image': 'resample',
+    'convert-image': 'png',
   });
 
   it('fills every control from a setting object', () => {
@@ -378,14 +443,18 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(control(panel, 'file-name').value).toBe('file-{title}');
     expect(panel.querySelector('[data-action="set-theme"][data-value="dark"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="en"]').getAttribute('aria-checked')).toBe('true');
-    expect(panel.querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('true');
-    expect(panel.querySelector('[data-action="set-gallery-title"][data-value="default"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-gallery-title"]')).toBeNull();
     expect(panel.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-convert-image"][data-value="png"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-convert-image"][data-value="jpeg"]').getAttribute('aria-checked')).toBe('false');
     const viewerPanel = renderTab({ settingsTab: 'viewer' });
     fillSettingsPanel(viewerPanel, custom);
     expect(control(viewerPanel, 'viewer-batch').value).toBe('8');
     expect(control(viewerPanel, 'viewer-zoom').checked).toBe(false);
+    expect(viewerPanel.querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('true');
+    expect(viewerPanel.querySelector('[data-action="set-gallery-title"][data-value="default"]').getAttribute('aria-checked')).toBe('false');
     expect(viewerPanel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
     expect(viewerPanel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
     expect(viewerPanel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');

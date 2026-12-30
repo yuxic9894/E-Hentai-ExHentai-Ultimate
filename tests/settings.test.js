@@ -15,10 +15,11 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION, BUILTIN_SETTINGS } from '../src/cor
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('v2 settings schema', () => {
-  it('keeps only the 20 KEEP keys in DEFAULT_SETTINGS', () => {
+  it('keeps only the 21 KEEP keys in DEFAULT_SETTINGS', () => {
     expect(SETTINGS_VERSION).toBe(2);
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
       'compression-level',
+      'convert-image',
       'dir-name',
       'download-image',
       'file-name',
@@ -76,6 +77,7 @@ describe('normalizeSetting', () => {
     expect(d['viewer-zoom']).toBe(false);
     expect(d['viewer-reading']).toBe('single');
     expect(d['download-image']).toBe('original');
+    expect(d['convert-image']).toBe('none');
   });
 
   it('keeps stored dir-name and file-name values including explicitly cleared ones', () => {
@@ -134,6 +136,28 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({ 'download-image': 'resample' })['download-image']).toBe('resample');
     expect(normalizeSetting({ 'download-image': 'bad' })['download-image']).toBe('original');
     expect(normalizeSetting({ 'download-image': null })['download-image']).toBe('original');
+  });
+
+  it('normalizes convert-image to none, jpeg or png with a none default', () => {
+    expect(normalizeSetting({ 'convert-image': 'none' })['convert-image']).toBe('none');
+    expect(normalizeSetting({ 'convert-image': 'jpeg' })['convert-image']).toBe('jpeg');
+    expect(normalizeSetting({ 'convert-image': 'png' })['convert-image']).toBe('png');
+    expect(normalizeSetting({ 'convert-image': 'webp' })['convert-image']).toBe('none');
+    expect(normalizeSetting({ 'convert-image': 'JPEG' })['convert-image']).toBe('none');
+    expect(normalizeSetting({ 'convert-image': '' })['convert-image']).toBe('none');
+    expect(normalizeSetting({ 'convert-image': null })['convert-image']).toBe('none');
+    expect(normalizeSetting({})['convert-image']).toBe('none');
+  });
+
+  it('keeps convert-image independent from download-image', () => {
+    expect(normalizeSetting({ 'download-image': 'resample', 'convert-image': 'jpeg' })).toMatchObject({
+      'download-image': 'resample',
+      'convert-image': 'jpeg',
+    });
+    expect(normalizeSetting({ 'download-image': 'original', 'convert-image': 'png' })).toMatchObject({
+      'download-image': 'original',
+      'convert-image': 'png',
+    });
   });
 
   it('clamps numeric settings', () => {

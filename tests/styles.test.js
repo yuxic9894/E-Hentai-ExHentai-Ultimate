@@ -377,7 +377,8 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-state-pill--done::before\s*\{\s*display:\s*none;\s*\}/);
     expect(css).toMatch(/\.ehD-state-pill--done \.ehD-icon\s*\{[^}]*width:\s*11px/);
     expect(css).not.toContain('.ehD-split-title');
-    expect(css).toMatch(/\.ehD-split-head\s*\{[^}]*justify-content:\s*flex-end/);
+    expect(css).not.toContain('.ehD-split-head');
+    expect(css).not.toContain('.ehD-split-count');
     expect(listingCss).toContain('--success: #176b36;');
     expect(listingCss).toContain('--success: #6fd894;');
     expect(listingCss).toContain('--success-bg: #e7f5eb;');
@@ -392,9 +393,21 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(panelListSource).not.toContain('outputLine');
     expect(panelDetailSource).not.toContain('ehD-split-title');
     expect(panelDetailSource).not.toContain('ehD-queue-cost');
-    expect(panelDetailSource).toContain('ehD-split-count');
+    expect(panelDetailSource).not.toContain('ehD-split-head');
+    expect(panelDetailSource).not.toContain('ehD-split-count');
     expect(panelDetailSource).toContain('ehD-queue-output');
     expect(panelListSource).toContain('ehD-queue-cost');
+  });
+
+  it('lays out paired setting segments side by side with narrow-screen wrapping', () => {
+    expect(css).toMatch(/\.ehD-setting-row--pair\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap/);
+    expect(css).toMatch(/\.ehD-setting-field\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*min-width:\s*0;[^}]*max-width:\s*100%/);
+    expect(css).toMatch(/\.ehD-setting-field \.ehD-seg\s*\{[^}]*max-width:\s*100%;[^}]*flex-wrap:\s*wrap/);
+    expect(panelSettingsSource).toContain('ehD-setting-row--pair');
+    expect(panelSettingsSource).toContain("action: 'set-convert-image'");
+    expect(panelSettingsSource).toContain("key: 'convert-image'");
+    expect(panelSettingsSource).toContain("row: 'download'");
+    expect(panelSettingsSource).toContain("action: 'set-gallery-title'");
   });
 
   it('scopes listing-page styles to .ehD-page-scope in a separate stylesheet', () => {

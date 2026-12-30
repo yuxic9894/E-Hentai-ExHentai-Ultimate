@@ -9,11 +9,11 @@ import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from
 import { normalizeSetting } from '../core/settings.js';
 import { getGalleryDisplayTitle } from '../core/gallery-title.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.59';
+var VERSION = '2.0.60';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function resolveViewerSwipe(dx, dy) {
@@ -2847,6 +2847,11 @@ function mountWidget(deps) {
 		if (action === 'set-download-image') {
 			var downloadImageValue = DOWNLOAD_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : 'original';
 			saveSettingsPatch({ 'download-image': downloadImageValue }, ['download-image']);
+			return true;
+		}
+		if (action === 'set-convert-image') {
+			var convertImageValue = IMAGE_CONVERT_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : 'none';
+			saveSettingsPatch({ 'convert-image': convertImageValue }, ['convert-image']);
 			return true;
 		}
 		if (action === 'feedback') {

@@ -3,6 +3,18 @@ import { ehDownloadRegex } from '../regex.js';
 import { parseImageUrl } from '../parse/image-url.js';
 import { getSha1Checksum as defaultGetSha1Checksum } from '../checksum.js';
 
+function resolveContentType(ctx) {
+	var headers = ctx && ctx.res ? ctx.res.responseHeaders : null;
+	if (typeof headers === 'string') {
+		var match = headers.match(/content-type:\s*([^\r\n;]+)/i);
+		if (match) return match[1].trim();
+	}
+	if (ctx && Array.isArray(ctx.mime) && ctx.mime[0] && ctx.mime[1]) {
+		return (ctx.mime[0] + '/' + ctx.mime[1]).trim();
+	}
+	return '';
+}
+
 function createImageResponseHandlers(deps) {
 	deps = deps || {};
 	var getImageList = deps.getImageList || function () { return []; };
@@ -185,6 +197,7 @@ function createImageResponseHandlers(deps) {
 		var response = ctx.response;
 		var imageList = getImageList();
 		var myId = ctx.downloadId !== undefined ? ctx.downloadId : getDownloadId();
+		var contentType = resolveContentType(ctx);
 
 		try {
 			var imageName = imageList[index]['imageName'];
@@ -242,7 +255,7 @@ function createImageResponseHandlers(deps) {
 					}
 
 					markSucceeded(nodeList, index);
-					storeRes(response, index);
+					storeRes(response, index, { contentType: contentType });
 					releaseResponse(res);
 					response = null;
 				}).catch(function (error) {
@@ -263,7 +276,7 @@ function createImageResponseHandlers(deps) {
 		}
 
 		markSucceeded(nodeList, index);
-		storeRes(response, index);
+		storeRes(response, index, { contentType: contentType });
 		releaseResponse(res);
 		response = null;
 	}
@@ -313,4 +326,4 @@ function createImageResponseHandlers(deps) {
 	};
 }
 
-export { createImageResponseHandlers };
+export { resolveContentType, createImageResponseHandlers };

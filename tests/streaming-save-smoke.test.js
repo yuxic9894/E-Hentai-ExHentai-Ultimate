@@ -202,16 +202,22 @@ async function setupGallery(options = {}) {
   }
 
   const clickedDownloads = [];
-  w.URL.createObjectURL = vi.fn(() => 'blob:mock-url');
+  const createdBlobs = [];
+  w.URL.createObjectURL = vi.fn((blob) => {
+    createdBlobs.push(blob);
+    return 'blob:mock-url';
+  });
   w.URL.revokeObjectURL = vi.fn();
   w.HTMLAnchorElement.prototype.click = function () {
     clickedDownloads.push({ href: this.getAttribute('href'), download: this.download });
   };
 
+  if (typeof options.beforeEval === 'function') options.beforeEval(w);
+
   w.eval(script);
   await new Promise((resolve) => setTimeout(resolve, 60));
 
-  return { dom, w, errors, confirms, writer, fileHandle, showSaveFilePicker, clickedDownloads, gmRequests, imageBytes };
+  return { dom, w, errors, confirms, writer, fileHandle, showSaveFilePicker, clickedDownloads, createdBlobs, gmRequests, imageBytes };
 }
 
 function getShadow(w) {
@@ -441,4 +447,99 @@ describe('streaming save smoke test', () => {
       ctx.dom.window.close();
     }
   });
+
+  it('converts image bytes before streaming the zip to the picked file handle', async () => {
+    let mock;
+    const ctx = await setupGallery({
+      galleryHtml: largeGalleryHtml,
+      settings: { 'convert-image': 'jpeg' },
+      beforeEval: (w) => {
+        mock = installMockCanvas(w);
+      },
+    });
+    try {
+      clickDownload(ctx.w);
+      await waitFor(() => ctx.writer.close.mock.calls.length > 0);
+      await waitForDone(ctx.w);
+
+      expect(mock.decode).toEqual([{ type: 'image/webp', size: ctx.imageBytes.byteLength }]);
+      expect(mock.toBlob).toEqual([{ mime: 'image/jpeg', quality: 0.92 }]);
+      expect(mock.fillRect.length).toBe(1);
+      expect(mock.fillRect[0].fillStyle).toBe('#ffffff');
+      expect(mock.close).toBe(1);
+      const loaded = await JSZip.loadAsync(concatChunks(ctx.writer.chunks));
+      const entry = loaded.file('12345_abcdef0123/001.jpg');
+      expect(entry).not.toBeNull();
+      expect(Array.from(new Uint8Array(await entry.async('arraybuffer')))).toEqual(Array.from(mock.jpegBytes));
+      expect(ctx.errors).toEqual([]);
+      assertNotSaving(ctx.w);
+    } finally {
+      ctx.dom.window.close();
+    }
+  });
+
+  it('converts image bytes on the JSZip fallback when the picker is cancelled', async () => {
+    const abortError = Object.assign(new Error('The user aborted a request.'), { name: 'AbortError' });
+    const picker = vi.fn(() => Promise.reject(abortError));
+    let mock;
+    const ctx = await setupGallery({
+      galleryHtml: largeGalleryHtml,
+      picker,
+      settings: { 'convert-image': 'png' },
+      beforeEval: (w) => {
+        mock = installMockCanvas(w);
+      },
+    });
+    try {
+      clickDownload(ctx.w);
+      await waitFor(() => picker.mock.calls.length > 0);
+      await waitFor(() => ctx.clickedDownloads.length > 0);
+      await waitForDone(ctx.w);
+
+      expect(mock.toBlob).toEqual([{ mime: 'image/png', quality: undefined }]);
+      expect(mock.fillRect).toEqual([]);
+      expect(mock.close).toBe(1);
+      expect(ctx.createdBlobs.length).toBe(1);
+      const loaded = await JSZip.loadAsync(await ctx.createdBlobs[0].arrayBuffer());
+      expect(loaded.file('12345_abcdef0123/001.jpg')).toBeNull();
+      const entry = loaded.file('12345_abcdef0123/001.png');
+      expect(entry).not.toBeNull();
+      expect(Array.from(new Uint8Array(await entry.async('arraybuffer')))).toEqual(Array.from(mock.pngBytes));
+      expect(ctx.errors).toEqual([]);
+      assertNotSaving(ctx.w);
+    } finally {
+      ctx.dom.window.close();
+    }
+  });
 });
+
+function installMockCanvas(w) {
+  const calls = { decode: [], toBlob: [], fillRect: [], close: 0 };
+  calls.jpegBytes = new w.Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x21, 0x22, 0x23]);
+  calls.pngBytes = new w.Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x31, 0x32]);
+  w.createImageBitmap = vi.fn(async (blob) => {
+    calls.decode.push({ type: blob.type, size: blob.size });
+    return {
+      width: 4,
+      height: 3,
+      close: vi.fn(() => {
+        calls.close++;
+      }),
+    };
+  });
+  w.HTMLCanvasElement.prototype.getContext = function () {
+    const ctx = {
+      fillStyle: '',
+      fillRect: (...args) => calls.fillRect.push({ fillStyle: ctx.fillStyle, args }),
+      clearRect: () => {},
+      drawImage: () => {},
+    };
+    return ctx;
+  };
+  w.HTMLCanvasElement.prototype.toBlob = function (cb, mime, quality) {
+    calls.toBlob.push({ mime, quality });
+    const bytes = mime === 'image/png' ? calls.pngBytes : calls.jpegBytes;
+    cb(new w.Blob([bytes], { type: mime }));
+  };
+  return calls;
+}

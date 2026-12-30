@@ -5,6 +5,14 @@ import { renderLogSection } from './panel-log.js';
 
 var SETTINGS_SCHEMA = [
 	{
+		key: 'gallery-title',
+		type: 'segment',
+		group: 'viewer',
+		default: 'default',
+		action: 'set-gallery-title',
+		options: [['default', 's.gallery-title.default'], ['japanese', 's.gallery-title.japanese']]
+	},
+	{
 		key: 'viewer-image',
 		type: 'segment',
 		group: 'viewer',
@@ -36,20 +44,22 @@ var SETTINGS_SCHEMA = [
 		inputWidth: '46px'
 	},
 	{
-		key: 'gallery-title',
-		type: 'segment',
-		group: 'basic',
-		default: 'default',
-		action: 'set-gallery-title',
-		options: [['default', 's.gallery-title.default'], ['japanese', 's.gallery-title.japanese']]
-	},
-	{
 		key: 'download-image',
 		type: 'segment',
 		group: 'basic',
+		row: 'download',
 		default: 'original',
 		action: 'set-download-image',
 		options: [['resample', 's.download-image.resample'], ['original', 's.download-image.original']]
+	},
+	{
+		key: 'convert-image',
+		type: 'segment',
+		group: 'basic',
+		row: 'download',
+		default: 'none',
+		action: 'set-convert-image',
+		options: [['none', 's.convert-image.none'], ['jpeg', 's.convert-image.jpeg'], ['png', 's.convert-image.png']]
 	},
 	{
 		key: 'thread-count',
@@ -234,6 +244,32 @@ function renderSegment(label, action, options, current) {
 	'</div>';
 }
 
+function renderSegmentField(label, action, options, current) {
+	return '<div class="ehD-setting-field">' +
+		'<span class="ehD-setting-label">' + esc(label) + '</span>' +
+		'<div class="ehD-seg" role="radiogroup" aria-label="' + esc(label) + '">' +
+			options.map(function (option) {
+				var value = option[0];
+				var text = option[1];
+				return '<button type="button" role="radio" aria-checked="' + (current === value ? 'true' : 'false') + '" data-action="' + action + '" data-value="' + esc(value) + '">' + esc(text) + '</button>';
+			}).join('') +
+		'</div>' +
+	'</div>';
+}
+
+function renderSegmentPair(fields) {
+	return '<div class="ehD-setting-row ehD-setting-row--pair">' + fields.join('') + '</div>';
+}
+
+function renderSchemaSegmentGroup(entries, ctx) {
+	var setting = ctx.settingsDraft || {};
+	var fields = entries.map(function (entry) {
+		var options = (entry.options || []).map(function (option) { return [option[0], t(option[1])]; });
+		return renderSegmentField(t('s.' + entry.key), entry.action, options, setting[entry.key] || entry.default);
+	});
+	return renderSegmentPair(fields);
+}
+
 function renderSettingsTab(ctx) {
 	var setting = ctx.settingsDraft || {};
 	var subtabs = [['basic', 'settings.tab.basic'], ['viewer', 'settings.tab.viewer'], ['advanced', 'settings.tab.advanced']];
@@ -264,11 +300,24 @@ function renderSettingsTab(ctx) {
 		html += '<div class="ehD-settings-feedback"><button class="ehD-btn ehD-btn--text ehD-btn--sm" type="button" data-action="feedback">' + icon('external') + '<span>' + esc(t('settings.feedback')) + '</span></button></div>';
 	}
 	else {
-		html += renderSegment(t('settings.theme'), 'set-theme', THEME_OPTIONS.map(function (value) { return [value, t('settings.theme.' + value)]; }), setting.theme);
-		html += renderSegment(t('settings.language'), 'set-lang', resolveLanguageOptions(), setting.language);
-		SETTINGS_SCHEMA.filter(function (entry) { return entry.group === 'basic'; }).forEach(function (entry) {
-			html += renderSettingRow(entry, ctx);
-		});
+		html += renderSegmentPair([
+			renderSegmentField(t('settings.theme'), 'set-theme', THEME_OPTIONS.map(function (value) { return [value, t('settings.theme.' + value)]; }), setting.theme),
+			renderSegmentField(t('settings.language'), 'set-lang', resolveLanguageOptions(), setting.language)
+		]);
+		var basicEntries = SETTINGS_SCHEMA.filter(function (entry) { return entry.group === 'basic'; });
+		for (var i = 0; i < basicEntries.length; i++) {
+			var entry = basicEntries[i];
+			if (entry.type === 'segment' && entry.row) {
+				var group = [entry];
+				while (i + 1 < basicEntries.length && basicEntries[i + 1].type === 'segment' && basicEntries[i + 1].row === entry.row) {
+					group.push(basicEntries[++i]);
+				}
+				html += renderSchemaSegmentGroup(group, ctx);
+			}
+			else {
+				html += renderSettingRow(entry, ctx);
+			}
+		}
 		html += '<div class="ehD-setting-templates ehD-setting-templates--shared"><p class="ehD-helper">' + esc(t('settings.template.note')) + '</p>' + renderTemplateList() + '</div>';
 	}
 	html += '</div>';

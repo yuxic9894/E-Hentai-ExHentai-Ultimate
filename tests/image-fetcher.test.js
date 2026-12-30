@@ -304,7 +304,17 @@ describe('image response handlers', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(harness.deps.markSucceeded).toHaveBeenCalledWith(harness.nodeList, 0);
-    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0);
+    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0, { contentType: 'image/jpeg' });
+  });
+
+  it('passes the response content type to storeRes', async () => {
+    const harness = createHarness();
+    const res = createResponse({ responseHeaders: 'content-type: image/webp; charset=binary' });
+    harness.handlers.handle({ kind: 'ok' }, createContext(harness, res));
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0, { contentType: 'image/webp' });
   });
 
   it('logs and keeps the existing name when filename parsing throws', async () => {
@@ -317,7 +327,7 @@ describe('image response handlers', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(harness.deps.markSucceeded).toHaveBeenCalledWith(harness.nodeList, 0);
-    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0);
+    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0, { contentType: 'image/jpeg' });
   });
 
   it('verifies the checksum and stores the response when it matches', async () => {
@@ -338,7 +348,7 @@ describe('image response handlers', () => {
     await Promise.resolve();
 
     expect(harness.deps.markSucceeded).toHaveBeenCalledWith(harness.nodeList, 0);
-    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0);
+    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0, { contentType: 'image/jpeg' });
     expect(harness.deps.releaseResponse).toHaveBeenCalledWith(res);
     expect(harness.deps.failedFetching).not.toHaveBeenCalled();
   });
@@ -354,7 +364,7 @@ describe('image response handlers', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(harness.deps.markSucceeded).toHaveBeenCalledWith(harness.nodeList, 0);
-    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0);
+    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0, { contentType: 'image/jpeg' });
   });
 
   it('fails the image when the checksum mismatches', async () => {
@@ -417,7 +427,7 @@ describe('image response handlers', () => {
 
     expect(harness.deps.logImage).toHaveBeenCalledWith(0, 'Checksum is empty', res, 'https://request.example/001.jpg');
     expect(harness.deps.markSucceeded).toHaveBeenCalledWith(harness.nodeList, 0);
-    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0);
+    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0, { contentType: 'image/jpeg' });
     expect(logSpy).toHaveBeenCalledWith(
       '[EHD] #1: Expected Checksum >',
       'abcdef0123456789abcdef0123456789abcdef01',
@@ -435,7 +445,7 @@ describe('image response handlers', () => {
 
     expect(harness.deps.getSha1Checksum).not.toHaveBeenCalled();
     expect(harness.deps.markSucceeded).toHaveBeenCalledWith(harness.nodeList, 0);
-    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0);
+    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0, { contentType: 'image/jpeg' });
   });
 
   it('handles unknown errors', () => {
@@ -465,6 +475,6 @@ describe('image response handlers', () => {
     await Promise.resolve();
 
     expect(harness.deps.markSucceeded).toHaveBeenCalledWith(harness.nodeList, 0);
-    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0);
+    expect(harness.deps.storeRes).toHaveBeenCalledWith(res.response, 0, { contentType: 'image/jpeg' });
   });
 });

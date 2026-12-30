@@ -339,7 +339,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.59');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.60');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1048,6 +1048,17 @@ describe('settings tab', () => {
     click(shadow, '[data-action="set-download-image"][data-value="resample"]');
     expect(savedSettings[savedSettings.length - 1]['download-image']).toBe('resample');
     expect(shadow.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('true');
+    click(shadow, '[data-action="set-convert-image"][data-value="jpeg"]');
+    expect(savedSettings[savedSettings.length - 1]['convert-image']).toBe('jpeg');
+    expect(shadow.querySelector('[data-action="set-convert-image"][data-value="jpeg"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('false');
+    click(shadow, '[data-action="set-convert-image"][data-value="png"]');
+    expect(savedSettings[savedSettings.length - 1]['convert-image']).toBe('png');
+    expect(shadow.querySelector('[data-action="set-convert-image"][data-value="png"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-convert-image"][data-value="jpeg"]').getAttribute('aria-checked')).toBe('false');
+    expect(shadow.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row')).toBe(shadow.querySelector('[data-action="set-convert-image"]').closest('.ehD-setting-row'));
+    expect(shadow.querySelector('[data-action="set-theme"]').closest('.ehD-setting-row')).toBe(shadow.querySelector('[data-action="set-lang"]').closest('.ehD-setting-row'));
     click(shadow, '[data-action="settings-tab"][data-subtab="viewer"]');
     expect(shadow.querySelector('[data-setting="thread-count"]')).toBeNull();
     click(shadow, '[data-action="set-viewer-image"][data-value="full"]');
@@ -1133,6 +1144,18 @@ describe('settings tab', () => {
     expect(shadow.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('false');
     expect(savedSettings[savedSettings.length - 1]['download-image']).toBe('resample');
     expect(shadow.querySelector('.ehD-dirty-dot')).toBeNull();
+    const convertRow = shadow.querySelector('[data-action="set-convert-image"]').closest('.ehD-setting-row');
+    expect(convertRow).toBe(downloadRow);
+    expect(Array.from(convertRow.querySelectorAll('[data-action="set-convert-image"]')).map((el) => [el.dataset.value, el.textContent])).toEqual([
+      ['none', '不转换'],
+      ['jpeg', 'JPEG'],
+      ['png', 'PNG'],
+    ]);
+    expect(shadow.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('true');
+    click(shadow, '[data-action="set-convert-image"][data-value="png"]');
+    expect(savedSettings[savedSettings.length - 1]['convert-image']).toBe('png');
+    expect(shadow.querySelector('[data-action="set-convert-image"][data-value="png"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('false');
   });
 
   it('saves an empty numbering separator as no separator', () => {
@@ -1231,7 +1254,8 @@ describe('download list split view', () => {
     expect(item().querySelector('.ehD-queue-cost').textContent).toContain('预计成本: 12');
     expect(item().querySelector('.ehD-queue-detail-panel .ehD-queue-output').textContent).toContain('dir/Gallery 1.zip');
     expect(item().querySelector('.ehD-queue-detail-panel .ehD-split-title')).toBeNull();
-    expect(item().querySelector('.ehD-queue-detail-panel .ehD-split-head').children.length).toBe(1);
+    expect(item().querySelector('.ehD-queue-detail-panel .ehD-split-head')).toBeNull();
+    expect(item().querySelector('.ehD-queue-detail-panel .ehD-split-count')).toBeNull();
     expect(item().querySelector('.ehD-queue-body > .ehD-queue-output')).toBeNull();
     const other = shadow.querySelector(`.ehD-queue-item[data-item-id="${queue[1].id}"]`);
     expect(other.querySelector('.ehD-queue-output')).toBeNull();
@@ -2342,7 +2366,8 @@ describe('listing detail and split view', () => {
     expect(detail.querySelector('.ehD-queue-cost')).toBeNull();
     expect(detail.querySelector('.ehD-queue-output').textContent).toContain('dir/First.zip');
     expect(detail.querySelector('.ehD-split-title')).toBeNull();
-    expect(detail.querySelector('.ehD-split-head').children.length).toBe(1);
+    expect(detail.querySelector('.ehD-split-head')).toBeNull();
+    expect(detail.querySelector('.ehD-split-count')).toBeNull();
     const checkbox = detail.querySelector('[data-action="split-toggle-page"][data-page="2"]');
     checkbox.checked = false;
     checkbox.dispatchEvent(new Event('change', { bubbles: true }));
@@ -3368,7 +3393,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.59');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.60');
     widget.destroy();
   });
 
@@ -5708,13 +5733,16 @@ describe('gallery display name setting', () => {
     const { shadow, savedSettings, previewLanguages, state } = createHarness({ gallery });
     expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('English Gallery Title');
     click(shadow, '[data-action="tab"][data-tab="settings"]');
+    expect(shadow.querySelector('[data-action="set-gallery-title"]')).toBeNull();
+    click(shadow, '[data-action="settings-tab"][data-subtab="viewer"]');
     const row = shadow.querySelector('[data-action="set-gallery-title"]').closest('.ehD-setting-row');
     expect(row.textContent).toContain('图库显示名称');
     expect(row.querySelector('[data-value="default"]').textContent).toBe('默认标题');
     expect(row.querySelector('[data-value="japanese"]').textContent).toBe('日文标题');
+    expect(row.nextElementSibling).toBe(shadow.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row'));
     expect(shadow.querySelector('[data-action="set-gallery-title"][data-value="default"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('false');
-    expect(shadow.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-lang"]')).toBeNull();
 
     click(shadow, '[data-action="set-gallery-title"][data-value="japanese"]');
     expect(savedSettings[savedSettings.length - 1]['gallery-title']).toBe('japanese');
@@ -5729,11 +5757,14 @@ describe('gallery display name setting', () => {
     expect(shadow.querySelector('.ehD-gallery-title').getAttribute('title')).toBe('日本語タイトル');
 
     click(shadow, '[data-action="tab"][data-tab="settings"]');
+    click(shadow, '[data-action="settings-tab"][data-subtab="basic"]');
+    expect(shadow.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     click(shadow, '[data-action="set-lang"][data-value="ja"]');
     expect(savedSettings[savedSettings.length - 1].language).toBe('ja');
     expect(savedSettings[savedSettings.length - 1]['gallery-title']).toBe('japanese');
     expect(previewLanguages).toEqual(['ja']);
 
+    click(shadow, '[data-action="settings-tab"][data-subtab="viewer"]');
     click(shadow, '[data-action="set-gallery-title"][data-value="default"]');
     expect(savedSettings[savedSettings.length - 1]['gallery-title']).toBe('default');
     expect(savedSettings[savedSettings.length - 1].language).toBe('ja');

@@ -29,13 +29,9 @@ function renderSplitDetail(ctx) {
 	var total = Number(ctx.splitTotal) || 0;
 	var selected = ctx.splitSelected || [];
 	var selectedSet = new Set(selected);
-	var selectedCount = selected.length;
 	var pagesState = ctx.splitPages || {};
 	var pages = pagesState.pages || [];
 	var output = ctx.itemOutputs && ctx.itemOutputs[item.id];
-	var head = '<div class="ehD-split-head">' +
-		'<span class="ehD-split-count">' + esc(total > 0 ? t('list.split.selected', { selected: fmtNum(selectedCount), total: fmtNum(total) }) : t('list.split.noPages')) + '</span>' +
-	'</div>';
 	var metaLine = '';
 	if (output && output.outputName) {
 		metaLine += '<span class="ehD-queue-output" title="' + esc(t('list.output', { name: output.outputName })) + '">' + icon('file') + '<span>' + esc(output.outputName) + '</span></span>';
@@ -131,7 +127,7 @@ function renderSplitDetail(ctx) {
 		body = '<div class="ehD-split-pages">' + rows + notes + '</div>';
 	}
 	var hint = '<p class="ehD-helper" style="margin-top:5px">' + esc(t('list.split.hint')) + '</p>';
-	return '<div class="ehD-split-detail" data-page-list-key="' + esc(item.id) + '">' + head + metaLine + rangeRow + rangeError + pageProgress + hint + body + '</div>';
+	return '<div class="ehD-split-detail" data-page-list-key="' + esc(item.id) + '">' + metaLine + rangeRow + rangeError + pageProgress + hint + body + '</div>';
 }
 
 export { pad2, itemCostText, itemCostTitle, renderSplitDetail };

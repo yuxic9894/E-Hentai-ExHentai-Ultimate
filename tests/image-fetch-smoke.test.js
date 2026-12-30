@@ -203,6 +203,8 @@ function createEnv(options = {}) {
     clickedDownloads.push({ href: this.getAttribute('href'), download: this.download });
   };
 
+  if (typeof options.beforeEval === 'function') options.beforeEval(w);
+
   w.eval(script);
   return {
     dom,
@@ -811,6 +813,266 @@ describe('fetchOriginalImage response branch smoke test', () => {
 
       env.w.dispatchEvent(new env.w.Event('focus'));
       expect(env.w.document.title).toBe('Gallery');
+    } finally {
+      env.dom.window.close();
+    }
+  });
+});
+
+function conversionPageHtml(fileName = '0003.webp') {
+  return `<!DOCTYPE html><html><body>
+<div id="i3"><a href="https://e-hentai.org/fullimg.php?gid=12345&amp;page=1&amp;key=abc123"><img id="img" src="https://abc.hath.network/h/f867d249d46a297334a8b1afb54d81653bf130b6-107516-1017-1430-wbp/keystamp=1751874600-6639b6b877;fileindex=191805969;xres=org/${fileName}" /></a></div>
+<div id="i6"><a href="https://e-hentai.org/g/12345/abcdef0123/"><img src="https://e-hentai.org/g/l.png" /></a></div><div>${fileName} :: 1017 x 1430 :: 105.0 KiB</div>
+<script type="text/javascript">return nl('12345-67890');</script>
+</body></html>`;
+}
+
+function installMockCanvas(w, options = {}) {
+  const calls = { decode: [], toBlob: [], fillRect: [], close: 0 };
+  calls.jpegBytes = new w.Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x11, 0x22, 0x33]);
+  calls.pngBytes = new w.Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x44, 0x55]);
+  w.createImageBitmap = vi.fn(async (blob) => {
+    calls.decode.push({ type: blob.type, size: blob.size });
+    if (options.failDecode) throw new Error('mock decode failed');
+    return {
+      width: 4,
+      height: 3,
+      close: vi.fn(() => {
+        calls.close++;
+      }),
+    };
+  });
+  w.HTMLCanvasElement.prototype.getContext = function () {
+    const ctx = {
+      fillStyle: '',
+      fillRect: (...args) => calls.fillRect.push({ fillStyle: ctx.fillStyle, args }),
+      clearRect: () => {},
+      drawImage: () => {},
+    };
+    return ctx;
+  };
+  w.HTMLCanvasElement.prototype.toBlob = function (cb, mime, quality) {
+    calls.toBlob.push({ mime, quality });
+    const bytes = mime === 'image/png' ? calls.pngBytes : calls.jpegBytes;
+    cb(new w.Blob([bytes], { type: mime }));
+  };
+  return calls;
+}
+
+describe('image format conversion smoke test', () => {
+  it('converts webp downloads to jpeg and renames the zip entry', async () => {
+    let mock;
+    const env = createEnv({
+      settings: { 'convert-image': 'jpeg' },
+      imagePageHtml: conversionPageHtml('0003.webp'),
+      beforeEval: (w) => {
+        mock = installMockCanvas(w);
+      },
+      respond: ({ details, w, imageBytes }) => {
+        details.onload(makeResponse(w, imageBytes, { responseHeaders: 'content-type: image/webp' }));
+      },
+    });
+    try {
+      await wait(30);
+      clickDownload(env.w);
+      await waitFor(() => env.clickedDownloads.length > 0);
+      await waitDone(env.w);
+
+      expect(env.imageRequests.length).toBe(1);
+      expect(mock.decode).toEqual([{ type: 'image/webp', size: 100 }]);
+      expect(mock.toBlob).toEqual([{ mime: 'image/jpeg', quality: 0.92 }]);
+      expect(mock.fillRect.length).toBe(1);
+      expect(mock.fillRect[0].fillStyle).toBe('#ffffff');
+      expect(mock.fillRect[0].args).toEqual([0, 0, 4, 3]);
+      expect(mock.close).toBe(1);
+      expect(env.logs.warn.filter((line) => line.includes('Image conversion'))).toEqual([]);
+      expect(env.logs.error).toEqual([]);
+
+      const zip = await loadZip(env.createdBlobs[0]);
+      expect(zip.file('12345_abcdef0123/0003.webp')).toBeNull();
+      const entry = zip.file('12345_abcdef0123/0003.jpg');
+      expect(entry).not.toBeNull();
+      expect(Array.from(new Uint8Array(await entry.async('arraybuffer')))).toEqual(Array.from(mock.jpegBytes));
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('converts webp downloads to png and renames the zip entry', async () => {
+    let mock;
+    const env = createEnv({
+      settings: { 'convert-image': 'png' },
+      imagePageHtml: conversionPageHtml('0003.webp'),
+      beforeEval: (w) => {
+        mock = installMockCanvas(w);
+      },
+      respond: ({ details, w, imageBytes }) => {
+        details.onload(makeResponse(w, imageBytes, { responseHeaders: 'content-type: image/webp' }));
+      },
+    });
+    try {
+      await wait(30);
+      clickDownload(env.w);
+      await waitFor(() => env.clickedDownloads.length > 0);
+      await waitDone(env.w);
+
+      expect(mock.toBlob).toEqual([{ mime: 'image/png', quality: undefined }]);
+      expect(mock.fillRect).toEqual([]);
+      expect(mock.close).toBe(1);
+      const zip = await loadZip(env.createdBlobs[0]);
+      expect(zip.file('12345_abcdef0123/0003.webp')).toBeNull();
+      const entry = zip.file('12345_abcdef0123/0003.png');
+      expect(entry).not.toBeNull();
+      expect(Array.from(new Uint8Array(await entry.async('arraybuffer')))).toEqual(Array.from(mock.pngBytes));
+      expect(env.logs.warn.filter((line) => line.includes('Image conversion'))).toEqual([]);
+      expect(env.logs.error).toEqual([]);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('skips conversion when the source already matches the target format', async () => {
+    for (const [mode, fileName, contentType] of [
+      ['jpeg', '0003.jpg', 'image/jpeg'],
+      ['jpeg', '0003.jpeg', 'image/jpeg'],
+      ['png', '0003.png', 'image/png'],
+    ]) {
+      let mock;
+      const env = createEnv({
+        settings: { 'convert-image': mode },
+        imagePageHtml: conversionPageHtml(fileName),
+        beforeEval: (w) => {
+          mock = installMockCanvas(w);
+        },
+        respond: ({ details, w, imageBytes }) => {
+          details.onload(makeResponse(w, imageBytes, { responseHeaders: `content-type: ${contentType}` }));
+        },
+      });
+      try {
+        await wait(30);
+        clickDownload(env.w);
+        await waitFor(() => env.clickedDownloads.length > 0);
+        await waitDone(env.w);
+
+        expect(mock.decode, `${mode} ${fileName}`).toEqual([]);
+        expect(mock.toBlob, `${mode} ${fileName}`).toEqual([]);
+        expect(mock.close, `${mode} ${fileName}`).toBe(0);
+        const zip = await loadZip(env.createdBlobs[0]);
+        const entry = zip.file(`12345_abcdef0123/${fileName}`);
+        expect(entry, `${mode} ${fileName}`).not.toBeNull();
+        expect(Array.from(new Uint8Array(await entry.async('arraybuffer'))), `${mode} ${fileName}`).toEqual(Array.from(env.imageBytes));
+        expect(env.logs.warn.filter((line) => line.includes('Image conversion')), `${mode} ${fileName}`).toEqual([]);
+        expect(env.logs.error, `${mode} ${fileName}`).toEqual([]);
+      } finally {
+        env.dom.window.close();
+      }
+    }
+  });
+
+  it('keeps original bytes and logs a warning when conversion fails', async () => {
+    let mock;
+    const env = createEnv({
+      settings: { 'convert-image': 'jpeg' },
+      imagePageHtml: conversionPageHtml('0003.webp'),
+      beforeEval: (w) => {
+        mock = installMockCanvas(w, { failDecode: true });
+      },
+      respond: ({ details, w, imageBytes }) => {
+        details.onload(makeResponse(w, imageBytes, { responseHeaders: 'content-type: image/webp' }));
+      },
+    });
+    try {
+      await wait(30);
+      clickDownload(env.w);
+      await waitFor(() => env.clickedDownloads.length > 0);
+      await waitDone(env.w);
+
+      expect(mock.decode.length).toBe(1);
+      expect(mock.toBlob).toEqual([]);
+      expect(env.logs.warn.some((line) => line.includes('Image conversion failed; keeping original bytes.'))).toBe(true);
+      expect(env.logs.error).toEqual([]);
+      const zip = await loadZip(env.createdBlobs[0]);
+      expect(zip.file('12345_abcdef0123/0003.jpg')).toBeNull();
+      const entry = zip.file('12345_abcdef0123/0003.webp');
+      expect(entry).not.toBeNull();
+      expect(Array.from(new Uint8Array(await entry.async('arraybuffer')))).toEqual(Array.from(env.imageBytes));
+      expect(panelText(env.w)).toContain('已完成');
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('applies conversion to 1280x resized downloads', async () => {
+    let mock;
+    const env = createEnv({
+      settings: { 'download-image': 'resample', 'convert-image': 'png' },
+      imagePageHtml: conversionPageHtml('0003.webp'),
+      beforeEval: (w) => {
+        mock = installMockCanvas(w);
+      },
+      respond: ({ details, w, imageBytes }) => {
+        details.onload(makeResponse(w, imageBytes, { responseHeaders: 'content-type: image/webp' }));
+      },
+    });
+    try {
+      await wait(30);
+      clickDownload(env.w);
+      await waitFor(() => env.clickedDownloads.length > 0);
+      await waitDone(env.w);
+
+      expect(env.imageRequests[0]).toContain('abc.hath.network/h/');
+      expect(env.imageRequests[0]).not.toContain('fullimg.php');
+      expect(mock.toBlob).toEqual([{ mime: 'image/png', quality: undefined }]);
+      const zip = await loadZip(env.createdBlobs[0]);
+      const entry = zip.file('12345_abcdef0123/0003.png');
+      expect(entry).not.toBeNull();
+      expect(Array.from(new Uint8Array(await entry.async('arraybuffer')))).toEqual(Array.from(mock.pngBytes));
+      expect(env.logs.warn.filter((line) => line.includes('Image conversion'))).toEqual([]);
+      expect(env.logs.error).toEqual([]);
+    } finally {
+      env.dom.window.close();
+    }
+  });
+
+  it('converts the page after a failed fetch is retried', async () => {
+    let mock;
+    const env = createEnv({
+      settings: { 'convert-image': 'jpeg', 'retry-count': 1, 'thread-count': 1 },
+      imagePageHtml: conversionPageHtml('0003.webp'),
+      beforeEval: (w) => {
+        mock = installMockCanvas(w);
+      },
+      respond: ({ details, w, imageBytes, requestIndex }) => {
+        if (requestIndex === 0) {
+          details.onerror({
+            status: 0,
+            statusText: '',
+            readyState: 0,
+            finalUrl: 'https://cdn.example/0003.webp',
+            responseHeaders: '',
+          });
+          return;
+        }
+        details.onload(makeResponse(w, imageBytes, { responseHeaders: 'content-type: image/webp' }));
+      },
+    });
+    try {
+      await wait(30);
+      clickDownload(env.w);
+      await waitFor(() => env.clickedDownloads.length > 0);
+      await waitDone(env.w);
+
+      expect(env.imageRequests.length).toBe(2);
+      expect(env.logs.log.some((line) => line.includes('Network Error'))).toBe(true);
+      expect(mock.decode.length).toBe(1);
+      expect(mock.toBlob).toEqual([{ mime: 'image/jpeg', quality: 0.92 }]);
+      const zip = await loadZip(env.createdBlobs[0]);
+      expect(zip.file('12345_abcdef0123/0003.webp')).toBeNull();
+      const entry = zip.file('12345_abcdef0123/0003.jpg');
+      expect(entry).not.toBeNull();
+      expect(Array.from(new Uint8Array(await entry.async('arraybuffer')))).toEqual(Array.from(mock.jpegBytes));
+      expect(env.logs.warn.filter((line) => line.includes('Image conversion'))).toEqual([]);
+      expect(env.logs.error).toEqual([]);
     } finally {
       env.dom.window.close();
     }
