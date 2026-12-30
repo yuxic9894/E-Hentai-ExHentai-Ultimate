@@ -20,7 +20,7 @@ var SETTINGS_SCHEMA = [
 		group: 'viewer',
 		default: 'resample',
 		action: 'set-viewer-image',
-		options: [['sprite', 's.viewer-image.sprite'], ['resample', 's.viewer-image.resample'], ['full', 's.viewer-image.full']]
+		options: [['resample', 's.viewer-image.resample'], ['full', 's.viewer-image.full']]
 	},
 	{
 		key: 'viewer-reading',

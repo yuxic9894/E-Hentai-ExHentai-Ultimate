@@ -2828,7 +2828,7 @@ function retryViewerFullImage(pageIndex) {
 
 function getViewerFlowImages(viewer, mode, range, total, current) {
 	var images = {};
-	if (!viewer || mode === 'sprite') return images;
+	if (!viewer) return images;
 	var limit = total > 0 ? total : current;
 	var start = range && isFinite(Number(range.start)) ? Math.round(Number(range.start)) : current;
 	var end = range && isFinite(Number(range.end)) ? Math.round(Number(range.end)) : current;
@@ -2852,8 +2852,8 @@ function viewerBatchSize() {
 	return Math.max(1, Math.min(10, Math.round(value)));
 }
 
-function viewerPrefetchCandidates(viewer, mode) {
-	if (!viewer || mode === 'sprite') return [];
+function viewerPrefetchCandidates(viewer) {
+	if (!viewer) return [];
 	var total = Math.max(Number(viewer.total) || 0, viewer.pages && viewer.pages.pages ? viewer.pages.pages.length : 0);
 	if (total <= 1) return [];
 	var current = Math.max(1, Math.min(total, Number(viewer.pageIndex) || 1));
@@ -2878,10 +2878,10 @@ function isCurrentViewerPageKey(key) {
 }
 
 function scheduleViewerPrefetch(viewer, mode) {
-	if (!viewer || mode === 'sprite') return;
+	if (!viewer) return;
 	if (viewerPrefetchTimer !== null || viewerPrefetchKey !== null) return;
 	var generation = viewerImageGeneration;
-	var candidates = viewerPrefetchCandidates(viewer, mode);
+	var candidates = viewerPrefetchCandidates(viewer);
 	var nextPage = null;
 	var nextKey = '';
 	for (var i = 0; i < candidates.length; i++) {
@@ -3170,22 +3170,16 @@ function getViewModel(ui) {
 		var viewerPageTotal = Math.max(Number(viewer.total) || 0, viewer.pages && viewer.pages.pages ? viewer.pages.pages.length : 0);
 		var viewerPageIndex = ui.viewer.page === null ? (viewerPageTotal || 1) : Math.max(1, Math.min(viewerPageTotal || 1, Number(ui.viewer.page) || 1));
 		viewer.pageIndex = viewerPageIndex;
-		if (viewerImageMode !== 'sprite') {
-			var viewerPage = findViewerPage(viewer, viewerPageIndex);
-			viewer.fullImage = getViewerFullImageState(viewer, viewerPage, viewerImageMode);
-			viewer.flowImages = viewerReadingMode === 'continuous' ? getViewerFlowImages(viewer, viewerImageMode, ui.viewerFlowRange, viewerPageTotal, viewerPageIndex) : null;
-		}
-		else {
-			viewer.fullImage = null;
-			viewer.flowImages = null;
-		}
+		var viewerPage = findViewerPage(viewer, viewerPageIndex);
+		viewer.fullImage = getViewerFullImageState(viewer, viewerPage, viewerImageMode);
+		viewer.flowImages = viewerReadingMode === 'continuous' ? getViewerFlowImages(viewer, viewerImageMode, ui.viewerFlowRange, viewerPageTotal, viewerPageIndex) : null;
 		var viewerLoader = findPageListLoader(viewer.detailKey);
 		if (viewerLoader) viewerLoader.ensure(viewerPageIndex);
 	}
 	lastViewerContext = viewer;
 	viewerImageVisibleKeys = viewerImageVisibleNow;
 	viewerImageVisibleNow = null;
-	if (viewer && viewerImageMode !== 'sprite') scheduleViewerPrefetch(viewer, viewerImageMode);
+	if (viewer) scheduleViewerPrefetch(viewer, viewerImageMode);
 	var currentStatusLabel = currentItem ? (currentItem.status === 'downloading' ? t('list.status.downloading', { percent: currentItem.progress || 0 }) : (currentItem.status === 'paused' ? t('list.status.paused', { percent: currentItem.progress || 0 }) : (currentItem.status === 'done' ? t('list.status.done') : (currentItem.status === 'failed' ? t('list.status.failed') : t('list.status.queued'))))) : '';
 	return {
 		scenario: scenario,

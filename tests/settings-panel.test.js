@@ -63,6 +63,7 @@ describe('v2 settings schema', () => {
     expect(getSchemaEntry('favorite-category').default).toBe(0);
     expect(getSchemaEntry('favorite-category').disabledTitleKey).toBe('s.auto-favorite.unavailable');
     expect(getSchemaEntry('viewer-image').default).toBe('resample');
+    expect(getSchemaEntry('viewer-image').options.map((option) => option[0])).toEqual(['resample', 'full']);
     expect(getSchemaEntry('viewer-reading').default).toBe('single');
     expect(getSchemaEntry('viewer-zoom').default).toBe(false);
     expect(getSchemaEntry('gallery-title').default).toBe('default');
@@ -140,9 +141,10 @@ describe('renderSettingsTab', () => {
     const galleryTitleRow = panel.querySelector('[data-action="set-gallery-title"]').closest('.ehD-setting-row');
     const viewerImageRow = panel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(galleryTitleRow.nextElementSibling).toBe(viewerImageRow);
-    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]')).toBeNull();
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
+    expect(Array.from(panel.querySelectorAll('[data-action="set-viewer-image"]')).map((el) => el.dataset.value)).toEqual(['resample', 'full']);
     expect(panel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('false');
     const zoomRow = control(panel, 'viewer-zoom').closest('.ehD-setting-row');
@@ -271,13 +273,13 @@ describe('renderSettingsTab', () => {
     const panel = renderTab({ settingsTab: 'viewer' });
     const row = panel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(row.textContent).toContain('图片浏览');
-    expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
+    expect(row.querySelector('[data-value="sprite"]')).toBeNull();
     expect(row.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
     expect(row.querySelector('[data-value="full"]').textContent).toBe('原图');
     const batchRow = control(panel, 'viewer-batch').closest('.ehD-setting-row');
     expect(batchRow.textContent).toContain('浏览前后各预加载');
     expect(batchRow.textContent).toContain('1–10');
-    expect(Array.from(row.querySelectorAll('[data-action="set-viewer-image"]')).map((el) => el.dataset.value)).toEqual(['sprite', 'resample', 'full']);
+    expect(Array.from(row.querySelectorAll('[data-action="set-viewer-image"]')).map((el) => el.dataset.value)).toEqual(['resample', 'full']);
     const basicPanel = renderTab();
     const downloadRow = basicPanel.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
     expect(downloadRow.textContent).toContain('下载图片');
@@ -288,7 +290,7 @@ describe('renderSettingsTab', () => {
     const enPanel = renderTab({ settingsTab: 'viewer' });
     const enRow = enPanel.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(enRow.textContent).toContain('Image browsing');
-    expect(enRow.querySelector('[data-value="sprite"]').textContent).toBe('Thumbnail');
+    expect(enRow.querySelector('[data-value="sprite"]')).toBeNull();
     expect(enRow.querySelector('[data-value="resample"]').textContent).toBe('1280x resized image');
     expect(enRow.querySelector('[data-value="full"]').textContent).toBe('Original image');
     const enBatchRow = control(enPanel, 'viewer-batch').closest('.ehD-setting-row');
@@ -559,7 +561,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(viewerPanel.querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('true');
     expect(viewerPanel.querySelector('[data-action="set-gallery-title"][data-value="default"]').getAttribute('aria-checked')).toBe('false');
     expect(viewerPanel.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
-    expect(viewerPanel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
+    expect(viewerPanel.querySelector('[data-action="set-viewer-image"][data-value="sprite"]')).toBeNull();
     expect(viewerPanel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
     expect(viewerPanel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('true');
     expect(viewerPanel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').getAttribute('aria-checked')).toBe('false');

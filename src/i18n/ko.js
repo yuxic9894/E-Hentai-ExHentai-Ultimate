@@ -316,7 +316,6 @@ export default {
 	'viewer.next': '다음 페이지',
 	'viewer.close': '닫기',
 	'viewer.imageMode': '이미지 탐색: {mode} (클릭하여 전환: {next})',
-	'viewer.imageModeShort.sprite': '썸네일',
 	'viewer.imageModeShort.resample': '1280x',
 	'viewer.imageModeShort.full': '원본',
 	'viewer.readingMode': '읽기 모드: {mode} (클릭하여 전환: {next})',
@@ -424,7 +423,6 @@ export default {
 	'settings.template.uploader.title': '갤러리 페이지 왼쪽에서 찾을 수 있습니다.',
 
 	's.viewer-image': '이미지 탐색',
-	's.viewer-image.sprite': '썸네일',
 	's.viewer-image.resample': '1280x 리사이즈 이미지',
 	's.viewer-image.full': '원본 이미지',
 	's.viewer-batch': '탐색 앞뒤로 이미지 {input}장 미리 불러오기 (1–10)',

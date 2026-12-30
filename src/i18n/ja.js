@@ -316,7 +316,6 @@ export default {
 	'viewer.next': '次のページ',
 	'viewer.close': '閉じる',
 	'viewer.imageMode': '画像閲覧：{mode}（クリックで{next}に切り替え）',
-	'viewer.imageModeShort.sprite': 'サムネイル',
 	'viewer.imageModeShort.resample': '1280x',
 	'viewer.imageModeShort.full': '原画像',
 	'viewer.readingMode': '閲覧モード：{mode}（クリックで{next}に切り替え）',
@@ -424,7 +423,6 @@ export default {
 	'settings.template.uploader.title': 'ギャラリーページの左側で確認できます。',
 
 	's.viewer-image': '画像閲覧',
-	's.viewer-image.sprite': 'サムネイル',
 	's.viewer-image.resample': '1280x リサイズ画像',
 	's.viewer-image.full': '原画像',
 	's.viewer-batch': '閲覧の前後で {input} 枚の画像を先読み（1–10）',

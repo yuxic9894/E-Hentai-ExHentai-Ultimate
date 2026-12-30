@@ -316,7 +316,6 @@ export default {
 	'viewer.next': '下一页',
 	'viewer.close': '关闭',
 	'viewer.imageMode': '图片浏览：{mode} (点击切换为{next})',
-	'viewer.imageModeShort.sprite': '缩略图',
 	'viewer.imageModeShort.resample': '1280x',
 	'viewer.imageModeShort.full': '原图',
 	'viewer.readingMode': '阅读模式：{mode} (点击切换为{next})',
@@ -424,7 +423,6 @@ export default {
 	'settings.template.uploader.title': '可在画廊页面左侧找到。',
 
 	's.viewer-image': '图片浏览',
-	's.viewer-image.sprite': '缩略图',
 	's.viewer-image.resample': '1280x 缩放图',
 	's.viewer-image.full': '原图',
 	's.viewer-batch': '浏览前后各预加载 {input} 张图片 (1–10)',

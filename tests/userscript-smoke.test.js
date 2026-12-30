@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.66');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.67');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -396,7 +396,9 @@ describe('built userscript smoke test', () => {
       expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
       expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Thumbnail View Gallery');
       expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
-      expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/sprite.webp")');
+      expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
       shadow.querySelector('.ehD-viewer-step[data-action="viewer-next"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
       expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 2 页');
@@ -508,7 +510,9 @@ describe('built userscript smoke test', () => {
       expect(viewerAdded.getAttribute('data-add-state')).toBe('added');
       expect(viewerAdded.innerHTML).toContain('M12 3v12');
       expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
-      expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
 
       shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
@@ -519,7 +523,9 @@ describe('built userscript smoke test', () => {
       expect(viewerStarted.getAttribute('data-add-state')).toBe('added');
       expect(viewerStarted.getAttribute('aria-label')).toBe('已加入清单');
       expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
-      expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
 
       viewerStarted.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
@@ -545,7 +551,9 @@ describe('built userscript smoke test', () => {
       expect(viewerRemoved.getAttribute('aria-label')).toBe('加入清单');
       expect(viewerRemoved.innerHTML).toContain('M12 5v14M5 12h14');
       expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
-      expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
 
       shadow.querySelector('.ehD-viewer-step[data-action="viewer-next"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => getShadow(w).querySelector('.ehD-viewer-page').textContent === '第 2 / 2 页');
@@ -989,7 +997,10 @@ describe('built userscript smoke test', () => {
       expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Sprite Gallery Title');
       expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 25 页');
       expect(shadow.querySelector('.ehD-viewer-name').textContent).toBe('pageTitle_sketch.png');
-      expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://praogxqcch.hath.network/c2/qcvgfzu7h3zkw91at3/4436003-0.webp")');
+      expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
+      expect(shadow.querySelector('.ehD-viewer-stage [src*="4436003-0.webp"]')).toBeNull();
       shadow.querySelector('.ehD-viewer-step[data-action="viewer-next"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 20));
       expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 25 页');
@@ -1247,7 +1258,9 @@ describe('built userscript full-resolution viewer smoke test', () => {
       });
       sr = getShadow(w);
       expect(sr.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 2 页');
-      expect(sr.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
+      expect(sr.querySelector('.ehD-viewer-sprite')).toBeNull();
+      expect(sr.querySelector('.ehD-viewer-img')).toBeNull();
+      expect(sr.querySelector('.ehD-viewer-empty').textContent).toBe('#2');
       expect(sr.querySelector('.ehD-viewer-full-img')).toBeNull();
       expect(imageRequests.filter((url) => url.includes('/full/2.jpg')).length).toBe(3);
 
@@ -1364,6 +1377,7 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       }
       if (url.includes('ehgt.org/h/') || url.includes('ehgt.org/full/')) {
         imageRequests.push(url);
+        if (options.hangImages) return { abort() {} };
         setTimeout(() => details.onload && details.onload({
           status: 200,
           response: new Uint8Array([1, 2, 3]).buffer,
@@ -1414,24 +1428,50 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
     }
   });
 
-  it('keeps thumbnail (sprite) mode without loading resized images when selected', async () => {
+  it('normalizes a stored legacy sprite setting to resample and loads the resized image instead of the thumbnail', async () => {
     const { w, errors, imageRequests, pageRequests } = setupViewerEnv({ 'viewer-image': 'sprite' });
     try {
       await openViewerFromCurrent(w);
       await waitFor(() => {
         const shadow = getShadow(w);
-        return !!(shadow && shadow.querySelector('.ehD-viewer-sprite'));
+        const img = shadow && shadow.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src').startsWith('blob:'));
       });
       const shadow = getShadow(w);
       const button = shadow.querySelector('.ehD-viewer-mode');
-      expect(button.getAttribute('data-mode')).toBe('sprite');
-      expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('缩略图');
-      expect(button.getAttribute('aria-label')).toBe('图片浏览：缩略图 (点击切换为1280x 缩放图)');
+      expect(button.getAttribute('data-mode')).toBe('resample');
+      expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
+      expect(button.getAttribute('aria-label')).toBe('图片浏览：1280x 缩放图 (点击切换为原图)');
+      expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-stage [src*="4436003-0.webp"]')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-resolution').textContent).toBe('1000 x 1500');
+      expect(imageRequests).toEqual(['https://ehgt.org/h/resample-1.jpg']);
+      expect(pageRequests.length).toBe(1);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('does not request the thumbnail as the main image while the resized image is loading', async () => {
+    const { w, errors, imageRequests } = setupViewerEnv({ 'viewer-image': 'resample' }, { hangImages: true });
+    try {
+      await openViewerFromCurrent(w);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        return !!(shadow && shadow.querySelector('.ehD-viewer-full-status--loading')) && imageRequests.length === 1;
+      });
+      const shadow = getShadow(w);
+      const loading = shadow.querySelector('.ehD-viewer-full-status--loading');
+      expect(loading.textContent).toContain('正在加载 1280x 缩放图…');
       expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
-      expect(shadow.querySelector('.ehD-viewer-fallback-badge')).toBeNull();
-      expect(shadow.querySelector('.ehD-viewer-resolution')).toBeNull();
-      expect(imageRequests).toEqual([]);
-      expect(pageRequests).toEqual([]);
+      expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
+      expect(shadow.querySelector('.ehD-viewer-stage [src*="4436003-0.webp"]')).toBeNull();
+      expect(shadow.querySelector('.ehD-viewer-strip-thumb img')).toBeNull();
+      expect(shadow.querySelectorAll('.ehD-viewer-strip-thumb[data-sprite-url]').length).toBe(1);
+      expect(imageRequests).toEqual(['https://ehgt.org/h/resample-1.jpg']);
       expect(errors).toEqual([]);
     } finally {
       w.close();
@@ -1439,7 +1479,7 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
   });
 
   it('minimizes the panel while the viewer is open without closing the viewer', async () => {
-    const { w, errors } = setupViewerEnv({ 'viewer-image': 'sprite' });
+    const { w, errors } = setupViewerEnv({ 'viewer-image': 'resample' });
     try {
       await openViewerFromCurrent(w);
       await waitFor(() => {
@@ -1517,8 +1557,8 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
   });
 
   it('saves settings with sync GM_setValue, merges only changed keys and re-syncs on panel open', async () => {
-    const { w, errors, stored } = setupViewerEnv({ 'thread-count': 5, 'viewer-image': 'sprite' });
-    stored['ehD-setting'] = JSON.stringify({ 'thread-count': 5, 'viewer-image': 'sprite' });
+    const { w, errors, stored } = setupViewerEnv({ 'thread-count': 5, 'viewer-image': 'resample' });
+    stored['ehD-setting'] = JSON.stringify({ 'thread-count': 5, 'viewer-image': 'resample' });
     try {
       w.eval(script);
       await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
@@ -1531,12 +1571,12 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
 
       stored['ehD-setting'] = JSON.stringify({ 'thread-count': 8, 'viewer-image': 'full', 'file-name': 'Other' });
       shadow = getShadow(w);
-      shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      await waitFor(() => JSON.parse(stored['ehD-setting'])['viewer-image'] === 'sprite');
+      shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-setting'])['viewer-image'] === 'resample');
       const merged = JSON.parse(stored['ehD-setting']);
       expect(merged['thread-count']).toBe(8);
       expect(merged['file-name']).toBe('Other');
-      expect(merged['viewer-image']).toBe('sprite');
+      expect(merged['viewer-image']).toBe('resample');
 
       stored['ehD-setting'] = JSON.stringify({ 'thread-count': 9, 'viewer-image': 'resample', 'file-name': 'Other' });
       shadow.querySelector('[data-action="minimize"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -1556,8 +1596,8 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
   });
 
   it('merges only the changed key when auto-saving from a stale tab', async () => {
-    const { w, errors, stored } = setupViewerEnv({ 'thread-count': 5, 'viewer-image': 'sprite' });
-    stored['ehD-setting'] = JSON.stringify({ 'thread-count': 5, 'viewer-image': 'sprite' });
+    const { w, errors, stored } = setupViewerEnv({ 'thread-count': 5, 'viewer-image': 'resample' });
+    stored['ehD-setting'] = JSON.stringify({ 'thread-count': 5, 'viewer-image': 'resample' });
     try {
       w.eval(script);
       await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
@@ -1884,17 +1924,20 @@ describe('built userscript viewer prefetch smoke test', () => {
     }
   });
 
-  it('does not prefetch viewer images in sprite mode', async () => {
-    const { w, errors, pageRequests, imageRequests } = setupPrefetchEnv({ 'viewer-image': 'sprite', 'viewer-batch': 5 }, { pageCount: 8 });
+  it('treats a stored legacy sprite setting as resample and prefetches resized images', async () => {
+    const { w, errors, imageRequests } = setupPrefetchEnv({ 'viewer-image': 'sprite', 'viewer-batch': 5 }, { pageCount: 8 });
     try {
       await openPrefetchViewer(w);
       await waitFor(() => {
         const sr = getShadow(w);
-        return !!(sr && sr.querySelector('.ehD-viewer-sprite'));
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src').startsWith('blob:'));
       });
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 80));
-      expect(pageRequests).toEqual([]);
-      expect(imageRequests).toEqual([]);
+      const sr = getShadow(w);
+      expect(sr.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('resample');
+      expect(sr.querySelector('.ehD-viewer-sprite')).toBeNull();
+      expect(imageRequests.filter((url) => url.includes('resample-1.jpg')).length).toBe(1);
+      await waitFor(() => imageRequests.some((url) => url.includes('resample-2.jpg')));
       expect(errors).toEqual([]);
     } finally {
       w.close();
@@ -1922,7 +1965,8 @@ describe('built userscript viewer prefetch smoke test', () => {
       modeButton.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
         const sr = getShadow(w);
-        return !!(sr && sr.querySelector('.ehD-viewer-sprite'));
+        const button = sr && sr.querySelector('.ehD-viewer-mode');
+        return !!(button && button.getAttribute('data-mode') === 'resample' && !sr.querySelector('.ehD-viewer-sprite'));
       });
       expect(aborted.some((url) => url.includes('resample-2.jpg'))).toBe(true);
       expect(errors).toEqual([]);
@@ -2167,7 +2211,7 @@ describe('built userscript viewer prefetch smoke test', () => {
   it('clears cached images when the viewer image mode changes while the viewer is closed', async () => {
     const { w, errors, stored, pageRequests, imageRequests, revoked } = setupPrefetchEnv(
       { 'viewer-image': 'resample', 'viewer-batch': 1 },
-      { pageCount: 3 }
+      { pageCount: 3, fullImages: true }
     );
     try {
       await openPrefetchViewer(w);
@@ -2182,8 +2226,9 @@ describe('built userscript viewer prefetch smoke test', () => {
 
       getShadow(w).querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       getShadow(w).querySelector('[data-action="settings-tab"][data-subtab="viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      getShadow(w).querySelector('[data-action="set-viewer-image"][data-value="sprite"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      await waitFor(() => JSON.parse(stored['ehD-setting'])['viewer-image'] === 'sprite');
+      expect(getShadow(w).querySelector('[data-action="set-viewer-image"][data-value="sprite"]')).toBeNull();
+      getShadow(w).querySelector('[data-action="set-viewer-image"][data-value="full"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-setting'])['viewer-image'] === 'full');
       await waitFor(() => revoked.includes('blob:prefetch-1'));
       expect(pageRequests.filter((url) => /-1$/.test(url)).length).toBe(1);
 
@@ -2191,17 +2236,21 @@ describe('built userscript viewer prefetch smoke test', () => {
       getShadow(w).querySelector('[data-current-page="1"] [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
         const sr = getShadow(w);
-        return !!(sr && sr.querySelector('.ehD-viewer-sprite'));
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(img && img.getAttribute('src').startsWith('blob:'));
       });
-      expect(imageRequests.filter((url) => url.includes('resample-1.jpg')).length).toBe(1);
+      expect(getShadow(w).querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
+      expect(getShadow(w).querySelector('.ehD-viewer-sprite')).toBeNull();
+      expect(imageRequests.filter((url) => url.includes('/full/1.jpg')).length).toBe(2);
 
       getShadow(w).querySelector('.ehD-viewer-mode').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
         const sr = getShadow(w);
+        const button = sr && sr.querySelector('.ehD-viewer-mode');
         const img = sr && sr.querySelector('.ehD-viewer-full-img');
-        return !!(img && img.getAttribute('src').startsWith('blob:'));
+        return !!(button && button.getAttribute('data-mode') === 'resample' && img && img.getAttribute('src').startsWith('blob:'));
       });
-      expect(imageRequests.filter((url) => url.includes('resample-1.jpg')).length).toBe(2);
+      expect(imageRequests.filter((url) => url.includes('/full/1.jpg')).length).toBe(3);
       expect(errors).toEqual([]);
     } finally {
       w.close();
@@ -4368,7 +4417,7 @@ describe('built userscript long-press range dialog smoke test', () => {
 
 describe('built userscript download list persistence smoke test', () => {
   function setupPersistenceGM(w, stored) {
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.66' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.67' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? (stored['ehD-setting'] !== undefined ? stored['ehD-setting'] : JSON.stringify({})) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = (details) => {

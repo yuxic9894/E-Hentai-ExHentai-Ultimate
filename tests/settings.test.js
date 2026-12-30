@@ -108,13 +108,19 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({ language: 'bad', 'gallery-title': 'japanese' })).toMatchObject({ language: 'auto', 'gallery-title': 'japanese' });
   });
 
-  it('normalizes viewer-image to resample, sprite or full with a resample default', () => {
+  it('normalizes viewer-image to resample or full with a resample default', () => {
     expect(normalizeSetting({ 'viewer-image': 'full' })['viewer-image']).toBe('full');
     expect(normalizeSetting({ 'viewer-image': 'resample' })['viewer-image']).toBe('resample');
-    expect(normalizeSetting({ 'viewer-image': 'sprite' })['viewer-image']).toBe('sprite');
+    expect(normalizeSetting({ 'viewer-image': 'sprite' })['viewer-image']).toBe('resample');
     expect(normalizeSetting({ 'viewer-image': 'bad' })['viewer-image']).toBe('resample');
     expect(normalizeSetting({ 'viewer-image': null })['viewer-image']).toBe('resample');
     expect(normalizeSetting({})['viewer-image']).toBe('resample');
+  });
+
+  it('migrates a stored legacy sprite viewer-image value to resample', () => {
+    const migrated = migrateSetting({ __version: SETTINGS_VERSION, 'viewer-image': 'sprite', 'viewer-batch': 4 });
+    expect(migrated.setting['viewer-image']).toBe('resample');
+    expect(migrated.setting['viewer-batch']).toBe(4);
   });
 
   it('normalizes viewer-reading to single or continuous', () => {

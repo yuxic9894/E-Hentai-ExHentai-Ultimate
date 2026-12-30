@@ -765,7 +765,7 @@ describe('fetchOriginalImage response branch smoke test', () => {
   });
 
   it('keeps downloading original images regardless of the viewer-image setting', async () => {
-    for (const viewerImage of ['sprite', 'resample', 'full']) {
+    for (const viewerImage of ['resample', 'full', 'sprite']) {
       const env = createEnv({
         settings: { 'viewer-image': viewerImage },
         respond: ({ details, w, imageBytes }) => {

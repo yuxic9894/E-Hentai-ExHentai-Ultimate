@@ -46,7 +46,7 @@ function createHarness(overrides = {}) {
     settings: normalizeSetting(overrides.settings || {}),
     splitPages: overrides.splitPages || { loading: false, error: '', pages: Array.from({ length: 15 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: '' })) },
     currentPages: overrides.currentPages || { loading: false, error: '', pages: [] },
-    viewerImageMode: overrides.viewerImageMode || 'sprite',
+    viewerImageMode: overrides.viewerImageMode || 'resample',
     viewerFullImage: overrides.viewerFullImage || null,
     viewerFlowImages: overrides.viewerFlowImages || null,
     pagesByKey: overrides.pagesByKey || {},
@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.66');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.67');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1136,10 +1136,11 @@ describe('settings tab', () => {
     click(shadow, '[data-action="settings-tab"][data-subtab="viewer"]');
     const row = shadow.querySelector('[data-action="set-viewer-image"]').closest('.ehD-setting-row');
     expect(row.textContent).toContain('图片浏览');
-    expect(row.querySelector('[data-value="sprite"]').textContent).toBe('缩略图');
+    expect(row.querySelector('[data-value="sprite"]')).toBeNull();
     expect(row.querySelector('[data-value="resample"]').textContent).toBe('1280x 缩放图');
     expect(row.querySelector('[data-value="full"]').textContent).toBe('原图');
-    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]').getAttribute('aria-checked')).toBe('false');
+    expect(Array.from(row.querySelectorAll('[data-action="set-viewer-image"]')).map((el) => el.dataset.value)).toEqual(['resample', 'full']);
+    expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="sprite"]')).toBeNull();
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('false');
     const batch = shadow.querySelector('[data-setting="viewer-batch"]');
@@ -1494,7 +1495,9 @@ describe('page image viewer', () => {
     expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 1');
     expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 15 页');
     expect(shadow.querySelector('.ehD-viewer-name').textContent).toBe('pageTitle_sketch.png');
-    expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/sprite.webp")');
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
     expect(shadow.querySelector('.ehD-viewer-nav--prev').disabled).toBe(true);
     expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(false);
     expect(shadow.querySelector('.ehD-viewer-step[data-action="viewer-prev"]').textContent).toContain('上一页');
@@ -1503,7 +1506,8 @@ describe('page image viewer', () => {
     click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
     expect(ui.viewer.page).toBe(2);
     expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 15 页');
-    expect(shadow.querySelector('.ehD-viewer-img').getAttribute('src')).toBe('https://ehgt.org/t/2.jpg');
+    expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#2');
     expect(shadow.querySelector('.ehD-viewer-nav--prev').disabled).toBe(false);
     shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(ui.viewer.page).toBe(3);
@@ -2769,13 +2773,16 @@ describe('current gallery page viewer', () => {
     expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Sample Gallery Title');
     expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 15 页');
     expect(shadow.querySelector('.ehD-viewer-name').textContent).toBe('pageTitle_sketch.png');
-    expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner').getAttribute('style')).toContain('background-image:url("https://ehgt.org/w/sprite.webp")');
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
     expect(shadow.querySelector('.ehD-viewer-nav--prev').disabled).toBe(true);
     expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(false);
     click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
     expect(ui.viewer.page).toBe(2);
     expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 15 页');
-    expect(shadow.querySelector('.ehD-viewer-img').getAttribute('src')).toBe('https://ehgt.org/t/2.jpg');
+    expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#2');
     shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(ui.viewer.page).toBe(3);
     shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
@@ -3492,7 +3499,7 @@ describe('settings sync', () => {
     expect(ui.settingsDraft['viewer-image']).toBe('full');
     expect(ui.settingsDraft['thread-count']).toBe(9);
     widget.syncSettings(normalizeSetting({ 'viewer-image': 'sprite', 'thread-count': 4 }));
-    expect(ui.settingsSaved['viewer-image']).toBe('sprite');
+    expect(ui.settingsSaved['viewer-image']).toBe('resample');
     expect(ui.settingsDraft['thread-count']).toBe(4);
   });
 });
@@ -3505,24 +3512,34 @@ describe('viewer image mode quick toggle', () => {
   ];
   const queue = [makeItem(1, { totalPages: 2, pages: 2 })];
 
-  it('cycles thumbnail, 1280x resample and original modes from the viewer header and persists the setting', () => {
+  it('toggles between 1280x resample and original modes from the viewer header and persists the setting', () => {
     const harness = createHarness({
       queue,
       pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
       splitTotal: 2,
-      viewerImageMode: 'sprite',
+      viewerImageMode: 'resample',
       viewerFullImage: { loading: false, error: '', src: 'blob:full-1' },
     });
     const { widget, shadow, savedSettings, ui } = harness;
     widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
     const button = shadow.querySelector('.ehD-viewer-mode');
     expect(button).not.toBeNull();
-    expect(button.getAttribute('data-mode')).toBe('sprite');
-    expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('缩略图');
-    expect(button.getAttribute('aria-label')).toBe('图片浏览：缩略图 (点击切换为1280x 缩放图)');
-    expect(button.getAttribute('title')).toBe('图片浏览：缩略图 (点击切换为1280x 缩放图)');
-    expect(shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
+    expect(button.getAttribute('data-mode')).toBe('resample');
+    expect(button.querySelector('.ehD-viewer-mode-label').textContent).toBe('1280x');
+    expect(button.getAttribute('aria-label')).toBe('图片浏览：1280x 缩放图 (点击切换为原图)');
+    expect(button.getAttribute('title')).toBe('图片浏览：1280x 缩放图 (点击切换为原图)');
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
+
+    click(shadow, '.ehD-viewer-mode');
+    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
+    expect(ui.settingsSaved['viewer-image']).toBe('full');
+    expect(ui.settingsDraft['viewer-image']).toBe('full');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
+    expect(shadow.querySelector('.ehD-viewer-mode-label').textContent).toBe('原图');
+    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片浏览：原图 (点击切换为1280x 缩放图)');
+    expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
 
     click(shadow, '.ehD-viewer-mode');
     expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('resample');
@@ -3533,24 +3550,9 @@ describe('viewer image mode quick toggle', () => {
     expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片浏览：1280x 缩放图 (点击切换为原图)');
     expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
     expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
-
-    click(shadow, '.ehD-viewer-mode');
-    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
-    expect(ui.settingsSaved['viewer-image']).toBe('full');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
-    expect(shadow.querySelector('.ehD-viewer-mode-label').textContent).toBe('原图');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('aria-label')).toBe('图片浏览：原图 (点击切换为缩略图)');
-    expect(shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:full-1');
-
-    click(shadow, '.ehD-viewer-mode');
-    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('sprite');
-    expect(ui.settingsSaved['viewer-image']).toBe('sprite');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('sprite');
-    expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
-    expect(shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
   });
 
-  it('cycles from 1280x resample mode to original, thumbnail and back', () => {
+  it('cycles only between 1280x resample and original from the viewer header', () => {
     const harness = createHarness({
       queue,
       pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
@@ -3564,9 +3566,6 @@ describe('viewer image mode quick toggle', () => {
     click(shadow, '.ehD-viewer-mode');
     expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('full');
     expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
-    click(shadow, '.ehD-viewer-mode');
-    expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('sprite');
-    expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('sprite');
     click(shadow, '.ehD-viewer-mode');
     expect(savedSettings[savedSettings.length - 1]['viewer-image']).toBe('resample');
     expect(shadow.querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('resample');
@@ -3609,11 +3608,13 @@ describe('viewer full-resolution image mode', () => {
     });
   }
 
-  it('shows the sprite placeholder and loading overlay while the full image loads', () => {
+  it('shows the loading overlay without requesting the thumbnail as the main image while the full image loads', () => {
     const { shadow, widget } = fullHarness({ loading: true, error: '', src: '' });
     widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
     expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
-    expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
     const loading = shadow.querySelector('.ehD-viewer-full-status--loading');
     expect(loading).not.toBeNull();
     expect(loading.querySelector('.ehD-viewer-full-pill').tagName).toBe('SPAN');
@@ -3632,11 +3633,13 @@ describe('viewer full-resolution image mode', () => {
     expect(shadow.querySelectorAll('.ehD-viewer-strip-thumb[data-sprite-url]').length).toBe(2);
   });
 
-  it('shows the error and retry button while keeping the sprite fallback', () => {
+  it('shows the error and retry button without requesting the thumbnail as the main image', () => {
     const { shadow, widget, fullImageRetries } = fullHarness({ loading: false, error: '网络错误', src: '' });
     widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
     expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
-    expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
     const status = shadow.querySelector('.ehD-viewer-full-status--error');
     expect(status).not.toBeNull();
     expect(status.querySelector('.ehD-viewer-full-pill').tagName).toBe('SPAN');
@@ -3649,10 +3652,12 @@ describe('viewer full-resolution image mode', () => {
     expect(fullImageRetries).toEqual([1]);
   });
 
-  it('falls back to the sprite without an overlay when the page has no full-image URL', () => {
+  it('shows an empty page placeholder without an overlay when the page has no full-image URL', () => {
     const { shadow, widget } = fullHarness({ loading: false, error: '', src: '', unavailable: true });
     widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
-    expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
     expect(shadow.querySelector('.ehD-viewer-full-status')).toBeNull();
     expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
   });
@@ -3723,18 +3728,7 @@ describe('viewer full-resolution image mode', () => {
     expect(sub.children[3].textContent).toBe('已回退为缩放图');
   });
 
-  it('omits the resolution in thumbnail mode and when it is unknown or invalid', () => {
-    const sprite = createHarness({
-      queue,
-      pagesByKey: { [queue[0].id]: { loading: false, error: '', pages } },
-      splitTotal: 2,
-      viewerImageMode: 'sprite',
-      viewerFullImage: { loading: false, error: '', src: 'blob:sprite-1', resolution: { width: 1017, height: 1430 } },
-    });
-    sprite.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
-    expect(sprite.shadow.querySelector('.ehD-viewer-resolution')).toBeNull();
-    expect(sprite.shadow.querySelector('.ehD-viewer-sprite')).not.toBeNull();
-
+  it('omits the resolution when it is unknown or invalid', () => {
     const unknown = fullHarness({ loading: false, error: '', src: 'blob:full-1' });
     unknown.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
     expect(unknown.shadow.querySelector('.ehD-viewer-resolution')).toBeNull();
@@ -3808,7 +3802,8 @@ describe('incremental viewer page loading', () => {
     expect(shadow.querySelectorAll('.ehD-viewer-strip-page').length).toBe(49);
     const emptyThumbs = Array.from(shadow.querySelectorAll('.ehD-viewer-strip-thumb--empty')).map((node) => node.textContent);
     expect(emptyThumbs).toEqual(Array.from({ length: 29 }, (_, i) => String(i + 21)));
-    expect(shadow.querySelector('.ehD-viewer-img').getAttribute('src')).toBe('https://ehgt.org/t/1.jpg');
+    expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
     expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 49 页');
 
     shadow.querySelector('.ehD-viewer-strip-page[data-page="21"]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -3857,7 +3852,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.66');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.67');
     widget.destroy();
   });
 
@@ -5116,6 +5111,7 @@ describe('viewer zoom via double-click', () => {
       pagesByKey: { [queue[0].id]: pages },
       splitTotal: 3,
       settings: { 'viewer-zoom': true, ...overrides },
+      viewerFullImage: { loading: false, error: '', src: 'blob:viewer-1' },
     });
     harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
     return harness;
@@ -5162,7 +5158,7 @@ describe('viewer zoom via double-click', () => {
     expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭 · 双击缩放');
     const layer = shadow.querySelector('.ehD-viewer-zoom-layer');
     expect(layer).not.toBeNull();
-    expect(layer.querySelector('.ehD-viewer-img').getAttribute('src')).toBe('https://ehgt.org/t/1.jpg');
+    expect(layer.querySelector('.ehD-viewer-img').getAttribute('src')).toBe('blob:viewer-1');
     expect(layer.style.transform).toBe('');
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
   });
@@ -5332,7 +5328,7 @@ describe('viewer stage sizing', () => {
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
   }
 
-  function openSpriteViewer(overrides = {}) {
+  function openStageViewer(overrides = {}) {
     const harness = createHarness({
       queue,
       pagesByKey: { [queue[0].id]: spritePages },
@@ -5347,51 +5343,37 @@ describe('viewer stage sizing', () => {
     setViewport(1024, 768);
   });
 
-  it('sizes the stage to the viewer body inner box and scales the sprite to match', () => {
-    const { shadow, ui, widget } = openSpriteViewer();
+  it('sizes the stage to the viewer body inner box without rendering the sprite stage', () => {
+    const { shadow, ui, widget } = openStageViewer();
     const stage = shadow.querySelector('.ehD-viewer-stage');
-    const sprite = shadow.querySelector('.ehD-viewer-sprite');
     expect(stage.style.width).toBe('813.6px');
     expect(stage.style.height).toBe('518px');
-    expect(sprite.style.width).toBe('813.6px');
-    expect(sprite.style.height).toBe('518px');
-    let innerStyle = sprite.querySelector('.ehD-sprite-inner').getAttribute('style');
-    expect(innerStyle).toContain('left:221.8px;top:0px');
-    expect(innerStyle).toContain('transform:scale(1.85)');
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#1');
 
     const body = shadow.querySelector('.ehD-viewer-body');
     body.getBoundingClientRect = () => ({ width: 860, height: 612, left: 0, top: 0, right: 860, bottom: 612, x: 0, y: 0 });
     widget.refresh();
     expect(stage.style.width).toBe('752px');
     expect(stage.style.height).toBe('592px');
-    expect(sprite.style.width).toBe('752px');
-    expect(sprite.style.height).toBe('592px');
-    innerStyle = sprite.querySelector('.ehD-sprite-inner').getAttribute('style');
-    expect(innerStyle).toContain('left:164.57px;top:0px');
-    expect(innerStyle).toContain('transform:scale(2.1143)');
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
     expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
 
     body.getBoundingClientRect = () => ({ width: 700, height: 500, left: 0, top: 0, right: 700, bottom: 500, x: 0, y: 0 });
     window.dispatchEvent(new Event('resize'));
     expect(stage.style.width).toBe('592px');
     expect(stage.style.height).toBe('480px');
-    expect(sprite.style.width).toBe('592px');
-    expect(sprite.style.height).toBe('480px');
-    innerStyle = sprite.querySelector('.ehD-sprite-inner').getAttribute('style');
-    expect(innerStyle).toContain('left:124.57px;top:0px');
-    expect(innerStyle).toContain('transform:scale(1.7143)');
+    expect(shadow.querySelector('.ehD-viewer-sprite')).toBeNull();
     expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
   });
 
   it('recomputes the stage and clamps zoom pan on window resize without resetting the viewer', () => {
     setViewport(1440, 900);
-    const { shadow, ui } = openSpriteViewer();
+    const { shadow, ui } = openStageViewer();
     const stage = shadow.querySelector('.ehD-viewer-stage');
-    const sprite = shadow.querySelector('.ehD-viewer-sprite');
     expect(stage.style.width).toBe('1188px');
     expect(stage.style.height).toBe('650px');
-    expect(sprite.style.width).toBe('1188px');
-    expect(sprite.style.height).toBe('650px');
 
     stage.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom.scale).toBe(1.5);
@@ -5405,9 +5387,6 @@ describe('viewer stage sizing', () => {
     window.dispatchEvent(new Event('resize'));
     expect(stage.style.width).toBe('1044px');
     expect(stage.style.height).toBe('550px');
-    expect(sprite.style.width).toBe('1044px');
-    expect(sprite.style.height).toBe('550px');
-    expect(sprite.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('transform:scale(1.9643)');
     expect(ui.viewerZoom.scale).toBe(1.5);
     expect(ui.viewerZoom.tx).toBeCloseTo(261, 4);
     expect(ui.viewerZoom.ty).toBeCloseTo(137.5, 4);
@@ -5418,9 +5397,6 @@ describe('viewer stage sizing', () => {
     window.dispatchEvent(new Event('resize'));
     expect(stage.style.width).toBe('243px');
     expect(stage.style.height).toBe('614px');
-    expect(sprite.style.width).toBe('243px');
-    expect(sprite.style.height).toBe('614px');
-    expect(sprite.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('transform:scale(1.215)');
     expect(ui.viewerZoom.tx).toBeCloseTo(60.75, 4);
     expect(ui.viewerZoom.ty).toBeCloseTo(137.5, 4);
     expect(ui.viewer).toEqual({ source: 'queue', id: queue[0].id, page: 1 });
@@ -5430,6 +5406,7 @@ describe('viewer stage sizing', () => {
 describe('viewer continuous reading mode', () => {
   const makePages = (count) => Array.from({ length: count }, (_, i) => ({ index: i + 1, name: `p${i + 1}.jpg`, thumb: `https://ehgt.org/t/${i + 1}.jpg`, url: `https://e-hentai.org/s/p/${i + 1}` }));
   const queue = [makeItem(1, { totalPages: 8, pages: 8 }), makeItem(2, { totalPages: 4, pages: 4 })];
+  const defaultFlowImages = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { loading: false, error: '', src: 'blob:flow-' + (i + 1), mode: 'resample', fallback: false }]));
 
   function openFlow(overrides = {}) {
     const pagesByKey = overrides.pagesByKey || {
@@ -5441,8 +5418,8 @@ describe('viewer continuous reading mode', () => {
       pagesByKey,
       splitTotal: 8,
       settings: { 'viewer-reading': 'continuous', 'viewer-zoom': true, ...(overrides.settings || {}) },
-      viewerImageMode: overrides.viewerImageMode || 'sprite',
-      viewerFlowImages: overrides.viewerFlowImages || null,
+      viewerImageMode: overrides.viewerImageMode || 'resample',
+      viewerFlowImages: overrides.viewerFlowImages !== undefined ? overrides.viewerFlowImages : defaultFlowImages,
     });
     harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: overrides.page || 1, detailKey: queue[0].id });
     return harness;
@@ -5467,26 +5444,23 @@ describe('viewer continuous reading mode', () => {
     expect(ui.viewerFlowRange).toEqual({ start: 1, end: 2 });
     const mounted = pages.filter((node) => node.classList.contains('is-mounted'));
     expect(mounted.map((node) => node.getAttribute('data-flow-page'))).toEqual(['1', '2']);
-    expect(mounted[0].querySelector('img.ehD-viewer-flow-img').getAttribute('src')).toBe('https://ehgt.org/t/1.jpg');
+    expect(mounted[0].querySelector('img.ehD-viewer-flow-img').getAttribute('src')).toBe('blob:flow-1');
     expect(pages[2].querySelector('img')).toBeNull();
     expect(pages[2].querySelector('.ehD-viewer-flow-placeholder').textContent).toBe('#3');
   });
 
-  it('renders responsive sprite crops in thumbnail mode without mounting far pages', () => {
+  it('uses sprite metadata for placeholder aspect ratios without rendering sprite crops or sheet thumbnails', () => {
     const sheet = 'https://hath.example/c2/key0/sheet-0.webp';
     const pages = Array.from({ length: 6 }, (_, i) => ({ index: i + 1, name: `p${i + 1}.jpg`, thumb: sheet, sprite: { x: i * 200, y: 0, w: 200, h: 283 } }));
     const { shadow } = openFlow({ pagesByKey: { [queue[0].id]: { loading: false, error: '', pages }, [queue[1].id]: { loading: false, error: '', pages: pages.slice(0, 4) } } });
     const nodes = flowPagesOf(shadow);
     expect(nodes.length).toBe(8);
     expect(nodes[0].getAttribute('style')).toContain('aspect-ratio:200 / 283');
-    const sprite = nodes[0].querySelector('.ehD-viewer-flow-sprite');
-    expect(sprite).not.toBeNull();
-    const style = sprite.getAttribute('style');
-    expect(style).toContain('background-image:url("' + sheet + '")');
-    expect(style).toContain('background-size:600% 100%');
-    expect(style).toContain('background-position:0% 0%');
-    expect(nodes[1].querySelector('.ehD-viewer-flow-sprite').getAttribute('style')).toContain('background-position:20% 0%');
-    expect(nodes[4].querySelector('.ehD-viewer-flow-sprite')).toBeNull();
+    expect(nodes[0].querySelector('.ehD-viewer-flow-sprite')).toBeNull();
+    expect(nodes[1].querySelector('.ehD-viewer-flow-sprite')).toBeNull();
+    expect(nodes[0].querySelector('img.ehD-viewer-flow-img').getAttribute('src')).toBe('blob:flow-1');
+    expect(nodes[0].querySelector('img[src="' + sheet + '"]')).toBeNull();
+    expect(nodes[4].querySelector('img')).toBeNull();
     expect(nodes[4].classList.contains('is-mounted')).toBe(false);
   });
 
@@ -5725,7 +5699,7 @@ describe('viewer swipe gestures', () => {
       pagesByKey,
       splitTotal: 3,
       settings: { 'viewer-zoom': true, ...(overrides.settings || {}) },
-      viewerImageMode: overrides.viewerImageMode || 'sprite',
+      viewerImageMode: overrides.viewerImageMode || 'resample',
       viewerFlowImages: overrides.viewerFlowImages || null,
     });
     harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: overrides.page || 1, detailKey: queue[0].id });

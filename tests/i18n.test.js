@@ -214,8 +214,8 @@ describe('i18n tables', () => {
     for (const key of [
       'panel.title', 'panel.expand', 'panel.restore', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
       'account.toggle', 'account.quotaLabel', 'account.quotaValue', 'account.quota.ip', 'account.quota.loading', 'account.quota.empty', 'account.ip', 'account.ip.normal', 'account.ip.banned', 'account.ip.bannedRemaining', 'account.ip.restricted', 'account.ip.suspended', 'account.ip.loading', 'account.ip.unknown', 'account.ip.fetchFailed', 'account.fetchFailed', 'account.fetchFailedCache', 'account.updated', 'account.updated.never', 'account.refresh', 'account.duration.hm', 'account.duration.h', 'account.duration.m', 'account.duration.s',
-      'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.imageMode', 'viewer.imageModeShort.sprite', 'viewer.imageModeShort.resample', 'viewer.imageModeShort.full', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
-      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoomHint', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.sprite', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample', 's.convert-image', 's.convert-image.none', 's.convert-image.jpeg', 's.convert-image.png', 's.gallery-title', 's.gallery-title.default', 's.gallery-title.japanese',
+      'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.imageMode', 'viewer.imageModeShort.resample', 'viewer.imageModeShort.full', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
+      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoomHint', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample', 's.convert-image', 's.convert-image.none', 's.convert-image.jpeg', 's.convert-image.png', 's.gallery-title', 's.gallery-title.default', 's.gallery-title.japanese',
       'log.title', 'log.empty', 'log.clear', 'log.gallery.start', 'log.gallery.pause', 'log.gallery.resume', 'log.gallery.done', 'log.gallery.failed', 'log.page.start', 'log.page.done', 'log.page.failed', 'log.page.retry', 'log.quota', 'log.network',
       'launcher.label', 'launcher.open', 'launcher.aria', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.cost', 'gallery.quotaShort', 'gallery.large.note', 'gallery.large.batchNote',
@@ -233,6 +233,7 @@ describe('i18n tables', () => {
     }
     for (const key of [
       'viewer.zoom', 'viewer.zoomIn', 'viewer.zoomOut', 'viewer.zoomReset',
+      'viewer.imageModeShort.sprite', 's.viewer-image.sprite',
       's.delay-request', 's.number-real-index', 's.number-auto-retry', 's.auto-download-cancel',
       's.recheck-file-name', 's.ignore-torrent', 's.status-in-title', 's.hide-image-limits',
       's.hide-estimated-cost', 's.force-resized', 's.never-new-url', 's.never-send-nl',
@@ -364,12 +365,14 @@ describe('i18n tables', () => {
   it('labels the viewer image source setting and image states in both languages', () => {
     setLanguage('zh-CN');
     expect(t('s.viewer-image')).toBe('图片浏览');
-    expect(t('s.viewer-image.sprite')).toBe('缩略图');
+    expect(zhCN['s.viewer-image.sprite']).toBeUndefined();
     expect(t('s.viewer-image.resample')).toBe('1280x 缩放图');
     expect(t('s.viewer-image.full')).toBe('原图');
     expect(t('viewer.title')).toBe('图片浏览');
-    expect(t('viewer.imageMode', { mode: '缩略图', next: '1280x 缩放图' })).toBe('图片浏览：缩略图 (点击切换为1280x 缩放图)');
+    expect(t('viewer.imageMode', { mode: '1280x 缩放图', next: '原图' })).toBe('图片浏览：1280x 缩放图 (点击切换为原图)');
+    expect(zhCN['viewer.imageModeShort.sprite']).toBeUndefined();
     expect(t('viewer.imageModeShort.resample')).toBe('1280x');
+    expect(t('viewer.imageModeShort.full')).toBe('原图');
     expect(t('viewer.full.loading')).toBe('正在加载原图…');
     expect(t('viewer.resample.loading')).toBe('正在加载 1280x 缩放图…');
     expect(t('viewer.full.error', { reason: '网络错误' })).toBe('原图加载失败：网络错误');
@@ -385,11 +388,12 @@ describe('i18n tables', () => {
     expect(t('account.fetchFailedCache', { time: '13:45' })).toBe('获取失败 · 显示缓存 (13:45)');
     setLanguage('en');
     expect(t('s.viewer-image')).toBe('Image browsing');
-    expect(t('s.viewer-image.sprite')).toBe('Thumbnail');
+    expect(en['s.viewer-image.sprite']).toBeUndefined();
     expect(t('s.viewer-image.resample')).toBe('1280x resized image');
     expect(t('s.viewer-image.full')).toBe('Original image');
     expect(t('viewer.title')).toBe('Image browsing');
-    expect(t('viewer.imageMode', { mode: 'Thumbnail', next: '1280x resized image' })).toBe('Image browsing: Thumbnail (click to switch to 1280x resized image)');
+    expect(t('viewer.imageMode', { mode: '1280x resized image', next: 'Original image' })).toBe('Image browsing: 1280x resized image (click to switch to Original image)');
+    expect(en['viewer.imageModeShort.sprite']).toBeUndefined();
     expect(t('viewer.imageModeShort.full')).toBe('Original');
     expect(t('viewer.full.loading')).toBe('Loading original image…');
     expect(t('viewer.resample.loading')).toBe('Loading 1280x image…');

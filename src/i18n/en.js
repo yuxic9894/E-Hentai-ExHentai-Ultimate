@@ -316,7 +316,6 @@ export default {
 	'viewer.next': 'Next',
 	'viewer.close': 'Close',
 	'viewer.imageMode': 'Image browsing: {mode} (click to switch to {next})',
-	'viewer.imageModeShort.sprite': 'Thumb',
 	'viewer.imageModeShort.resample': '1280x',
 	'viewer.imageModeShort.full': 'Original',
 	'viewer.readingMode': 'Reading mode: {mode} (click to switch to {next})',
@@ -424,7 +423,6 @@ export default {
 	'settings.template.uploader.title': 'Can be found on the left side of the gallery page.',
 
 	's.viewer-image': 'Image browsing',
-	's.viewer-image.sprite': 'Thumbnail',
 	's.viewer-image.resample': '1280x resized image',
 	's.viewer-image.full': 'Original image',
 	's.viewer-batch': 'Prefetch {input} image(s) ahead and behind in Browse (1–10)',
