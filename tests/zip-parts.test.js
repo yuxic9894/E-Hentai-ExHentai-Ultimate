@@ -5,7 +5,9 @@ import {
   ZIP_PART_MAX_BYTES,
   resolveZipPartBudgetBytes,
   estimateZipPartCount,
-  formatZipPartName,
+  formatZipPartName
+} from '../src/core/zip/part-policy.js';
+import {
   createPageEntry,
   isPageEntry,
   createZipPartCollector

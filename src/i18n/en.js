@@ -48,7 +48,6 @@ export default {
 	'progress.autoPaused': 'Auto Paused',
 	'progress.forcePaused': 'Force Paused',
 	'progress.abort': 'Force Abort',
-	'status.total': 'Total: {total} | Downloading: {fetching} | Succeed: {success} | Failed: {failed}',
 
 	'dialog.blobError': 'An error occurred when generating Blob object.',
 	'dialog.blobErrorConfirm': 'An error occurred when generating Blob object.\n\nError Name: {name}\nError Message: {message}\n\nTry again?',

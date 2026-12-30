@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { replaceHTMLEntites, escapeHTML } from '../src/core/html-entities.js';
+import { replaceHTMLEntites } from '../src/core/html-entities.js';
 
 describe('replaceHTMLEntites', () => {
   it('decodes named entities', () => {
@@ -53,30 +53,5 @@ describe('replaceHTMLEntites', () => {
     expect(replaceHTMLEntites('https://e-hentai.org/fullimg.php?gid=1&amp;page=2')).toBe(
       'https://e-hentai.org/fullimg.php?gid=1&page=2'
     );
-  });
-});
-
-describe('escapeHTML', () => {
-  it('escapes HTML special characters', () => {
-    expect(escapeHTML('<img src=x onerror="alert(1)">')).toBe(
-      '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;'
-    );
-  });
-
-  it('escapes ampersands and single quotes', () => {
-    expect(escapeHTML("a & b 'c'")).toBe('a &amp; b &#39;c&#39;');
-  });
-
-  it('handles null and undefined', () => {
-    expect(escapeHTML(null)).toBe('');
-    expect(escapeHTML(undefined)).toBe('');
-  });
-
-  it('stringifies numbers', () => {
-    expect(escapeHTML(123)).toBe('123');
-  });
-
-  it('leaves plain Chinese text unchanged', () => {
-    expect(escapeHTML('画廊标题')).toBe('画廊标题');
   });
 });

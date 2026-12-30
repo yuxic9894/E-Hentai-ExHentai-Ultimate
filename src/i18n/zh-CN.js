@@ -48,7 +48,6 @@ export default {
 	'progress.autoPaused': '已自动暂停',
 	'progress.forcePaused': '已强制暂停',
 	'progress.abort': '强制中止',
-	'status.total': '总计：{total} | 下载中：{fetching} | 成功：{success} | 失败：{failed}',
 
 	'dialog.blobError': '生成 Blob 对象时出错。',
 	'dialog.blobErrorConfirm': '生成 Blob 对象时出错。\n\n错误名称：{name}\n错误信息：{message}\n\n是否重试？',

@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.67');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.68');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -4417,7 +4417,7 @@ describe('built userscript long-press range dialog smoke test', () => {
 
 describe('built userscript download list persistence smoke test', () => {
   function setupPersistenceGM(w, stored) {
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.67' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.68' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? (stored['ehD-setting'] !== undefined ? stored['ehD-setting'] : JSON.stringify({})) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = (details) => {

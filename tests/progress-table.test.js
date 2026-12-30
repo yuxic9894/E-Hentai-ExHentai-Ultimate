@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { updateProgress, createProgressTable, createStatusUpdater } from '../src/ui/progress-table.js';
+import { updateProgress, createProgressTable } from '../src/ui/progress-table.js';
 
 function createController(overrides = {}) {
   const onAbort = overrides.onAbort || vi.fn();
@@ -183,72 +183,5 @@ describe('updateProgress', () => {
     updateProgress(row, { ...data });
     expect(statusWrites).toBe(1);
     expect(classWrites).toBe(1);
-  });
-});
-
-describe('status updater', () => {
-  function createUpdater() {
-    const statusElement = document.createElement('div');
-    document.body.appendChild(statusElement);
-    const state = {
-      totalCount: 4,
-      inFlight: new Set([0, 1]),
-      downloadedCount: 1,
-      failedCount: 1,
-    };
-    const frames = [];
-    const requestAnimationFrame = vi.fn((callback) => {
-      frames.push(callback);
-      return frames.length;
-    });
-    const cancelAnimationFrame = vi.fn();
-    const updateTitle = vi.fn();
-    const updater = createStatusUpdater({
-      getStatusElement: () => statusElement,
-      getState: () => state,
-      updateTitle,
-      requestAnimationFrame,
-      cancelAnimationFrame,
-    });
-    return { statusElement, state, frames, requestAnimationFrame, cancelAnimationFrame, updateTitle, updater };
-  }
-
-  it('coalesces multiple schedule calls into one animation frame', () => {
-    const { statusElement, frames, requestAnimationFrame, updateTitle, updater } = createUpdater();
-    updater.schedule();
-    updater.schedule();
-    updater.schedule();
-    expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
-    expect(frames.length).toBe(1);
-    expect(statusElement.textContent).toBe('');
-    expect(updateTitle).not.toHaveBeenCalled();
-    frames.shift()();
-    expect(statusElement.textContent).toBe('总计：4 | 下载中：2 | 成功：1 | 失败：1');
-    expect(updateTitle).toHaveBeenCalledTimes(1);
-    expect(updater.isPending()).toBe(false);
-  });
-
-  it('renders again on the next frame after state changes', () => {
-    const { statusElement, state, frames, requestAnimationFrame, updateTitle, updater } = createUpdater();
-    updater.schedule();
-    frames.shift()();
-    state.downloadedCount = 2;
-    state.inFlight.delete(0);
-    updater.schedule();
-    updater.schedule();
-    expect(requestAnimationFrame).toHaveBeenCalledTimes(2);
-    frames.shift()();
-    expect(statusElement.textContent).toBe('总计：4 | 下载中：1 | 成功：2 | 失败：1');
-    expect(updateTitle).toHaveBeenCalledTimes(2);
-  });
-
-  it('flushes a pending update immediately and cancels the queued frame', () => {
-    const { statusElement, cancelAnimationFrame, updateTitle, updater } = createUpdater();
-    updater.schedule();
-    updater.flush();
-    expect(cancelAnimationFrame).toHaveBeenCalledTimes(1);
-    expect(statusElement.textContent).toBe('总计：4 | 下载中：2 | 成功：1 | 失败：1');
-    expect(updateTitle).toHaveBeenCalledTimes(1);
-    expect(updater.isPending()).toBe(false);
   });
 });

@@ -11,7 +11,7 @@ import {
   saveSetting,
   flushSetting,
 } from '../src/core/settings.js';
-import { DEFAULT_SETTINGS, SETTINGS_VERSION, BUILTIN_SETTINGS } from '../src/core/constants.js';
+import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../src/core/constants.js';
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('v2 settings schema', () => {
@@ -43,16 +43,6 @@ describe('v2 settings schema', () => {
       'viewer-zoom',
     ].sort());
     expect(KEEP_KEYS.sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
-  });
-
-  it('exposes built-in settings as constants', () => {
-    expect(BUILTIN_SETTINGS['number-auto-retry']).toBe(true);
-    expect(BUILTIN_SETTINGS['auto-download-cancel']).toBe(true);
-    expect(BUILTIN_SETTINGS.checksum).toBe(true);
-    expect(BUILTIN_SETTINGS['recheck-file-name']).toBe(true);
-    expect(BUILTIN_SETTINGS['play-silent-music']).toBe(true);
-    expect(BUILTIN_SETTINGS['hide-image-limits']).toBe(false);
-    expect(BUILTIN_SETTINGS['hide-estimated-cost']).toBe(false);
   });
 });
 

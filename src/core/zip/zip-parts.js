@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { ZIP_PART_MAX_BYTES, resolveZipPartBudgetBytes, estimateZipPartCount, formatZipPartName } from './part-policy.js';
+import { ZIP_PART_MAX_BYTES } from './part-policy.js';
 import { sanitizeZipFileName } from '../filename.js';
 import { crc32, createStoreZipWriter } from './store-zip-writer.js';
 import { createGenerateConfig, normalizeZipData } from './zip-builder.js';
@@ -12,7 +12,6 @@ function createPageEntry(data, compressionLevel) {
 		var bytes = null;
 		if (typeof normalized === 'string') bytes = encodeText(normalized);
 		else if (normalized instanceof Uint8Array) bytes = normalized;
-		else if (ArrayBuffer.isView(normalized)) bytes = new Uint8Array(normalized.buffer, normalized.byteOffset, normalized.byteLength);
 		else return null;
 		var crc = crc32(bytes);
 		var blob = new Blob([bytes], { type: 'application/octet-stream' });
@@ -24,10 +23,6 @@ function createPageEntry(data, compressionLevel) {
 	}
 	if (normalized instanceof Uint8Array) {
 		return { zipEntry: true, mode: 'deflate', data: normalized, size: normalized.byteLength };
-	}
-	if (ArrayBuffer.isView(normalized)) {
-		var view = new Uint8Array(normalized.buffer, normalized.byteOffset, normalized.byteLength);
-		return { zipEntry: true, mode: 'deflate', data: view, size: view.byteLength };
 	}
 	if (typeof normalized.size === 'number') {
 		return { zipEntry: true, mode: 'deflate', data: normalized, size: normalized.size };
@@ -414,12 +409,4 @@ function createZipPartCollector(options) {
 	};
 }
 
-export {
-	ZIP_PART_MAX_BYTES,
-	resolveZipPartBudgetBytes,
-	estimateZipPartCount,
-	formatZipPartName,
-	createPageEntry,
-	isPageEntry,
-	createZipPartCollector
-};
+export { createPageEntry, isPageEntry, createZipPartCollector };

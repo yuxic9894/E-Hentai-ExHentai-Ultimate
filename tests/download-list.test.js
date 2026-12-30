@@ -7,11 +7,7 @@ import {
   resolveSelectedPages,
   countSelectedPages,
   togglePageSelection,
-  selectAllPages,
-  clearAllPages,
-  invertSelection,
   applyRangeSelection,
-  effectivePagesForDownload,
   createDefaultStorage,
   salvageList,
   createDownloadList,
@@ -818,12 +814,7 @@ describe('page selection helpers', () => {
     expect(togglePageSelection({ range: '1-2', excludedPages: [] }, 1, 4)).toEqual({ range: '', excludedPages: [1, 3, 4] });
   });
 
-  it('supports select all, clear all, invert and range apply', () => {
-    expect(selectAllPages()).toEqual({ range: '', excludedPages: [] });
-    expect(clearAllPages(3)).toEqual({ range: '', excludedPages: [1, 2, 3] });
-    expect(invertSelection({ range: '', excludedPages: [] }, 3)).toEqual({ range: '', excludedPages: [1, 2, 3] });
-    expect(invertSelection({ range: '', excludedPages: [2] }, 3)).toEqual({ range: '', excludedPages: [1, 3] });
-    expect(invertSelection({ range: '2-3', excludedPages: [] }, 4)).toEqual({ range: '', excludedPages: [2, 3] });
+  it('applies a range selection', () => {
     expect(applyRangeSelection({}, '2-3', 5)).toEqual({ range: '2-3', excludedPages: [] });
     expect(applyRangeSelection({}, '2-', 5)).toEqual({ range: '2-', excludedPages: [] });
     expect(applyRangeSelection({}, '9-', 5).error).toBe('empty');
@@ -832,13 +823,5 @@ describe('page selection helpers', () => {
     expect(applyRangeSelection({}, '2-', 0).error).toBe('empty');
     expect(applyRangeSelection({}, '', 5)).toEqual({ range: '', excludedPages: [] });
     expect(applyRangeSelection({}, 'bad', 5).error).toBeTruthy();
-  });
-
-  it('computes effective pages for download (empty array means all pages)', () => {
-    expect(effectivePagesForDownload({ range: '', excludedPages: [] }, 4)).toEqual([]);
-    expect(effectivePagesForDownload({ range: '', excludedPages: [2] }, 4)).toEqual([1, 3, 4]);
-    expect(effectivePagesForDownload({ range: '2-3', excludedPages: [] }, 4)).toEqual([2, 3]);
-    expect(effectivePagesForDownload({ range: '', excludedPages: [1, 2, 3, 4] }, 4)).toEqual([]);
-    expect(effectivePagesForDownload({ range: '', excludedPages: [] }, 0)).toEqual([]);
   });
 });

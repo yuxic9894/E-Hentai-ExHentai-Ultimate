@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.67
+// @version      2.0.68
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -9585,7 +9585,6 @@
     "progress.autoPaused": "已自动暂停",
     "progress.forcePaused": "已强制暂停",
     "progress.abort": "强制中止",
-    "status.total": "总计：{total} | 下载中：{fetching} | 成功：{success} | 失败：{failed}",
     "dialog.blobError": "生成 Blob 对象时出错。",
     "dialog.blobErrorConfirm": "生成 Blob 对象时出错。\n\n错误名称：{name}\n错误信息：{message}\n\n是否重试？",
     "dialog.downloadFinishedAt": "\n下载完成时间：{time}\n",
@@ -10030,7 +10029,6 @@
     "progress.autoPaused": "Auto Paused",
     "progress.forcePaused": "Force Paused",
     "progress.abort": "Force Abort",
-    "status.total": "Total: {total} | Downloading: {fetching} | Succeed: {success} | Failed: {failed}",
     "dialog.blobError": "An error occurred when generating Blob object.",
     "dialog.blobErrorConfirm": "An error occurred when generating Blob object.\n\nError Name: {name}\nError Message: {message}\n\nTry again?",
     "dialog.downloadFinishedAt": "\nFinish downloading at {time}\n",
@@ -10487,7 +10485,6 @@ Are you sure to continue downloading?`,
     "progress.autoPaused": "自動一時停止",
     "progress.forcePaused": "強制一時停止",
     "progress.abort": "強制中止",
-    "status.total": "合計：{total} | ダウンロード中：{fetching} | 成功：{success} | 失敗：{failed}",
     "dialog.blobError": "Blob オブジェクトの生成中にエラーが発生しました。",
     "dialog.blobErrorConfirm": "Blob オブジェクトの生成中にエラーが発生しました。\n\nエラー名：{name}\nエラーメッセージ：{message}\n\n再試行しますか？",
     "dialog.downloadFinishedAt": "\nダウンロード完了時刻：{time}\n",
@@ -10932,7 +10929,6 @@ Are you sure to continue downloading?`,
     "progress.autoPaused": "자동 일시정지",
     "progress.forcePaused": "강제 일시정지",
     "progress.abort": "강제 중단",
-    "status.total": "총계: {total} | 다운로드 중: {fetching} | 성공: {success} | 실패: {failed}",
     "dialog.blobError": "Blob 객체를 생성하는 중 오류가 발생했습니다.",
     "dialog.blobErrorConfirm": "Blob 객체를 생성하는 중 오류가 발생했습니다.\n\n오류 이름: {name}\n오류 메시지: {message}\n\n다시 시도할까요?",
     "dialog.downloadFinishedAt": "\n다운로드 완료 시간: {time}\n",
@@ -11985,7 +11981,6 @@ Are you sure to continue downloading?`,
       var bytes = null;
       if (typeof normalized === "string") bytes = encodeText(normalized);
       else if (normalized instanceof Uint8Array) bytes = normalized;
-      else if (ArrayBuffer.isView(normalized)) bytes = new Uint8Array(normalized.buffer, normalized.byteOffset, normalized.byteLength);
       else return null;
       var crc = crc32(bytes);
       var blob = new Blob([bytes], { type: "application/octet-stream" });
@@ -11997,10 +11992,6 @@ Are you sure to continue downloading?`,
     }
     if (normalized instanceof Uint8Array) {
       return { zipEntry: true, mode: "deflate", data: normalized, size: normalized.byteLength };
-    }
-    if (ArrayBuffer.isView(normalized)) {
-      var view = new Uint8Array(normalized.buffer, normalized.byteOffset, normalized.byteLength);
-      return { zipEntry: true, mode: "deflate", data: view, size: view.byteLength };
     }
     if (typeof normalized.size === "number") {
       return { zipEntry: true, mode: "deflate", data: normalized, size: normalized.size };
@@ -14111,10 +14102,7 @@ Are you sure to continue downloading?`,
     emptyAudio: null,
     serializedRequestPatched: false,
     visibleState: true,
-    windowFocused: true,
     needNumberImages: false,
-    needTitleStatus: false,
-    pretitle: "",
     isTor: false,
     autoRetryRounds: 0,
     autoRetried: /* @__PURE__ */ new Set(),
@@ -18415,7 +18403,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.67 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.68 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19444,7 +19432,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.67";
+  var VERSION = "2.0.68";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
@@ -22088,7 +22076,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return true;
     }
     function handleUiAction(action, el) {
-      if (action === "noop") return true;
       if (action === "toggle-gallery" || action === "collect-current") return handleAddListClick(action, el);
       if (action === "range-apply") {
         applyRangeDialog();
@@ -22472,7 +22459,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (handleUiAction(action, el)) {
         if (closedInfo && action !== "toggle-info") render();
-        if (action === "noop" || action === "open-page-viewer") event.preventDefault();
+        if (action === "open-page-viewer") event.preventDefault();
         return;
       }
       var payload = {
@@ -23199,8 +23186,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
   }
   var setting = normalizeSetting({});
-  state.pretitle = document.title;
-  state.windowFocused = typeof document.hasFocus === "function" ? document.hasFocus() : true;
   state.isTor = location.hostname === "exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion";
   state.sharedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
   var emptyAudioFile = "data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU3LjcxLjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAAEAAABVgANTU1NTU1Q0NDQ0NDUFBQUFBQXl5eXl5ea2tra2tra3l5eXl5eYaGhoaGhpSUlJSUlKGhoaGhoaGvr6+vr6+8vLy8vLzKysrKysrX19fX19fX5eXl5eXl8vLy8vLy////////AAAAAExhdmM1Ny44OQAAAAAAAAAAAAAAACQCgAAAAAAAAAVY82AhbwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAALACwAAP/AADwQKVE9YWDGPkQWpT66yk4+zIiYPoTUaT3tnU487uNhOvEmQDaCm1Yz1c6DPjbs6zdZVBk0pdGpMzxF/+MYxA8L0DU0AP+0ANkwmYaAMkOKDDjmYoMtwNMyDxMzDHE/MEsLow9AtDnBlQgDhTx+Eye0GgMHoCyDC8gUswJcMVMABBGj/+MYxBoK4DVpQP8iAtVmDk7LPgi8wvDzI4/MWAwK1T7rxOQwtsItMMQBazAowc4wZMC5MF4AeQAGDpruNuMEzyfjLBJhACU+/+MYxCkJ4DVcAP8MAO9J9THVg6oxRMGNMIqCCTAEwzwwBkINOPAs/iwjgBnMepYyId0PhWo+80PXMVsBFzD/AiwwfcKGMEJB/+MYxDwKKDVkAP8eAF8wMwIxMlpU/OaDPLpNKkEw4dRoBh6qP2FC8jCJQFcweQIPMHOBtTBoAVcwOoCNMYDI0u0Dd8ANTIsy/+MYxE4KUDVsAP8eAFBVpgVVPjdGeTEWQr0wdcDtMCeBgDBkgRgwFYB7Pv/zqx0yQQMCCgKNgonHKj6RRVkxM0GwML0AhDAN/+MYxF8KCDVwAP8MAIHZMDDA3DArAQo3K+TF5WOBDQw0lgcKQUJxhT5sxRcwQQI+EIPWMA7AVBoTABgTgzfBN+ajn3c0lZMe/+MYxHEJyDV0AP7MAA4eEwsqP/PDmzC/gNcwXUGaMBVBIwMEsmB6gaxhVuGkpoqMZMQjooTBwM0+S8FTMC0BcjBTgPwwOQDm/+MYxIQKKDV4AP8WADAzAKQwI4CGPhWOEwCFAiBAYQnQMT+uwXUeGzjBWQVkwTcENMBzA2zAGgFEJfSPkPSZzPXgqFy2h0xB/+MYxJYJCDV8AP7WAE0+7kK7MQrATDAvQRIwOADKMBuA9TAYQNM3AiOSPjGxowgHMKFGcBNMQU1FMy45OS41VVU/31eYM4sK/+MYxKwJaDV8AP7SAI4y1Yq0MmOIADGwBZwwlgIJMztCM0qU5TQPG/MSkn8yEROzCdAxECVMQU1FMy45OS41VTe7Ohk+Pqcx/+MYxMEJMDWAAP6MADVLDFUx+4J6Mq7NsjN2zXo8V5fjVJCXNOhwM0vTCDAxFpMYYQU+RlVMQU1FMy45OS41VVVVVVVVVVVV/+MYxNcJADWAAP7EAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxOsJwDWEAP7SAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPMLoDV8AP+eAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPQL0DVcAP+0AFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
@@ -23861,8 +23846,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       state.results.set(index, true);
       zipSession.add(index, entry);
     } else {
-      state.results.set(index, entry || data);
-      if (entry && zipSession) zipSession.add(index, entry);
+      state.results.set(index, data);
     }
     state.failed.delete(index);
     state.userAborted.delete(index);
@@ -24157,14 +24141,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     fetchOriginalImage,
     generateZip,
     saveDownloaded,
-    insertCloseButton: function() {
-    },
     loadImageLimits,
     updateTotalStatus,
     pushDialog: pushDialogText,
-    confirm: function(message) {
-      return confirm(message);
-    },
     initProgressTable,
     getProgressRow: function(index) {
       return progressTableController.getCachedRow(index);
@@ -24204,9 +24183,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     getImageList: function() {
       return state.imageList;
     },
-    getSetting: function() {
-      return setting;
-    },
     getIsPausing: function() {
       return state.isPausing;
     },
@@ -24239,10 +24215,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     releaseResponse,
     failedFetching,
     storeRes,
-    getPageData,
     saveDownloaded,
-    insertCloseButton: function() {
-    },
     abortAllRequests,
     loadImageLimits,
     updateTotalStatus,
@@ -24250,14 +24223,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     initProgressTable,
     checkFailed,
     showPauseActions,
-    confirm: function(message) {
-      return confirm(message);
-    },
     alert: function(message) {
       alert(message);
-    },
-    openWindow: function(url) {
-      return window.open(url);
     },
     getSafeName: getSafeName2,
     getSha1Checksum,

@@ -77,8 +77,6 @@ function readJson(key, fallback) {
 }
 
 var setting = normalizeSetting({});
-state.pretitle = document.title;
-state.windowFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
 state.isTor = location.hostname === 'exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion';
 state.sharedTextDecoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
 var emptyAudioFile = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU3LjcxLjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAAEAAABVgANTU1NTU1Q0NDQ0NDUFBQUFBQXl5eXl5ea2tra2tra3l5eXl5eYaGhoaGhpSUlJSUlKGhoaGhoaGvr6+vr6+8vLy8vLzKysrKysrX19fX19fX5eXl5eXl8vLy8vLy////////AAAAAExhdmM1Ny44OQAAAAAAAAAAAAAAACQCgAAAAAAAAAVY82AhbwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAALACwAAP/AADwQKVE9YWDGPkQWpT66yk4+zIiYPoTUaT3tnU487uNhOvEmQDaCm1Yz1c6DPjbs6zdZVBk0pdGpMzxF/+MYxA8L0DU0AP+0ANkwmYaAMkOKDDjmYoMtwNMyDxMzDHE/MEsLow9AtDnBlQgDhTx+Eye0GgMHoCyDC8gUswJcMVMABBGj/+MYxBoK4DVpQP8iAtVmDk7LPgi8wvDzI4/MWAwK1T7rxOQwtsItMMQBazAowc4wZMC5MF4AeQAGDpruNuMEzyfjLBJhACU+/+MYxCkJ4DVcAP8MAO9J9THVg6oxRMGNMIqCCTAEwzwwBkINOPAs/iwjgBnMepYyId0PhWo+80PXMVsBFzD/AiwwfcKGMEJB/+MYxDwKKDVkAP8eAF8wMwIxMlpU/OaDPLpNKkEw4dRoBh6qP2FC8jCJQFcweQIPMHOBtTBoAVcwOoCNMYDI0u0Dd8ANTIsy/+MYxE4KUDVsAP8eAFBVpgVVPjdGeTEWQr0wdcDtMCeBgDBkgRgwFYB7Pv/zqx0yQQMCCgKNgonHKj6RRVkxM0GwML0AhDAN/+MYxF8KCDVwAP8MAIHZMDDA3DArAQo3K+TF5WOBDQw0lgcKQUJxhT5sxRcwQQI+EIPWMA7AVBoTABgTgzfBN+ajn3c0lZMe/+MYxHEJyDV0AP7MAA4eEwsqP/PDmzC/gNcwXUGaMBVBIwMEsmB6gaxhVuGkpoqMZMQjooTBwM0+S8FTMC0BcjBTgPwwOQDm/+MYxIQKKDV4AP8WADAzAKQwI4CGPhWOEwCFAiBAYQnQMT+uwXUeGzjBWQVkwTcENMBzA2zAGgFEJfSPkPSZzPXgqFy2h0xB/+MYxJYJCDV8AP7WAE0+7kK7MQrATDAvQRIwOADKMBuA9TAYQNM3AiOSPjGxowgHMKFGcBNMQU1FMy45OS41VVU/31eYM4sK/+MYxKwJaDV8AP7SAI4y1Yq0MmOIADGwBZwwlgIJMztCM0qU5TQPG/MSkn8yEROzCdAxECVMQU1FMy45OS41VTe7Ohk+Pqcx/+MYxMEJMDWAAP6MADVLDFUx+4J6Mq7NsjN2zXo8V5fjVJCXNOhwM0vTCDAxFpMYYQU+RlVMQU1FMy45OS41VVVVVVVVVVVV/+MYxNcJADWAAP7EAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxOsJwDWEAP7SAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPMLoDV8AP+eAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxPQL0DVcAP+0AFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
@@ -798,8 +796,7 @@ function commitStoredImage(data, index, convertedName) {
 		zipSession.add(index, entry);
 	}
 	else {
-		state.results.set(index, entry || data);
-		if (entry && zipSession) zipSession.add(index, entry);
+		state.results.set(index, data);
 	}
 	state.failed.delete(index);
 	state.userAborted.delete(index);
@@ -1109,11 +1106,9 @@ var scheduler = createScheduler({
 	fetchOriginalImage: fetchOriginalImage,
 	generateZip: generateZip,
 	saveDownloaded: saveDownloaded,
-	insertCloseButton: function () {},
 	loadImageLimits: loadImageLimits,
 	updateTotalStatus: updateTotalStatus,
 	pushDialog: pushDialogText,
-	confirm: function (message) { return confirm(message); },
 	initProgressTable: initProgressTable,
 	getProgressRow: function (index) { return progressTableController.getCachedRow(index); },
 	getBlockingIndex: getZipBlockingIndex,
@@ -1145,7 +1140,6 @@ var showPauseActions = downloadHelpers.showPauseActions;
 
 var imageResponseHandlers = createImageResponseHandlers({
 	getImageList: function () { return state.imageList; },
-	getSetting: function () { return setting; },
 	getIsPausing: function () { return state.isPausing; },
 	setIsDownloading: function (value) { state.isDownloading = value; },
 	setIsPausing: function (value) { state.isPausing = value; },
@@ -1168,9 +1162,7 @@ var imageResponseHandlers = createImageResponseHandlers({
 	releaseResponse: releaseResponse,
 	failedFetching: failedFetching,
 	storeRes: storeRes,
-	getPageData: getPageData,
 	saveDownloaded: saveDownloaded,
-	insertCloseButton: function () {},
 	abortAllRequests: abortAllRequests,
 	loadImageLimits: loadImageLimits,
 	updateTotalStatus: updateTotalStatus,
@@ -1178,9 +1170,7 @@ var imageResponseHandlers = createImageResponseHandlers({
 	initProgressTable: initProgressTable,
 	checkFailed: checkFailed,
 	showPauseActions: showPauseActions,
-	confirm: function (message) { return confirm(message); },
 	alert: function (message) { alert(message); },
-	openWindow: function (url) { return window.open(url); },
 	getSafeName: getSafeName,
 	getSha1Checksum: getSha1Checksum,
 	hasCrypto: function () { return typeof crypto !== 'undefined'; },

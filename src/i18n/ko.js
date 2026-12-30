@@ -48,7 +48,6 @@ export default {
 	'progress.autoPaused': '자동 일시정지',
 	'progress.forcePaused': '강제 일시정지',
 	'progress.abort': '강제 중단',
-	'status.total': '총계: {total} | 다운로드 중: {fetching} | 성공: {success} | 실패: {failed}',
 
 	'dialog.blobError': 'Blob 객체를 생성하는 중 오류가 발생했습니다.',
 	'dialog.blobErrorConfirm': 'Blob 객체를 생성하는 중 오류가 발생했습니다.\n\n오류 이름: {name}\n오류 메시지: {message}\n\n다시 시도할까요?',

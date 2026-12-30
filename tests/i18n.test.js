@@ -233,7 +233,7 @@ describe('i18n tables', () => {
     }
     for (const key of [
       'viewer.zoom', 'viewer.zoomIn', 'viewer.zoomOut', 'viewer.zoomReset',
-      'viewer.imageModeShort.sprite', 's.viewer-image.sprite',
+      'viewer.imageModeShort.sprite', 's.viewer-image.sprite', 'status.total',
       's.delay-request', 's.number-real-index', 's.number-auto-retry', 's.auto-download-cancel',
       's.recheck-file-name', 's.ignore-torrent', 's.status-in-title', 's.hide-image-limits',
       's.hide-estimated-cost', 's.force-resized', 's.never-new-url', 's.never-send-nl',
@@ -540,17 +540,13 @@ describe('t()', () => {
   });
 
   it('interpolates named placeholders', () => {
-    expect(t('status.total', { total: 10, fetching: 2, success: 7, failed: 1 })).toBe(
-      '总计：10 | 下载中：2 | 成功：7 | 失败：1'
-    );
+    expect(t('account.quotaValue', { cur: '1,234', total: '5,000', available: '3,766' })).toBe('1,234/5,000 (可用 3,766)');
     expect(t('progress.retrying', { current: 2, max: 3 })).toBe('重试中 (2/3) ...');
     expect(t('dialog.torrentConfirm', { count: 5 })).toContain('这个画廊有 5 个种子可用');
   });
 
   it('keeps missing placeholders and returns the key for unknown keys', () => {
-    expect(t('status.total', { total: 1 })).toBe(
-      '总计：1 | 下载中：{fetching} | 成功：{success} | 失败：{failed}'
-    );
+    expect(t('progress.retrying', { current: 2 })).toBe('重试中 (2/{max}) ...');
     expect(t('missing.key')).toBe('missing.key');
   });
 
@@ -558,9 +554,7 @@ describe('t()', () => {
     setLanguage('en');
     expect(getLanguage()).toBe('en');
     expect(t('box.title')).toBe('E-Hentai Downloader');
-    expect(t('status.total', { total: 3, fetching: 1, success: 2, failed: 0 })).toBe(
-      'Total: 3 | Downloading: 1 | Succeed: 2 | Failed: 0'
-    );
+    expect(t('progress.retrying', { current: 2, max: 3 })).toBe('Retrying (2/3) ...');
     setLanguage('fr');
     expect(getLanguage()).toBe('zh-CN');
     expect(t('box.title')).toBe('E-Hentai 下载器');
@@ -572,17 +566,13 @@ describe('t()', () => {
     expect(t('tab.settings')).toBe('設定');
     expect(t('list.heading')).toBe('ダウンロードリスト');
     expect(t('viewer.title')).toBe('画像閲覧');
-    expect(t('status.total', { total: 3, fetching: 1, success: 2, failed: 0 })).toBe(
-      '合計：3 | ダウンロード中：1 | 成功：2 | 失敗：0'
-    );
+    expect(t('progress.retrying', { current: 2, max: 3 })).toBe('再試行中 (2/3) ...');
     setLanguage('ko');
     expect(getLanguage()).toBe('ko');
     expect(t('tab.settings')).toBe('설정');
     expect(t('list.heading')).toBe('다운로드 목록');
     expect(t('viewer.title')).toBe('이미지 탐색');
-    expect(t('status.total', { total: 3, fetching: 1, success: 2, failed: 0 })).toBe(
-      '총계: 3 | 다운로드 중: 1 | 성공: 2 | 실패: 0'
-    );
+    expect(t('progress.retrying', { current: 2, max: 3 })).toBe('재시도 중 (2/3) ...');
   });
 
   it('does not interpolate when params are omitted', () => {

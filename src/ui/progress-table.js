@@ -1,5 +1,4 @@
 import { t } from '../i18n/index.js';
-import { requestFrame, cancelFrame } from './raf.js';
 
 function setText(element, value) {
 	var text = value == null ? '' : String(value);
@@ -116,55 +115,4 @@ function createProgressTable(deps) {
 	};
 }
 
-function createStatusUpdater(deps) {
-	deps = deps || {};
-	var getStatusElement = deps.getStatusElement || function () { return null; };
-	var getState = deps.getState || function () { return {}; };
-	var updateTitle = deps.updateTitle || function () {};
-	var frameRequest = deps.requestAnimationFrame || requestFrame;
-	var frameCancel = deps.cancelAnimationFrame || cancelFrame;
-	var frameId = null;
-	var pending = false;
-
-	function render() {
-		var state = getState() || {};
-		var statusElement = getStatusElement();
-		if (statusElement) {
-			var statusText = t('status.total', {
-				total: state.totalCount,
-				fetching: state.inFlight ? state.inFlight.size : 0,
-				success: state.downloadedCount,
-				failed: state.failedCount
-			});
-			if (statusElement.textContent !== statusText) statusElement.textContent = statusText;
-		}
-		updateTitle();
-	}
-
-	function schedule() {
-		if (pending) return;
-		pending = true;
-		frameId = frameRequest(function () {
-			pending = false;
-			frameId = null;
-			render();
-		});
-	}
-
-	function flush() {
-		if (!pending) return;
-		if (frameId !== null) frameCancel(frameId);
-		pending = false;
-		frameId = null;
-		render();
-	}
-
-	return {
-		schedule: schedule,
-		flush: flush,
-		render: render,
-		isPending: function () { return pending; }
-	};
-}
-
-export { updateProgress, createProgressTable, createStatusUpdater };
+export { updateProgress, createProgressTable };

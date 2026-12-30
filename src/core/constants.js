@@ -36,33 +36,10 @@ var NUMERIC_SETTING_LIMITS = {
 };
 var FAVORITE_CATEGORY_MIN = 0;
 var FAVORITE_CATEGORY_MAX = 9;
-var BUILTIN_SETTINGS = {
-	'number-auto-retry': true,
-	'auto-download-cancel': true,
-	'checksum': true,
-	'recheck-file-name': true,
-	'play-silent-music': true,
-	'actions-sticky': true,
-	'hide-image-limits': false,
-	'hide-estimated-cost': false,
-	'never-warn-peak-hours': false,
-	'never-warn-limits': false,
-	'never-warn-large-gallery': false,
-	'never-new-url': false,
-	'never-send-nl': false,
-	'force-resized': false,
-	'force-pause': false,
-	'force-as-login': false,
-	'ignore-torrent': false,
-	'pass-cookies': false,
-	'replace-with-full-width': false,
-	'status-in-title': 'never'
-};
 var DOWNLOAD_LIST_KEY = 'ehD-download-list';
 var DOWNLOAD_LIST_VERSION = 1;
 var DOWNLOAD_LIST_MAX_ITEMS = 200;
 var DOWNLOAD_LIST_WRITE_THROTTLE = 250;
-var PAGE_LIST_WINDOW = 60;
 var PAGE_LIST_WINDOW_ROWS = 40;
 var SPLIT_PAGE_WINDOW = 150;
 var VIEWER_STRIP_WINDOW = 20;
@@ -96,15 +73,6 @@ var PAGE_LIST_CACHE_MAX_ENTRIES = 40;
 var PAGE_THUMB_LOAD_DELAY_MS = 2000;
 
 var IMAGE_MIME_PREFIXES = new Set(['image', 'jpg', 'jpeg', 'gif', 'png', 'bmp', 'tif', 'tiff', 'webp', 'apng']);
-var ERROR_RESPONSE_BYTES = {
-	FORBIDDEN_ACCESS_DENIED: 925,
-	FORBIDDEN_ERROR_403: 28,
-	QUOTA_EXHENTAI: 142,
-	QUOTA_G_E_HENTAI: 144,
-	BANDWIDTH_EXCEEDED_509: 28658,
-	QUOTA_NO_GP: 102,
-	QUOTA_PEAK_GP: 93
-};
 var FORBIDDEN_RESPONSE_BYTES = new Set([925, 28]);
 var QUOTA_RESPONSE_BYTES = new Set([142, 144, 28658, 102, 93]);
 var QUOTA_RESPONSE_PATTERNS = [
@@ -136,12 +104,10 @@ export {
 	NUMERIC_SETTING_LIMITS,
 	FAVORITE_CATEGORY_MIN,
 	FAVORITE_CATEGORY_MAX,
-	BUILTIN_SETTINGS,
 	DOWNLOAD_LIST_KEY,
 	DOWNLOAD_LIST_VERSION,
 	DOWNLOAD_LIST_MAX_ITEMS,
 	DOWNLOAD_LIST_WRITE_THROTTLE,
-	PAGE_LIST_WINDOW,
 	PAGE_LIST_WINDOW_ROWS,
 	SPLIT_PAGE_WINDOW,
 	VIEWER_STRIP_WINDOW,
@@ -174,7 +140,6 @@ export {
 	PAGE_LIST_CACHE_MAX_ENTRIES,
 	PAGE_THUMB_LOAD_DELAY_MS,
 	IMAGE_MIME_PREFIXES,
-	ERROR_RESPONSE_BYTES,
 	FORBIDDEN_RESPONSE_BYTES,
 	QUOTA_RESPONSE_BYTES,
 	QUOTA_RESPONSE_PATTERNS,

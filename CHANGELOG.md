@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.68] - 2026-12-30
+
+- **第一阶段 P1 死代码清理 (EHEN-72 审查)**：仅删除已确认无运行时引用的死文件、死函数、不可达分支与未读依赖，不改变行为、UI、交互、下载逻辑、ZIP 输出结果、事件名与 payload。
+- **删除死模块**：删除 `src/ui/settings-panel.js`（`panel-settings.js` 的 re-export 垫片，`widget.js` 与 `tests/settings-panel.test.js` 已直接 import `panel-settings.js`）、`src/core/security.js`（`pass-cookies` 功能已移除，运行时零 import）及 `tests/security.test.js`、`src/ui/dialog.js`（退役模态对话框，运行时零 import）及 `tests/dialog.test.js`、`src/ui/raf.js`（仅被已删的 `createStatusUpdater` 与 `dialog.js` 使用）。
+- **visibility / state / 常量**：`src/ui/visibility.js` 只保留 `createVisibilityHandler`，删除 `shouldShowTitleStatus` / `formatTitleStatus` / `createTitleStatusUpdater`；`src/core/state.js` 删除 `windowFocused` / `needTitleStatus` / `pretitle`（保留 `visibleState`）；`src/main.js` 删除启动时对 `document.title` 与 `document.hasFocus()` 的读取；`src/core/constants.js` 删除 `BUILTIN_SETTINGS`（含 `status-in-title` / `pass-cookies` 等 v1 旧 key 常量）、`PAGE_LIST_WINDOW`、`ERROR_RESPONSE_BYTES` 定义与导出。
+- **死函数与重复实现**：`src/core/html-entities.js` 删除 `escapeHTML`（与 `src/ui/format.js` 的 `esc` 重复），只保留 `replaceHTMLEntites`；`src/core/download-list.js` 删除 `selectAllPages` / `clearAllPages` / `invertSelection` / `effectivePagesForDownload`；`src/ui/progress-table.js` 删除 `createStatusUpdater` 与 `raf.js` import，保留 `createProgressTable` / `updateProgress`；`src/core/zip/zip-parts.js` 删除 `createPageEntry` 中不可达的 `ArrayBuffer.isView` 分支与从 `part-policy.js` 重复 re-export 的 4 个符号（`ZIP_PART_MAX_BYTES` / `resolveZipPartBudgetBytes` / `estimateZipPartCount` / `formatZipPartName` 统一从 `part-policy.js` 导入）。
+- **主进程与 widget 死分支**：`src/main.js` `commitStoredImage` 的 `else` 分支简化为 `state.results.set(index, data)`（`entry` 在该分支恒为 `null`）；删除 `scheduler` 的 `insertCloseButton` / `confirm` 与 `imageResponseHandlers` 的 `getSetting` / `getPageData` / `insertCloseButton` / `confirm` / `openWindow` 共 7 个从未被读取的依赖；`src/ui/widget.js` 删除两处 `noop` action 分支。
+- **四语言 i18n 与测试**：四语言 (zh-CN / en / ja / ko) 同步删除只被已删 `createStatusUpdater` 使用的 `status.total`；`tests/i18n.test.js` 改用其他 key 验证占位符插值 / 缺失占位符并断言 `status.total` 已移除。同步更新 `tests/visibility.test.js`（仅保留 `createVisibilityHandler` 用例）、`tests/state.test.js`、`tests/settings.test.js`、`tests/html-entities.test.js`、`tests/download-list.test.js`、`tests/progress-table.test.js`、`tests/zip-parts.test.js`（改从 `part-policy.js` 导入）。本阶段未删除任何因本阶段删除而失去使用方的 CSS（被删代码未引用独立 CSS class）；U-19 / U-20 等 P2 死 CSS / 死 i18n 清理未动。
+- **测试与工程**：`npm run lint` 0 errors；Vitest 58 文件 / 1309 测试全部通过；重建 `e-hentai-exhentai-ultimate.user.js`（1,180,193 B）。
+- 版本 2.0.67 → 2.0.68。
+
 ## [2.0.67] - 2026-12-30
 
 - **图片浏览移除缩略图 (sprite) 模式 (用户)**：用户反馈图片浏览的「缩略图」模式 (CSS 精灵图裁剪) 有裁切错误，缩放图不会出现该问题。`src/core/constants.js` `VIEWER_IMAGE_MODES` 改为 `['resample', 'full']`（`DEFAULT_SETTINGS['viewer-image']` 保持 `resample`）；旧存储里的 `'viewer-image': 'sprite'` 经 `src/core/settings.js` 的 `normalizeSetting` / `migrateSetting` 归一为默认 `resample`；`src/ui/panel-settings.js` 的 viewer-image 设置行只保留 `1280x 缩放图` / `原图` 两个选项；图片浏览顶栏模式按钮点击在 1280x ↔ 原图两态间切换。

@@ -186,21 +186,6 @@ function togglePageSelection(options, page, totalPages) {
 	return { range: '', excludedPages: excluded };
 }
 
-function selectAllPages() {
-	return { range: '', excludedPages: [] };
-}
-
-function clearAllPages(totalPages) {
-	return { range: '', excludedPages: allPages(Number(totalPages) || 0) };
-}
-
-function invertSelection(options, totalPages) {
-	var total = Number(totalPages) || 0;
-	var selected = new Set(resolveSelectedPages(options, total));
-	var excluded = allPages(total).filter(function (p) { return selected.has(p); });
-	return { range: '', excludedPages: excluded };
-}
-
 function applyRangeSelection(options, rangeText, totalPages) {
 	var total = Number(totalPages) || 0;
 	var text = String(rangeText == null ? '' : rangeText).trim();
@@ -211,14 +196,6 @@ function applyRangeSelection(options, rangeText, totalPages) {
 	var resolved = parsed.pages.filter(function (page) { return page >= 1 && page <= total; });
 	if (!resolved.length) return { error: 'empty' };
 	return { range: text, excludedPages: [] };
-}
-
-function effectivePagesForDownload(options, totalPages) {
-	var total = Number(totalPages) || 0;
-	if (total <= 0) return [];
-	var selected = resolveSelectedPages(options, total);
-	if (selected.length === total) return [];
-	return selected;
 }
 
 function createDefaultStorage() {
@@ -1058,11 +1035,7 @@ export {
 	resolveSelectedPages,
 	countSelectedPages,
 	togglePageSelection,
-	selectAllPages,
-	clearAllPages,
-	invertSelection,
 	applyRangeSelection,
-	effectivePagesForDownload,
 	createDefaultStorage,
 	parseStoredList,
 	salvageList,

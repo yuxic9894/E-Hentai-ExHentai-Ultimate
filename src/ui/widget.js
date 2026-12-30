@@ -15,7 +15,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.67';
+var VERSION = '2.0.68';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function resolveViewerSwipe(dx, dy) {
@@ -2980,7 +2980,6 @@ function mountWidget(deps) {
 	}
 
 	function handleUiAction(action, el) {
-		if (action === 'noop') return true;
 		if (action === 'toggle-gallery' || action === 'collect-current') return handleAddListClick(action, el);
 		if (action === 'range-apply') {
 			applyRangeDialog();
@@ -3366,7 +3365,7 @@ function mountWidget(deps) {
 		}
 		if (handleUiAction(action, el)) {
 			if (closedInfo && action !== 'toggle-info') render();
-			if (action === 'noop' || action === 'open-page-viewer') event.preventDefault();
+			if (action === 'open-page-viewer') event.preventDefault();
 			return;
 		}
 		var payload = {

@@ -15,8 +15,6 @@ describe('download state', () => {
     state.serializedRequestPatched = false;
     state.visibleState = true;
     state.needNumberImages = false;
-    state.needTitleStatus = false;
-    state.pretitle = 'Gallery';
     state.isTor = false;
     resetDownloadState();
   });
@@ -130,8 +128,6 @@ describe('download state', () => {
       state.serializedRequestPatched = true;
       state.visibleState = false;
       state.needNumberImages = true;
-      state.needTitleStatus = true;
-      state.pretitle = 'Title';
       state.isTor = true;
 
       resetDownloadState();
@@ -148,8 +144,6 @@ describe('download state', () => {
       expect(state.serializedRequestPatched).toBe(true);
       expect(state.visibleState).toBe(false);
       expect(state.needNumberImages).toBe(true);
-      expect(state.needTitleStatus).toBe(true);
-      expect(state.pretitle).toBe('Title');
       expect(state.isTor).toBe(true);
     } finally {
       clearInterval(timer);
