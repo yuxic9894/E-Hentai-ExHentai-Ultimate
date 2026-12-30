@@ -377,7 +377,6 @@ function loadViewerFullImage(page, options) {
 }
 
 export {
-	createViewerImageError,
 	revokeViewerImageEntry,
 	createViewerImageCache,
 	inferMimeFromUrl,

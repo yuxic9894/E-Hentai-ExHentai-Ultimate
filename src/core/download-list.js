@@ -1027,7 +1027,6 @@ function createDownloadList(deps) {
 }
 
 export {
-	ITEM_STATUSES,
 	normalizeOptions,
 	normalizeSprite,
 	normalizeItem,
@@ -1037,7 +1036,6 @@ export {
 	togglePageSelection,
 	applyRangeSelection,
 	createDefaultStorage,
-	parseStoredList,
 	salvageList,
 	createDownloadList
 };

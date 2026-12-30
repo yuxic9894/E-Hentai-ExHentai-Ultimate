@@ -19,16 +19,9 @@ describe('getSafeName', () => {
     expect(getSafeName('  title  ')).toBe('title');
   });
 
-  it('uses full-width replacements when requested', () => {
-    expect(getSafeName('a/b:c*d?e"f<g>h|i\\j\nk', false, true)).toBe(
-      'a／b：c＊d？e＂f＜g＞h｜i＼j-k'
-    );
-  });
-
   it('keeps slashes when ignoreSlash is true', () => {
     expect(getSafeName('a/b\\c', true)).toBe('a/b\\c');
     expect(getSafeName('a:b/c', true)).toBe('a-b/c');
-    expect(getSafeName('a:b/c', true, true)).toBe('a：b/c');
   });
 
   it('handles null, undefined and empty input', () => {
@@ -51,7 +44,6 @@ describe('getReplacedName', () => {
     subtitle: '副标题',
     category: ' doujinshi ',
     uploader: 'uploader/name',
-    useFullWidth: false,
   };
 
   it('replaces gid and token', () => {
@@ -89,10 +81,6 @@ describe('getReplacedName', () => {
 
   it('falls back to empty strings for missing meta fields', () => {
     expect(getReplacedName('{title}-{subtitle}-{tag}-{uploader}', {})).toBe('--{tag}-');
-  });
-
-  it('supports full-width replacement via meta.useFullWidth', () => {
-    expect(getReplacedName('{title}', { ...meta, title: 'a:b', useFullWidth: true })).toBe('a：b');
   });
 
   it('handles null and undefined template', () => {

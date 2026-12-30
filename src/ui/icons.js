@@ -38,4 +38,4 @@ function icon(name, cls) {
 	return '<svg class="ehD-icon' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
 }
 
-export { ICONS, icon };
+export { icon };

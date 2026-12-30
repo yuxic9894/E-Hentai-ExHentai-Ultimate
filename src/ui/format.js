@@ -271,7 +271,6 @@ export {
 	summaryText,
 	galleryMetaText,
 	galleryMetaHtml,
-	metaFilterText,
 	itemMeta,
 	itemSelectedTotal,
 	detectedText,

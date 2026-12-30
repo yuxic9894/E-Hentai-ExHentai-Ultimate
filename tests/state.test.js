@@ -59,7 +59,6 @@ describe('download state', () => {
     state.failedCount = 1;
     state.dirName = 'dir';
     state.fileName = 'file';
-    state.infoStr = 'info';
     state.progressTable = document.createElement('table');
     state.fetchThread = [{ abort() {} }];
     state.fetchPagesHandle = { abort() {} };
@@ -88,7 +87,6 @@ describe('download state', () => {
     expect(state.failedCount).toBe(0);
     expect(state.dirName).toBe('');
     expect(state.fileName).toBe('');
-    expect(state.infoStr).toBe('');
     expect(state.zip).not.toBeNull();
     expect(typeof state.zip.file).toBe('function');
     expect(state.progressTable).toBeNull();

@@ -19,7 +19,6 @@ export var state = {
 	failedCount: 0,
 	dirName: '',
 	fileName: '',
-	infoStr: '',
 	zip: null,
 	zipLegacy: false,
 	progressTable: null,
@@ -78,7 +77,6 @@ export function resetDownloadState() {
 	state.failedCount = 0;
 	state.dirName = '';
 	state.fileName = '';
-	state.infoStr = '';
 	state.zip = new JSZip();
 	state.zipLegacy = false;
 	state.progressTable = null;

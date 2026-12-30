@@ -5,7 +5,6 @@ import {
   loadGalleryContext,
   parseGalleryPages,
   parseGalleryPageCount,
-  parseBackgroundThumb,
   parsePageTitleName,
 } from '../src/core/gallery-context.js';
 
@@ -145,40 +144,7 @@ describe('createGalleryContext', () => {
   });
 });
 
-describe('parseBackgroundThumb / parsePageTitleName', () => {
-  it('parses background shorthand and background-position variants', () => {
-    expect(parseBackgroundThumb('width:200px;height:150px;background:transparent url(https://ehgt.org/s.webp) -200px 0 no-repeat', 'https://e-hentai.org/')).toEqual({
-      url: 'https://ehgt.org/s.webp',
-      x: 200,
-      y: 0,
-      w: 200,
-      h: 150,
-    });
-    expect(parseBackgroundThumb('width: 250px; height: 188px; background: url("https://ehgt.org/c.webp") no-repeat 0 -40px', 'https://e-hentai.org/')).toEqual({
-      url: 'https://ehgt.org/c.webp',
-      x: 0,
-      y: 40,
-      w: 250,
-      h: 188,
-    });
-    expect(parseBackgroundThumb("background-image:url('https://ehgt.org/t.jpg'); background-position: -400px -10px; width:189px; height:300px", 'https://e-hentai.org/')).toEqual({
-      url: 'https://ehgt.org/t.jpg',
-      x: 400,
-      y: 10,
-      w: 189,
-      h: 300,
-    });
-    expect(parseBackgroundThumb('background-image:url(https://ehgt.org/plain.jpg)', 'https://e-hentai.org/')).toEqual({
-      url: 'https://ehgt.org/plain.jpg',
-      x: 0,
-      y: 0,
-      w: 0,
-      h: 0,
-    });
-    expect(parseBackgroundThumb('background:url(data:image/gif;base64,R0lGOD)', 'https://e-hentai.org/')).toBeNull();
-    expect(parseBackgroundThumb('color:red', 'https://e-hentai.org/')).toBeNull();
-  });
-
+describe('parsePageTitleName', () => {
   it('extracts page names from title attributes', () => {
     expect(parsePageTitleName('Page 1: so_0001.png')).toBe('so_0001.png');
     expect(parsePageTitleName('Page 12: 001.jpg')).toBe('001.jpg');

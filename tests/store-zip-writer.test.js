@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
-import { crc32, encodeUtf8, createStoreZipWriter } from '../src/core/zip/store-zip-writer.js';
+import { crc32, createStoreZipWriter } from '../src/core/zip/store-zip-writer.js';
 
 function referenceCrc32(bytes) {
   let crc = 0xffffffff;
@@ -14,7 +14,7 @@ function referenceCrc32(bytes) {
 }
 
 function textBytes(text) {
-  return encodeUtf8(text);
+  return new TextEncoder().encode(text);
 }
 
 async function loadZip(blob) {

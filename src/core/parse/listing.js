@@ -209,8 +209,6 @@ function parseListingRows(doc, baseUrl) {
 }
 
 export {
-	GALLERY_PATH_RE,
-	GALLERY_HREF_RE,
 	parseGalleryRefFromUrl,
 	isGalleryUrl,
 	isListingDoc,

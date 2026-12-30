@@ -108,12 +108,6 @@ function replaceFileExtension(fileName, ext) {
 	return dir + base + '.' + ext;
 }
 
-function getConvertedFileName(fileName, mode) {
-	var target = TARGET_FORMATS[normalizeConvertMode(mode)];
-	if (!target) return String(fileName == null ? '' : fileName);
-	return replaceFileExtension(fileName, target.ext);
-}
-
 function mimeForFormat(format) {
 	if (!format) return '';
 	if (format === 'jpeg') return 'image/jpeg';
@@ -410,13 +404,11 @@ function convertImageBytes(data, options) {
 }
 
 export {
-	IMAGE_CONVERT_MODES,
 	normalizeConvertMode,
 	formatFromContentType,
 	formatFromFileName,
 	detectImageFormat,
 	needsImageConversion,
 	replaceFileExtension,
-	getConvertedFileName,
 	convertImageBytes
 };

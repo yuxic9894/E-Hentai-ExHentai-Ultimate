@@ -4,26 +4,12 @@ import { ESTIMATED_PAGE_SIZE_MB } from './constants.js';
 import { countSelectedPages } from './download-list.js';
 import { resolveZipPartBudgetBytes, estimateZipPartCount, formatZipPartName } from './zip/part-policy.js';
 
-var FULL_WIDTH_REPLACEMENTS = {
-	':': '：',
-	'"': '＂',
-	'*': '＊',
-	'?': '？',
-	'|': '｜',
-	'<': '＜',
-	'>': '＞',
-	'/': '／',
-	'\\': '＼',
-	'~': '～',
-	'\n': '-'
-};
-
-function getSafeName(str, ignoreSlash, useFullWidth) {
+function getSafeName(str, ignoreSlash) {
 	return String(str == null ? '' : str).trim().replace(ehDownloadRegex.dangerChars, function(match) {
 		if (ignoreSlash && (match === '/' || match === '\\')) {
 			return match;
 		}
-		return useFullWidth ? FULL_WIDTH_REPLACEMENTS[match] : '-';
+		return '-';
 	});
 }
 
@@ -33,14 +19,14 @@ function getReplacedName(str, meta) {
 	var title = meta.title || '';
 	var subtitle = meta.subtitle || '';
 	var category = (meta.category || '').trim().toUpperCase();
-	var safeTitle = getSafeName(title, false, meta.useFullWidth);
+	var safeTitle = getSafeName(title, false);
 	var replacements = {
 		gid: meta.gid || '',
 		token: meta.token || '',
 		title: safeTitle,
-		subtitle: subtitle ? getSafeName(subtitle, false, meta.useFullWidth) : safeTitle,
+		subtitle: subtitle ? getSafeName(subtitle, false) : safeTitle,
 		category: category,
-		uploader: getSafeName(meta.uploader || '', false, meta.useFullWidth)
+		uploader: getSafeName(meta.uploader || '', false)
 	};
 	return replaceHTMLEntites(String(str || '').replace(/\{(gid|token|title|subtitle|category|uploader)\}/gi, function(match, key) {
 		return replacements[key.toLowerCase()];
@@ -131,8 +117,7 @@ function computeOutputName(meta, options, setting) {
 		title: meta.title || '',
 		subtitle: meta.subtitle || '',
 		category: meta.category || '',
-		uploader: meta.uploader || '',
-		useFullWidth: false
+		uploader: meta.uploader || ''
 	};
 	var dirName = sanitizeZipPath(getReplacedName(dirNameTemplate, replacements));
 	var fileName = sanitizeZipFileName(getReplacedName(fileNameTemplate, replacements));

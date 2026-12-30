@@ -452,7 +452,7 @@ function getDerivedEnv() {
 }
 
 function getSafeName(str, ignoreSlash) {
-	return getSafeNamePure(str, ignoreSlash, false);
+	return getSafeNamePure(str, ignoreSlash);
 }
 
 function resolveFileNames(ctx, options) {
@@ -462,8 +462,7 @@ function resolveFileNames(ctx, options) {
 		title: ctx.title,
 		subtitle: ctx.subtitle,
 		category: ctx.category,
-		uploader: ctx.uploader,
-		useFullWidth: false
+		uploader: ctx.uploader
 	};
 	var dirTemplate = options.dirName || setting['dir-name'] || '{gid}_{token}';
 	var fileTemplate = options.fileName || setting['file-name'] || '{title}';

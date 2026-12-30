@@ -236,4 +236,4 @@ function decodeEntryName(nameBytes) {
 	return String.fromCharCode.apply(null, nameBytes);
 }
 
-export { crc32, encodeUtf8, createStoreZipWriter };
+export { crc32, createStoreZipWriter };

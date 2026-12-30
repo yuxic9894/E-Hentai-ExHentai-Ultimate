@@ -365,4 +365,4 @@ function createQueueRunner(deps) {
 	};
 }
 
-export { FAILURE_REASONS, isProgressPatch, createQueueRunner };
+export { isProgressPatch, createQueueRunner };

@@ -130,4 +130,4 @@ function renderSplitDetail(ctx) {
 	return '<div class="ehD-split-detail" data-page-list-key="' + esc(item.id) + '">' + metaLine + rangeRow + rangeError + pageProgress + hint + body + '</div>';
 }
 
-export { pad2, itemCostText, itemCostTitle, renderSplitDetail };
+export { itemCostText, itemCostTitle, renderSplitDetail };

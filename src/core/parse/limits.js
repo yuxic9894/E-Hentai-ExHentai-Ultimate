@@ -88,4 +88,4 @@ function parseResolutionSetting(html) {
 	};
 }
 
-export { parseImageLimits, parseBanExpirySeconds, parseResolutionSetting };
+export { parseImageLimits, parseResolutionSetting };

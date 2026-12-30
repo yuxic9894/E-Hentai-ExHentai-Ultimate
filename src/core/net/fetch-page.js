@@ -439,8 +439,6 @@ function fetchPagesPool(count, fetchOne, options) {
 export {
 	PAGE_FETCH_TIMEOUT,
 	PAGE_FETCH_CONCURRENCY,
-	createAbortError,
-	createTimeoutError,
 	isAbortError,
 	fetchPage,
 	fetchPageViaGm,

@@ -374,13 +374,9 @@ function renderCurrentTab(ctx) {
 
 export {
 	renderCurrentTab,
-	renderTaskWell,
-	renderResultWell,
 	renderPageList,
-	renderPageRows,
 	renderQueuePageList,
 	renderOptions,
 	renderCurrentPages,
-	renderChips,
-	renderWarnings
+	renderChips
 };

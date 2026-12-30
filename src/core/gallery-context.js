@@ -86,12 +86,6 @@ function parseBackgroundStyle(styleText, baseUrl) {
 	};
 }
 
-function parseBackgroundThumb(styleText, baseUrl) {
-	var parsed = parseBackgroundStyle(styleText, baseUrl);
-	if (!parsed || !parsed.url) return null;
-	return { url: parsed.url, x: parsed.x, y: parsed.y, w: parsed.w, h: parsed.h };
-}
-
 function parseStyledThumb(container, baseUrl) {
 	if (!container || typeof container.getAttribute !== 'function') return { thumb: '', sprite: null };
 	var styles = [];
@@ -671,15 +665,11 @@ function loadGalleryContext(ref, deps) {
 }
 
 export {
-	createContextError,
-	parsePx,
-	parseBackgroundThumb,
 	parsePageTitleName,
 	parseGalleryPages,
 	parseGalleryPageCount,
 	parseGalleryPageDoc,
 	getPageIndexFromLocation,
-	parseCoverThumb,
 	createGalleryContext,
 	loadGalleryContext
 };

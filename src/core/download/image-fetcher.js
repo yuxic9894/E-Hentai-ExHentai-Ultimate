@@ -326,4 +326,4 @@ function createImageResponseHandlers(deps) {
 	};
 }
 
-export { resolveContentType, createImageResponseHandlers };
+export { createImageResponseHandlers };

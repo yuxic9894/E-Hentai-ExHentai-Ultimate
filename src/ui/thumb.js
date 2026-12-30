@@ -64,7 +64,6 @@ export {
 	SPLIT_THUMB_HEIGHT,
 	spriteInnerHtml,
 	sharedThumbUrls,
-	looksLikeSpriteSheetUrl,
 	isSheetThumb,
 	renderCoverThumb
 };

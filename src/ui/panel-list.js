@@ -185,4 +185,4 @@ function renderListFooter(ctx) {
 	'</footer>';
 }
 
-export { renderListTab, renderListItems, renderListFooter, renderQueueItem, renderSplitDetail, sortQueueForDisplay };
+export { renderListTab, renderListItems, renderListFooter, renderSplitDetail };

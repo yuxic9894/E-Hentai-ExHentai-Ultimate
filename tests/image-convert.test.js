@@ -6,7 +6,6 @@ import {
   detectImageFormat,
   needsImageConversion,
   replaceFileExtension,
-  getConvertedFileName,
   convertImageBytes,
 } from '../src/core/download/image-convert.js';
 
@@ -151,10 +150,6 @@ describe('convert-image format detection', () => {
     expect(replaceFileExtension('page.1.webp', 'png')).toBe('page.1.png');
     expect(replaceFileExtension('0003.xyz', 'jpg')).toBe('0003.jpg');
     expect(replaceFileExtension('', 'jpg')).toBe('');
-    expect(getConvertedFileName('0003.webp', 'jpeg')).toBe('0003.jpg');
-    expect(getConvertedFileName('0003.webp', 'png')).toBe('0003.png');
-    expect(getConvertedFileName('0003.webp', 'none')).toBe('0003.webp');
-    expect(getConvertedFileName('0003.webp', 'bad')).toBe('0003.webp');
   });
 });
 

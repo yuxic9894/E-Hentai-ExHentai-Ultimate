@@ -198,7 +198,6 @@ describe('i18n tables', () => {
     expect(ja['launcher.aria']).toBe('EH Ultimate、{meta}');
     expect(ko['launcher.open']).toBe('EH Ultimate 열기');
     expect(ko['launcher.aria']).toBe('EH Ultimate, {meta}');
-    expect(zhCN['box.title']).toBe('E-Hentai 下载器');
     expect(en['panel.title']).toBe('E-Hentai / ExHentai Ultimate');
   });
 
@@ -224,7 +223,7 @@ describe('i18n tables', () => {
       'list.summary.one', 'list.summary.g1', 'list.summary.p1', 'list.split',
       'list.output', 'list.cost',
       'progress.result.doneSummary', 'progress.result.failedSummary', 'progress.page.moreBefore', 'progress.page.retry',
-      'settings.savedToast', 'settings.builtin.title', 'settings.template.gid', 'settings.template.token.title',
+      'settings.builtin.title', 'settings.template.gid', 'settings.template.token.title',
       'settings.template.category', 'settings.template.category.title',
       's.number-images', 's.dir-name', 's.file-name', 's.store-in-fs', 'n.compression', 'n.storeInFs',
     ]) {
@@ -248,6 +247,33 @@ describe('i18n tables', () => {
     ]) {
       expect(zhCN[key], `removed ${key}`).toBeUndefined();
       expect(en[key], `removed ${key}`).toBeUndefined();
+    }
+  });
+
+  it('drops dead i18n keys removed in the 2A cleanup', () => {
+    const removed = [
+      'box.numberImages', 'box.range', 'box.settings', 'box.peakHint', 'box.ancientHint', 'box.fileName', 'box.dirName', 'box.cost', 'box.cost.tooltip',
+      'pause.pause', 'pause.resume', 'pause.force', 'pause.normal',
+      'progress.forcePaused', 'progress.pausedToast', 'progress.resumedToast', 'progress.result.dismiss',
+      'dialog.blobError', 'dialog.blobErrorConfirm', 'dialog.downloadFinishedAt', 'dialog.generatingZip', 'dialog.generatingBlob', 'dialog.redownload',
+      'dialog.zipArrayBufferError', 'dialog.zipArrayBufferErrorConfirm', 'dialog.writingFile', 'dialog.zipSavedToFile', 'dialog.writeFileError',
+      'dialog.calculatingExtra', 'dialog.preparingSaveLocation', 'dialog.partialFailedConfirm', 'dialog.fetchImagesFailedConfirm', 'dialog.quotaConfirm',
+      'dialog.quotaCancelConfirm', 'dialog.saveDownloadedConfirm', 'dialog.suspendedConfirm', 'dialog.wrongPages', 'dialog.noMatchingPages',
+      'dialog.fetchingFromMpv', 'dialog.startDownloadingAt', 'dialog.largeGalleryConfirm', 'dialog.runningConfirm', 'dialog.notLoggedInConfirm',
+      'dialog.ancientConfirm', 'dialog.peakConfirm', 'dialog.limitsConfirm', 'dialog.patchFailed', 'dialog.revertPatchFailed', 'dialog.close',
+      'dialog.forceDownloadTips.before', 'dialog.forceDownloadTips.link', 'dialog.forceDownloadTips.after', 'dialog.forceDownloadTips.linkTitle',
+      'dialog.closeTips.title', 'dialog.closeTips.detail',
+      'info.page', 'info.downloadedAt', 'info.category', 'info.uploader', 'info.rating', 'info.tags', 'info.uploaderComment',
+      'gallery.inList', 'gallery.startedToast',
+      'listing.removeOne',
+      'list.detail.queued', 'list.detail.queued.one', 'list.action.cancel', 'list.split.selected', 'list.split.excluded', 'list.split.noPages',
+      'list.split.allExcluded', 'list.split.estimated',
+      'log.retry',
+      'settings.dirty', 'settings.save',
+      'box.title', 'box.download', 'box.range.placeholder', 'dialog.torrentConfirm', 'settings.savedToast',
+    ];
+    for (const [name, table] of Object.entries(tables)) {
+      for (const key of removed) expect(table[key], `${name} ${key}`).toBeUndefined();
     }
   });
 
@@ -535,14 +561,14 @@ describe('language detection', () => {
 describe('t()', () => {
   it('defaults to zh-CN', () => {
     expect(getLanguage()).toBe('zh-CN');
-    expect(t('box.title')).toBe('E-Hentai 下载器');
-    expect(t('box.download')).toBe('下载压缩包');
+    expect(t('tab.settings')).toBe('设置');
+    expect(t('list.heading')).toBe('下载清单');
   });
 
   it('interpolates named placeholders', () => {
     expect(t('account.quotaValue', { cur: '1,234', total: '5,000', available: '3,766' })).toBe('1,234/5,000 (可用 3,766)');
     expect(t('progress.retrying', { current: 2, max: 3 })).toBe('重试中 (2/3) ...');
-    expect(t('dialog.torrentConfirm', { count: 5 })).toContain('这个画廊有 5 个种子可用');
+    expect(t('list.summary', { count: 5, pages: 12 })).toBe('5 个画廊 · 共 12 页');
   });
 
   it('keeps missing placeholders and returns the key for unknown keys', () => {
@@ -553,11 +579,11 @@ describe('t()', () => {
   it('switches language with setLanguage and falls back to zh-CN', () => {
     setLanguage('en');
     expect(getLanguage()).toBe('en');
-    expect(t('box.title')).toBe('E-Hentai Downloader');
+    expect(t('tab.settings')).toBe('Settings');
     expect(t('progress.retrying', { current: 2, max: 3 })).toBe('Retrying (2/3) ...');
     setLanguage('fr');
     expect(getLanguage()).toBe('zh-CN');
-    expect(t('box.title')).toBe('E-Hentai 下载器');
+    expect(t('tab.settings')).toBe('设置');
   });
 
   it('translates Japanese and Korean UI strings', () => {
@@ -577,7 +603,7 @@ describe('t()', () => {
 
   it('does not interpolate when params are omitted', () => {
     expect(t('settings.template.gid')).toBe('<code>{gid}</code> 画廊 GID');
-    expect(t('box.range.placeholder')).toBe('例如 -10,!8,12,14-20,!15-17,30-40/2,50-60/3,70-');
+    expect(t('s.number-images')).toBe('为图片编号添加分隔符 {input}');
   });
 });
 
