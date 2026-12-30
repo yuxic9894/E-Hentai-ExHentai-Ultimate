@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.70
+// @version      2.0.71
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8170,8 +8170,15 @@
     }), error: null };
   }
 
-  // src/core/download-list.js
-  var ITEM_STATUSES = ["queued", "downloading", "paused", "done", "failed"];
+  // src/core/parse/url.js
+  function resolveUrl(href, baseUrl) {
+    try {
+      var base = baseUrl || (typeof location !== "undefined" ? location.href : void 0);
+      return new URL(href, base).href;
+    } catch (e) {
+      return String(href || "");
+    }
+  }
   function hostOf(url) {
     try {
       return new URL(url).hostname;
@@ -8179,6 +8186,17 @@
       return "";
     }
   }
+  function pickImgSrc(img) {
+    if (!img) return "";
+    var dataSrc = img.getAttribute("data-src");
+    var src = img.getAttribute("src");
+    if (dataSrc && dataSrc.indexOf("data:") !== 0) return dataSrc;
+    if (src && src.indexOf("data:") !== 0) return src;
+    return "";
+  }
+
+  // src/core/download-list.js
+  var ITEM_STATUSES = ["queued", "downloading", "paused", "done", "failed"];
   function normalizeOptions(raw) {
     raw = raw && typeof raw === "object" ? raw : {};
     var excluded = [];
@@ -11442,6 +11460,7 @@
     return (crc ^ 4294967295) >>> 0;
   }
   var sharedTextEncoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+  var sharedTextDecoder = null;
   function encodeUtf8(str) {
     str = String(str == null ? "" : str);
     if (sharedTextEncoder) return sharedTextEncoder.encode(str);
@@ -11618,7 +11637,8 @@
     };
   }
   function decodeEntryName(nameBytes) {
-    if (typeof TextDecoder !== "undefined") return new TextDecoder().decode(nameBytes);
+    if (!sharedTextDecoder && typeof TextDecoder !== "undefined") sharedTextDecoder = new TextDecoder();
+    if (sharedTextDecoder) return sharedTextDecoder.decode(nameBytes);
     return String.fromCharCode.apply(null, nameBytes);
   }
 
@@ -11629,7 +11649,7 @@
     if (normalized === null) return null;
     if (!level) {
       var bytes = null;
-      if (typeof normalized === "string") bytes = encodeText(normalized);
+      if (typeof normalized === "string") bytes = encodeUtf8(normalized);
       else if (normalized instanceof Uint8Array) bytes = normalized;
       else return null;
       var crc = crc32(bytes);
@@ -11637,7 +11657,7 @@
       return { zipEntry: true, mode: "store", blob, size: bytes.byteLength, crc32: crc };
     }
     if (typeof normalized === "string") {
-      var encoded = encodeText(normalized);
+      var encoded = encodeUtf8(normalized);
       return { zipEntry: true, mode: "deflate", data: encoded, size: encoded.byteLength };
     }
     if (normalized instanceof Uint8Array) {
@@ -11647,17 +11667,6 @@
       return { zipEntry: true, mode: "deflate", data: normalized, size: normalized.size };
     }
     return null;
-  }
-  function encodeText(str) {
-    if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(str);
-    var out = [];
-    for (var i = 0; i < str.length; i++) {
-      var code = str.charCodeAt(i);
-      if (code < 128) out.push(code);
-      else if (code < 2048) out.push(192 | code >> 6, 128 | code & 63);
-      else out.push(224 | code >> 12, 128 | code >> 6 & 63, 128 | code & 63);
-    }
-    return new Uint8Array(out);
   }
   function isPageEntry(value) {
     if (!value) return false;
@@ -11753,8 +11762,8 @@
       part.entries.push({ index, name, entry });
       part.bytes += entry.size;
     }
-    function buildPartBlob(part) {
-      var sorted = part.entries.slice().sort(function(a, b) {
+    function buildZipBlob(entries, progress) {
+      var sorted = entries.slice().sort(function(a, b) {
         return a.index - b.index;
       });
       if (!compressionLevel) {
@@ -11774,9 +11783,7 @@
         var defItem = sorted[j];
         zip.file(dirName ? dirName + "/" + defItem.name : defItem.name, defItem.entry.data);
       }
-      return zip.generateAsync(generateConfig, onProgress).then(function(generated) {
-        return generated;
-      });
+      return zip.generateAsync(generateConfig, progress);
     }
     function closeCurrentPart(isFinal) {
       var part = current2;
@@ -11794,7 +11801,7 @@
       var bytes = part.bytes;
       var blobPromise;
       try {
-        blobPromise = buildPartBlob(part);
+        blobPromise = buildZipBlob(part.entries, onProgress);
       } catch (error) {
         blobPromise = Promise.reject(error);
       }
@@ -11974,22 +11981,7 @@
       var snapshotMulti = partsClosed > 0 || snapshotPartNumber > 1;
       var blobPromise;
       try {
-        if (!compressionLevel) {
-          var writer = createStoreZipWriter({});
-          if (dirName) writer.addDirectory(dirName + "/");
-          for (var k = 0; k < items.length; k++) {
-            var storeEntry = items[k].entry;
-            writer.addEntry(dirName ? dirName + "/" + items[k].name : items[k].name, storeEntry.blob, storeEntry.size, storeEntry.crc32);
-          }
-          blobPromise = Promise.resolve(writer.close());
-        } else {
-          var zip = new import_jszip.default();
-          if (dirName) zip.folder(dirName);
-          for (var n = 0; n < items.length; n++) {
-            zip.file(dirName ? dirName + "/" + items[n].name : items[n].name, items[n].entry.data);
-          }
-          blobPromise = zip.generateAsync(generateConfig);
-        }
+        blobPromise = buildZipBlob(items);
       } catch (error) {
         return Promise.reject(error);
       }
@@ -13080,11 +13072,30 @@
       releaseResponse2(res);
       return failedFetching2(ctx.index, ctx.nodeList, true);
     }
+    function showQuotaPauseActions(ctx, message, resetLink) {
+      var myId = ctx.downloadId !== void 0 ? ctx.downloadId : getDownloadId();
+      var actions = resetLink ? { resetLink } : {};
+      actions.message = message;
+      actions.onContinue = function() {
+        if (myId !== getDownloadId()) return;
+        setIsPausing(false);
+        initProgressTable2();
+        checkFailed2();
+      };
+      actions.onCancel = function() {
+        if (myId !== getDownloadId()) return;
+        setIsPausing(false);
+        setIsDownloading(false);
+        abortAllRequests2();
+        saveDownloaded2();
+        loadImageLimits2(true);
+      };
+      showPauseActions2(actions);
+    }
     function handleQuota(ctx) {
       var res = ctx.res;
       var index = ctx.index;
       var nodeList = ctx.nodeList;
-      var myId = ctx.downloadId !== void 0 ? ctx.downloadId : getDownloadId();
       logImage2(index, "Exceed Image Viewing Limits / 509 Bandwidth Exceeded", res, ctx.requestURL);
       log("log.quota", {}, "warn");
       markFailed2(nodeList, t("progress.failed.quota"), "ehD-pt-failed");
@@ -13100,30 +13111,12 @@
       if (emptyAudio) {
         emptyAudio.pause();
       }
-      showPauseActions2({
-        resetLink: "https://e-hentai.org/home.php",
-        message: t("dialog.quotaExceeded"),
-        onContinue: function() {
-          if (myId !== getDownloadId()) return;
-          setIsPausing(false);
-          initProgressTable2();
-          checkFailed2();
-        },
-        onCancel: function() {
-          if (myId !== getDownloadId()) return;
-          setIsPausing(false);
-          setIsDownloading(false);
-          abortAllRequests2();
-          saveDownloaded2();
-          loadImageLimits2(true);
-        }
-      });
+      showQuotaPauseActions(ctx, t("dialog.quotaExceeded"), "https://e-hentai.org/home.php");
     }
     function handleIpBanned(ctx, classification) {
       var res = ctx.res;
       var index = ctx.index;
       var nodeList = ctx.nodeList;
-      var myId = ctx.downloadId !== void 0 ? ctx.downloadId : getDownloadId();
       logImage2(index, "IP address banned", res, ctx.requestURL);
       log("log.ipBanned", {}, "error");
       markFailed2(nodeList, t("progress.failed.ipBanned"), "ehD-pt-failed");
@@ -13141,23 +13134,7 @@
       }
       var expiredTime = classification.expires;
       alertDialog(t("dialog.ipBannedAlert") + (expiredTime ? "\n" + expiredTime[0] : ""));
-      showPauseActions2({
-        message: t("dialog.ipBanned"),
-        onContinue: function() {
-          if (myId !== getDownloadId()) return;
-          setIsPausing(false);
-          initProgressTable2();
-          checkFailed2();
-        },
-        onCancel: function() {
-          if (myId !== getDownloadId()) return;
-          setIsPausing(false);
-          setIsDownloading(false);
-          abortAllRequests2();
-          saveDownloaded2();
-          loadImageLimits2(true);
-        }
-      });
+      showQuotaPauseActions(ctx, t("dialog.ipBanned"));
     }
     function handleSuspended(ctx) {
       var res = ctx.res;
@@ -14164,21 +14141,6 @@
   function trimText(value) {
     return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
   }
-  function resolveUrl(href, baseUrl) {
-    try {
-      var base = baseUrl || (typeof location !== "undefined" ? location.href : void 0);
-      return new URL(href, base).href;
-    } catch (e) {
-      return String(href || "");
-    }
-  }
-  function hostOf2(url) {
-    try {
-      return new URL(url).hostname;
-    } catch (e) {
-      return "";
-    }
-  }
   function parseGalleryRefFromUrl(url) {
     if (!url) return null;
     var parsed;
@@ -14205,14 +14167,6 @@
   function isListingDoc(doc) {
     if (!doc || typeof doc.querySelector !== "function") return false;
     return !!doc.querySelector("table.itg, div.itg.gld, div.itg");
-  }
-  function pickImgSrc(img) {
-    if (!img) return "";
-    var dataSrc = img.getAttribute("data-src");
-    var src = img.getAttribute("src");
-    if (dataSrc && dataSrc.indexOf("data:") !== 0) return dataSrc;
-    if (src && src.indexOf("data:") !== 0) return src;
-    return "";
   }
   function findGalleryLink(item) {
     return item.querySelector('td.gl3c.glname a[href*="/g/"]') || item.querySelector('td.gl3c a[href*="/g/"]') || item.querySelector('td.gl3m.glname a[href*="/g/"]') || item.querySelector('td.gl3m a[href*="/g/"]') || item.querySelector('.gl4e a[href*="/g/"]') || item.querySelector('.gl4t a[href*="/g/"]') || item.querySelector('.gl3t a[href*="/g/"]') || item.querySelector('a[href*="/g/"]');
@@ -14299,7 +14253,7 @@
       gid,
       token,
       url,
-      host: hostOf2(url),
+      host: hostOf(url),
       title,
       pages: findPages(item),
       category: findCategory(item),
@@ -14324,13 +14278,6 @@
   }
 
   // src/core/gallery-context.js
-  function resolveUrl2(href, baseUrl) {
-    try {
-      return new URL(href, baseUrl).href;
-    } catch (e) {
-      return String(href || "");
-    }
-  }
   function createContextError(kind, message) {
     var error = new Error(message || "Failed to load gallery context");
     error.name = "GalleryContextError";
@@ -14392,7 +14339,7 @@
       if (py !== null) y = Math.abs(py);
     }
     return {
-      url: rawUrl ? resolveUrl2(rawUrl, baseUrl) : "",
+      url: rawUrl ? resolveUrl(rawUrl, baseUrl) : "",
       x,
       y,
       w: w && w > 0 ? w : 0,
@@ -14439,14 +14386,6 @@
     if (match) return match[1].trim();
     if (/^(?:Page\s+|第\s*|페이지\s*)?\d+\s*(?:页|頁|ページ|페이지)?$/i.test(text)) return "";
     return text;
-  }
-  function pickImgSrc2(img) {
-    if (!img) return "";
-    var dataSrc = img.getAttribute("data-src");
-    var src = img.getAttribute("src");
-    if (dataSrc && dataSrc.indexOf("data:") !== 0) return dataSrc;
-    if (src && src.indexOf("data:") !== 0) return src;
-    return "";
   }
   function parseGdtCellWidth(doc) {
     if (!doc || typeof doc.querySelector !== "function") return 0;
@@ -14632,7 +14571,7 @@
       var href = a.getAttribute("href") || "";
       if (!href || href === "#" || /^javascript:/i.test(href)) continue;
       var img = a.querySelector("img");
-      var imgThumb = img ? pickImgSrc2(img) : "";
+      var imgThumb = img ? pickImgSrc(img) : "";
       var name = "";
       var styledThumb = parseStyledThumb(a, baseUrl);
       var thumb = "";
@@ -14658,8 +14597,8 @@
       var page = {
         index: pages.length + 1,
         name,
-        thumb: thumb ? resolveUrl2(thumb, baseUrl) : "",
-        url: resolveUrl2(href, baseUrl)
+        thumb: thumb ? resolveUrl(thumb, baseUrl) : "",
+        url: resolveUrl(href, baseUrl)
       };
       if (sprite) page.sprite = sprite;
       pages.push(page);
@@ -14674,8 +14613,8 @@
       if (styledThumb.thumb) return { thumb: styledThumb.thumb, sprite: styledThumb.sprite };
       var coverImg = gd1.querySelector("img");
       if (coverImg) {
-        var picked = pickImgSrc2(coverImg);
-        if (picked) return { thumb: resolveUrl2(picked, baseUrl), sprite: null };
+        var picked = pickImgSrc(coverImg);
+        if (picked) return { thumb: resolveUrl(picked, baseUrl), sprite: null };
       }
     }
     var pages = parseGalleryPages(doc, baseUrl);
@@ -14684,8 +14623,8 @@
     }
     var gdtImg = doc.querySelector("#gdt img");
     if (gdtImg) {
-      var gdtPicked = pickImgSrc2(gdtImg);
-      if (gdtPicked) return { thumb: resolveUrl2(gdtPicked, baseUrl), sprite: null };
+      var gdtPicked = pickImgSrc(gdtImg);
+      if (gdtPicked) return { thumb: resolveUrl(gdtPicked, baseUrl), sprite: null };
     }
     return { thumb: "", sprite: null };
   }
@@ -14787,9 +14726,6 @@
     }
     return parsedDoc;
   }
-  function isAbortError2(error) {
-    return !!error && (error.kind === "abort" || error.name === "AbortError");
-  }
   function waitForNextPage(ms, isActive2) {
     return new Promise(function(resolve, reject) {
       if (ms <= 0) {
@@ -14855,7 +14791,7 @@
         return Promise.reject(error);
       }
       return handle.promise.catch(function(error) {
-        if (isAbortError2(error)) throw error;
+        if (isAbortError(error)) throw error;
         var retryHandle;
         try {
           retryHandle = fetchPageAt(pageIndex);
@@ -14951,9 +14887,6 @@
   }
 
   // src/core/page-list-loader.js
-  function isAbortError3(error) {
-    return !!error && (error.kind === "abort" || error.name === "AbortError");
-  }
   function copyPage(page) {
     var copy = { index: page.index, name: page.name, thumb: page.thumb, url: page.url };
     if (page.sprite) copy.sprite = page.sprite;
@@ -15120,22 +15053,21 @@
     }
     function fetchThumb(thumb) {
       var pageUrl = ref.url + "?p=" + thumb;
-      var handle;
       try {
-        handle = fetchPage2(pageUrl, {
+        var handle = fetchPage2(pageUrl, {
           transport: deps.transport,
           timeout: 3e4,
           maxRetries,
           isActive: isActive2
         });
+        var promise = handle.promise.then(function(res) {
+          var parsedDoc = parseGalleryPageDoc(res && res.responseText);
+          return parseGalleryPages(parsedDoc, pageUrl);
+        });
+        return { promise, abort: handle.abort };
       } catch (error) {
         return { promise: Promise.reject(error), abort: null };
       }
-      var promise = handle.promise.then(function(res) {
-        var parsedDoc = parseGalleryPageDoc(res && res.responseText);
-        return parseGalleryPages(parsedDoc, pageUrl);
-      });
-      return { promise, abort: handle.abort };
     }
     function startFetch(thumb) {
       if (stopped || !isActive2()) return false;
@@ -15146,14 +15078,8 @@
       loadingThumbs[thumb] = true;
       delete failedThumbs[thumb];
       lastFetchAt = Date.now();
-      var handle = null;
-      var promise;
-      try {
-        handle = fetchThumb(thumb);
-        promise = handle.promise;
-      } catch (error) {
-        promise = Promise.reject(error);
-      }
+      var handle = fetchThumb(thumb);
+      var promise = handle.promise;
       inFlight = { thumb, handle, promise };
       notify();
       promise.then(function(pages) {
@@ -15177,7 +15103,7 @@
         inFlight = null;
         delete loadingThumbs[thumb];
         if (stopped) return;
-        if (isAbortError3(error)) return;
+        if (isAbortError(error)) return;
         if (!isActive2()) return;
         var active = thumbPageFor(requestedPage);
         if (!state2.pages.length || thumb === active) {
@@ -15292,7 +15218,7 @@
         return state2;
       }, function(error) {
         if (stopped) return state2;
-        if (isAbortError3(error)) {
+        if (isAbortError(error)) {
           stop();
           return state2;
         }
@@ -15443,10 +15369,12 @@
     if (ext === "apng") return "image/apng";
     return "";
   }
+  var sharedTextDecoder2 = null;
   function decodeResponseText(response, mimeParts) {
     if (!response || !mimeParts || mimeParts[0] !== "text") return "";
     try {
-      if (typeof TextDecoder !== "undefined") return new TextDecoder().decode(response);
+      if (!sharedTextDecoder2 && typeof TextDecoder !== "undefined") sharedTextDecoder2 = new TextDecoder();
+      if (sharedTextDecoder2) return sharedTextDecoder2.decode(response);
     } catch (e) {
     }
     return "";
@@ -16052,21 +15980,21 @@
         reportFailed(reason, { detail: error && error.message ? error.message : "" });
       });
     }
-    function startItem(id) {
-      var item = list.getItem(id);
-      if (!item) return { ok: false, reason: "missing" };
+    function resolveActiveConflict(item, id, requeuePaused) {
       var active = getActive();
-      if (active && active.id !== id && active.status === "downloading") {
+      if (!active || active.id === id) return null;
+      if (active.status === "downloading") {
         emit({ type: "busy", item, id });
         return { ok: false, reason: "busy", item };
       }
-      if (active && active.id !== id && active.status === "paused") {
+      if (requeuePaused && active.status === "paused") {
         list.update(active.id, { status: "queued", speed: "" });
       }
-      if (item.status === "paused" && list.getState().activeId === id) return resumeItem(id);
-      if (item.status === "downloading") return { ok: true, item };
+      return null;
+    }
+    function beginDownloadUpdate(id, keepActive) {
       list.setQueuePaused(false);
-      list.setActive(id);
+      if (!keepActive) list.setActive(id);
       list.update(id, {
         status: "downloading",
         error: "",
@@ -16077,6 +16005,15 @@
         startedAt: now(),
         finishedAt: 0
       });
+    }
+    function startItem(id) {
+      var item = list.getItem(id);
+      if (!item) return { ok: false, reason: "missing" };
+      var conflict = resolveActiveConflict(item, id, true);
+      if (conflict) return conflict;
+      if (item.status === "paused" && list.getState().activeId === id) return resumeItem(id);
+      if (item.status === "downloading") return { ok: true, item };
+      beginDownloadUpdate(id);
       emit({ type: "item:started", item: list.getItem(id), id });
       launch(list.getItem(id), { retryFailed: false });
       return { ok: true, item: list.getItem(id) };
@@ -16096,11 +16033,8 @@
       var item = list.getItem(id);
       if (!item) return { ok: false, reason: "missing" };
       if (item.status !== "paused") return { ok: false, reason: "not-paused", item };
-      var active = getActive();
-      if (active && active.id !== id && active.status === "downloading") {
-        emit({ type: "busy", item, id });
-        return { ok: false, reason: "busy", item };
-      }
+      var conflict = resolveActiveConflict(item, id, false);
+      if (conflict) return conflict;
       var state2 = list.getState();
       if (state2.activeId === id) {
         if (hasResumableSession(item)) {
@@ -16110,17 +16044,7 @@
           emit({ type: "item:resumed", item: list.getItem(id), id });
           return { ok: true, item: list.getItem(id) };
         }
-        list.setQueuePaused(false);
-        list.update(id, {
-          status: "downloading",
-          error: "",
-          speed: "",
-          progress: 0,
-          downloaded: 0,
-          failed: 0,
-          startedAt: now(),
-          finishedAt: 0
-        });
+        beginDownloadUpdate(id, true);
         emit({ type: "item:resumed", item: list.getItem(id), id, restarted: true });
         launch(list.getItem(id), { retryFailed: false });
         return { ok: true, item: list.getItem(id) };
@@ -16131,26 +16055,9 @@
       var item = list.getItem(id);
       if (!item) return { ok: false, reason: "missing" };
       if (item.status !== "failed") return startItem(id);
-      var active = getActive();
-      if (active && active.id !== id && active.status === "downloading") {
-        emit({ type: "busy", item, id });
-        return { ok: false, reason: "busy", item };
-      }
-      if (active && active.id !== id && active.status === "paused") {
-        list.update(active.id, { status: "queued", speed: "" });
-      }
-      list.setQueuePaused(false);
-      list.setActive(id);
-      list.update(id, {
-        status: "downloading",
-        error: "",
-        speed: "",
-        progress: 0,
-        downloaded: 0,
-        failed: 0,
-        startedAt: now(),
-        finishedAt: 0
-      });
+      var conflict = resolveActiveConflict(item, id, true);
+      if (conflict) return conflict;
+      beginDownloadUpdate(id);
       emit({ type: "item:started", item: list.getItem(id), id, retry: true });
       launch(list.getItem(id), { retryFailed: true });
       return { ok: true, item: list.getItem(id) };
@@ -16567,6 +16474,14 @@
   // src/ui/format.js
   function esc(value) {
     return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function pad2(n) {
+    var s = String(n);
+    return s.length < 2 ? "0" + s : s;
+  }
+  function round(value, digits) {
+    var factor = Math.pow(10, digits === void 0 ? 2 : digits);
+    return Math.round(Number(value) * factor) / factor;
   }
   function fmtNum(n) {
     var v = Number(n);
@@ -17092,10 +17007,6 @@
   // src/ui/thumb.js
   var SPLIT_THUMB_WIDTH = 64;
   var SPLIT_THUMB_HEIGHT = 80;
-  function round(value, digits) {
-    var factor = Math.pow(10, digits === void 0 ? 2 : digits);
-    return Math.round(Number(value) * factor) / factor;
-  }
   function spriteInnerHtml(url, sprite, boxW, boxH, fit) {
     var w = Number(sprite && sprite.w) || 0;
     var h = Number(sprite && sprite.h) || 0;
@@ -17142,10 +17053,6 @@
   }
 
   // src/ui/panel-current.js
-  function pad2(n) {
-    var s = String(n);
-    return s.length < 2 ? "0" + s : s;
-  }
   function costTitleText(ctx) {
     if (!ctx || !ctx.cost) return "";
     var gpTitle = formatCostTitle(ctx.cost.cost);
@@ -17249,6 +17156,9 @@
     if (p.state === "failed") return p.error || t("progress.page.failed", { reason: t("list.error.network") });
     return t("progress.page.waiting");
   }
+  function renderPageProgressHtml(state2, barPct) {
+    return '<div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state2 === "failed" ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : "") + "</div>";
+  }
   function renderPageRows(progress, options) {
     options = options || {};
     var all = progress && progress.pageStates || [];
@@ -17285,7 +17195,7 @@
       }
       var realIndex = p.realIndex || i + 1;
       var name = p.name || "#" + pad2(realIndex);
-      rows += '<div class="ehD-page-row ehD-page-row--' + esc(state2) + '" data-page-row="' + i + '"><span class="ehD-page-line"><span class="ehD-page-idx">#' + pad2(realIndex) + '</span><span class="ehD-page-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="ehD-page-pct">' + pct + '%</span><span class="ehD-page-status">' + esc(pageStatusText({ state: state2, retry: p.retry, error: p.error }, retryMax)) + "</span>" + rowAction + '</span><div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state2 === "failed" ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : "") + "</div></div>";
+      rows += '<div class="ehD-page-row ehD-page-row--' + esc(state2) + '" data-page-row="' + i + '"><span class="ehD-page-line"><span class="ehD-page-idx">#' + pad2(realIndex) + '</span><span class="ehD-page-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="ehD-page-pct">' + pct + '%</span><span class="ehD-page-status">' + esc(pageStatusText({ state: state2, retry: p.retry, error: p.error }, retryMax)) + "</span>" + rowAction + "</span>" + renderPageProgressHtml(state2, barPct) + "</div>";
     }
     if (end < total) rows += '<span class="ehD-page-list-note">' + esc(t("progress.page.moreAfter", { n: fmtNum(total - end) })) + "</span>";
     return rows;
@@ -17402,10 +17312,6 @@
   }
 
   // src/ui/panel-detail.js
-  function pad22(n) {
-    var s = String(n);
-    return s.length < 2 ? "0" + s : s;
-  }
   function itemCostText(ctx, item) {
     var cost = ctx.itemCosts && ctx.itemCosts[item.id];
     if (!cost || cost.cost === void 0 || cost.cost === null) return "";
@@ -17465,7 +17371,7 @@
         var page = pageByIndex[idx] || { index: idx, name: "", thumb: "" };
         var index = idx;
         var isSelected = selectedSet.has(index);
-        var name = page.name || "#" + pad22(index);
+        var name = page.name || "#" + pad2(index);
         var thumb;
         if (page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
           thumb = '<span class="ehD-split-thumb ehD-cover--sprite">' + spriteInnerHtml(page.thumb, page.sprite, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT, "contain") + "</span>";
@@ -17484,9 +17390,9 @@
           var state2 = pageState.state || "waiting";
           var pct = Math.round((state2 === "done" ? 1 : Number(pageState.progress) || 0) * 100);
           var barPct = state2 === "failed" ? 100 : pct;
-          progressHtml = '<div class="ehD-split-page-progress ehD-page-row--' + esc(state2) + '" data-split-progress="' + index + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state2 === "failed" ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : "") + "</div></div>";
+          progressHtml = '<div class="ehD-split-page-progress ehD-page-row--' + esc(state2) + '" data-split-progress="' + index + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '">' + renderPageProgressHtml(state2, barPct) + "</div>";
         }
-        rows += '<div class="ehD-split-page' + (isSelected ? "" : " is-excluded") + '" data-split-page="' + index + '"><div class="ehD-split-page-main"><input class="ehD-input-check" id="' + checkboxId + '" type="checkbox" data-action="split-toggle-page" data-page="' + index + '"' + (isSelected ? " checked" : "") + ' aria-label="' + esc(t("list.split.page", { n: index })) + '">' + thumbHtml + '<label class="ehD-split-page-label" for="' + checkboxId + '"><span class="ehD-split-page-idx">#' + pad22(index) + '</span><span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + "</span></label></div>" + progressHtml + "</div>";
+        rows += '<div class="ehD-split-page' + (isSelected ? "" : " is-excluded") + '" data-split-page="' + index + '"><div class="ehD-split-page-main"><input class="ehD-input-check" id="' + checkboxId + '" type="checkbox" data-action="split-toggle-page" data-page="' + index + '"' + (isSelected ? " checked" : "") + ' aria-label="' + esc(t("list.split.page", { n: index })) + '">' + thumbHtml + '<label class="ehD-split-page-label" for="' + checkboxId + '"><span class="ehD-split-page-idx">#' + pad2(index) + '</span><span class="ehD-split-page-name" title="' + esc(name) + '">' + esc(name) + "</span></label></div>" + progressHtml + "</div>";
       }
       if (totalRows > visibleCount) {
         rows += '<div class="ehD-split-more"><button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="split-more">' + esc(t("list.split.more", { n: fmtNum(totalRows - visibleCount) })) + "</button></div>";
@@ -17586,7 +17492,7 @@
     var displayTitle = getGalleryDisplayTitle(item, ctx.galleryTitleMode);
     var selected = ctx.splitItem && ctx.splitItem.id === item.id;
     var pct = overallPercent(item, ctx.activeId === item.id ? ctx.activeProgress : null);
-    var status = item.status === "downloading" ? t("list.status.downloading", { percent: pct }) : item.status === "paused" ? t("list.status.paused", { percent: pct }) : item.status === "done" ? t("list.status.done") : item.status === "failed" ? t("list.status.failed") : t("list.status.queued");
+    var status = statusLabel(item, pct);
     return '<button class="ehD-split-item' + (selected ? " is-selected" : "") + '" type="button" data-action="split-select" data-id="' + esc(item.id) + '" aria-pressed="' + (selected ? "true" : "false") + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 32, 40, "ehD-split-item-cover") + '<span class="ehD-split-item-copy"><span class="ehD-split-item-title" title="' + esc(displayTitle) + '">' + esc(displayTitle) + '</span><span class="ehD-split-item-meta">' + esc(status) + "</span></span></button>";
   }
   function sortQueueForDisplay(queue) {
@@ -18047,7 +17953,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.70 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.71 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19069,7 +18975,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.70";
+  var VERSION = "2.0.71";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -20120,10 +20026,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     var FLOW_DEFAULT_RATIO_W = 200;
     var FLOW_DEFAULT_RATIO_H = 283;
-    function roundZoomNumber(value, digits) {
-      var factor = Math.pow(10, digits === void 0 ? 2 : digits);
-      return Math.round(Number(value) * factor) / factor;
-    }
     function viewerReadingMode() {
       return ui.settingsSaved && ui.settingsSaved["viewer-reading"] === "continuous" ? "continuous" : "single";
     }
@@ -20155,7 +20057,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return { w: FLOW_DEFAULT_RATIO_W, h: FLOW_DEFAULT_RATIO_H };
     }
     function flowPageRatioStyle(ratio) {
-      return roundZoomNumber(ratio.w, 2) + " / " + roundZoomNumber(ratio.h, 2);
+      return round(ratio.w, 2) + " / " + round(ratio.h, 2);
     }
     function setFlowPageRatio(node, index, width, height) {
       if (!node || !(width > 0) || !(height > 0)) return;
@@ -21880,23 +21782,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "toggle-viewer-image") {
         var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : "resample";
         var nextImageMode = VIEWER_IMAGE_MODES[(VIEWER_IMAGE_MODES.indexOf(currentImageMode) + 1) % VIEWER_IMAGE_MODES.length];
-        var imageDraftClean = settingsEqual(ui.settingsDraft, ui.settingsSaved);
-        var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { "viewer-image": nextImageMode }));
-        ui.settingsSaved = nextSaved;
-        ui.settingsDraft = imageDraftClean ? Object.assign({}, nextSaved) : normalizeSetting(Object.assign({}, ui.settingsDraft, { "viewer-image": nextImageMode }));
-        if (typeof deps.onSaveSettings === "function") deps.onSaveSettings(nextSaved, ["viewer-image"]);
-        render();
+        saveSettingsPatch({ "viewer-image": nextImageMode }, ["viewer-image"]);
         return true;
       }
       if (action === "toggle-viewer-reading") {
         var currentReading = viewerReadingMode();
         var nextReading = currentReading === "continuous" ? "single" : "continuous";
-        var readingDraftClean = settingsEqual(ui.settingsDraft, ui.settingsSaved);
-        var nextReadingSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { "viewer-reading": nextReading }));
-        ui.settingsSaved = nextReadingSaved;
-        ui.settingsDraft = readingDraftClean ? Object.assign({}, nextReadingSaved) : normalizeSetting(Object.assign({}, ui.settingsDraft, { "viewer-reading": nextReading }));
-        if (typeof deps.onSaveSettings === "function") deps.onSaveSettings(nextReadingSaved, ["viewer-reading"]);
-        render();
+        saveSettingsPatch({ "viewer-reading": nextReading }, ["viewer-reading"]);
         return true;
       }
       if (action === "toggle-viewer-immersive") {
@@ -22609,9 +22501,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     function findContainer() {
       return doc.querySelector("table.itg, div.itg.gld, div.itg");
     }
-    function findItemLink(item) {
-      return item.querySelector('td.gl3c.glname a[href*="/g/"]') || item.querySelector('td.gl3c a[href*="/g/"]') || item.querySelector('td.gl3m.glname a[href*="/g/"]') || item.querySelector('td.gl3m a[href*="/g/"]') || item.querySelector('.gl4e a[href*="/g/"]') || item.querySelector('.gl4t a[href*="/g/"]') || item.querySelector('.gl3t a[href*="/g/"]') || item.querySelector('a[href*="/g/"]');
-    }
     function findButtonHost(item, link) {
       if (item.classList && item.classList.contains("gl1t")) {
         var thumb = item.querySelector(".gl3t");
@@ -22677,7 +22566,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var items = container.querySelectorAll("tr, .gl1t");
       for (var i = 0; i < items.length; i++) {
         var item = items[i];
-        var link = findItemLink(item);
+        var link = findGalleryLink(item);
         if (!link) continue;
         var href = link.getAttribute("href") || "";
         var match = href.match(/\/g\/(\d+)\/([0-9a-f]{10})\/?/i);
@@ -22913,6 +22802,19 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     currentContext = createGalleryContext(document, ref);
     currentContext.pageIndex = getPageIndexFromLocation(location);
     return currentContext;
+  }
+  function galleryRefFromContext(ctx) {
+    return {
+      title: ctx.title,
+      subtitle: ctx.subtitle,
+      category: ctx.category,
+      uploader: ctx.uploader,
+      pages: ctx.pages,
+      thumb: ctx.thumb,
+      thumbSprite: ctx.thumbSprite || null,
+      sizeKB: ctx.fileSizeKB,
+      posted: ctx.posted
+    };
   }
   function getListingRefs() {
     return listingRefs;
@@ -23284,6 +23186,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (part.multi) return formatZipPartName(state.fileName, part.partNumber);
     return state.fileName + ".zip";
   }
+  function logZipFailure(error) {
+    logEvent("log.zip.failed", { reason: error && error.message || t("dialog.unknownError") }, "error");
+  }
   function deliverZipPart(part) {
     var name = getZipPartFileName(part);
     if (part.partNumber === 1) logEvent("log.zip.start", {}, "info");
@@ -23332,7 +23237,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       },
       onError: function(error) {
         console.error("[EHD] An error occurred when generating Zip part.", error);
-        logEvent("log.zip.failed", { reason: error && error.message || t("dialog.unknownError") }, "error");
+        logZipFailure(error);
       }
     });
   }
@@ -23354,7 +23259,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }).catch(function(error) {
       if (myId !== state.downloadId) return;
       console.error("[EHD] An error occurred when generating Zip file as Blob.", error);
-      logEvent("log.zip.failed", { reason: error && error.message || t("dialog.unknownError") }, "error");
+      logZipFailure(error);
       state.isSaving = false;
       state.isDownloading = false;
       state.cancelRequested = false;
@@ -23373,7 +23278,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }).then(function(result) {
       if (myId !== state.downloadId) return;
       if (result && result.blob) {
-        var name = result.multi ? formatZipPartName(state.fileName, result.partNumber) : state.fileName + ".zip";
+        var name = getZipPartFileName(result);
         state.activity = { kind: "saving" };
         scheduleWidgetRefresh();
         downloadBlob(result.blob, name);
@@ -23385,7 +23290,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }).catch(function(error) {
       if (myId !== state.downloadId) return;
       console.error("[EHD] An error occurred when generating Zip file as Blob.", error);
-      logEvent("log.zip.failed", { reason: error && error.message || t("dialog.unknownError") }, "error");
+      logZipFailure(error);
       state.isSaving = false;
       refreshWidget();
     });
@@ -23422,7 +23327,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var errorHandler = function(error) {
       if (myId !== state.downloadId) return;
       console.error("[EHD] An error occurred when generating Zip file as Blob.", error);
-      logEvent("log.zip.failed", { reason: error && error.message || t("dialog.unknownError") }, "error");
+      logZipFailure(error);
       state.isSaving = false;
       if (!forced) {
         state.isDownloading = false;
@@ -24468,6 +24373,25 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     nodeList.abort.setAttribute("data-inited-abort", "1");
     nodeList.status.setAttribute("data-inited-abort", "1");
   }
+  function buildGalleryContextPatch(ctx) {
+    var patch = {};
+    if (ctx.title) patch.title = ctx.title;
+    if (ctx.subtitle) patch.subtitle = ctx.subtitle;
+    if (ctx.category) patch.category = ctx.category;
+    if (ctx.uploader) patch.uploader = ctx.uploader;
+    var pageTotal = Number(ctx.pages) || (ctx.pageList ? ctx.pageList.length : 0);
+    if (pageTotal) {
+      patch.pages = pageTotal;
+      patch.totalPages = pageTotal;
+    }
+    if (ctx.thumb) {
+      patch.thumb = ctx.thumb;
+      patch.thumbSprite = ctx.thumbSprite || null;
+    }
+    if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
+    if (ctx.posted) patch.posted = ctx.posted;
+    return patch;
+  }
   function startGalleryDownload(item, opts) {
     opts = opts || {};
     var logParams = item ? { title: item.title || item.gid || "", subtitle: item.subtitle || "" } : { title: "", subtitle: "" };
@@ -24485,22 +24409,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     var ref = { gid: item.gid, token: item.token, url: item.url, host: item.host };
     return loadGalleryContext(ref).then(function(ctx) {
-      var patch = {};
-      if (ctx.title) patch.title = ctx.title;
-      if (ctx.subtitle) patch.subtitle = ctx.subtitle;
-      if (ctx.category) patch.category = ctx.category;
-      if (ctx.uploader) patch.uploader = ctx.uploader;
-      var pageTotal = Number(ctx.pages) || (ctx.pageList ? ctx.pageList.length : 0);
-      if (pageTotal) {
-        patch.pages = pageTotal;
-        patch.totalPages = pageTotal;
-      }
-      if (ctx.thumb) {
-        patch.thumb = ctx.thumb;
-        patch.thumbSprite = ctx.thumbSprite || null;
-      }
-      if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
-      if (ctx.posted) patch.posted = ctx.posted;
+      var patch = buildGalleryContextPatch(ctx);
       if (Object.keys(patch).length) downloadList.update(item.id, patch);
       var existingPages = pageListCache.get(item.id);
       var loadedPages = ctx.pageList || [];
@@ -24708,17 +24617,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var currentRef = getCurrentGalleryRef();
       if (currentRef && currentRef.gid === String(gid)) {
         var ctx = getCurrentGalleryContext();
-        ref = Object.assign({}, currentRef, ctx ? {
-          title: ctx.title,
-          subtitle: ctx.subtitle,
-          category: ctx.category,
-          uploader: ctx.uploader,
-          pages: ctx.pages,
-          thumb: ctx.thumb,
-          thumbSprite: ctx.thumbSprite || null,
-          sizeKB: ctx.fileSizeKB,
-          posted: ctx.posted
-        } : {});
+        ref = Object.assign({}, currentRef, ctx ? galleryRefFromContext(ctx) : {});
       }
     }
     if (!ref) return;
@@ -24904,22 +24803,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         refreshWidget();
         return;
       }
-      var patch = {};
-      if (ctx.title) patch.title = ctx.title;
-      if (ctx.subtitle) patch.subtitle = ctx.subtitle;
-      if (ctx.category) patch.category = ctx.category;
-      if (ctx.uploader) patch.uploader = ctx.uploader;
-      var pageTotal = Number(ctx.pages) || (ctx.pageList ? ctx.pageList.length : 0);
-      if (pageTotal) {
-        patch.pages = pageTotal;
-        patch.totalPages = pageTotal;
-      }
-      if (ctx.thumb) {
-        patch.thumb = ctx.thumb;
-        patch.thumbSprite = ctx.thumbSprite || null;
-      }
-      if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
-      if (ctx.posted) patch.posted = ctx.posted;
+      var patch = buildGalleryContextPatch(ctx);
       if (item) {
         if (Object.keys(patch).length) downloadList.update(item.id, patch);
       } else {
@@ -24947,17 +24831,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var currentRef = getCurrentGalleryRef();
     if (currentRef && String(currentRef.gid) === target) {
       var ctx = getCurrentGalleryContext();
-      return Object.assign({}, currentRef, ctx ? {
-        title: ctx.title,
-        subtitle: ctx.subtitle,
-        category: ctx.category,
-        uploader: ctx.uploader,
-        pages: ctx.pages,
-        thumb: ctx.thumb,
-        thumbSprite: ctx.thumbSprite || null,
-        sizeKB: ctx.fileSizeKB,
-        posted: ctx.posted
-      } : {});
+      return Object.assign({}, currentRef, ctx ? galleryRefFromContext(ctx) : {});
     }
     return null;
   }
@@ -25055,17 +24929,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         widget.setTab("list");
         return;
       }
-      var ref = Object.assign({}, getCurrentGalleryRef(), {
-        title: currentContext.title,
-        subtitle: currentContext.subtitle,
-        category: currentContext.category,
-        uploader: currentContext.uploader,
-        pages: currentContext.pages,
-        thumb: currentContext.thumb,
-        thumbSprite: currentContext.thumbSprite || null,
-        sizeKB: currentContext.fileSizeKB,
-        posted: currentContext.posted
-      });
+      var ref = Object.assign({}, getCurrentGalleryRef(), galleryRefFromContext(currentContext));
       var added = addGalleryFromRef(ref, currentDraftOptions);
       if (added) toast(t("gallery.addedToast", { title: getGalleryDisplayTitle(added, setting) }));
       return;
@@ -25079,17 +24943,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       var item = currentItem;
       if (!item) {
-        var galleryRef = Object.assign({}, getCurrentGalleryRef(), {
-          title: currentContext.title,
-          subtitle: currentContext.subtitle,
-          category: currentContext.category,
-          uploader: currentContext.uploader,
-          pages: currentContext.pages,
-          thumb: currentContext.thumb,
-          thumbSprite: currentContext.thumbSprite || null,
-          sizeKB: currentContext.fileSizeKB,
-          posted: currentContext.posted
-        });
+        var galleryRef = Object.assign({}, getCurrentGalleryRef(), galleryRefFromContext(currentContext));
         item = addGalleryFromRef(galleryRef, currentDraftOptions);
       }
       if (!item) return;
@@ -25194,12 +25048,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return;
     }
   }
-  function parseStoredSetting(res) {
+  function parseStoredSetting(res, onParseError) {
     var parsed = res;
     if (typeof res === "string") {
       try {
         parsed = res ? JSON.parse(res) : {};
       } catch (e) {
+        if (typeof onParseError === "function") onParseError(e);
         parsed = {};
       }
     }
@@ -25812,7 +25667,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     viewerImageVisibleKeys = viewerImageVisibleNow;
     viewerImageVisibleNow = null;
     if (viewer) scheduleViewerPrefetch(viewer, viewerImageMode);
-    var currentStatusLabel = currentItem ? currentItem.status === "downloading" ? t("list.status.downloading", { percent: currentItem.progress || 0 }) : currentItem.status === "paused" ? t("list.status.paused", { percent: currentItem.progress || 0 }) : currentItem.status === "done" ? t("list.status.done") : currentItem.status === "failed" ? t("list.status.failed") : t("list.status.queued") : "";
+    var currentStatusLabel = currentItem ? statusLabel(currentItem, currentItem.progress || 0) : "";
     return {
       scenario,
       galleryTitleMode,
@@ -25892,13 +25747,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   function initSetting() {
     return loadSetting().then(function(res) {
-      var parsed;
-      try {
-        parsed = res ? JSON.parse(res) : {};
-      } catch (e) {
+      var parsed = parseStoredSetting(res, function(e) {
         console.error("[EHD] Failed to parse setting, fallback to default.", e);
-        parsed = {};
-      }
+      });
       var migrated = migrateSetting(parsed);
       setting = migrated.setting;
       setLanguage(setting["language"]);

@@ -3,6 +3,7 @@ import { icon } from './icons.js';
 import { esc, addListState } from './format.js';
 import { createAddFlow } from './add-flow.js';
 import { createLongPress } from './long-press.js';
+import { findGalleryLink } from '../core/parse/listing.js';
 import listingStyle from './listing-style.css';
 
 function mountListingButtons(deps) {
@@ -113,17 +114,6 @@ function mountListingButtons(deps) {
 		return doc.querySelector('table.itg, div.itg.gld, div.itg');
 	}
 
-	function findItemLink(item) {
-		return item.querySelector('td.gl3c.glname a[href*="/g/"]') ||
-			item.querySelector('td.gl3c a[href*="/g/"]') ||
-			item.querySelector('td.gl3m.glname a[href*="/g/"]') ||
-			item.querySelector('td.gl3m a[href*="/g/"]') ||
-			item.querySelector('.gl4e a[href*="/g/"]') ||
-			item.querySelector('.gl4t a[href*="/g/"]') ||
-			item.querySelector('.gl3t a[href*="/g/"]') ||
-			item.querySelector('a[href*="/g/"]');
-	}
-
 	function findButtonHost(item, link) {
 		if (item.classList && item.classList.contains('gl1t')) {
 			var thumb = item.querySelector('.gl3t');
@@ -191,7 +181,7 @@ function mountListingButtons(deps) {
 		var items = container.querySelectorAll('tr, .gl1t');
 		for (var i = 0; i < items.length; i++) {
 			var item = items[i];
-			var link = findItemLink(item);
+			var link = findGalleryLink(item);
 			if (!link) continue;
 			var href = link.getAttribute('href') || '';
 			var match = href.match(/\/g\/(\d+)\/([0-9a-f]{10})\/?/i);

@@ -50,6 +50,7 @@ function crc32(bytes, seed) {
 }
 
 var sharedTextEncoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+var sharedTextDecoder = null;
 
 function encodeUtf8(str) {
 	str = String(str == null ? '' : str);
@@ -232,8 +233,9 @@ function createStoreZipWriter(options) {
 }
 
 function decodeEntryName(nameBytes) {
-	if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(nameBytes);
+	if (!sharedTextDecoder && typeof TextDecoder !== 'undefined') sharedTextDecoder = new TextDecoder();
+	if (sharedTextDecoder) return sharedTextDecoder.decode(nameBytes);
 	return String.fromCharCode.apply(null, nameBytes);
 }
 
-export { crc32, createStoreZipWriter };
+export { crc32, createStoreZipWriter, encodeUtf8 };

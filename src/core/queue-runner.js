@@ -92,21 +92,22 @@ function createQueueRunner(deps) {
 		});
 	}
 
-	function startItem(id) {
-		var item = list.getItem(id);
-		if (!item) return { ok: false, reason: 'missing' };
+	function resolveActiveConflict(item, id, requeuePaused) {
 		var active = getActive();
-		if (active && active.id !== id && active.status === 'downloading') {
+		if (!active || active.id === id) return null;
+		if (active.status === 'downloading') {
 			emit({ type: 'busy', item: item, id: id });
 			return { ok: false, reason: 'busy', item: item };
 		}
-		if (active && active.id !== id && active.status === 'paused') {
+		if (requeuePaused && active.status === 'paused') {
 			list.update(active.id, { status: 'queued', speed: '' });
 		}
-		if (item.status === 'paused' && list.getState().activeId === id) return resumeItem(id);
-		if (item.status === 'downloading') return { ok: true, item: item };
+		return null;
+	}
+
+	function beginDownloadUpdate(id, keepActive) {
 		list.setQueuePaused(false);
-		list.setActive(id);
+		if (!keepActive) list.setActive(id);
 		list.update(id, {
 			status: 'downloading',
 			error: '',
@@ -117,6 +118,16 @@ function createQueueRunner(deps) {
 			startedAt: now(),
 			finishedAt: 0
 		});
+	}
+
+	function startItem(id) {
+		var item = list.getItem(id);
+		if (!item) return { ok: false, reason: 'missing' };
+		var conflict = resolveActiveConflict(item, id, true);
+		if (conflict) return conflict;
+		if (item.status === 'paused' && list.getState().activeId === id) return resumeItem(id);
+		if (item.status === 'downloading') return { ok: true, item: item };
+		beginDownloadUpdate(id);
 		emit({ type: 'item:started', item: list.getItem(id), id: id });
 		launch(list.getItem(id), { retryFailed: false });
 		return { ok: true, item: list.getItem(id) };
@@ -138,11 +149,8 @@ function createQueueRunner(deps) {
 		var item = list.getItem(id);
 		if (!item) return { ok: false, reason: 'missing' };
 		if (item.status !== 'paused') return { ok: false, reason: 'not-paused', item: item };
-		var active = getActive();
-		if (active && active.id !== id && active.status === 'downloading') {
-			emit({ type: 'busy', item: item, id: id });
-			return { ok: false, reason: 'busy', item: item };
-		}
+		var conflict = resolveActiveConflict(item, id, false);
+		if (conflict) return conflict;
 		var state = list.getState();
 		if (state.activeId === id) {
 			if (hasResumableSession(item)) {
@@ -152,17 +160,7 @@ function createQueueRunner(deps) {
 				emit({ type: 'item:resumed', item: list.getItem(id), id: id });
 				return { ok: true, item: list.getItem(id) };
 			}
-			list.setQueuePaused(false);
-			list.update(id, {
-				status: 'downloading',
-				error: '',
-				speed: '',
-				progress: 0,
-				downloaded: 0,
-				failed: 0,
-				startedAt: now(),
-				finishedAt: 0
-			});
+			beginDownloadUpdate(id, true);
 			emit({ type: 'item:resumed', item: list.getItem(id), id: id, restarted: true });
 			launch(list.getItem(id), { retryFailed: false });
 			return { ok: true, item: list.getItem(id) };
@@ -174,26 +172,9 @@ function createQueueRunner(deps) {
 		var item = list.getItem(id);
 		if (!item) return { ok: false, reason: 'missing' };
 		if (item.status !== 'failed') return startItem(id);
-		var active = getActive();
-		if (active && active.id !== id && active.status === 'downloading') {
-			emit({ type: 'busy', item: item, id: id });
-			return { ok: false, reason: 'busy', item: item };
-		}
-		if (active && active.id !== id && active.status === 'paused') {
-			list.update(active.id, { status: 'queued', speed: '' });
-		}
-		list.setQueuePaused(false);
-		list.setActive(id);
-		list.update(id, {
-			status: 'downloading',
-			error: '',
-			speed: '',
-			progress: 0,
-			downloaded: 0,
-			failed: 0,
-			startedAt: now(),
-			finishedAt: 0
-		});
+		var conflict = resolveActiveConflict(item, id, true);
+		if (conflict) return conflict;
+		beginDownloadUpdate(id);
 		emit({ type: 'item:started', item: list.getItem(id), id: id, retry: true });
 		launch(list.getItem(id), { retryFailed: true });
 		return { ok: true, item: list.getItem(id) };

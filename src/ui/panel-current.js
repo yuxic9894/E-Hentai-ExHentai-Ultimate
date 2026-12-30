@@ -1,14 +1,9 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, formatSize, tp, galleryMetaHtml, formatDuration, formatCost, formatCostTitle, addListState } from './format.js';
+import { esc, pad2, fmtNum, formatSize, tp, galleryMetaHtml, formatDuration, formatCost, formatCostTitle, addListState } from './format.js';
 import { renderCoverThumb, spriteInnerHtml, sharedThumbUrls, isSheetThumb, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
 import { PAGE_LIST_WINDOW_ROWS, SPLIT_PAGE_WINDOW } from '../core/constants.js';
 import { getGalleryDisplayTitle } from '../core/gallery-title.js';
-
-function pad2(n) {
-	var s = String(n);
-	return s.length < 2 ? '0' + s : s;
-}
 
 function costTitleText(ctx) {
 	if (!ctx || !ctx.cost) return '';
@@ -150,6 +145,10 @@ function pageStatusText(p, retryMax) {
 	return t('progress.page.waiting');
 }
 
+function renderPageProgressHtml(state, barPct) {
+	return '<div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state === 'failed' ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : '') + '</div>';
+}
+
 function renderPageRows(progress, options) {
 	options = options || {};
 	var all = (progress && progress.pageStates) || [];
@@ -195,7 +194,7 @@ function renderPageRows(progress, options) {
 				'<span class="ehD-page-status">' + esc(pageStatusText({ state: state, retry: p.retry, error: p.error }, retryMax)) + '</span>' +
 				rowAction +
 			'</span>' +
-			'<div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state === 'failed' ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : '') + '</div>' +
+			renderPageProgressHtml(state, barPct) +
 		'</div>';
 	}
 	if (end < total) rows += '<span class="ehD-page-list-note">' + esc(t('progress.page.moreAfter', { n: fmtNum(total - end) })) + '</span>';
@@ -376,6 +375,7 @@ export {
 	renderCurrentTab,
 	renderPageList,
 	renderQueuePageList,
+	renderPageProgressHtml,
 	renderOptions,
 	renderCurrentPages,
 	renderChips

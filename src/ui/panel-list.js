@@ -68,7 +68,7 @@ function renderSplitItem(ctx, item) {
 	var displayTitle = getGalleryDisplayTitle(item, ctx.galleryTitleMode);
 	var selected = ctx.splitItem && ctx.splitItem.id === item.id;
 	var pct = overallPercent(item, ctx.activeId === item.id ? ctx.activeProgress : null);
-	var status = item.status === 'downloading' ? t('list.status.downloading', { percent: pct }) : (item.status === 'paused' ? t('list.status.paused', { percent: pct }) : (item.status === 'done' ? t('list.status.done') : (item.status === 'failed' ? t('list.status.failed') : t('list.status.queued'))));
+	var status = statusLabel(item, pct);
 	return '<button class="ehD-split-item' + (selected ? ' is-selected' : '') + '" type="button" data-action="split-select" data-id="' + esc(item.id) + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
 		renderCoverThumb(item.thumb, item.thumbSprite, 32, 40, 'ehD-split-item-cover') +
 		'<span class="ehD-split-item-copy">' +

@@ -1,10 +1,6 @@
 import { loadGalleryContext, parseGalleryPageDoc, parseGalleryPages } from './gallery-context.js';
-import { fetchPageWithRetry } from './net/fetch-page.js';
+import { fetchPageWithRetry, isAbortError } from './net/fetch-page.js';
 import { PAGE_THUMB_LOAD_DELAY_MS } from './constants.js';
-
-function isAbortError(error) {
-	return !!error && (error.kind === 'abort' || error.name === 'AbortError');
-}
 
 function copyPage(page) {
 	var copy = { index: page.index, name: page.name, thumb: page.thumb, url: page.url };
@@ -179,23 +175,22 @@ function createPageListLoader(ref, deps) {
 
 	function fetchThumb(thumb) {
 		var pageUrl = ref.url + '?p=' + thumb;
-		var handle;
 		try {
-			handle = fetchPage(pageUrl, {
+			var handle = fetchPage(pageUrl, {
 				transport: deps.transport,
 				timeout: 30000,
 				maxRetries: maxRetries,
 				isActive: isActive
 			});
+			var promise = handle.promise.then(function (res) {
+				var parsedDoc = parseGalleryPageDoc(res && res.responseText);
+				return parseGalleryPages(parsedDoc, pageUrl);
+			});
+			return { promise: promise, abort: handle.abort };
 		}
 		catch (error) {
 			return { promise: Promise.reject(error), abort: null };
 		}
-		var promise = handle.promise.then(function (res) {
-			var parsedDoc = parseGalleryPageDoc(res && res.responseText);
-			return parseGalleryPages(parsedDoc, pageUrl);
-		});
-		return { promise: promise, abort: handle.abort };
 	}
 
 	function startFetch(thumb) {
@@ -207,15 +202,8 @@ function createPageListLoader(ref, deps) {
 		loadingThumbs[thumb] = true;
 		delete failedThumbs[thumb];
 		lastFetchAt = Date.now();
-		var handle = null;
-		var promise;
-		try {
-			handle = fetchThumb(thumb);
-			promise = handle.promise;
-		}
-		catch (error) {
-			promise = Promise.reject(error);
-		}
+		var handle = fetchThumb(thumb);
+		var promise = handle.promise;
 		inFlight = { thumb: thumb, handle: handle, promise: promise };
 		notify();
 		promise.then(function (pages) {

@@ -1,12 +1,7 @@
-import { esc } from './format.js';
+import { esc, round } from './format.js';
 
 var SPLIT_THUMB_WIDTH = 64;
 var SPLIT_THUMB_HEIGHT = 80;
-
-function round(value, digits) {
-	var factor = Math.pow(10, digits === undefined ? 2 : digits);
-	return Math.round(Number(value) * factor) / factor;
-}
 
 function spriteInnerHtml(url, sprite, boxW, boxH, fit) {
 	var w = Number(sprite && sprite.w) || 0;

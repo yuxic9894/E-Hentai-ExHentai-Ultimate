@@ -10,6 +10,16 @@ function esc(value) {
 		.replace(/'/g, '&#39;');
 }
 
+function pad2(n) {
+	var s = String(n);
+	return s.length < 2 ? '0' + s : s;
+}
+
+function round(value, digits) {
+	var factor = Math.pow(10, digits === undefined ? 2 : digits);
+	return Math.round(Number(value) * factor) / factor;
+}
+
 function fmtNum(n) {
 	var v = Number(n);
 	if (!isFinite(v)) return String(n == null ? '' : n);
@@ -265,6 +275,8 @@ function formatCostTitle(cost) {
 
 export {
 	esc,
+	pad2,
+	round,
 	fmtNum,
 	formatSize,
 	tp,

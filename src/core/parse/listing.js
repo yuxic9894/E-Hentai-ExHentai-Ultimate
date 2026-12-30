@@ -1,3 +1,5 @@
+import { resolveUrl, hostOf, pickImgSrc } from './url.js';
+
 var GALLERY_PATH_RE = /\/g\/(\d+)\/([0-9a-f]{10})\/?$/i;
 var GALLERY_HREF_RE = /\/g\/(\d+)\/([0-9a-f]{10})\/?/i;
 var PAGES_RE = /^(\d[\d,]*)\s*(?:pages?|p|页|頁|ページ|페이지|seiten|páginas|pagine|страниц)$/i;
@@ -6,25 +8,6 @@ var PAGES_LABEL_RE = /(?:pages?|页|頁|ページ|페이지|seiten|páginas|pagi
 
 function trimText(value) {
 	return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
-}
-
-function resolveUrl(href, baseUrl) {
-	try {
-		var base = baseUrl || (typeof location !== 'undefined' ? location.href : undefined);
-		return new URL(href, base).href;
-	}
-	catch (e) {
-		return String(href || '');
-	}
-}
-
-function hostOf(url) {
-	try {
-		return new URL(url).hostname;
-	}
-	catch (e) {
-		return '';
-	}
 }
 
 function parseGalleryRefFromUrl(url) {
@@ -56,15 +39,6 @@ function isGalleryUrl(url) {
 function isListingDoc(doc) {
 	if (!doc || typeof doc.querySelector !== 'function') return false;
 	return !!doc.querySelector('table.itg, div.itg.gld, div.itg');
-}
-
-function pickImgSrc(img) {
-	if (!img) return '';
-	var dataSrc = img.getAttribute('data-src');
-	var src = img.getAttribute('src');
-	if (dataSrc && dataSrc.indexOf('data:') !== 0) return dataSrc;
-	if (src && src.indexOf('data:') !== 0) return src;
-	return '';
 }
 
 function findGalleryLink(item) {
@@ -212,5 +186,6 @@ export {
 	parseGalleryRefFromUrl,
 	isGalleryUrl,
 	isListingDoc,
+	findGalleryLink,
 	parseListingRows
 };

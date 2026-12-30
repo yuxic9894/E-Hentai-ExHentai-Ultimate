@@ -1,6 +1,6 @@
 import { t, LANGUAGES, AUTO_LANGUAGE } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, formatTime, addListState } from './format.js';
+import { esc, round, fmtNum, formatTime, addListState } from './format.js';
 import { createAddFlow } from './add-flow.js';
 import { createLongPress } from './long-press.js';
 import { renderCurrentTab } from './panel-current.js';
@@ -15,7 +15,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.70';
+var VERSION = '2.0.71';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function settingsEqual(a, b) {
@@ -1230,11 +1230,6 @@ function mountWidget(deps) {
 	var FLOW_DEFAULT_RATIO_W = 200;
 	var FLOW_DEFAULT_RATIO_H = 283;
 
-	function roundZoomNumber(value, digits) {
-		var factor = Math.pow(10, digits === undefined ? 2 : digits);
-		return Math.round(Number(value) * factor) / factor;
-	}
-
 	function viewerReadingMode() {
 		return ui.settingsSaved && ui.settingsSaved['viewer-reading'] === 'continuous' ? 'continuous' : 'single';
 	}
@@ -1274,7 +1269,7 @@ function mountWidget(deps) {
 	}
 
 	function flowPageRatioStyle(ratio) {
-		return roundZoomNumber(ratio.w, 2) + ' / ' + roundZoomNumber(ratio.h, 2);
+		return round(ratio.w, 2) + ' / ' + round(ratio.h, 2);
 	}
 
 	function setFlowPageRatio(node, index, width, height) {
@@ -3149,23 +3144,13 @@ function mountWidget(deps) {
 		if (action === 'toggle-viewer-image') {
 			var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : 'resample';
 			var nextImageMode = VIEWER_IMAGE_MODES[(VIEWER_IMAGE_MODES.indexOf(currentImageMode) + 1) % VIEWER_IMAGE_MODES.length];
-			var imageDraftClean = settingsEqual(ui.settingsDraft, ui.settingsSaved);
-			var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { 'viewer-image': nextImageMode }));
-			ui.settingsSaved = nextSaved;
-			ui.settingsDraft = imageDraftClean ? Object.assign({}, nextSaved) : normalizeSetting(Object.assign({}, ui.settingsDraft, { 'viewer-image': nextImageMode }));
-			if (typeof deps.onSaveSettings === 'function') deps.onSaveSettings(nextSaved, ['viewer-image']);
-			render();
+			saveSettingsPatch({ 'viewer-image': nextImageMode }, ['viewer-image']);
 			return true;
 		}
 		if (action === 'toggle-viewer-reading') {
 			var currentReading = viewerReadingMode();
 			var nextReading = currentReading === 'continuous' ? 'single' : 'continuous';
-			var readingDraftClean = settingsEqual(ui.settingsDraft, ui.settingsSaved);
-			var nextReadingSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { 'viewer-reading': nextReading }));
-			ui.settingsSaved = nextReadingSaved;
-			ui.settingsDraft = readingDraftClean ? Object.assign({}, nextReadingSaved) : normalizeSetting(Object.assign({}, ui.settingsDraft, { 'viewer-reading': nextReading }));
-			if (typeof deps.onSaveSettings === 'function') deps.onSaveSettings(nextReadingSaved, ['viewer-reading']);
-			render();
+			saveSettingsPatch({ 'viewer-reading': nextReading }, ['viewer-reading']);
 			return true;
 		}
 		if (action === 'toggle-viewer-immersive') {

@@ -1,17 +1,9 @@
 import { parseFileSizeAndLength } from './parse/file-size.js';
 import { getPostedTime } from './gallery-meta.js';
-import { fetchPageWithRetry } from './net/fetch-page.js';
+import { fetchPageWithRetry, isAbortError } from './net/fetch-page.js';
 import { parseGalleryRefFromUrl } from './parse/listing.js';
+import { resolveUrl, pickImgSrc } from './parse/url.js';
 import { PAGE_THUMB_LOAD_DELAY_MS } from './constants.js';
-
-function resolveUrl(href, baseUrl) {
-	try {
-		return new URL(href, baseUrl).href;
-	}
-	catch (e) {
-		return String(href || '');
-	}
-}
 
 function createContextError(kind, message) {
 	var error = new Error(message || 'Failed to load gallery context');
@@ -126,15 +118,6 @@ function parsePageTitleName(title) {
 	if (match) return match[1].trim();
 	if (/^(?:Page\s+|第\s*|페이지\s*)?\d+\s*(?:页|頁|ページ|페이지)?$/i.test(text)) return '';
 	return text;
-}
-
-function pickImgSrc(img) {
-	if (!img) return '';
-	var dataSrc = img.getAttribute('data-src');
-	var src = img.getAttribute('src');
-	if (dataSrc && dataSrc.indexOf('data:') !== 0) return dataSrc;
-	if (src && src.indexOf('data:') !== 0) return src;
-	return '';
 }
 
 function parseGdtCellWidth(doc) {
@@ -492,10 +475,6 @@ function parseGalleryPageDoc(html) {
 		throw createContextError('login', 'Unable to read gallery page; make sure you are logged in to exhentai.org');
 	}
 	return parsedDoc;
-}
-
-function isAbortError(error) {
-	return !!error && (error.kind === 'abort' || error.name === 'AbortError');
 }
 
 function waitForNextPage(ms, isActive) {

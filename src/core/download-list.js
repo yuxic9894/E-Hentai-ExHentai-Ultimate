@@ -1,16 +1,8 @@
 import { DOWNLOAD_LIST_KEY, DOWNLOAD_LIST_VERSION, DOWNLOAD_LIST_MAX_ITEMS, DOWNLOAD_LIST_WRITE_THROTTLE } from './constants.js';
 import { parsePagesRange } from './parse/pages-range.js';
+import { hostOf } from './parse/url.js';
 
 var ITEM_STATUSES = ['queued', 'downloading', 'paused', 'done', 'failed'];
-
-function hostOf(url) {
-	try {
-		return new URL(url).hostname;
-	}
-	catch (e) {
-		return '';
-	}
-}
 
 function normalizeOptions(raw) {
 	raw = raw && typeof raw === 'object' ? raw : {};

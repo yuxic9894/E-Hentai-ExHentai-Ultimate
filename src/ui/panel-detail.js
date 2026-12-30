@@ -1,13 +1,8 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
-import { esc, fmtNum, formatCost, formatCostTitle } from './format.js';
+import { esc, pad2, fmtNum, formatCost, formatCostTitle } from './format.js';
 import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
-import { renderQueuePageList } from './panel-current.js';
-
-function pad2(n) {
-	var s = String(n);
-	return s.length < 2 ? '0' + s : s;
-}
+import { renderQueuePageList, renderPageProgressHtml } from './panel-current.js';
 
 function itemCostText(ctx, item) {
 	var cost = ctx.itemCosts && ctx.itemCosts[item.id];
@@ -100,7 +95,7 @@ function renderSplitDetail(ctx) {
 				var pct = Math.round((state === 'done' ? 1 : (Number(pageState.progress) || 0)) * 100);
 				var barPct = state === 'failed' ? 100 : pct;
 				progressHtml = '<div class="ehD-split-page-progress ehD-page-row--' + esc(state) + '" data-split-progress="' + index + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '">' +
-					'<div class="ehD-page-track"><i style="width:' + barPct + '%"></i>' + (state === 'failed' ? '<span class="ehD-page-fail-mark" aria-hidden="true">!</span>' : '') + '</div>' +
+					renderPageProgressHtml(state, barPct) +
 				'</div>';
 			}
 			rows += '<div class="ehD-split-page' + (isSelected ? '' : ' is-excluded') + '" data-split-page="' + index + '">' +

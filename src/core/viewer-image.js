@@ -111,10 +111,13 @@ function inferMimeFromUrl(url) {
 	return '';
 }
 
+var sharedTextDecoder = null;
+
 function decodeResponseText(response, mimeParts) {
 	if (!response || !mimeParts || mimeParts[0] !== 'text') return '';
 	try {
-		if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(response);
+		if (!sharedTextDecoder && typeof TextDecoder !== 'undefined') sharedTextDecoder = new TextDecoder();
+		if (sharedTextDecoder) return sharedTextDecoder.decode(response);
 	}
 	catch (e) {}
 	return '';

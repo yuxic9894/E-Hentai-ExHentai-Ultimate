@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { ZIP_PART_MAX_BYTES } from './part-policy.js';
 import { sanitizeZipFileName } from '../filename.js';
-import { crc32, createStoreZipWriter } from './store-zip-writer.js';
+import { crc32, createStoreZipWriter, encodeUtf8 } from './store-zip-writer.js';
 import { createGenerateConfig, normalizeZipData } from './zip-builder.js';
 
 function createPageEntry(data, compressionLevel) {
@@ -10,7 +10,7 @@ function createPageEntry(data, compressionLevel) {
 	if (normalized === null) return null;
 	if (!level) {
 		var bytes = null;
-		if (typeof normalized === 'string') bytes = encodeText(normalized);
+		if (typeof normalized === 'string') bytes = encodeUtf8(normalized);
 		else if (normalized instanceof Uint8Array) bytes = normalized;
 		else return null;
 		var crc = crc32(bytes);
@@ -18,7 +18,7 @@ function createPageEntry(data, compressionLevel) {
 		return { zipEntry: true, mode: 'store', blob: blob, size: bytes.byteLength, crc32: crc };
 	}
 	if (typeof normalized === 'string') {
-		var encoded = encodeText(normalized);
+		var encoded = encodeUtf8(normalized);
 		return { zipEntry: true, mode: 'deflate', data: encoded, size: encoded.byteLength };
 	}
 	if (normalized instanceof Uint8Array) {
@@ -28,18 +28,6 @@ function createPageEntry(data, compressionLevel) {
 		return { zipEntry: true, mode: 'deflate', data: normalized, size: normalized.size };
 	}
 	return null;
-}
-
-function encodeText(str) {
-	if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
-	var out = [];
-	for (var i = 0; i < str.length; i++) {
-		var code = str.charCodeAt(i);
-		if (code < 0x80) out.push(code);
-		else if (code < 0x800) out.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
-		else out.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
-	}
-	return new Uint8Array(out);
 }
 
 function isPageEntry(value) {
@@ -138,8 +126,8 @@ function createZipPartCollector(options) {
 		part.bytes += entry.size;
 	}
 
-	function buildPartBlob(part) {
-		var sorted = part.entries.slice().sort(function (a, b) { return a.index - b.index; });
+	function buildZipBlob(entries, progress) {
+		var sorted = entries.slice().sort(function (a, b) { return a.index - b.index; });
 		if (!compressionLevel) {
 			var writer = createStoreZipWriter({});
 			if (dirName) writer.addDirectory(dirName + '/');
@@ -157,9 +145,7 @@ function createZipPartCollector(options) {
 			var defItem = sorted[j];
 			zip.file(dirName ? dirName + '/' + defItem.name : defItem.name, defItem.entry.data);
 		}
-		return zip.generateAsync(generateConfig, onProgress).then(function (generated) {
-			return generated;
-		});
+		return zip.generateAsync(generateConfig, progress);
 	}
 
 	function closeCurrentPart(isFinal) {
@@ -174,7 +160,7 @@ function createZipPartCollector(options) {
 		var bytes = part.bytes;
 		var blobPromise;
 		try {
-			blobPromise = buildPartBlob(part);
+			blobPromise = buildZipBlob(part.entries, onProgress);
 		}
 		catch (error) {
 			blobPromise = Promise.reject(error);
@@ -349,23 +335,7 @@ function createZipPartCollector(options) {
 		var snapshotMulti = partsClosed > 0 || snapshotPartNumber > 1;
 		var blobPromise;
 		try {
-			if (!compressionLevel) {
-				var writer = createStoreZipWriter({});
-				if (dirName) writer.addDirectory(dirName + '/');
-				for (var k = 0; k < items.length; k++) {
-					var storeEntry = items[k].entry;
-					writer.addEntry(dirName ? dirName + '/' + items[k].name : items[k].name, storeEntry.blob, storeEntry.size, storeEntry.crc32);
-				}
-				blobPromise = Promise.resolve(writer.close());
-			}
-			else {
-				var zip = new JSZip();
-				if (dirName) zip.folder(dirName);
-				for (var n = 0; n < items.length; n++) {
-					zip.file(dirName ? dirName + '/' + items[n].name : items[n].name, items[n].entry.data);
-				}
-				blobPromise = zip.generateAsync(generateConfig);
-			}
+			blobPromise = buildZipBlob(items);
 		}
 		catch (error) {
 			return Promise.reject(error);

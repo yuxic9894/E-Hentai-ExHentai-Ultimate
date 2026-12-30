@@ -154,7 +154,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-viewer-immersive-exit\s*\{[^}]*position:\s*absolute;[^}]*top:\s*8px;[^}]*right:\s*8px/);
     expect(widgetSource).toContain('data-action="toggle-viewer-reading"');
     expect(widgetSource).toContain('data-action="toggle-viewer-immersive"');
-    expect(widgetSource).toContain("deps.onSaveSettings(nextReadingSaved, ['viewer-reading'])");
+    expect(widgetSource).toContain("saveSettingsPatch({ 'viewer-reading': nextReading }, ['viewer-reading'])");
     expect(widgetSource).toContain('ehD-viewer-immersive-exit');
     expect(widgetSource).toContain('ehD-viewer--immersive');
     expect(widgetSource).toContain('ehD-viewer-reading');
@@ -273,7 +273,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(mainSource).toContain('downloadList.flush');
     expect(widgetSource).toContain('keepDraft');
     expect(widgetSource).toContain("deps.onSaveSettings(nextSaved, keys)");
-    expect(widgetSource).toContain("deps.onSaveSettings(nextSaved, ['viewer-image'])");
+    expect(widgetSource).toContain("saveSettingsPatch({ 'viewer-image': nextImageMode }, ['viewer-image'])");
   });
 
   it('gives split view fixed-height panes with independent scrolling', () => {

@@ -44,7 +44,7 @@ import { parseListingRows, parseGalleryRefFromUrl, isGalleryUrl, isListingDoc } 
 import { createGalleryContext, loadGalleryContext, getPageIndexFromLocation } from './core/gallery-context.js';
 import { mountWidget } from './ui/widget.js';
 import { mountListingButtons } from './ui/listing-buttons.js';
-import { fmtNum, formatSize, tp, launcherInfo } from './ui/format.js';
+import { fmtNum, formatSize, tp, launcherInfo, statusLabel } from './ui/format.js';
 
 window.JSZip = JSZip;
 
@@ -160,6 +160,20 @@ function getCurrentGalleryContext() {
 	currentContext = createGalleryContext(document, ref);
 	currentContext.pageIndex = getPageIndexFromLocation(location);
 	return currentContext;
+}
+
+function galleryRefFromContext(ctx) {
+	return {
+		title: ctx.title,
+		subtitle: ctx.subtitle,
+		category: ctx.category,
+		uploader: ctx.uploader,
+		pages: ctx.pages,
+		thumb: ctx.thumb,
+		thumbSprite: ctx.thumbSprite || null,
+		sizeKB: ctx.fileSizeKB,
+		posted: ctx.posted
+	};
 }
 
 function getListingRefs() {
@@ -569,6 +583,10 @@ function getZipPartFileName(part) {
 	return state.fileName + '.zip';
 }
 
+function logZipFailure(error) {
+	logEvent('log.zip.failed', { reason: (error && error.message) || t('dialog.unknownError') }, 'error');
+}
+
 function deliverZipPart(part) {
 	var name = getZipPartFileName(part);
 	if (part.partNumber === 1) logEvent('log.zip.start', {}, 'info');
@@ -618,7 +636,7 @@ function createZipSession() {
 		},
 		onError: function (error) {
 			console.error('[EHD] An error occurred when generating Zip part.', error);
-			logEvent('log.zip.failed', { reason: (error && error.message) || t('dialog.unknownError') }, 'error');
+			logZipFailure(error);
 		}
 	});
 }
@@ -641,7 +659,7 @@ function finalizeStreamingZip() {
 	}).catch(function (error) {
 		if (myId !== state.downloadId) return;
 		console.error('[EHD] An error occurred when generating Zip file as Blob.', error);
-		logEvent('log.zip.failed', { reason: (error && error.message) || t('dialog.unknownError') }, 'error');
+		logZipFailure(error);
 		state.isSaving = false;
 		state.isDownloading = false;
 		state.cancelRequested = false;
@@ -661,7 +679,7 @@ function saveZipSnapshot() {
 	}).then(function (result) {
 		if (myId !== state.downloadId) return;
 		if (result && result.blob) {
-			var name = result.multi ? formatZipPartName(state.fileName, result.partNumber) : (state.fileName + '.zip');
+			var name = getZipPartFileName(result);
 			state.activity = { kind: 'saving' };
 			scheduleWidgetRefresh();
 			downloadBlob(result.blob, name);
@@ -673,7 +691,7 @@ function saveZipSnapshot() {
 	}).catch(function (error) {
 		if (myId !== state.downloadId) return;
 		console.error('[EHD] An error occurred when generating Zip file as Blob.', error);
-		logEvent('log.zip.failed', { reason: (error && error.message) || t('dialog.unknownError') }, 'error');
+		logZipFailure(error);
 		state.isSaving = false;
 		refreshWidget();
 	});
@@ -714,7 +732,7 @@ function generateZip(isRetry, forced) {
 	var errorHandler = function (error) {
 		if (myId !== state.downloadId) return;
 		console.error('[EHD] An error occurred when generating Zip file as Blob.', error);
-		logEvent('log.zip.failed', { reason: (error && error.message) || t('dialog.unknownError') }, 'error');
+		logZipFailure(error);
 		state.isSaving = false;
 		if (!forced) {
 			state.isDownloading = false;
@@ -1775,6 +1793,26 @@ function getPageData(index) {
 	nodeList.status.setAttribute('data-inited-abort', '1');
 }
 
+function buildGalleryContextPatch(ctx) {
+	var patch = {};
+	if (ctx.title) patch.title = ctx.title;
+	if (ctx.subtitle) patch.subtitle = ctx.subtitle;
+	if (ctx.category) patch.category = ctx.category;
+	if (ctx.uploader) patch.uploader = ctx.uploader;
+	var pageTotal = Number(ctx.pages) || (ctx.pageList ? ctx.pageList.length : 0);
+	if (pageTotal) {
+		patch.pages = pageTotal;
+		patch.totalPages = pageTotal;
+	}
+	if (ctx.thumb) {
+		patch.thumb = ctx.thumb;
+		patch.thumbSprite = ctx.thumbSprite || null;
+	}
+	if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
+	if (ctx.posted) patch.posted = ctx.posted;
+	return patch;
+}
+
 function startGalleryDownload(item, opts) {
 	opts = opts || {};
 	var logParams = item ? { title: item.title || item.gid || '', subtitle: item.subtitle || '' } : { title: '', subtitle: '' };
@@ -1792,22 +1830,7 @@ function startGalleryDownload(item, opts) {
 	}
 	var ref = { gid: item.gid, token: item.token, url: item.url, host: item.host };
 	return loadGalleryContext(ref).then(function (ctx) {
-		var patch = {};
-		if (ctx.title) patch.title = ctx.title;
-		if (ctx.subtitle) patch.subtitle = ctx.subtitle;
-		if (ctx.category) patch.category = ctx.category;
-		if (ctx.uploader) patch.uploader = ctx.uploader;
-		var pageTotal = Number(ctx.pages) || (ctx.pageList ? ctx.pageList.length : 0);
-		if (pageTotal) {
-			patch.pages = pageTotal;
-			patch.totalPages = pageTotal;
-		}
-		if (ctx.thumb) {
-			patch.thumb = ctx.thumb;
-			patch.thumbSprite = ctx.thumbSprite || null;
-		}
-		if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
-		if (ctx.posted) patch.posted = ctx.posted;
+		var patch = buildGalleryContextPatch(ctx);
 		if (Object.keys(patch).length) downloadList.update(item.id, patch);
 		var existingPages = pageListCache.get(item.id);
 		var loadedPages = ctx.pageList || [];
@@ -2032,17 +2055,7 @@ function toggleGallery(gid) {
 		var currentRef = getCurrentGalleryRef();
 		if (currentRef && currentRef.gid === String(gid)) {
 			var ctx = getCurrentGalleryContext();
-			ref = Object.assign({}, currentRef, ctx ? {
-				title: ctx.title,
-				subtitle: ctx.subtitle,
-				category: ctx.category,
-				uploader: ctx.uploader,
-				pages: ctx.pages,
-				thumb: ctx.thumb,
-				thumbSprite: ctx.thumbSprite || null,
-				sizeKB: ctx.fileSizeKB,
-				posted: ctx.posted
-			} : {});
+			ref = Object.assign({}, currentRef, ctx ? galleryRefFromContext(ctx) : {});
 		}
 	}
 	if (!ref) return;
@@ -2232,22 +2245,7 @@ function requestSplitPages(itemId, opts) {
 			refreshWidget();
 			return;
 		}
-		var patch = {};
-		if (ctx.title) patch.title = ctx.title;
-		if (ctx.subtitle) patch.subtitle = ctx.subtitle;
-		if (ctx.category) patch.category = ctx.category;
-		if (ctx.uploader) patch.uploader = ctx.uploader;
-		var pageTotal = Number(ctx.pages) || (ctx.pageList ? ctx.pageList.length : 0);
-		if (pageTotal) {
-			patch.pages = pageTotal;
-			patch.totalPages = pageTotal;
-		}
-		if (ctx.thumb) {
-			patch.thumb = ctx.thumb;
-			patch.thumbSprite = ctx.thumbSprite || null;
-		}
-		if (ctx.fileSizeKB) patch.sizeKB = ctx.fileSizeKB;
-		if (ctx.posted) patch.posted = ctx.posted;
+		var patch = buildGalleryContextPatch(ctx);
 		if (item) {
 			if (Object.keys(patch).length) downloadList.update(item.id, patch);
 		}
@@ -2277,17 +2275,7 @@ function findListingRef(gid) {
 	var currentRef = getCurrentGalleryRef();
 	if (currentRef && String(currentRef.gid) === target) {
 		var ctx = getCurrentGalleryContext();
-		return Object.assign({}, currentRef, ctx ? {
-			title: ctx.title,
-			subtitle: ctx.subtitle,
-			category: ctx.category,
-			uploader: ctx.uploader,
-			pages: ctx.pages,
-			thumb: ctx.thumb,
-			thumbSprite: ctx.thumbSprite || null,
-			sizeKB: ctx.fileSizeKB,
-			posted: ctx.posted
-		} : {});
+		return Object.assign({}, currentRef, ctx ? galleryRefFromContext(ctx) : {});
 	}
 	return null;
 }
@@ -2391,17 +2379,7 @@ function handleAction(action, payload) {
 			widget.setTab('list');
 			return;
 		}
-		var ref = Object.assign({}, getCurrentGalleryRef(), {
-			title: currentContext.title,
-			subtitle: currentContext.subtitle,
-			category: currentContext.category,
-			uploader: currentContext.uploader,
-			pages: currentContext.pages,
-			thumb: currentContext.thumb,
-			thumbSprite: currentContext.thumbSprite || null,
-			sizeKB: currentContext.fileSizeKB,
-			posted: currentContext.posted
-		});
+		var ref = Object.assign({}, getCurrentGalleryRef(), galleryRefFromContext(currentContext));
 		var added = addGalleryFromRef(ref, currentDraftOptions);
 		if (added) toast(t('gallery.addedToast', { title: getGalleryDisplayTitle(added, setting) }));
 		return;
@@ -2415,17 +2393,7 @@ function handleAction(action, payload) {
 		}
 		var item = currentItem;
 		if (!item) {
-			var galleryRef = Object.assign({}, getCurrentGalleryRef(), {
-				title: currentContext.title,
-				subtitle: currentContext.subtitle,
-				category: currentContext.category,
-				uploader: currentContext.uploader,
-				pages: currentContext.pages,
-				thumb: currentContext.thumb,
-				thumbSprite: currentContext.thumbSprite || null,
-				sizeKB: currentContext.fileSizeKB,
-				posted: currentContext.posted
-			});
+			var galleryRef = Object.assign({}, getCurrentGalleryRef(), galleryRefFromContext(currentContext));
 			item = addGalleryFromRef(galleryRef, currentDraftOptions);
 		}
 		if (!item) return;
@@ -2531,13 +2499,14 @@ function handleAction(action, payload) {
 	}
 }
 
-function parseStoredSetting(res) {
+function parseStoredSetting(res, onParseError) {
 	var parsed = res;
 	if (typeof res === 'string') {
 		try {
 			parsed = res ? JSON.parse(res) : {};
 		}
 		catch (e) {
+			if (typeof onParseError === 'function') onParseError(e);
 			parsed = {};
 		}
 	}
@@ -3178,7 +3147,7 @@ function getViewModel(ui) {
 	viewerImageVisibleKeys = viewerImageVisibleNow;
 	viewerImageVisibleNow = null;
 	if (viewer) scheduleViewerPrefetch(viewer, viewerImageMode);
-	var currentStatusLabel = currentItem ? (currentItem.status === 'downloading' ? t('list.status.downloading', { percent: currentItem.progress || 0 }) : (currentItem.status === 'paused' ? t('list.status.paused', { percent: currentItem.progress || 0 }) : (currentItem.status === 'done' ? t('list.status.done') : (currentItem.status === 'failed' ? t('list.status.failed') : t('list.status.queued'))))) : '';
+	var currentStatusLabel = currentItem ? statusLabel(currentItem, currentItem.progress || 0) : '';
 	return {
 		scenario: scenario,
 		galleryTitleMode: galleryTitleMode,
@@ -3259,14 +3228,9 @@ function initVisibilityListener() {
 
 function initSetting() {
 	return loadSetting().then(function (res) {
-		var parsed;
-		try {
-			parsed = res ? JSON.parse(res) : {};
-		}
-		catch (e) {
+		var parsed = parseStoredSetting(res, function (e) {
 			console.error('[EHD] Failed to parse setting, fallback to default.', e);
-			parsed = {};
-		}
+		});
 		var migrated = migrateSetting(parsed);
 		setting = migrated.setting;
 		setLanguage(setting['language']);

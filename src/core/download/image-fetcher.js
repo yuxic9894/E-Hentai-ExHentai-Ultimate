@@ -63,11 +63,31 @@ function createImageResponseHandlers(deps) {
 		return failedFetching(ctx.index, ctx.nodeList, true);
 	}
 
+	function showQuotaPauseActions(ctx, message, resetLink) {
+		var myId = ctx.downloadId !== undefined ? ctx.downloadId : getDownloadId();
+		var actions = resetLink ? { resetLink: resetLink } : {};
+		actions.message = message;
+		actions.onContinue = function () {
+			if (myId !== getDownloadId()) return;
+			setIsPausing(false);
+			initProgressTable();
+			checkFailed();
+		};
+		actions.onCancel = function () {
+			if (myId !== getDownloadId()) return;
+			setIsPausing(false);
+			setIsDownloading(false);
+			abortAllRequests();
+			saveDownloaded();
+			loadImageLimits(true);
+		};
+		showPauseActions(actions);
+	}
+
 	function handleQuota(ctx) {
 		var res = ctx.res;
 		var index = ctx.index;
 		var nodeList = ctx.nodeList;
-		var myId = ctx.downloadId !== undefined ? ctx.downloadId : getDownloadId();
 		logImage(index, 'Exceed Image Viewing Limits / 509 Bandwidth Exceeded', res, ctx.requestURL);
 		log('log.quota', {}, 'warn');
 		markFailed(nodeList, t('progress.failed.quota'), 'ehD-pt-failed');
@@ -87,31 +107,13 @@ function createImageResponseHandlers(deps) {
 			emptyAudio.pause();
 		}
 
-		showPauseActions({
-			resetLink: 'https://e-hentai.org/home.php',
-			message: t('dialog.quotaExceeded'),
-			onContinue: function () {
-				if (myId !== getDownloadId()) return;
-				setIsPausing(false);
-				initProgressTable();
-				checkFailed();
-			},
-			onCancel: function () {
-				if (myId !== getDownloadId()) return;
-				setIsPausing(false);
-				setIsDownloading(false);
-				abortAllRequests();
-				saveDownloaded();
-				loadImageLimits(true);
-			}
-		});
+		showQuotaPauseActions(ctx, t('dialog.quotaExceeded'), 'https://e-hentai.org/home.php');
 	}
 
 	function handleIpBanned(ctx, classification) {
 		var res = ctx.res;
 		var index = ctx.index;
 		var nodeList = ctx.nodeList;
-		var myId = ctx.downloadId !== undefined ? ctx.downloadId : getDownloadId();
 		logImage(index, 'IP address banned', res, ctx.requestURL);
 		log('log.ipBanned', {}, 'error');
 		markFailed(nodeList, t('progress.failed.ipBanned'), 'ehD-pt-failed');
@@ -134,23 +136,7 @@ function createImageResponseHandlers(deps) {
 		var expiredTime = classification.expires;
 		alertDialog(t('dialog.ipBannedAlert') + (expiredTime ? '\n' + expiredTime[0] : ''));
 
-		showPauseActions({
-			message: t('dialog.ipBanned'),
-			onContinue: function () {
-				if (myId !== getDownloadId()) return;
-				setIsPausing(false);
-				initProgressTable();
-				checkFailed();
-			},
-			onCancel: function () {
-				if (myId !== getDownloadId()) return;
-				setIsPausing(false);
-				setIsDownloading(false);
-				abortAllRequests();
-				saveDownloaded();
-				loadImageLimits(true);
-			}
-		});
+		showQuotaPauseActions(ctx, t('dialog.ipBanned'));
 	}
 
 	function handleSuspended(ctx) {
