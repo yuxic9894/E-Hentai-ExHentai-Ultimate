@@ -95,6 +95,13 @@ describe('i18n tables', () => {
     setLanguage('zh-CN');
   });
 
+  it('defines the remove-confirmation label in all four languages', () => {
+    expect(zhCN['listing.confirmRemove']).toBe('确认移除？');
+    expect(en['listing.confirmRemove']).toBe('Confirm remove?');
+    expect(ja['listing.confirmRemove']).toBe('削除しますか？');
+    expect(ko['listing.confirmRemove']).toBe('삭제할까요?');
+  });
+
   it('uses the downloaded label for list.status.done in all four languages', () => {
     expect(zhCN['list.status.done']).toBe('已下载');
     expect(en['list.status.done']).toBe('Downloaded');

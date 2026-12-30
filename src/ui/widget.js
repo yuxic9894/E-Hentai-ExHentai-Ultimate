@@ -13,7 +13,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.60';
+var VERSION = '2.0.61';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function resolveViewerSwipe(dx, dy) {
@@ -188,6 +188,8 @@ function mountWidget(deps) {
 		logOpen: false,
 		infoOpen: null,
 		confirmClearAll: false,
+		addConfirmGid: null,
+		addSteps: {},
 		panelAnim: 'enter',
 		panelClosing: false,
 		settingsDraft: normalizeSetting(initialSettings),
@@ -244,6 +246,7 @@ function mountWidget(deps) {
 	var animBoundNodes = new WeakSet();
 	var listItemHtmlCache = new WeakMap();
 	var confirmTimer = null;
+	var addConfirmTimer = null;
 	var closingTimer = null;
 	var accountStripTimer = null;
 	var panelHover = false;
@@ -474,6 +477,15 @@ function mountWidget(deps) {
 		ctx.infoOpen = ui.infoOpen;
 		ctx.logs = Array.isArray(ctx.logs) ? ctx.logs : [];
 		ctx.confirmClearAll = ui.confirmClearAll;
+		var queueByGid = ctx.queueByGid || {};
+		var presentGids = {};
+		Object.keys(queueByGid).forEach(function (gid) { presentGids[String(gid)] = true; });
+		if (ctx.currentItem && ctx.currentItem.gid !== undefined && ctx.currentItem.gid !== null) presentGids[String(ctx.currentItem.gid)] = true;
+		Object.keys(ui.addSteps).forEach(function (gid) {
+			if (!presentGids[gid]) delete ui.addSteps[gid];
+		});
+		if (ui.addConfirmGid !== null && !presentGids[ui.addConfirmGid]) clearAddConfirm();
+		ctx.addConfirmGid = ui.addConfirmGid;
 		ctx.splitMode = ui.splitMode;
 		ctx.splitSelectedId = ui.splitSelectedId;
 		ctx.expandedItemId = ui.expandedItemId;
@@ -1977,7 +1989,8 @@ function mountWidget(deps) {
 		var nextLabel = nextBoundary ? t('viewer.nextGalleryLabel') : t('viewer.next');
 		var closeLabel = t('viewer.close');
 		var viewerGid = gallery.gid || (viewer.source === 'listing' ? viewer.id : '');
-		var viewerAddState = addListState(viewerGid && ctx.queueByGid ? ctx.queueByGid[viewerGid] : null, 'listing.addOne');
+		var viewerAddConfirm = !!viewerGid && ctx.addConfirmGid !== undefined && ctx.addConfirmGid !== null && String(ctx.addConfirmGid) === String(viewerGid);
+		var viewerAddState = addListState(viewerGid && ctx.queueByGid ? ctx.queueByGid[viewerGid] : null, 'listing.addOne', viewerAddConfirm);
 		var viewerAddButton = viewerGid
 			? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" data-add-state="' + viewerAddState.state + '" aria-pressed="' + (viewerAddState.pressed ? 'true' : 'false') + '" aria-label="' + esc(viewerAddState.label) + '" title="' + esc(viewerAddState.label) + '">' + icon(viewerAddState.icon) + '</button>'
 			: '';
@@ -2523,6 +2536,7 @@ function mountWidget(deps) {
 		}
 		ui.splitRangeDraft = '';
 		ui.splitRangeError = '';
+		clearAddConfirm();
 		if (typeof deps.onSplitRequest === 'function') deps.onSplitRequest(target.detailKey || target.id);
 		render();
 		var targetTitle = getGalleryDisplayTitle(target, lastCtx && lastCtx.galleryTitleMode) || String(target.id);
@@ -2532,6 +2546,7 @@ function mountWidget(deps) {
 
 	function openViewer(target) {
 		if (!target || !target.source || target.id === undefined || target.id === null) return;
+		clearAddConfirm();
 		var source = target.source === 'listing' ? 'listing' : (target.source === 'current' ? 'current' : 'queue');
 		var id = String(target.id);
 		var page = Number(target.page) || 1;
@@ -2650,6 +2665,7 @@ function mountWidget(deps) {
 		ui.viewerImmersive = false;
 		viewerSwipeTouch = null;
 		if (viewerDrag && viewerDrag.mode === 'swipe') viewerDrag = null;
+		clearAddConfirm();
 		render();
 	}
 
@@ -2664,8 +2680,87 @@ function mountWidget(deps) {
 		if (typeof deps.onSplitSelectionChange === 'function') deps.onSplitSelectionChange(item.id, patch);
 	}
 
+	function findAddItem(gid) {
+		var ctx = lastCtx || {};
+		if (ctx.queueByGid && ctx.queueByGid[gid]) return ctx.queueByGid[gid];
+		if (ctx.currentItem && String(ctx.currentItem.gid) === String(gid)) return ctx.currentItem;
+		return null;
+	}
+
+	function clearAddConfirm() {
+		if (addConfirmTimer !== null) {
+			clearTimeout(addConfirmTimer);
+			addConfirmTimer = null;
+		}
+		ui.addConfirmGid = null;
+	}
+
+	function beginAddConfirm(gid) {
+		gid = String(gid);
+		if (addConfirmTimer !== null) clearTimeout(addConfirmTimer);
+		ui.addConfirmGid = gid;
+		addConfirmTimer = setTimeout(function () {
+			addConfirmTimer = null;
+			if (ui.addConfirmGid === gid) {
+				ui.addConfirmGid = null;
+				render();
+			}
+		}, 3000);
+		render();
+	}
+
+	function jumpToListFromAdd(gid) {
+		var ctx = lastCtx || {};
+		var item = findAddItem(gid);
+		var title = item ? getGalleryDisplayTitle(item, ctx.galleryTitleMode) : '';
+		if (title) toast(t('gallery.inListToast', { title: title }));
+		ui.tab = 'list';
+		ui.confirmClearAll = false;
+		clearAddConfirm();
+		render();
+	}
+
+	function handleAddListClick(action, el) {
+		var ctx = lastCtx || {};
+		var isCollect = action === 'collect-current';
+		var isViewer = !isCollect && !!(el && typeof el.closest === 'function' && el.closest('.ehD-viewer-head'));
+		var gid = isCollect
+			? String((ctx.gallery && ctx.gallery.gid) || (ctx.currentItem && ctx.currentItem.gid) || '')
+			: String((el && el.dataset && el.dataset.gid) || '');
+		if (!gid) return true;
+		var item = findAddItem(gid);
+		if (!item) {
+			clearAddConfirm();
+			delete ui.addSteps[gid];
+			if (typeof deps.onAction === 'function') deps.onAction(action, { id: null, gid: isCollect ? null : gid, page: null, tab: null });
+			render();
+			return true;
+		}
+		if (ui.addConfirmGid === gid) {
+			clearAddConfirm();
+			if (item.status !== 'downloading') delete ui.addSteps[gid];
+			if (typeof deps.onAction === 'function') deps.onAction('toggle-gallery', { id: null, gid: gid, page: null, tab: null });
+			render();
+			return true;
+		}
+		if (item.status === 'done' || ui.addSteps[gid]) {
+			beginAddConfirm(gid);
+			return true;
+		}
+		ui.addSteps[gid] = 2;
+		clearAddConfirm();
+		if (isViewer) {
+			if (typeof deps.onAction === 'function') deps.onAction('start-item', { id: item.id || null, gid: gid, page: null, tab: null });
+			render();
+			return true;
+		}
+		jumpToListFromAdd(gid);
+		return true;
+	}
+
 	function handleUiAction(action, el) {
 		if (action === 'noop') return true;
+		if (action === 'toggle-gallery' || action === 'collect-current') return handleAddListClick(action, el);
 		if (action === 'toggle-info') {
 			var infoKey = el.dataset.info || '';
 			ui.infoOpen = ui.infoOpen === infoKey ? null : infoKey;
@@ -2689,6 +2784,7 @@ function mountWidget(deps) {
 		if (action === 'open-page-viewer') {
 			var viewerPage = Number(el.dataset.page) || 0;
 			if (!viewerPage) return true;
+			clearAddConfirm();
 			if (ui.tab === 'current' && lastCtx && lastCtx.scenario === 'gallery' && lastCtx.gallery) {
 				ui.viewer = { source: 'current', id: String(lastCtx.gallery.gid), page: viewerPage };
 				render();
@@ -2772,6 +2868,7 @@ function mountWidget(deps) {
 		if (action === 'tab') {
 			ui.tab = el.dataset.tab || 'current';
 			ui.confirmClearAll = false;
+			clearAddConfirm();
 			render();
 			return true;
 		}
@@ -3181,6 +3278,7 @@ function mountWidget(deps) {
 			idx = (idx + (event.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
 			ui.tab = ids[idx];
 			ui.infoOpen = null;
+			clearAddConfirm();
 			render();
 			var next = shadow.getElementById('ehd-tab-' + ui.tab);
 			if (next && typeof next.focus === 'function') next.focus();
@@ -3267,6 +3365,7 @@ function mountWidget(deps) {
 		viewerTouch = null;
 		viewerSwipeTouch = null;
 		if (confirmTimer !== null) clearTimeout(confirmTimer);
+		if (addConfirmTimer !== null) clearTimeout(addConfirmTimer);
 		if (closingTimer !== null) clearTimeout(closingTimer);
 		clearAccountStripTimer();
 		if (visiblePagesFrame !== null) {
@@ -3306,6 +3405,7 @@ function mountWidget(deps) {
 		close: function () { setPanelOpen(false); },
 		setTab: function (tab) {
 			ui.tab = tab;
+			clearAddConfirm();
 			render();
 		},
 		toast: toast,

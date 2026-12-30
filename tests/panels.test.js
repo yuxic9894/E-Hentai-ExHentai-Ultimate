@@ -62,6 +62,7 @@ function baseCtx(overrides = {}) {
     splitRangeError: '',
     splitPageWindow: 150,
     confirmClearAll: false,
+    addConfirmGid: null,
     ...overrides,
   };
 }
@@ -230,6 +231,56 @@ describe('panel-current', () => {
     expect(doneBtn.innerHTML).toContain('m5 12 5 5L20 7');
     expect(doneBtn.innerHTML).not.toContain('M12 3v12');
     expect(done.querySelector('.ehD-task-well .ehD-state-pill--success').textContent).toBe('已完成');
+  });
+
+  it('renders the remove-confirm state on the collect button across idle, task and result views', () => {
+    const statuses = [
+      { status: 'queued' },
+      { status: 'downloading', progress: 20, downloaded: 3, totalPages: 15, currentProgress: { percent: 20, done: 3, failed: 0, total: 15, activity: { kind: 'downloading' } } },
+      { status: 'paused', progress: 20, downloaded: 3, totalPages: 15 },
+      { status: 'done', progress: 100, downloaded: 15, totalPages: 15, sizeMB: 2.5, startedAt: 1000, finishedAt: 4000, currentResult: { durationMs: 3000, pages: 15, sizeMB: 2.5 } },
+      { status: 'failed', progress: 40, downloaded: 3, failed: 2, totalPages: 15, currentResult: { failed: 2, done: 3, pages: 15 } },
+    ];
+    for (const entry of statuses) {
+      const dom = toDom(renderCurrentTab(baseCtx({
+        currentItem: { id: 'a', gid: '4435713', title: 'Sample Gallery', pages: 15, ...entry },
+        currentProgress: entry.currentProgress || null,
+        currentResult: entry.currentResult || null,
+        addConfirmGid: '4435713',
+      })));
+      const btn = dom.querySelector('[data-action="collect-current"]');
+      expect(btn, entry.status).not.toBeNull();
+      expect(btn.getAttribute('data-add-state'), entry.status).toBe('confirm');
+      expect(btn.getAttribute('aria-pressed'), entry.status).toBe('true');
+      expect(btn.getAttribute('aria-label'), entry.status).toBe('确认移除？');
+      expect(btn.getAttribute('title'), entry.status).toBe('确认移除？');
+      expect(btn.textContent, entry.status).toBe('确认移除？');
+      expect(btn.innerHTML, entry.status).toContain('M3.2 6.3h10.6');
+      expect(btn.innerHTML, entry.status).toContain('M15.9 5.4');
+      expect(btn.innerHTML, entry.status).not.toContain('M12 5v14M5 12h14');
+      expect(btn.innerHTML, entry.status).not.toContain('m5 12 5 5L20 7');
+    }
+
+    const otherGid = toDom(renderCurrentTab(baseCtx({
+      currentItem: { id: 'a', gid: '4435713', status: 'done', title: 'Sample Gallery', pages: 15 },
+      addConfirmGid: '9999999',
+    })));
+    const otherBtn = otherGid.querySelector('[data-action="collect-current"]');
+    expect(otherBtn.getAttribute('data-add-state')).toBe('done');
+    expect(otherBtn.textContent).toBe('已下载');
+
+    const none = toDom(renderCurrentTab(baseCtx({ addConfirmGid: '4435713' })));
+    const noneBtn = none.querySelector('[data-action="collect-current"]');
+    expect(noneBtn.getAttribute('data-add-state')).toBe('none');
+    expect(noneBtn.getAttribute('aria-pressed')).toBeNull();
+    expect(noneBtn.textContent).toBe('加入清单');
+
+    setLanguage('en');
+    const english = toDom(renderCurrentTab(baseCtx({
+      currentItem: { id: 'a', gid: '4435713', status: 'queued', title: 'Sample Gallery', pages: 15 },
+      addConfirmGid: '4435713',
+    })));
+    expect(english.querySelector('[data-action="collect-current"]').textContent).toBe('Confirm remove?');
   });
 
   it('renders options with range only; numbering and file/folder fields live in settings', () => {
@@ -502,6 +553,53 @@ describe('panel-listing', () => {
     expect(noneToggle.getAttribute('aria-label')).toBe('加入清单');
     expect(noneToggle.getAttribute('title')).toBe('加入清单');
     expect(noneToggle.innerHTML).toContain('M12 5v14M5 12h14');
+  });
+
+  it('renders the remove-confirm state on listing add toggles for the confirmed gid only', () => {
+    const dom = toDom(renderListingTab(baseCtx({
+      scenario: 'listing',
+      listing,
+      listingAdded: 2,
+      queueByGid: {
+        4435713: { id: '4435713_394ebf9d8b', gid: '4435713', status: 'queued' },
+        4435725: { id: '4435725_a529d7c71d', gid: '4435725', status: 'done' },
+      },
+      addConfirmGid: '4435713',
+    })));
+    const toggles = dom.querySelectorAll('.ehD-add-toggle');
+    expect(toggles[0].getAttribute('data-add-state')).toBe('confirm');
+    expect(toggles[0].getAttribute('aria-pressed')).toBe('true');
+    expect(toggles[0].getAttribute('aria-label')).toBe('确认移除？');
+    expect(toggles[0].getAttribute('title')).toBe('确认移除？');
+    expect(toggles[0].innerHTML).toContain('M3.2 6.3h10.6');
+    expect(toggles[0].innerHTML).toContain('M15.9 5.4');
+    expect(toggles[1].getAttribute('data-add-state')).toBe('done');
+    expect(toggles[1].getAttribute('aria-label')).toBe('已下载');
+
+    const doneConfirm = toDom(renderListingTab(baseCtx({
+      scenario: 'listing',
+      listing,
+      listingAdded: 1,
+      queueByGid: { 4435725: { id: '4435725_a529d7c71d', gid: '4435725', status: 'done' } },
+      addConfirmGid: '4435725',
+    })));
+    const doneToggle = doneConfirm.querySelectorAll('.ehD-add-toggle')[1];
+    expect(doneToggle.getAttribute('data-add-state')).toBe('confirm');
+    expect(doneToggle.getAttribute('aria-label')).toBe('确认移除？');
+    expect(doneToggle.innerHTML).toContain('M3.2 6.3h10.6');
+    const noneToggle = doneConfirm.querySelectorAll('.ehD-add-toggle')[0];
+    expect(noneToggle.getAttribute('data-add-state')).toBe('none');
+    expect(noneToggle.getAttribute('aria-label')).toBe('加入清单');
+
+    setLanguage('en');
+    const english = toDom(renderListingTab(baseCtx({
+      scenario: 'listing',
+      listing,
+      listingAdded: 1,
+      queueByGid: { 4435713: { id: '4435713_394ebf9d8b', gid: '4435713', status: 'queued' } },
+      addConfirmGid: '4435713',
+    })));
+    expect(english.querySelector('.ehD-add-toggle').getAttribute('aria-label')).toBe('Confirm remove?');
   });
 
   it('clarifies GP cost in listing meta with tooltip', () => {

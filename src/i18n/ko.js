@@ -199,6 +199,7 @@ export default {
 	'listing.addOne': '목록에 추가',
 	'listing.added': '목록에 추가됨',
 	'listing.removeOne': '목록에서 제거',
+	'listing.confirmRemove': '삭제할까요?',
 	'listing.pages': '{n} 페이지',
 	'listing.pages.one': '1 페이지',
 	'meta.filtered': '필터 {selected} 페이지',

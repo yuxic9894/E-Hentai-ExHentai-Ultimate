@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.60
+// @version      2.0.61
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -9268,6 +9268,7 @@
     "listing.addOne": "加入清单",
     "listing.added": "已加入清单",
     "listing.removeOne": "从清单移除",
+    "listing.confirmRemove": "确认移除？",
     "listing.pages": "{n} 页",
     "listing.pages.one": "1 页",
     "meta.filtered": "筛选{selected}页",
@@ -9716,6 +9717,7 @@ Are you sure to continue downloading?`,
     "listing.addOne": "Add to list",
     "listing.added": "Added to list",
     "listing.removeOne": "Remove from list",
+    "listing.confirmRemove": "Confirm remove?",
     "listing.pages": "{n} pages",
     "listing.pages.one": "1 page",
     "meta.filtered": "{selected} selected",
@@ -10152,6 +10154,7 @@ Are you sure to continue downloading?`,
     "listing.addOne": "リストに追加",
     "listing.added": "リストに追加済み",
     "listing.removeOne": "リストから削除",
+    "listing.confirmRemove": "削除しますか？",
     "listing.pages": "{n} ページ",
     "listing.pages.one": "1 ページ",
     "meta.filtered": "絞り込み {selected} ページ",
@@ -10588,6 +10591,7 @@ Are you sure to continue downloading?`,
     "listing.addOne": "목록에 추가",
     "listing.added": "목록에 추가됨",
     "listing.removeOne": "목록에서 제거",
+    "listing.confirmRemove": "삭제할까요?",
     "listing.pages": "{n} 페이지",
     "listing.pages.one": "1 페이지",
     "meta.filtered": "필터 {selected} 페이지",
@@ -16190,6 +16194,7 @@ Are you sure to continue downloading?`,
     play: '<path d="m8 5 11 7-11 7V5Z"/>',
     pause: '<path d="M9 5v14M15 5v14"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+    trashQuestion: '<path d="M3.2 6.3h10.6M6.6 6.3V4h4.2v2.3M4.7 6.3l.8 13h7l.8-13M7.6 10v6M10.4 10v6"/><path d="M15.9 5.4c0-1.6 1.3-2.8 2.9-2.8s2.9 1.2 2.9 2.7c0 1.3-.8 2-1.8 2.6-.9.5-1.4 1-1.4 2"/><path d="M18.5 12.9h.01"/>',
     retry: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     chevronDown: '<path d="m6 9 6 6 6-6"/>',
@@ -16346,8 +16351,9 @@ Are you sure to continue downloading?`,
     if (item.status === "failed") return t("list.status.failed");
     return t("list.status.queued");
   }
-  function addListState(item, notAddedKey) {
+  function addListState(item, notAddedKey, confirming) {
     if (!item) return { state: "none", pressed: false, label: t(notAddedKey || "listing.addOne"), icon: "plus" };
+    if (confirming) return { state: "confirm", pressed: true, label: t("listing.confirmRemove"), icon: "trashQuestion" };
     if (item.status === "done") return { state: "done", pressed: true, label: t("list.status.done"), icon: "check" };
     return { state: "added", pressed: true, label: t("listing.added"), icon: "download" };
   }
@@ -16718,9 +16724,9 @@ Are you sure to continue downloading?`,
     }
     return '<section class="ehD-task-well" aria-label="' + esc(t("progress.heading")) + '"><div class="ehD-task-head"><span class="ehD-task-title"><span class="ehD-section-label">' + esc(t("progress.heading")) + '</span><span class="ehD-state-pill ' + (done ? "ehD-state-pill--success" : "ehD-state-pill--danger") + '">' + esc(done ? t("progress.result.done") : t("progress.result.failed")) + '</span></span></div><span class="ehD-progress-head"><span>' + esc(t("progress.overall")) + "</span><strong>" + pct + '%</strong></span><div class="ehD-progress-track ' + (done ? "ehD-progress-track--done" : "ehD-progress-track--failed") + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div><p class="ehD-task-note ' + (done ? "ehD-task-note--success" : "ehD-task-note--danger") + '">' + icon(done ? "check" : "alert") + "<span>" + esc(summary) + '</span></p><div class="ehD-task-actions">' + (done ? '<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="redownload-current">' + icon("retry") + "<span>" + esc(t("progress.result.redownload")) + "</span></button>" : '<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="retry-current">' + icon("retry") + "<span>" + esc(t("progress.result.retryFailed")) + "</span></button>") + '<button class="ehD-btn ehD-btn--ghost ehD-btn--sm" type="button" data-action="tab" data-tab="list">' + icon("list") + "<span>" + esc(t("progress.result.viewList")) + "</span></button></div></section>";
   }
-  function renderCollectRow(item) {
-    var state2 = addListState(item, "gallery.addToList");
-    return '<div class="ehD-collect-row"><button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-collect-btn" type="button" data-action="collect-current" data-add-state="' + state2.state + '"' + (state2.pressed ? ' aria-pressed="true"' : "") + ">" + icon(state2.icon) + "<span>" + esc(state2.label) + '</span></button><button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-square-btn" type="button" data-action="tab" data-tab="list" aria-label="' + esc(t("gallery.viewList")) + '" title="' + esc(t("gallery.viewList")) + '">' + icon("list") + "</button></div>";
+  function renderCollectRow(item, confirming) {
+    var state2 = addListState(item, "gallery.addToList", confirming);
+    return '<div class="ehD-collect-row"><button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-collect-btn" type="button" data-action="collect-current" data-add-state="' + state2.state + '"' + (state2.pressed ? ' aria-pressed="true"' : "") + ' aria-label="' + esc(state2.label) + '" title="' + esc(state2.label) + '">' + icon(state2.icon) + "<span>" + esc(state2.label) + '</span></button><button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-square-btn" type="button" data-action="tab" data-tab="list" aria-label="' + esc(t("gallery.viewList")) + '" title="' + esc(t("gallery.viewList")) + '">' + icon("list") + "</button></div>";
   }
   function renderCurrentTab(ctx) {
     var gallery = ctx.gallery;
@@ -16728,23 +16734,24 @@ Are you sure to continue downloading?`,
       return '<div class="ehD-empty"><span class="ehD-empty-icon">' + icon("image") + "</span><h3>" + esc(t("gallery.notGallery")) + "</h3><p>" + esc(t("gallery.notGalleryDesc")) + "</p></div>";
     }
     var item = ctx.currentItem;
+    var confirming = !!item && ctx.addConfirmGid !== void 0 && ctx.addConfirmGid !== null && String(ctx.addConfirmGid) === String(item.gid);
     var html = renderGallerySummary(gallery, ctx) + renderChips(ctx) + renderWarnings(ctx);
     if (item && (item.status === "downloading" || item.status === "paused")) {
-      html += '<div class="ehD-actions">' + renderCollectRow(item) + "</div>";
+      html += '<div class="ehD-actions">' + renderCollectRow(item, confirming) + "</div>";
       html += renderTaskWell(ctx);
       html += renderOptions(ctx);
       html += renderCurrentPages(ctx);
       return html;
     }
     if (item && (item.status === "done" || item.status === "failed")) {
-      html += '<div class="ehD-actions">' + renderCollectRow(item) + "</div>";
+      html += '<div class="ehD-actions">' + renderCollectRow(item, confirming) + "</div>";
       html += renderResultWell(ctx);
       html += renderOptions(ctx);
       html += renderCurrentPages(ctx);
       return html;
     }
     var inList = !!item;
-    html += '<div class="ehD-actions">' + renderCollectRow(item) + '<button class="ehD-btn ehD-btn--primary ehD-btn--md ehD-save-all" type="button" data-action="start-current">' + icon("download") + "<span>" + esc(t("gallery.start")) + "</span></button></div>";
+    html += '<div class="ehD-actions">' + renderCollectRow(item, confirming) + '<button class="ehD-btn ehD-btn--primary ehD-btn--md ehD-save-all" type="button" data-action="start-current">' + icon("download") + "<span>" + esc(t("gallery.start")) + "</span></button></div>";
     if (inList) {
       html += '<div class="ehD-inline-note">' + icon("clock") + "<span>" + esc(t("gallery.statusInList", { status: ctx.currentStatusLabel || "" })) + '</span><span class="ehD-inline-spacer"></span><button type="button" data-action="tab" data-tab="list">' + esc(t("progress.result.viewList")) + "</button></div>";
     }
@@ -16880,7 +16887,8 @@ Are you sure to continue downloading?`,
     var rows = listing.map(function(g) {
       var displayTitle = getGalleryDisplayTitle(g, ctx.galleryTitleMode);
       var item = ctx.queueByGid ? ctx.queueByGid[g.gid] : null;
-      var addState = addListState(item, "listing.addOne");
+      var confirming = ctx.addConfirmGid !== void 0 && ctx.addConfirmGid !== null && String(ctx.addConfirmGid) === String(g.gid);
+      var addState = addListState(item, "listing.addOne", confirming);
       var cost = costs[g.gid];
       var selected = ctx.listingSelectedPages ? ctx.listingSelectedPages[g.gid] : void 0;
       var meta = itemMeta(g, selected);
@@ -17352,7 +17360,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.60 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.61 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17781,6 +17789,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-collect-btn[data-add-state="added"]:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-hover); }
 .ehD-collect-btn[data-add-state="done"] { border-color: transparent; background: var(--success-bg); color: var(--success); }
 .ehD-collect-btn[data-add-state="done"]:hover:not(:disabled) { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+.ehD-collect-btn[data-add-state="confirm"] { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); }
+.ehD-collect-btn[data-add-state="confirm"]:hover:not(:disabled) { border-color: var(--danger-fill); background: var(--danger-bg); color: var(--danger); }
 .ehD-square-btn { width: 36px; height: 36px; padding: 0; flex: none; }
 .ehD-save-all { width: 100%; }
 .ehD-inline-note {
@@ -17925,7 +17935,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-add-toggle[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
 .ehD-add-toggle[data-add-state="done"] { border-color: var(--success); background: var(--success-bg); color: var(--success); }
 .ehD-add-toggle[data-add-state="done"]:hover { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+.ehD-add-toggle[data-add-state="confirm"] { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); }
+.ehD-add-toggle[data-add-state="confirm"]:hover { border-color: var(--danger-fill); background: var(--danger-bg); color: var(--danger); }
 .ehD-add-toggle .ehD-icon { width: 14px; height: 14px; }
+.ehD-add-toggle[data-add-state="confirm"] .ehD-icon { width: 17px; height: 17px; }
 
 /* Download list tab */
 .ehD-queue-list { margin-top: 5px; }
@@ -18067,6 +18080,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-add[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); color: var(--on-accent); }
 .ehD-viewer-add[data-add-state="done"] { border-color: var(--success); background: var(--success-bg); color: var(--success); }
 .ehD-viewer-add[data-add-state="done"]:hover:not(:disabled) { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+.ehD-viewer-add[data-add-state="confirm"] { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); }
+.ehD-viewer-add[data-add-state="confirm"]:hover:not(:disabled) { border-color: var(--danger-fill); background: var(--danger-bg); color: var(--danger); }
+.ehD-viewer-add[data-add-state="confirm"] .ehD-icon { width: 18px; height: 18px; }
 .ehD-viewer-immersive { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); }
 .ehD-viewer-immersive:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-immersive[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
@@ -18344,7 +18360,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.60";
+  var VERSION = "2.0.61";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
@@ -18446,6 +18462,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       logOpen: false,
       infoOpen: null,
       confirmClearAll: false,
+      addConfirmGid: null,
+      addSteps: {},
       panelAnim: "enter",
       panelClosing: false,
       settingsDraft: normalizeSetting(initialSettings),
@@ -18502,6 +18520,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var animBoundNodes = /* @__PURE__ */ new WeakSet();
     var listItemHtmlCache = /* @__PURE__ */ new WeakMap();
     var confirmTimer = null;
+    var addConfirmTimer = null;
     var closingTimer = null;
     var accountStripTimer = null;
     var panelHover = false;
@@ -18713,6 +18732,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ctx.infoOpen = ui.infoOpen;
       ctx.logs = Array.isArray(ctx.logs) ? ctx.logs : [];
       ctx.confirmClearAll = ui.confirmClearAll;
+      var queueByGid = ctx.queueByGid || {};
+      var presentGids = {};
+      Object.keys(queueByGid).forEach(function(gid) {
+        presentGids[String(gid)] = true;
+      });
+      if (ctx.currentItem && ctx.currentItem.gid !== void 0 && ctx.currentItem.gid !== null) presentGids[String(ctx.currentItem.gid)] = true;
+      Object.keys(ui.addSteps).forEach(function(gid) {
+        if (!presentGids[gid]) delete ui.addSteps[gid];
+      });
+      if (ui.addConfirmGid !== null && !presentGids[ui.addConfirmGid]) clearAddConfirm();
+      ctx.addConfirmGid = ui.addConfirmGid;
       ctx.splitMode = ui.splitMode;
       ctx.splitSelectedId = ui.splitSelectedId;
       ctx.expandedItemId = ui.expandedItemId;
@@ -20083,7 +20113,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var nextLabel = nextBoundary ? t("viewer.nextGalleryLabel") : t("viewer.next");
       var closeLabel = t("viewer.close");
       var viewerGid = gallery.gid || (viewer.source === "listing" ? viewer.id : "");
-      var viewerAddState = addListState(viewerGid && ctx.queueByGid ? ctx.queueByGid[viewerGid] : null, "listing.addOne");
+      var viewerAddConfirm = !!viewerGid && ctx.addConfirmGid !== void 0 && ctx.addConfirmGid !== null && String(ctx.addConfirmGid) === String(viewerGid);
+      var viewerAddState = addListState(viewerGid && ctx.queueByGid ? ctx.queueByGid[viewerGid] : null, "listing.addOne", viewerAddConfirm);
       var viewerAddButton = viewerGid ? '<button class="ehD-icon-btn ehD-viewer-add" type="button" data-action="toggle-gallery" data-gid="' + esc(viewerGid) + '" data-add-state="' + viewerAddState.state + '" aria-pressed="' + (viewerAddState.pressed ? "true" : "false") + '" aria-label="' + esc(viewerAddState.label) + '" title="' + esc(viewerAddState.label) + '">' + icon(viewerAddState.icon) + "</button>" : "";
       var modeIndex = VIEWER_IMAGE_MODES.indexOf(imageMode);
       if (modeIndex < 0) modeIndex = 1;
@@ -20563,6 +20594,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       ui.splitRangeDraft = "";
       ui.splitRangeError = "";
+      clearAddConfirm();
       if (typeof deps.onSplitRequest === "function") deps.onSplitRequest(target.detailKey || target.id);
       render();
       var targetTitle = getGalleryDisplayTitle(target, lastCtx && lastCtx.galleryTitleMode) || String(target.id);
@@ -20571,6 +20603,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     function openViewer(target) {
       if (!target || !target.source || target.id === void 0 || target.id === null) return;
+      clearAddConfirm();
       var source = target.source === "listing" ? "listing" : target.source === "current" ? "current" : "queue";
       var id = String(target.id);
       var page = Number(target.page) || 1;
@@ -20683,6 +20716,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ui.viewerImmersive = false;
       viewerSwipeTouch = null;
       if (viewerDrag && viewerDrag.mode === "swipe") viewerDrag = null;
+      clearAddConfirm();
       render();
     }
     function currentSplitOptions() {
@@ -20694,8 +20728,80 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!item || !patch) return;
       if (typeof deps.onSplitSelectionChange === "function") deps.onSplitSelectionChange(item.id, patch);
     }
+    function findAddItem(gid) {
+      var ctx = lastCtx || {};
+      if (ctx.queueByGid && ctx.queueByGid[gid]) return ctx.queueByGid[gid];
+      if (ctx.currentItem && String(ctx.currentItem.gid) === String(gid)) return ctx.currentItem;
+      return null;
+    }
+    function clearAddConfirm() {
+      if (addConfirmTimer !== null) {
+        clearTimeout(addConfirmTimer);
+        addConfirmTimer = null;
+      }
+      ui.addConfirmGid = null;
+    }
+    function beginAddConfirm(gid) {
+      gid = String(gid);
+      if (addConfirmTimer !== null) clearTimeout(addConfirmTimer);
+      ui.addConfirmGid = gid;
+      addConfirmTimer = setTimeout(function() {
+        addConfirmTimer = null;
+        if (ui.addConfirmGid === gid) {
+          ui.addConfirmGid = null;
+          render();
+        }
+      }, 3e3);
+      render();
+    }
+    function jumpToListFromAdd(gid) {
+      var ctx = lastCtx || {};
+      var item = findAddItem(gid);
+      var title = item ? getGalleryDisplayTitle(item, ctx.galleryTitleMode) : "";
+      if (title) toast2(t("gallery.inListToast", { title }));
+      ui.tab = "list";
+      ui.confirmClearAll = false;
+      clearAddConfirm();
+      render();
+    }
+    function handleAddListClick(action, el) {
+      var ctx = lastCtx || {};
+      var isCollect = action === "collect-current";
+      var isViewer = !isCollect && !!(el && typeof el.closest === "function" && el.closest(".ehD-viewer-head"));
+      var gid = isCollect ? String(ctx.gallery && ctx.gallery.gid || ctx.currentItem && ctx.currentItem.gid || "") : String(el && el.dataset && el.dataset.gid || "");
+      if (!gid) return true;
+      var item = findAddItem(gid);
+      if (!item) {
+        clearAddConfirm();
+        delete ui.addSteps[gid];
+        if (typeof deps.onAction === "function") deps.onAction(action, { id: null, gid: isCollect ? null : gid, page: null, tab: null });
+        render();
+        return true;
+      }
+      if (ui.addConfirmGid === gid) {
+        clearAddConfirm();
+        if (item.status !== "downloading") delete ui.addSteps[gid];
+        if (typeof deps.onAction === "function") deps.onAction("toggle-gallery", { id: null, gid, page: null, tab: null });
+        render();
+        return true;
+      }
+      if (item.status === "done" || ui.addSteps[gid]) {
+        beginAddConfirm(gid);
+        return true;
+      }
+      ui.addSteps[gid] = 2;
+      clearAddConfirm();
+      if (isViewer) {
+        if (typeof deps.onAction === "function") deps.onAction("start-item", { id: item.id || null, gid, page: null, tab: null });
+        render();
+        return true;
+      }
+      jumpToListFromAdd(gid);
+      return true;
+    }
     function handleUiAction(action, el) {
       if (action === "noop") return true;
+      if (action === "toggle-gallery" || action === "collect-current") return handleAddListClick(action, el);
       if (action === "toggle-info") {
         var infoKey = el.dataset.info || "";
         ui.infoOpen = ui.infoOpen === infoKey ? null : infoKey;
@@ -20719,6 +20825,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "open-page-viewer") {
         var viewerPage = Number(el.dataset.page) || 0;
         if (!viewerPage) return true;
+        clearAddConfirm();
         if (ui.tab === "current" && lastCtx && lastCtx.scenario === "gallery" && lastCtx.gallery) {
           ui.viewer = { source: "current", id: String(lastCtx.gallery.gid), page: viewerPage };
           render();
@@ -20801,6 +20908,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "tab") {
         ui.tab = el.dataset.tab || "current";
         ui.confirmClearAll = false;
+        clearAddConfirm();
         render();
         return true;
       }
@@ -21202,6 +21310,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         idx = (idx + (event.key === "ArrowRight" ? 1 : -1) + ids.length) % ids.length;
         ui.tab = ids[idx];
         ui.infoOpen = null;
+        clearAddConfirm();
         render();
         var next = shadow.getElementById("ehd-tab-" + ui.tab);
         if (next && typeof next.focus === "function") next.focus();
@@ -21284,6 +21393,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       viewerTouch = null;
       viewerSwipeTouch = null;
       if (confirmTimer !== null) clearTimeout(confirmTimer);
+      if (addConfirmTimer !== null) clearTimeout(addConfirmTimer);
       if (closingTimer !== null) clearTimeout(closingTimer);
       clearAccountStripTimer();
       if (visiblePagesFrame !== null) {
@@ -21325,6 +21435,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       },
       setTab: function(tab) {
         ui.tab = tab;
+        clearAddConfirm();
         render();
       },
       toast: toast2,

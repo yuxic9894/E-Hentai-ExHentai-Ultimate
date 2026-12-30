@@ -199,6 +199,7 @@ export default {
 	'listing.addOne': 'リストに追加',
 	'listing.added': 'リストに追加済み',
 	'listing.removeOne': 'リストから削除',
+	'listing.confirmRemove': '削除しますか？',
 	'listing.pages': '{n} ページ',
 	'listing.pages.one': '1 ページ',
 	'meta.filtered': '絞り込み {selected} ページ',

@@ -199,6 +199,7 @@ export default {
 	'listing.addOne': '加入清单',
 	'listing.added': '已加入清单',
 	'listing.removeOne': '从清单移除',
+	'listing.confirmRemove': '确认移除？',
 	'listing.pages': '{n} 页',
 	'listing.pages.one': '1 页',
 	'meta.filtered': '筛选{selected}页',

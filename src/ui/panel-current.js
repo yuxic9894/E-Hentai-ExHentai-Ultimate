@@ -325,10 +325,10 @@ function renderResultWell(ctx) {
 	'</section>';
 }
 
-function renderCollectRow(item) {
-	var state = addListState(item, 'gallery.addToList');
+function renderCollectRow(item, confirming) {
+	var state = addListState(item, 'gallery.addToList', confirming);
 	return '<div class="ehD-collect-row">' +
-		'<button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-collect-btn" type="button" data-action="collect-current" data-add-state="' + state.state + '"' + (state.pressed ? ' aria-pressed="true"' : '') + '>' + icon(state.icon) + '<span>' + esc(state.label) + '</span></button>' +
+		'<button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-collect-btn" type="button" data-action="collect-current" data-add-state="' + state.state + '"' + (state.pressed ? ' aria-pressed="true"' : '') + ' aria-label="' + esc(state.label) + '" title="' + esc(state.label) + '">' + icon(state.icon) + '<span>' + esc(state.label) + '</span></button>' +
 		'<button class="ehD-btn ehD-btn--subtle ehD-btn--md ehD-square-btn" type="button" data-action="tab" data-tab="list" aria-label="' + esc(t('gallery.viewList')) + '" title="' + esc(t('gallery.viewList')) + '">' + icon('list') + '</button>' +
 	'</div>';
 }
@@ -343,16 +343,17 @@ function renderCurrentTab(ctx) {
 		'</div>';
 	}
 	var item = ctx.currentItem;
+	var confirming = !!item && ctx.addConfirmGid !== undefined && ctx.addConfirmGid !== null && String(ctx.addConfirmGid) === String(item.gid);
 	var html = renderGallerySummary(gallery, ctx) + renderChips(ctx) + renderWarnings(ctx);
 	if (item && (item.status === 'downloading' || item.status === 'paused')) {
-		html += '<div class="ehD-actions">' + renderCollectRow(item) + '</div>';
+		html += '<div class="ehD-actions">' + renderCollectRow(item, confirming) + '</div>';
 		html += renderTaskWell(ctx);
 		html += renderOptions(ctx);
 		html += renderCurrentPages(ctx);
 		return html;
 	}
 	if (item && (item.status === 'done' || item.status === 'failed')) {
-		html += '<div class="ehD-actions">' + renderCollectRow(item) + '</div>';
+		html += '<div class="ehD-actions">' + renderCollectRow(item, confirming) + '</div>';
 		html += renderResultWell(ctx);
 		html += renderOptions(ctx);
 		html += renderCurrentPages(ctx);
@@ -360,7 +361,7 @@ function renderCurrentTab(ctx) {
 	}
 	var inList = !!item;
 	html += '<div class="ehD-actions">' +
-		renderCollectRow(item) +
+		renderCollectRow(item, confirming) +
 		'<button class="ehD-btn ehD-btn--primary ehD-btn--md ehD-save-all" type="button" data-action="start-current">' + icon('download') + '<span>' + esc(t('gallery.start')) + '</span></button>' +
 	'</div>';
 	if (inList) {

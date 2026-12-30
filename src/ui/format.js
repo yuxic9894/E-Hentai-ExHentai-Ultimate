@@ -156,8 +156,9 @@ function statusLabel(item, percent) {
 	return t('list.status.queued');
 }
 
-function addListState(item, notAddedKey) {
+function addListState(item, notAddedKey, confirming) {
 	if (!item) return { state: 'none', pressed: false, label: t(notAddedKey || 'listing.addOne'), icon: 'plus' };
+	if (confirming) return { state: 'confirm', pressed: true, label: t('listing.confirmRemove'), icon: 'trashQuestion' };
 	if (item.status === 'done') return { state: 'done', pressed: true, label: t('list.status.done'), icon: 'check' };
 	return { state: 'added', pressed: true, label: t('listing.added'), icon: 'download' };
 }

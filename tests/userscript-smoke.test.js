@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.60');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.61');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -406,10 +406,20 @@ describe('built userscript smoke test', () => {
     w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
+    let firstGalleryFetches = 0;
     w.GM_xmlhttpRequest = (details) => {
       const url = details && details.url ? String(details.url) : '';
       let html = '';
-      if (url.includes('/g/4435713/')) html = listingGalleryHtml('First Gallery Title', 2);
+      if (url.includes('/g/4435713/')) {
+        firstGalleryFetches++;
+        if (firstGalleryFetches === 1) html = listingGalleryHtml('First Gallery Title', 2);
+        else {
+          setTimeout(() => {
+            if (typeof details.onerror === 'function') details.onerror({ error: 'network' });
+          }, 0);
+          return { abort() {} };
+        }
+      }
       else if (url.includes('/g/4435725/')) html = listingGalleryHtml('Second Gallery Title', 3);
       if (html) {
         setTimeout(() => {
@@ -476,6 +486,30 @@ describe('built userscript smoke test', () => {
 
       shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items.length === 1 && saved.items[0].status === 'failed');
+      });
+      const viewerStarted = shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+      expect(viewerStarted.getAttribute('data-add-state')).toBe('added');
+      expect(viewerStarted.getAttribute('aria-label')).toBe('已加入清单');
+      expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 1 / 2 页');
+      expect(shadow.querySelector('.ehD-viewer-sprite .ehD-sprite-inner')).not.toBeNull();
+
+      viewerStarted.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const btn = getShadow(w).querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+        return !!(btn && btn.getAttribute('data-add-state') === 'confirm');
+      });
+      const viewerConfirm = shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+      expect(viewerConfirm.getAttribute('aria-pressed')).toBe('true');
+      expect(viewerConfirm.getAttribute('aria-label')).toBe('确认移除？');
+      expect(viewerConfirm.getAttribute('title')).toBe('确认移除？');
+      expect(viewerConfirm.innerHTML).toContain('M3.2 6.3h10.6');
+      expect(viewerConfirm.innerHTML).toContain('M15.9 5.4');
+      expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
+
+      viewerConfirm.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
         const btn = getShadow(w).querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
         return !!(btn && btn.getAttribute('aria-pressed') === 'false');
       });
@@ -533,7 +567,7 @@ describe('built userscript smoke test', () => {
       expect(shadow.querySelector('.ehD-tab[data-tab="current"]').getAttribute('aria-selected')).toBe('true');
       expect(shadow.querySelector('.ehD-tab[data-tab="current"]').textContent).toContain('本页画廊');
       expect(shadow.querySelector('.ehD-pick-item[data-gid="4435725"]').classList.contains('is-expanded')).toBe(true);
-      expect(errors).toEqual([]);
+      expect(errors.filter((entry) => !entry.includes('Failed to start download'))).toEqual([]);
     } finally {
       w.close();
     }
@@ -2331,6 +2365,21 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
       galleries: { '4435713': { title: 'First Gallery Title', pages: 1 } },
     });
     const { w, errors, stored, pageRequests, imageRequests, revoked } = env;
+    let galleryFetches = 0;
+    const baseRequest = w.GM_xmlhttpRequest;
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/g/4435713/')) {
+        galleryFetches++;
+        if (galleryFetches > 1) {
+          setTimeout(() => {
+            if (typeof details.onerror === 'function') details.onerror({ error: 'network' });
+          }, 0);
+          return { abort() {} };
+        }
+      }
+      return baseRequest(details);
+    };
     try {
       w.eval(script);
       await waitFor(() => w.document.querySelectorAll('.ehD-view-btn').length === 2);
@@ -2365,6 +2414,29 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
         const sr = getShadow(w);
         const btn = sr && sr.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
         const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(btn && btn.getAttribute('data-add-state') === 'added' && saved.items && saved.items.length === 1 && saved.items[0].status === 'failed');
+      });
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 80));
+      shadow = getShadow(w);
+      img = shadow.querySelector('.ehD-viewer-full-img');
+      expect(img).not.toBeNull();
+      expect(img.getAttribute('src')).toBe('blob:cache-1');
+
+      shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const btn = getShadow(w).querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+        return !!(btn && btn.getAttribute('data-add-state') === 'confirm');
+      });
+      const confirmBtn = shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+      expect(confirmBtn.getAttribute('aria-label')).toBe('确认移除？');
+      expect(confirmBtn.innerHTML).toContain('M3.2 6.3h10.6');
+      expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
+
+      confirmBtn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const btn = sr && sr.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4435713"]');
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
         return !!(btn && btn.getAttribute('aria-pressed') === 'false' && saved.items && saved.items.length === 0);
       });
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 80));
@@ -2375,7 +2447,7 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
       expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(1);
       expect(pageRequests.filter((url) => url.includes('4435713-1')).length).toBe(1);
       expect(revoked).not.toContain('blob:cache-1');
-      expect(errors).toEqual([]);
+      expect(errors.filter((entry) => !entry.includes('Failed to start download'))).toEqual([]);
     } finally {
       w.close();
     }
@@ -3388,6 +3460,20 @@ describe('built userscript add-state and detail dedupe smoke test', () => {
       expect(shadow.querySelector('.ehD-task-well .ehD-state-pill--success').textContent).toBe('已完成');
 
       collect.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const btn = getShadow(w).querySelector('.ehD-collect-btn');
+        return !!(btn && btn.getAttribute('data-add-state') === 'confirm');
+      });
+      const confirmBtn = shadow.querySelector('.ehD-collect-btn');
+      expect(confirmBtn.getAttribute('aria-pressed')).toBe('true');
+      expect(confirmBtn.textContent).toBe('确认移除？');
+      expect(confirmBtn.getAttribute('aria-label')).toBe('确认移除？');
+      expect(confirmBtn.getAttribute('title')).toBe('确认移除？');
+      expect(confirmBtn.innerHTML).toContain('M3.2 6.3h10.6');
+      expect(confirmBtn.innerHTML).toContain('M15.9 5.4');
+      expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
+
+      shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => !!getShadow(w).querySelector('.ehD-queue-item[data-item-id="12345_abcdef0123"]'));
       const row = getShadow(w).querySelector('.ehD-queue-item[data-item-id="12345_abcdef0123"]');
       expect(row.querySelector('.ehD-state-pill').textContent).toBe('已下载');
@@ -3401,6 +3487,261 @@ describe('built userscript add-state and detail dedupe smoke test', () => {
       const detail = getShadow(w).querySelector('.ehD-queue-item[data-item-id="12345_abcdef0123"] .ehD-queue-detail-panel .ehD-split-detail');
       expect(detail.querySelector('.ehD-queue-output').textContent).toContain('Sample Gallery Title');
       expect(detail.querySelector('.ehD-split-title')).toBeNull();
+
+      shadow.querySelector('[data-action="tab"][data-tab="current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const btn = getShadow(w).querySelector('.ehD-collect-btn');
+        return !!(btn && btn.getAttribute('data-add-state') === 'done');
+      });
+      getShadow(w).querySelector('.ehD-collect-btn').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const btn = getShadow(w).querySelector('.ehD-collect-btn');
+        return !!(btn && btn.getAttribute('data-add-state') === 'confirm');
+      });
+      getShadow(w).querySelector('.ehD-collect-btn').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const btn = getShadow(w).querySelector('.ehD-collect-btn');
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(btn && btn.getAttribute('data-add-state') === 'none' && saved.items && saved.items.length === 0);
+      });
+      const removedBtn = getShadow(w).querySelector('.ehD-collect-btn');
+      expect(removedBtn.textContent).toBe('加入清单');
+      expect(removedBtn.getAttribute('aria-pressed')).toBeNull();
+      expect(removedBtn.innerHTML).toContain('M12 5v14M5 12h14');
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+});
+
+describe('built userscript three-step add-control smoke test', () => {
+  const viewerGalleryHtml = `<!DOCTYPE html><html><head><title>Sample Gallery Title</title></head><body>
+<div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>
+<div id="gdd"><table>
+<tr><td class="gdt1">File Size:</td><td class="gdt2">12.34 MiB</td></tr>
+<tr><td class="gdt1">Length:</td><td class="gdt2">2 pages</td></tr>
+<tr><td class="gdt1">Posted:</td><td class="gdt2">2026-12-01 12:34</td></tr>
+</table></div>
+<div class="gpc">Showing 1 - 2 of 2 images</div>
+<h1 id="gn">Sample Gallery Title</h1>
+<div id="gdc"><div class="cs">Doujinshi</div></div>
+<div id="gdn">uploader</div>
+<div id="gdt">
+<a href="https://e-hentai.org/s/a1/12345-1"><div title="Page 1: 001.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/s.webp) 0 0 no-repeat"></div></a>
+<a href="https://e-hentai.org/s/a2/12345-2"><div title="Page 2: 002.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/s.webp) -200px 0 no-repeat"></div></a>
+</div>
+</body></html>`;
+
+  function seedItem(overrides = {}) {
+    return {
+      id: '4435713_394ebf9d8b',
+      gid: '4435713',
+      token: '394ebf9d8b',
+      url: 'https://e-hentai.org/g/4435713/394ebf9d8b/',
+      host: 'e-hentai.org',
+      title: 'First Gallery Title',
+      subtitle: '',
+      category: 'Doujinshi',
+      uploader: 'Temporaling',
+      pages: 15,
+      totalPages: 15,
+      thumb: '',
+      addedAt: 1,
+      status: 'queued',
+      progress: 0,
+      downloaded: 0,
+      failed: 0,
+      sizeMB: 0,
+      speed: '',
+      error: '',
+      startedAt: 0,
+      finishedAt: 0,
+      options: { range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [] },
+      ...overrides,
+    };
+  }
+
+  function setupGM(w, stored) {
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+  }
+
+  it('cycles listing rows through add, jump-to-list, confirm and remove with the built script', async () => {
+    const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
+    const stored = {};
+    setupGM(w, stored);
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.</body></html>' }), 0);
+      }
+      return { abort() {} };
+    };
+    try {
+      w.eval(script);
+      await waitFor(() => !!getShadow(w) && getShadow(w).querySelectorAll('.ehD-add-toggle').length === 2);
+      const toggle = () => getShadow(w).querySelector('.ehD-add-toggle[data-gid="4435713"]');
+      expect(toggle().getAttribute('data-add-state')).toBe('none');
+
+      toggle().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        const btn = toggle();
+        return !!(saved.items && saved.items.length === 1 && btn && btn.getAttribute('data-add-state') === 'added');
+      });
+      expect(JSON.parse(stored['ehD-download-list']).items[0].gid).toBe('4435713');
+      expect(toggle().innerHTML).toContain('M12 3v12');
+
+      toggle().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => getShadow(w).querySelector('.ehD-tab[data-tab="list"]').getAttribute('aria-selected') === 'true');
+      const toasts = Array.from(getShadow(w).querySelectorAll('.ehD-toast')).map((el) => el.textContent);
+      expect(toasts).toContain('已在清单中：First Gallery Title');
+      expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
+
+      getShadow(w).querySelector('[data-action="tab"][data-tab="current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !!toggle());
+      expect(toggle().getAttribute('data-add-state')).toBe('added');
+      toggle().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => toggle().getAttribute('data-add-state') === 'confirm');
+      expect(toggle().getAttribute('aria-pressed')).toBe('true');
+      expect(toggle().getAttribute('aria-label')).toBe('确认移除？');
+      expect(toggle().getAttribute('title')).toBe('确认移除？');
+      expect(toggle().innerHTML).toContain('M3.2 6.3h10.6');
+      expect(toggle().innerHTML).toContain('M15.9 5.4');
+      expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
+
+      toggle().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items.length === 0 && toggle().getAttribute('data-add-state') === 'none');
+      });
+      expect(toggle().innerHTML).toContain('M12 5v14M5 12h14');
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('starts the download on the second viewer click and removes after the confirm click', async () => {
+    const queued = seedItem({ gid: '12345', token: 'abcdef0123', id: '12345_abcdef0123', url: 'https://e-hentai.org/g/12345/abcdef0123/', title: 'Sample Gallery Title', pages: 2, totalPages: 2 });
+    const { w, errors } = createWindow(viewerGalleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
+    const stored = { 'ehD-download-list': JSON.stringify({ version: 1, activeId: null, queuePaused: false, updatedAt: 1, items: [queued] }) };
+    setupGM(w, stored);
+    class FailingXHR {
+      constructor() {
+        this.status = 0;
+        this.responseText = '';
+        this.timeout = 0;
+        this.onload = null;
+        this.onerror = null;
+        this.ontimeout = null;
+        this.onabort = null;
+      }
+      open(method, url) { this.url = url; }
+      setRequestHeader() {}
+      send() {
+        setTimeout(() => {
+          if (typeof this.onerror === 'function') this.onerror();
+        }, 0);
+      }
+      abort() {
+        if (typeof this.onabort === 'function') this.onabort();
+      }
+    }
+    w.XMLHttpRequest = FailingXHR;
+    let galleryFetches = 0;
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.</body></html>' }), 0);
+      }
+      else if (url.includes('/g/12345/')) {
+        galleryFetches++;
+        setTimeout(() => {
+          if (typeof details.onerror === 'function') details.onerror({ error: 'network' });
+        }, 0);
+      }
+      return { abort() {} };
+    };
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        const btn = shadow && shadow.querySelector('.ehD-collect-btn');
+        return !!(btn && btn.getAttribute('data-add-state') === 'added' && shadow.querySelector('.ehD-current-page [data-action="open-page-viewer"]'));
+      });
+      getShadow(w).querySelector('.ehD-current-page [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !!getShadow(w).querySelector('.ehD-viewer-add'));
+      const viewerAdd = () => getShadow(w).querySelector('.ehD-viewer-add');
+      expect(viewerAdd().getAttribute('data-add-state')).toBe('added');
+      const fetchesBeforeStart = galleryFetches;
+
+      viewerAdd().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items.length === 1 && saved.items[0].status === 'failed');
+      }, 6000);
+      expect(galleryFetches).toBe(fetchesBeforeStart);
+      expect(viewerAdd().getAttribute('data-add-state')).toBe('added');
+
+      viewerAdd().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => viewerAdd().getAttribute('data-add-state') === 'confirm');
+      expect(viewerAdd().getAttribute('aria-label')).toBe('确认移除？');
+      expect(viewerAdd().getAttribute('title')).toBe('确认移除？');
+      expect(viewerAdd().innerHTML).toContain('M3.2 6.3h10.6');
+      expect(viewerAdd().innerHTML).toContain('M15.9 5.4');
+      expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
+
+      viewerAdd().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items.length === 0 && viewerAdd().getAttribute('data-add-state') === 'none');
+      });
+      expect(viewerAdd().innerHTML).toContain('M12 5v14M5 12h14');
+      expect(errors.filter((entry) => !entry.includes('Failed to start download'))).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('keeps an actively downloading item when confirming removal from the viewer', async () => {
+    const downloading = seedItem({ gid: '12345', token: 'abcdef0123', id: '12345_abcdef0123', url: 'https://e-hentai.org/g/12345/abcdef0123/', title: 'Sample Gallery Title', pages: 2, totalPages: 2, status: 'downloading', progress: 30, downloaded: 5 });
+    const { w, errors } = createWindow(viewerGalleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
+    const stored = { 'ehD-download-list': JSON.stringify({ version: 1, activeId: downloading.id, queuePaused: false, updatedAt: 1, items: [downloading] }) };
+    setupGM(w, stored);
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.</body></html>' }), 0);
+      }
+      return { abort() {} };
+    };
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        const btn = shadow && shadow.querySelector('.ehD-collect-btn');
+        return !!(btn && btn.getAttribute('data-add-state') === 'added' && shadow.querySelector('.ehD-current-page [data-action="open-page-viewer"]'));
+      });
+      getShadow(w).querySelector('.ehD-current-page [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !!getShadow(w).querySelector('.ehD-viewer-add'));
+      const viewerAdd = () => getShadow(w).querySelector('.ehD-viewer-add');
+      viewerAdd().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
+      expect(viewerAdd().getAttribute('data-add-state')).toBe('added');
+      viewerAdd().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => viewerAdd().getAttribute('data-add-state') === 'confirm');
+      viewerAdd().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const toasts = Array.from(getShadow(w).querySelectorAll('.ehD-toast')).map((el) => el.textContent);
+        return toasts.some((text) => text === '正在下载中，请先暂停或取消');
+      });
+      expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
+      expect(JSON.parse(stored['ehD-download-list']).items[0].status).toBe('downloading');
+      await waitFor(() => viewerAdd().getAttribute('data-add-state') === 'added');
+      expect(viewerAdd().getAttribute('aria-label')).toBe('已加入清单');
       expect(errors).toEqual([]);
     } finally {
       w.close();

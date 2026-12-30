@@ -48,7 +48,8 @@ function renderListingTab(ctx) {
 	var rows = listing.map(function (g) {
 		var displayTitle = getGalleryDisplayTitle(g, ctx.galleryTitleMode);
 		var item = ctx.queueByGid ? ctx.queueByGid[g.gid] : null;
-		var addState = addListState(item, 'listing.addOne');
+		var confirming = ctx.addConfirmGid !== undefined && ctx.addConfirmGid !== null && String(ctx.addConfirmGid) === String(g.gid);
+		var addState = addListState(item, 'listing.addOne', confirming);
 		var cost = costs[g.gid];
 		var selected = ctx.listingSelectedPages ? ctx.listingSelectedPages[g.gid] : undefined;
 		var meta = itemMeta(g, selected);

@@ -199,6 +199,7 @@ export default {
 	'listing.addOne': 'Add to list',
 	'listing.added': 'Added to list',
 	'listing.removeOne': 'Remove from list',
+	'listing.confirmRemove': 'Confirm remove?',
 	'listing.pages': '{n} pages',
 	'listing.pages.one': '1 page',
 	'meta.filtered': '{selected} selected',

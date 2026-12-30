@@ -129,10 +129,15 @@ describe('format helpers', () => {
       expect(addListState({ status })).toEqual({ state: 'added', pressed: true, label: '已加入清单', icon: 'download' });
     }
     expect(addListState({ status: 'done' })).toEqual({ state: 'done', pressed: true, label: '已下载', icon: 'check' });
+    for (const status of ['queued', 'downloading', 'paused', 'failed', 'done']) {
+      expect(addListState({ status }, 'listing.addOne', true), status).toEqual({ state: 'confirm', pressed: true, label: '确认移除？', icon: 'trashQuestion' });
+    }
+    expect(addListState(null, 'listing.addOne', true)).toEqual({ state: 'none', pressed: false, label: '加入清单', icon: 'plus' });
     setLanguage('en');
     expect(addListState(null, 'gallery.addToList').label).toBe('Add to list');
     expect(addListState({ status: 'queued' }).label).toBe('Added to list');
     expect(addListState({ status: 'done' }).label).toBe('Downloaded');
+    expect(addListState({ status: 'queued' }, 'listing.addOne', true).label).toBe('Confirm remove?');
   });
 
   it('formats error text and item details', () => {

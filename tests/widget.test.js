@@ -339,7 +339,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.60');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.61');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1864,7 +1864,7 @@ describe('page image viewer', () => {
     expect(queueAdd.querySelector('.ehD-icon')).not.toBeNull();
     queueAdd.focus();
     click(queueHarness.shadow, '.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4001"]');
-    expect(queueHarness.actions[queueHarness.actions.length - 1]).toEqual({ action: 'toggle-gallery', payload: { id: null, gid: '4001', page: null, tab: null } });
+    expect(queueHarness.actions[queueHarness.actions.length - 1]).toEqual({ action: 'start-item', payload: { id: '4001_aaaaaaaaa1', gid: '4001', page: null, tab: null } });
     expect(queueHarness.shadow.activeElement).toBe(queueHarness.shadow.querySelector('.ehD-viewer-head [data-action="toggle-gallery"][data-gid="4001"]'));
 
     const listing = [{ gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 2, category: 'Doujinshi', uploader: 'u', thumb: '' }];
@@ -2001,6 +2001,337 @@ describe('page image viewer', () => {
     expect(btn().getAttribute('aria-pressed')).toBeNull();
     expect(btn().textContent).toBe('加入清单');
     expect(btn().innerHTML).toContain('M12 5v14M5 12h14');
+  });
+});
+
+describe('three-step add-to-list controls', () => {
+  const listing = [
+    { gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', host: 'exhentai.org', title: 'First', pages: 2, category: 'Doujinshi', uploader: 'u', thumb: '' },
+    { gid: '4435725', token: 'a529d7c71d', url: 'https://exhentai.org/g/4435725/a529d7c71d/', host: 'exhentai.org', title: 'Second', pages: 3, category: 'Misc', uploader: 'v', thumb: '' },
+  ];
+  const listingPages = {
+    'listing:4435713': { loading: false, error: '', pages: [{ index: 1, name: 'a1.jpg', thumb: '' }] },
+    'listing:4435725': { loading: false, error: '', pages: [{ index: 1, name: 'b1.jpg', thumb: '' }] },
+  };
+  const currentPages = { loading: false, error: '', pages: [{ index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' }] };
+  const firstItem = () => makeItem(1, { gid: '4435713', token: '394ebf9d8b', id: '4435713_394ebf9d8b', title: 'First' });
+  const secondItem = () => makeItem(2, { gid: '4435725', token: 'a529d7c71d', id: '4435725_a529d7c71d', title: 'Second' });
+  const currentItem = () => makeItem(1, { gid: '12345', token: 'abcdef0123', id: '12345_abcdef0123', title: 'Sample Gallery Title' });
+
+  it('cycles listing rows through add, jump-to-list, confirm and remove with a 3s auto reset', () => {
+    const first = firstItem();
+    const second = secondItem();
+    const { widget, shadow, state, actions, ui } = createHarness({ scenario: 'listing', listing, pagesByKey: listingPages });
+    const toggle = (gid) => shadow.querySelector(`.ehD-add-toggle[data-gid="${gid}"]`);
+    expect(toggle('4435713').getAttribute('data-add-state')).toBe('none');
+
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(actions).toEqual([{ action: 'toggle-gallery', payload: { id: null, gid: '4435713', page: null, tab: null } }]);
+
+    state.queue = [first, second];
+    widget.refresh();
+    expect(toggle('4435713').getAttribute('data-add-state')).toBe('added');
+    expect(toggle('4435713').innerHTML).toContain('M12 3v12');
+
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(actions.length).toBe(1);
+    expect(ui.tab).toBe('list');
+    const toasts = shadow.querySelectorAll('.ehD-toast');
+    expect(toasts[toasts.length - 1].textContent).toBe('已在清单中：First');
+    expect(shadow.querySelector('.ehD-queue-item')).not.toBeNull();
+
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(actions.length).toBe(1);
+    let btn = toggle('4435713');
+    expect(btn.getAttribute('data-add-state')).toBe('confirm');
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+    expect(btn.getAttribute('aria-label')).toBe('确认移除？');
+    expect(btn.getAttribute('title')).toBe('确认移除？');
+    expect(btn.innerHTML).toContain('M3.2 6.3h10.6');
+    expect(btn.innerHTML).toContain('M15.9 5.4');
+    expect(toggle('4435725').getAttribute('data-add-state')).toBe('added');
+
+    vi.advanceTimersByTime(2999);
+    expect(toggle('4435713').getAttribute('data-add-state')).toBe('confirm');
+    vi.advanceTimersByTime(1);
+    btn = toggle('4435713');
+    expect(btn.getAttribute('data-add-state')).toBe('added');
+    expect(btn.getAttribute('aria-label')).toBe('已加入清单');
+    expect(btn.innerHTML).toContain('M12 3v12');
+
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(toggle('4435713').getAttribute('data-add-state')).toBe('confirm');
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(actions[actions.length - 1]).toEqual({ action: 'toggle-gallery', payload: { id: null, gid: '4435713', page: null, tab: null } });
+    expect(actions.length).toBe(2);
+
+    state.queue = [second];
+    widget.refresh();
+    expect(toggle('4435713').getAttribute('data-add-state')).toBe('none');
+    expect(toggle('4435713').getAttribute('aria-label')).toBe('加入清单');
+    expect(toggle('4435713').innerHTML).toContain('M12 5v14M5 12h14');
+
+    state.queue = [first, second];
+    widget.refresh();
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(ui.tab).toBe('list');
+    expect(actions.length).toBe(2);
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    expect(toggle('4435713').getAttribute('data-add-state')).toBe('added');
+  });
+
+  it('enters the confirm state directly for done listing rows and restores the green check after 3s', () => {
+    const done = firstItem();
+    done.status = 'done';
+    const { widget, shadow, state, actions, ui } = createHarness({ scenario: 'listing', listing, queue: [done], pagesByKey: listingPages });
+    const toggle = () => shadow.querySelector('.ehD-add-toggle[data-gid="4435713"]');
+    expect(toggle().getAttribute('data-add-state')).toBe('done');
+    expect(toggle().innerHTML).toContain('m5 12 5 5L20 7');
+
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(actions.length).toBe(0);
+    expect(ui.tab).toBe('current');
+    expect(toggle().getAttribute('data-add-state')).toBe('confirm');
+    expect(toggle().getAttribute('aria-label')).toBe('确认移除？');
+    expect(toggle().innerHTML).toContain('M3.2 6.3h10.6');
+
+    vi.advanceTimersByTime(3000);
+    expect(toggle().getAttribute('data-add-state')).toBe('done');
+    expect(toggle().getAttribute('aria-label')).toBe('已下载');
+    expect(toggle().innerHTML).toContain('m5 12 5 5L20 7');
+
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(toggle().getAttribute('data-add-state')).toBe('confirm');
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(actions).toEqual([{ action: 'toggle-gallery', payload: { id: null, gid: '4435713', page: null, tab: null } }]);
+    state.queue = [];
+    widget.refresh();
+    expect(toggle().getAttribute('data-add-state')).toBe('none');
+  });
+
+  it('cycles the current gallery collect button through add, jump-to-list, confirm and remove', () => {
+    const item = currentItem();
+    const { widget, shadow, state, actions, ui } = createHarness({ currentPages });
+    const collect = () => shadow.querySelector('.ehD-collect-btn');
+    expect(collect().getAttribute('data-add-state')).toBe('none');
+    expect(collect().getAttribute('aria-label')).toBe('加入清单');
+    expect(collect().getAttribute('title')).toBe('加入清单');
+
+    click(shadow, '.ehD-collect-btn');
+    expect(actions).toEqual([{ action: 'collect-current', payload: { id: null, gid: null, page: null, tab: null } }]);
+
+    state.currentItem = item;
+    state.queue = [item];
+    widget.refresh();
+    expect(collect().getAttribute('data-add-state')).toBe('added');
+    expect(collect().getAttribute('aria-label')).toBe('已加入清单');
+
+    click(shadow, '.ehD-collect-btn');
+    expect(actions.length).toBe(1);
+    expect(ui.tab).toBe('list');
+    const toasts = shadow.querySelectorAll('.ehD-toast');
+    expect(toasts[toasts.length - 1].textContent).toBe('已在清单中：Sample Gallery Title');
+
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    click(shadow, '.ehD-collect-btn');
+    expect(collect().getAttribute('data-add-state')).toBe('confirm');
+    expect(collect().getAttribute('aria-pressed')).toBe('true');
+    expect(collect().textContent).toBe('确认移除？');
+    expect(collect().getAttribute('aria-label')).toBe('确认移除？');
+    expect(collect().getAttribute('title')).toBe('确认移除？');
+    expect(collect().innerHTML).toContain('M3.2 6.3h10.6');
+    expect(collect().innerHTML).toContain('M15.9 5.4');
+
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    expect(collect().getAttribute('data-add-state')).toBe('added');
+    expect(ui.addConfirmGid).toBeNull();
+
+    click(shadow, '.ehD-collect-btn');
+    expect(collect().getAttribute('data-add-state')).toBe('confirm');
+    click(shadow, '.ehD-collect-btn');
+    expect(actions[actions.length - 1]).toEqual({ action: 'toggle-gallery', payload: { id: null, gid: '12345', page: null, tab: null } });
+    state.currentItem = null;
+    state.queue = [];
+    widget.refresh();
+    expect(collect().getAttribute('data-add-state')).toBe('none');
+    expect(collect().textContent).toBe('加入清单');
+  });
+
+  it('enters confirm directly for done collect buttons and handles downloading items without removing', () => {
+    const done = currentItem();
+    done.status = 'done';
+    const harness = createHarness({ queue: [done], currentItem: done, currentResult: { durationMs: 1000, pages: 15, sizeMB: 2 } });
+    click(harness.shadow, '.ehD-collect-btn');
+    expect(harness.actions.length).toBe(0);
+    expect(harness.shadow.querySelector('.ehD-collect-btn').getAttribute('data-add-state')).toBe('confirm');
+    expect(harness.shadow.querySelector('.ehD-collect-btn').textContent).toBe('确认移除？');
+    vi.advanceTimersByTime(3000);
+    expect(harness.shadow.querySelector('.ehD-collect-btn').getAttribute('data-add-state')).toBe('done');
+    expect(harness.shadow.querySelector('.ehD-collect-btn').textContent).toBe('已下载');
+    click(harness.shadow, '.ehD-collect-btn');
+    click(harness.shadow, '.ehD-collect-btn');
+    expect(harness.actions[harness.actions.length - 1]).toEqual({ action: 'toggle-gallery', payload: { id: null, gid: '12345', page: null, tab: null } });
+
+    const downloading = currentItem();
+    downloading.status = 'downloading';
+    downloading.progress = 30;
+    const active = createHarness({
+      queue: [downloading],
+      activeId: downloading.id,
+      currentItem: downloading,
+      currentProgress: { percent: 30, done: 4, failed: 0, total: 15, activity: { kind: 'downloading' } },
+    });
+    const collect = () => active.shadow.querySelector('.ehD-collect-btn');
+    click(active.shadow, '.ehD-collect-btn');
+    expect(active.actions.length).toBe(0);
+    expect(active.ui.tab).toBe('list');
+    click(active.shadow, '[data-action="tab"][data-tab="current"]');
+    click(active.shadow, '.ehD-collect-btn');
+    expect(collect().getAttribute('data-add-state')).toBe('confirm');
+    click(active.shadow, '.ehD-collect-btn');
+    expect(active.actions).toEqual([{ action: 'toggle-gallery', payload: { id: null, gid: '12345', page: null, tab: null } }]);
+    expect(active.ui.addConfirmGid).toBeNull();
+    expect(collect().getAttribute('data-add-state')).toBe('added');
+    expect(collect().textContent).toBe('已加入清单');
+  });
+
+  it('starts the download on the second viewer click, confirms on the third and removes on the fourth', () => {
+    const item = currentItem();
+    const { widget, shadow, state, actions, ui } = createHarness({ currentPages });
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    const viewerAdd = () => shadow.querySelector('.ehD-viewer-add');
+    expect(viewerAdd().getAttribute('data-add-state')).toBe('none');
+
+    click(shadow, '.ehD-viewer-add');
+    expect(actions).toEqual([{ action: 'toggle-gallery', payload: { id: null, gid: '12345', page: null, tab: null } }]);
+
+    state.queue = [item];
+    state.currentItem = item;
+    widget.refresh();
+    expect(viewerAdd().getAttribute('data-add-state')).toBe('added');
+
+    click(shadow, '.ehD-viewer-add');
+    expect(actions[actions.length - 1]).toEqual({ action: 'start-item', payload: { id: '12345_abcdef0123', gid: '12345', page: null, tab: null } });
+    expect(ui.tab).toBe('current');
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+
+    item.status = 'downloading';
+    widget.refresh();
+    expect(viewerAdd().getAttribute('data-add-state')).toBe('added');
+    click(shadow, '.ehD-viewer-add');
+    expect(viewerAdd().getAttribute('data-add-state')).toBe('confirm');
+    expect(viewerAdd().getAttribute('aria-pressed')).toBe('true');
+    expect(viewerAdd().getAttribute('aria-label')).toBe('确认移除？');
+    expect(viewerAdd().getAttribute('title')).toBe('确认移除？');
+    expect(viewerAdd().innerHTML).toContain('M3.2 6.3h10.6');
+    expect(viewerAdd().innerHTML).toContain('M15.9 5.4');
+
+    vi.advanceTimersByTime(3000);
+    expect(viewerAdd().getAttribute('data-add-state')).toBe('added');
+    expect(viewerAdd().innerHTML).toContain('M12 3v12');
+
+    click(shadow, '.ehD-viewer-add');
+    expect(viewerAdd().getAttribute('data-add-state')).toBe('confirm');
+    click(shadow, '.ehD-viewer-add');
+    expect(actions[actions.length - 1]).toEqual({ action: 'toggle-gallery', payload: { id: null, gid: '12345', page: null, tab: null } });
+    expect(ui.addConfirmGid).toBeNull();
+    widget.refresh();
+    expect(viewerAdd().getAttribute('data-add-state')).toBe('added');
+    expect(viewerAdd().innerHTML).toContain('M12 3v12');
+  });
+
+  it('enters confirm directly for a done viewer item and restores done after 3s', () => {
+    const done = currentItem();
+    done.status = 'done';
+    const { shadow, actions } = createHarness({ queue: [done], currentItem: done, currentPages });
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    const viewerAdd = () => shadow.querySelector('.ehD-viewer-add');
+    expect(viewerAdd().getAttribute('data-add-state')).toBe('done');
+    click(shadow, '.ehD-viewer-add');
+    expect(actions.length).toBe(0);
+    expect(viewerAdd().getAttribute('data-add-state')).toBe('confirm');
+    expect(viewerAdd().getAttribute('aria-label')).toBe('确认移除？');
+    expect(viewerAdd().innerHTML).toContain('M3.2 6.3h10.6');
+    vi.advanceTimersByTime(3000);
+    expect(viewerAdd().getAttribute('data-add-state')).toBe('done');
+    expect(viewerAdd().getAttribute('aria-label')).toBe('已下载');
+    expect(viewerAdd().innerHTML).toContain('m5 12 5 5L20 7');
+    click(shadow, '.ehD-viewer-add');
+    expect(viewerAdd().getAttribute('data-add-state')).toBe('confirm');
+    click(shadow, '.ehD-viewer-add');
+    expect(actions).toEqual([{ action: 'toggle-gallery', payload: { id: null, gid: '12345', page: null, tab: null } }]);
+  });
+
+  it('resumes paused viewer items through start-item on the second click', () => {
+    const paused = currentItem();
+    paused.status = 'paused';
+    const { shadow, actions } = createHarness({ queue: [paused], currentItem: paused, currentPages });
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    click(shadow, '.ehD-viewer-add');
+    expect(actions).toEqual([{ action: 'start-item', payload: { id: '12345_abcdef0123', gid: '12345', page: null, tab: null } }]);
+    expect(shadow.querySelector('.ehD-viewer-add').getAttribute('data-add-state')).toBe('added');
+  });
+
+  it('keeps the confirm state scoped to one gid and clears it on viewer close or item removal', () => {
+    const first = firstItem();
+    const second = secondItem();
+    const { widget, shadow, state, ui } = createHarness({ scenario: 'listing', listing, queue: [first, second], pagesByKey: listingPages });
+    const toggle = (gid) => shadow.querySelector(`.ehD-add-toggle[data-gid="${gid}"]`);
+
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(ui.tab).toBe('list');
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(toggle('4435713').getAttribute('data-add-state')).toBe('confirm');
+    expect(toggle('4435725').getAttribute('data-add-state')).toBe('added');
+
+    click(shadow, '.ehD-add-toggle[data-gid="4435725"]');
+    expect(ui.tab).toBe('list');
+    expect(ui.addConfirmGid).toBeNull();
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    expect(toggle('4435713').getAttribute('data-add-state')).toBe('added');
+    expect(toggle('4435725').getAttribute('data-add-state')).toBe('added');
+
+    click(shadow, '.ehD-add-toggle[data-gid="4435725"]');
+    expect(toggle('4435725').getAttribute('data-add-state')).toBe('confirm');
+    expect(toggle('4435713').getAttribute('data-add-state')).toBe('added');
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(toggle('4435713').getAttribute('data-add-state')).toBe('confirm');
+    expect(toggle('4435725').getAttribute('data-add-state')).toBe('added');
+
+    state.queue = [second];
+    widget.refresh();
+    expect(ui.addConfirmGid).toBeNull();
+    expect(toggle('4435713').getAttribute('data-add-state')).toBe('none');
+
+    const galleryItem = currentItem();
+    const viewerHarness = createHarness({ queue: [galleryItem], currentItem: galleryItem, currentPages });
+    click(viewerHarness.shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    click(viewerHarness.shadow, '.ehD-viewer-add');
+    click(viewerHarness.shadow, '.ehD-viewer-add');
+    expect(viewerHarness.shadow.querySelector('.ehD-viewer-add').getAttribute('data-add-state')).toBe('confirm');
+    click(viewerHarness.shadow, '.ehD-viewer-close');
+    expect(viewerHarness.ui.addConfirmGid).toBeNull();
+    click(viewerHarness.shadow, '[data-action="open-page-viewer"][data-page="1"]');
+    expect(viewerHarness.shadow.querySelector('.ehD-viewer-add').getAttribute('data-add-state')).toBe('added');
+    expect(viewerHarness.actions.filter((entry) => entry.action === 'toggle-gallery').length).toBe(0);
+  });
+
+  it('uses the gallery display title in the jump-to-list toast', () => {
+    const item = makeItem(1, { gid: '4435713', token: '394ebf9d8b', id: '4435713_394ebf9d8b', title: 'English Title', subtitle: '日本語タイトル' });
+    const { shadow, ui } = createHarness({
+      scenario: 'listing',
+      listing,
+      queue: [item],
+      pagesByKey: listingPages,
+      settings: { 'gallery-title': 'japanese' },
+    });
+    click(shadow, '.ehD-add-toggle[data-gid="4435713"]');
+    expect(ui.tab).toBe('list');
+    const toasts = shadow.querySelectorAll('.ehD-toast');
+    expect(toasts[toasts.length - 1].textContent).toBe('已在清单中：日本語タイトル');
   });
 });
 
@@ -3393,7 +3724,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.60');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.61');
     widget.destroy();
   });
 

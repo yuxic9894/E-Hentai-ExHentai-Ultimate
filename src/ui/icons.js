@@ -9,6 +9,7 @@ var ICONS = {
 	play: '<path d="m8 5 11 7-11 7V5Z"/>',
 	pause: '<path d="M9 5v14M15 5v14"/>',
 	trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+	trashQuestion: '<path d="M3.2 6.3h10.6M6.6 6.3V4h4.2v2.3M4.7 6.3l.8 13h7l.8-13M7.6 10v6M10.4 10v6"/><path d="M15.9 5.4c0-1.6 1.3-2.8 2.9-2.8s2.9 1.2 2.9 2.7c0 1.3-.8 2-1.8 2.6-.9.5-1.4 1-1.4 2"/><path d="M18.5 12.9h.01"/>',
 	retry: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
 	x: '<path d="M6 6l12 12M18 6 6 18"/>',
 	chevronDown: '<path d="m6 9 6 6 6-6"/>',

@@ -14,6 +14,7 @@ const panelDetailSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-deta
 const panelCurrentSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-current.js'), 'utf8');
 const panelListingSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-listing.js'), 'utf8');
 const panelLogSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-log.js'), 'utf8');
+const iconsSource = readFileSync(resolve(process.cwd(), 'src/ui/icons.js'), 'utf8');
 
 describe('styles.css (v2 Shadow DOM widget)', () => {
   it('is imported as text by widget.js and injected into the shadow root', () => {
@@ -369,11 +370,25 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-split-pages\s*\{[^}]*max-height:\s*360px/);
   });
 
-  it('styles the three add states and downloaded pill with accent and success tokens', () => {
+  it('styles the add states (none / added / done / confirm) and downloaded pill with accent, success and danger tokens', () => {
     expect(css).toMatch(/\.ehD-collect-btn\[data-add-state="added"\]\s*\{[^}]*background:\s*var\(--accent-soft\);[^}]*color:\s*var\(--accent\)/);
     expect(css).toMatch(/\.ehD-collect-btn\[data-add-state="done"\]\s*\{[^}]*background:\s*var\(--success-bg\);[^}]*color:\s*var\(--success\)/);
     expect(css).toMatch(/\.ehD-add-toggle\[data-add-state="done"\]\s*\{[^}]*background:\s*var\(--success-bg\);[^}]*color:\s*var\(--success\)/);
     expect(css).toMatch(/\.ehD-viewer-add\[data-add-state="done"\]\s*\{[^}]*background:\s*var\(--success-bg\);[^}]*color:\s*var\(--success\)/);
+    expect(css).toMatch(/\.ehD-collect-btn\[data-add-state="confirm"\]\s*\{[^}]*border-color:\s*var\(--danger\);[^}]*background:\s*var\(--danger-bg\);[^}]*color:\s*var\(--danger\)/);
+    expect(css).toMatch(/\.ehD-collect-btn\[data-add-state="confirm"\]:hover:not\(:disabled\)\s*\{[^}]*background:\s*var\(--danger-bg\);[^}]*color:\s*var\(--danger\)/);
+    expect(css).toMatch(/\.ehD-add-toggle\[data-add-state="confirm"\]\s*\{[^}]*border-color:\s*var\(--danger\);[^}]*background:\s*var\(--danger-bg\);[^}]*color:\s*var\(--danger\)/);
+    expect(css).toMatch(/\.ehD-add-toggle\[data-add-state="confirm"\]:hover\s*\{[^}]*background:\s*var\(--danger-bg\);[^}]*color:\s*var\(--danger\)/);
+    expect(css).toMatch(/\.ehD-viewer-add\[data-add-state="confirm"\]\s*\{[^}]*border-color:\s*var\(--danger\);[^}]*background:\s*var\(--danger-bg\);[^}]*color:\s*var\(--danger\)/);
+    expect(css).toMatch(/\.ehD-viewer-add\[data-add-state="confirm"\]:hover:not\(:disabled\)\s*\{[^}]*background:\s*var\(--danger-bg\);[^}]*color:\s*var\(--danger\)/);
+    expect(css).toMatch(/\.ehD-add-toggle\[data-add-state="confirm"\] \.ehD-icon\s*\{[^}]*width:\s*17px;\s*height:\s*17px/);
+    expect(css).toMatch(/\.ehD-viewer-add\[data-add-state="confirm"\] \.ehD-icon\s*\{[^}]*width:\s*18px;\s*height:\s*18px/);
+    expect(css).toContain('--danger: #b42318;');
+    expect(css).toContain('--danger: #ff8f86;');
+    expect(css).toContain('--danger-bg: #fdecea;');
+    expect(css).toContain('--danger-bg: #3a1b1a;');
+    expect(iconsSource).toContain('trashQuestion:');
+    expect(iconsSource).toMatch(/trashQuestion: '[^']*M3\.2 6\.3h10\.6[^']*M15\.9 5\.4[^']*'/);
     expect(css).toMatch(/\.ehD-state-pill--done::before\s*\{\s*display:\s*none;\s*\}/);
     expect(css).toMatch(/\.ehD-state-pill--done \.ehD-icon\s*\{[^}]*width:\s*11px/);
     expect(css).not.toContain('.ehD-split-title');
@@ -385,9 +400,12 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(listingCss).toContain('--success-bg: #153321;');
     expect(listingCss).toMatch(/\.ehD-add-btn\[data-add-state="done"\]\s*\{[^}]*background:\s*var\(--success-bg\);[^}]*color:\s*var\(--success\)/);
     expect(widgetSource).toContain('data-add-state');
-    expect(widgetSource).toContain("addListState(viewerGid && ctx.queueByGid ? ctx.queueByGid[viewerGid] : null, 'listing.addOne')");
-    expect(panelCurrentSource).toContain("addListState(item, 'gallery.addToList')");
-    expect(panelListingSource).toContain("addListState(item, 'listing.addOne')");
+    expect(widgetSource).toContain("addListState(viewerGid && ctx.queueByGid ? ctx.queueByGid[viewerGid] : null, 'listing.addOne', viewerAddConfirm)");
+    expect(widgetSource).toContain('function handleAddListClick(action, el)');
+    expect(widgetSource).toContain("deps.onAction('start-item', { id: item.id || null, gid: gid, page: null, tab: null })");
+    expect(widgetSource).toContain('addConfirmGid');
+    expect(panelCurrentSource).toContain("addListState(item, 'gallery.addToList', confirming)");
+    expect(panelListingSource).toContain("addListState(item, 'listing.addOne', confirming)");
     expect(panelListSource).toContain('ehD-state-pill--done');
     expect(panelListSource).toContain("(item.status === 'done' ? icon('check') : '')");
     expect(panelListSource).not.toContain('outputLine');
