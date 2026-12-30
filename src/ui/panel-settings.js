@@ -128,13 +128,15 @@ var SETTINGS_SCHEMA = [
 		group: 'advanced',
 		default: false,
 		disabled: function (ctx) { return !ctx.favoriteAvailable; },
-		disabledTitleKey: 's.auto-favorite.unavailable'
+		disabledTitleKey: 's.auto-favorite.unavailable',
+		append: ['favorite-category']
 	},
 	{
 		key: 'favorite-category',
 		type: 'select',
 		group: 'advanced',
 		default: 0,
+		attachedTo: 'auto-favorite',
 		disabled: function (ctx) { return !ctx.favoriteAvailable; },
 		disabledTitleKey: 's.auto-favorite.unavailable'
 	},
@@ -187,7 +189,7 @@ function renderControl(entry, setting, ctx) {
 		for (var index = FAVORITE_CATEGORY_MIN; index <= FAVORITE_CATEGORY_MAX; index++) {
 			optionsHtml += '<option value="' + index + '"' + (numericValue === index ? ' selected' : '') + '>' + esc(favoriteCategoryLabel(index, categories)) + '</option>';
 		}
-		return '<select class="ehD-select" data-setting="' + esc(entry.key) + '"' + (disabled ? ' disabled' : '') + '>' + optionsHtml + '</select>';
+		return '<select class="ehD-select" data-setting="' + esc(entry.key) + '" aria-label="' + esc(t('s.' + entry.key)) + '"' + (disabled ? ' disabled' : '') + '>' + optionsHtml + '</select>';
 	}
 	if (entry.type === 'number') {
 		attrs = 'type="number" ' + attrs;
@@ -241,7 +243,16 @@ function renderSettingRow(entry, ctx) {
 			controls[sub.paramName || sub.key] = renderControl(sub, setting);
 		});
 		var inner = entry.inline && entry.inline.length ? interpolateLabel(label, controls) : esc(label);
-		content = '<label class="ehD-check-row"><input class="ehD-input-check" type="checkbox" data-setting="' + esc(entry.key) + '"' + (setting[entry.key] ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span>' + inner + '</span></label>';
+		var appended = '';
+		(entry.append || []).forEach(function (subKey) {
+			var subEntry = getSchemaEntry(subKey);
+			if (subEntry) appended += renderControl(subEntry, setting, ctx);
+		});
+		var checkboxRowClass = 'ehD-setting-row' + disabledClass + (appended ? ' ehD-setting-row--inline' : '');
+		return '<div class="' + checkboxRowClass + '"' + disabledTitle + '>' +
+			'<label class="ehD-check-row"><input class="ehD-input-check" type="checkbox" data-setting="' + esc(entry.key) + '"' + (setting[entry.key] ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span>' + inner + '</span></label>' +
+			appended +
+		'</div>';
 	}
 	else if (entry.type === 'number' || entry.type === 'text' || entry.type === 'select') {
 		var input = renderControl(entry, setting, ctx);
@@ -315,7 +326,7 @@ function renderSettingsTab(ctx) {
 		});
 	}
 	else if (ctx.settingsTab === 'advanced') {
-		SETTINGS_SCHEMA.filter(function (entry) { return entry.group === 'advanced'; }).forEach(function (entry) {
+		SETTINGS_SCHEMA.filter(function (entry) { return entry.group === 'advanced' && !entry.attachedTo; }).forEach(function (entry) {
 			html += renderSettingRow(entry, ctx);
 		});
 		html += '<div class="ehD-inline-note" style="margin-top:10px;align-items:flex-start">' + icon('info') + '<span><strong>' + esc(t('settings.builtin.title')) + '</strong><br>' + esc(t('settings.builtin.list')) + '</span></div>';

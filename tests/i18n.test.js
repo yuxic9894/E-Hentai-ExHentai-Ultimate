@@ -84,7 +84,7 @@ describe('i18n tables', () => {
       'zh-CN': {
         autoFavorite: '下载完成后加入收藏夹',
         unavailable: '未登录或无法读取收藏夹分类，暂不可用',
-        category: '收藏夹分类：{select}',
+        category: '收藏夹分类',
         added: '已加入收藏夹：{title} → {category}',
         already: '已在收藏夹中：{title} ({category})',
         skipped: '已跳过加入收藏夹(未登录或无法读取收藏夹分类)：{title}',
@@ -96,7 +96,7 @@ describe('i18n tables', () => {
       en: {
         autoFavorite: 'Add to favorites after download completes',
         unavailable: 'Log in and load your favorite categories to use this',
-        category: 'Favorite category: {select}',
+        category: 'Favorite category',
         added: 'Added to favorites: {title} → {category}',
         already: 'Already in favorites: {title} ({category})',
         skipped: 'Skipped adding to favorites (not logged in or categories unavailable): {title}',
@@ -108,7 +108,7 @@ describe('i18n tables', () => {
       ja: {
         autoFavorite: 'ダウンロード完了後にお気に入りに追加',
         unavailable: 'ログインしてお気に入りカテゴリを取得すると利用できます',
-        category: 'お気に入りカテゴリ：{select}',
+        category: 'お気に入りカテゴリ',
         added: 'お気に入りに追加：{title} → {category}',
         already: 'すでにお気に入りに登録済み：{title}（{category}）',
         skipped: 'お気に入りへの追加をスキップ（未ログインまたはカテゴリ取得不可）：{title}',
@@ -120,7 +120,7 @@ describe('i18n tables', () => {
       ko: {
         autoFavorite: '다운로드 완료 후 즐겨찾기에 추가',
         unavailable: '로그인하고 즐겨찾기 카테고리를 불러와야 사용할 수 있습니다',
-        category: '즐겨찾기 카테고리: {select}',
+        category: '즐겨찾기 카테고리',
         added: '즐겨찾기에 추가됨: {title} → {category}',
         already: '이미 즐겨찾기에 있음: {title} ({category})',
         skipped: '즐겨찾기 추가 건너뜀(로그인하지 않았거나 카테고리를 불러올 수 없음): {title}',
@@ -144,7 +144,8 @@ describe('i18n tables', () => {
       expect(table['favorite.reason.site'], `${lang} favorite.reason.site`).toBe(labels.site);
     }
     for (const [name, table] of Object.entries(tables)) {
-      expect(table['s.favorite-category'], name).toContain('{select}');
+      expect(table['s.favorite-category'], name).not.toContain('{select}');
+      expect(table['s.favorite-category'], name).not.toContain('：');
       expect(table['log.favorite.added'], name).toContain('{title}');
       expect(table['log.favorite.added'], name).toContain('{category}');
       expect(table['log.favorite.failed'], name).toContain('{reason}');
@@ -591,5 +592,27 @@ describe('main.js UI text', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/main.js'), 'utf8');
     const matches = source.match(/[\u4e00-\u9fff]+/g) || [];
     expect(matches).toEqual([]);
+  });
+});
+
+describe('range dialog labels', () => {
+  it('reuses the four-language page range labels for the long-press dialog', () => {
+    const keys = ['gallery.range', 'gallery.range.placeholder', 'gallery.range.title', 'list.split.rangeApply', 'list.split.rangeInvalid', 'list.split.noSelection', 'settings.cancel'];
+    for (const [name, table] of Object.entries(tables)) {
+      for (const key of keys) expect(table[key], `${name} ${key}`).toBeTruthy();
+    }
+    expect(zhCN['gallery.range']).toBe('页码范围');
+    expect(zhCN['gallery.range.placeholder']).toBe('例如 -10,!8,12,14-20,70-');
+    expect(zhCN['list.split.rangeApply']).toBe('应用');
+    expect(zhCN['settings.cancel']).toBe('取消');
+    expect(zhCN['list.split.rangeInvalid']).toBe('页码范围格式不正确');
+    expect(zhCN['list.split.noSelection']).toBe('未选择任何图片');
+    expect(en['gallery.range']).toBe('Pages Range');
+    expect(en['list.split.rangeApply']).toBe('Apply');
+    expect(en['settings.cancel']).toBe('Cancel');
+    expect(ja['gallery.range']).toBe('ページ範囲');
+    expect(ja['settings.cancel']).toBe('キャンセル');
+    expect(ko['gallery.range']).toBe('페이지 범위');
+    expect(ko['settings.cancel']).toBe('취소');
   });
 });

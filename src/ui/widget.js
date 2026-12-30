@@ -2,6 +2,7 @@ import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, fmtNum, formatTime, addListState } from './format.js';
 import { createAddFlow } from './add-flow.js';
+import { createLongPress } from './long-press.js';
 import { renderCurrentTab } from './panel-current.js';
 import { renderListingTab } from './panel-listing.js';
 import { renderListTab, renderListItems, renderListFooter } from './panel-list.js';
@@ -14,7 +15,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.63';
+var VERSION = '2.0.64';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function resolveViewerSwipe(dx, dy) {
@@ -209,6 +210,7 @@ function mountWidget(deps) {
 		viewerFlowRange: null,
 		splitRangeDraft: '',
 		splitRangeError: '',
+		rangeDialog: null,
 		splitPageWindow: SPLIT_PAGE_WINDOW,
 		currentPageWindow: SPLIT_PAGE_WINDOW,
 		scrollByTab: {},
@@ -270,6 +272,18 @@ function mountWidget(deps) {
 	(doc.documentElement || doc.body).appendChild(host);
 	var widgetEl = shadow.getElementById('ehd-widget');
 	var toastsEl = shadow.getElementById('ehd-toasts');
+	var rangeLongPress = createLongPress({
+		document: doc,
+		window: win,
+		roots: [win, doc, shadow],
+		scrollRoots: [win, doc, shadow],
+		selector: '.ehD-viewer-add',
+		onTrigger: function (info) {
+			var target = info && info.target;
+			var gid = target && typeof target.getAttribute === 'function' ? target.getAttribute('data-gid') : '';
+			if (gid) showRangeDialog(gid, 'viewer');
+		}
+	});
 
 	function attrValue(node, attr) {
 		return attr.namespaceURI ? node.getAttributeNS(attr.namespaceURI, attr.localName) : node.getAttribute(attr.name);
@@ -2283,7 +2297,7 @@ function mountWidget(deps) {
 			if (viewerDrag && viewerDrag.mode === 'swipe') viewerDrag = null;
 		}
 		var anim = ui.panelClosing ? 'closing' : ui.panelAnim;
-		var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx);
+		var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx) + renderRangeDialogHtml();
 		var deferList = !!(ui.open && ctx.tab === 'list');
 		var skipSelectors = [];
 		if (deferList) skipSelectors.push(ctx.splitMode ? '.ehD-split-list' : '.ehD-queue-list');
@@ -2664,6 +2678,7 @@ function mountWidget(deps) {
 	function closeViewer() {
 		ui.viewer = null;
 		ui.viewerImmersive = false;
+		ui.rangeDialog = null;
 		viewerSwipeTouch = null;
 		if (viewerDrag && viewerDrag.mode === 'swipe') viewerDrag = null;
 		clearAddConfirm();
@@ -2686,6 +2701,138 @@ function mountWidget(deps) {
 		if (ctx.queueByGid && ctx.queueByGid[gid]) return ctx.queueByGid[gid];
 		if (ctx.currentItem && String(ctx.currentItem.gid) === String(gid)) return ctx.currentItem;
 		return null;
+	}
+
+	function resolveRangeDialogInfo(gid) {
+		var ctx = lastCtx || {};
+		var targetGid = String(gid);
+		var queueItem = ctx.queueByGid ? ctx.queueByGid[targetGid] : null;
+		if (!queueItem && ctx.currentItem && String(ctx.currentItem.gid) === targetGid) queueItem = ctx.currentItem;
+		var listingRef = null;
+		var listing = ctx.listing || [];
+		for (var i = 0; i < listing.length; i++) {
+			if (String(listing[i].gid) === targetGid) {
+				listingRef = listing[i];
+				break;
+			}
+		}
+		var viewer = ctx.viewer || null;
+		var viewerMatches = false;
+		if (viewer) {
+			if (viewer.source === 'listing') viewerMatches = String(viewer.id) === targetGid;
+			else if (viewer.source === 'current') viewerMatches = String(viewer.id) === targetGid || !!(viewer.gallery && String(viewer.gallery.gid) === targetGid);
+			else viewerMatches = !!(viewer.gallery && String(viewer.gallery.gid) === targetGid) || !!(queueItem && String(viewer.id) === String(queueItem.id));
+		}
+		var gallery = ctx.gallery && String(ctx.gallery.gid) === targetGid ? ctx.gallery : null;
+		var title = '';
+		var total = 0;
+		var range = '';
+		if (queueItem) {
+			title = queueItem.title || '';
+			total = Math.max(Number(queueItem.totalPages) || 0, Number(queueItem.pages) || 0);
+			if (queueItem.options && queueItem.options.range) range = queueItem.options.range;
+		}
+		if (viewer && viewerMatches && viewer.gallery) {
+			if (!title) title = viewer.gallery.title || '';
+			var viewerPages = viewer.pages && viewer.pages.pages ? viewer.pages.pages.length : 0;
+			total = Math.max(total, Number(viewer.total) || 0, viewerPages, Number(viewer.gallery.pages) || 0);
+			if (!range && viewer.gallery.options && viewer.gallery.options.range) range = viewer.gallery.options.range;
+		}
+		if (listingRef) {
+			if (!title) title = listingRef.title || '';
+			total = Math.max(total, Number(listingRef.pages) || 0);
+			if (!range && listingRef.options && listingRef.options.range) range = listingRef.options.range;
+		}
+		if (gallery) {
+			if (!title) title = gallery.title || '';
+			total = Math.max(total, Number(gallery.pages) || 0);
+		}
+		if (!range && ctx.listingDraftOptions && ctx.listingDraftOptions[targetGid] && ctx.listingDraftOptions[targetGid].range) {
+			range = ctx.listingDraftOptions[targetGid].range;
+		}
+		if (!range && gallery && ctx.options && ctx.options.range) range = ctx.options.range;
+		return { title: title, total: total, range: range || '' };
+	}
+
+	function focusRangeInput(selectAll) {
+		var input = shadow.querySelector('[data-range-input]');
+		if (!input || typeof input.focus !== 'function') return;
+		try { input.focus({ preventScroll: true }); } catch (e) { try { input.focus(); } catch (e2) {} }
+		if (selectAll && typeof input.select === 'function') {
+			try { input.select(); } catch (e3) {}
+		}
+	}
+
+	function showRangeDialog(gid, origin) {
+		gid = String(gid || '');
+		if (!gid) return;
+		var info = resolveRangeDialogInfo(gid);
+		ui.rangeDialog = {
+			gid: gid,
+			origin: origin === 'listing' ? 'listing' : 'viewer',
+			title: info.title || '',
+			total: info.total || 0,
+			draft: info.range || '',
+			error: ''
+		};
+		render();
+		focusRangeInput(true);
+	}
+
+	function cancelRangeDialog() {
+		if (!ui.rangeDialog) return false;
+		ui.rangeDialog = null;
+		return true;
+	}
+
+	function applyRangeDialog() {
+		var dialog = ui.rangeDialog;
+		if (!dialog) return;
+		var input = shadow.querySelector('[data-range-input]');
+		var text = input ? input.value : dialog.draft;
+		var info = resolveRangeDialogInfo(dialog.gid);
+		var total = info.total || dialog.total || 0;
+		var result = applyRangeSelection({}, text, total);
+		if (result.error) {
+			dialog.draft = text;
+			dialog.error = result.error === 'empty' ? t('list.split.noSelection') : t('list.split.rangeInvalid');
+			render();
+			focusRangeInput(false);
+			return;
+		}
+		var patch = { range: result.range, excludedPages: [] };
+		var queueItem = findAddItem(dialog.gid);
+		if (queueItem && queueItem.id) {
+			if (typeof deps.onSplitSelectionChange === 'function') deps.onSplitSelectionChange(queueItem.id, patch);
+		}
+		else if (typeof deps.onRangeApply === 'function') {
+			deps.onRangeApply(dialog.gid, patch, { origin: dialog.origin });
+		}
+		else if (typeof deps.onSplitSelectionChange === 'function') {
+			deps.onSplitSelectionChange('listing:' + dialog.gid, patch);
+		}
+		ui.rangeDialog = null;
+		render();
+	}
+
+	function renderRangeDialogHtml() {
+		var dialog = ui.rangeDialog;
+		if (!dialog) return '';
+		var title = dialog.title || '';
+		var errorHtml = dialog.error ? '<div class="ehD-split-error ehD-range-dialog-error" role="alert">' + esc(dialog.error) + '</div>' : '';
+		return '<div class="ehD-range-dialog" role="dialog" aria-label="' + esc(t('gallery.range')) + '" data-range-dialog="' + esc(dialog.gid) + '" data-range-origin="' + esc(dialog.origin) + '">' +
+			'<div class="ehD-range-dialog-head">' +
+				'<span class="ehD-range-dialog-title">' + esc(t('gallery.range')) + '</span>' +
+				(title ? '<span class="ehD-range-dialog-gallery" title="' + esc(title) + '">' + esc(title) + '</span>' : '') +
+			'</div>' +
+			'<div class="ehD-range-dialog-row">' +
+				'<input class="ehD-text-input ehD-text-input--mono ehD-range-dialog-input" type="text" data-range-input value="' + esc(dialog.draft || '') + '" placeholder="' + esc(t('gallery.range.placeholder')) + '" aria-label="' + esc(t('gallery.range')) + '" title="' + esc(t('gallery.range.title')) + '" autocomplete="off" spellcheck="false">' +
+				'<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="range-apply">' + esc(t('list.split.rangeApply')) + '</button>' +
+				'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="range-cancel">' + esc(t('settings.cancel')) + '</button>' +
+			'</div>' +
+			'<div class="ehD-range-dialog-hint">' + esc(t('gallery.range.title')) + '</div>' +
+			errorHtml +
+		'</div>';
 	}
 
 	function clearAddConfirm() {
@@ -2739,6 +2886,14 @@ function mountWidget(deps) {
 	function handleUiAction(action, el) {
 		if (action === 'noop') return true;
 		if (action === 'toggle-gallery' || action === 'collect-current') return handleAddListClick(action, el);
+		if (action === 'range-apply') {
+			applyRangeDialog();
+			return true;
+		}
+		if (action === 'range-cancel') {
+			if (cancelRangeDialog()) render();
+			return true;
+		}
 		if (action === 'toggle-info') {
 			var infoKey = el.dataset.info || '';
 			ui.infoOpen = ui.infoOpen === infoKey ? null : infoKey;
@@ -3143,6 +3298,10 @@ function mountWidget(deps) {
 			ui.splitRangeDraft = el.value;
 			return;
 		}
+		if (el.dataset.rangeInput !== undefined) {
+			if (ui.rangeDialog) ui.rangeDialog.draft = el.value;
+			return;
+		}
 		if (el.dataset.setting) {
 			if (el.disabled) return;
 			var settingKey = el.dataset.setting;
@@ -3193,6 +3352,22 @@ function mountWidget(deps) {
 		if (event.defaultPrevented) return;
 		var target = event.target;
 		var panelTarget = isPanelKeyboardTarget(target);
+		if (target && typeof target.closest === 'function' && target.closest('.ehD-range-dialog')) panelTarget = true;
+		if (ui.rangeDialog) {
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				event.stopPropagation();
+				cancelRangeDialog();
+				render();
+				return;
+			}
+			if (event.key === 'Enter' && target && typeof target.closest === 'function' && target.closest('.ehD-range-dialog') && !target.closest('button')) {
+				event.preventDefault();
+				event.stopPropagation();
+				applyRangeDialog();
+				return;
+			}
+		}
 		if (ui.viewer) {
 			if (event.key === 'Escape') {
 				event.preventDefault();
@@ -3273,7 +3448,7 @@ function mountWidget(deps) {
 	}
 
 	function onDocumentClick(event) {
-		if (!ui.viewer && !ui.infoOpen) return;
+		if (!ui.viewer && !ui.infoOpen && !ui.rangeDialog) return;
 		var clickTarget = event.target;
 		if (clickTarget && typeof clickTarget.closest === 'function' && clickTarget.closest('[data-ehd-save]')) return;
 		var path = typeof event.composedPath === 'function' ? event.composedPath() : [];
@@ -3284,11 +3459,13 @@ function mountWidget(deps) {
 		var inViewerPanel = false;
 		var inPanelChrome = false;
 		var inViewerMinimize = false;
+		var inRangeDialog = false;
 		for (var i = 0; i < path.length; i++) {
 			var node = path[i];
 			if (!node || !node.classList) continue;
 			if (node.classList.contains('ehD-viewer-panel')) inViewerPanel = true;
 			else if (node.classList.contains('ehD-panel') || node.classList.contains('ehD-launcher')) inPanelChrome = true;
+			else if (node.classList.contains('ehD-range-dialog')) inRangeDialog = true;
 			if (node.getAttribute && node.getAttribute('data-action') === 'minimize') inViewerMinimize = true;
 		}
 		if (!path.length) {
@@ -3296,12 +3473,24 @@ function mountWidget(deps) {
 			if (target && typeof target.closest === 'function') {
 				if (target.closest('.ehD-viewer-panel')) inViewerPanel = true;
 				else if (target.closest('.ehD-panel') || target.closest('.ehD-launcher')) inPanelChrome = true;
+				else if (target.closest('.ehD-range-dialog')) inRangeDialog = true;
 				if (target.closest('[data-action="minimize"]')) inViewerMinimize = true;
 			}
 		}
+		var dialogCancelled = false;
+		if (ui.rangeDialog && !inRangeDialog) {
+			ui.rangeDialog = null;
+			dialogCancelled = true;
+		}
 		if (ui.viewer) {
-			if (inViewerPanel) return;
-			if (inViewerMinimize) return;
+			if (inViewerPanel || inRangeDialog) {
+				if (dialogCancelled) render();
+				return;
+			}
+			if (inViewerMinimize) {
+				if (dialogCancelled) render();
+				return;
+			}
 			if (inPanelChrome) {
 				event.preventDefault();
 				event.stopPropagation();
@@ -3313,9 +3502,15 @@ function mountWidget(deps) {
 			closeViewer();
 			return;
 		}
-		if (inViewerPanel || inPanelChrome) return;
+		if (inViewerPanel || inPanelChrome || inRangeDialog) {
+			if (dialogCancelled) render();
+			return;
+		}
 		if (ui.infoOpen) {
 			ui.infoOpen = null;
+			render();
+		}
+		else if (dialogCancelled) {
 			render();
 		}
 	}
@@ -3352,6 +3547,7 @@ function mountWidget(deps) {
 		viewerSwipeTouch = null;
 		if (confirmTimer !== null) clearTimeout(confirmTimer);
 		addFlow.dispose();
+		rangeLongPress.dispose();
 		if (closingTimer !== null) clearTimeout(closingTimer);
 		clearAccountStripTimer();
 		if (visiblePagesFrame !== null) {
@@ -3396,6 +3592,10 @@ function mountWidget(deps) {
 		},
 		toast: toast,
 		openViewer: openViewer,
+		openRangeDialog: function (target) {
+			if (target && typeof target === 'object') showRangeDialog(target.gid, target.origin);
+			else showRangeDialog(target, 'viewer');
+		},
 		refresh: render,
 		destroy: destroy,
 		getHost: function () { return host; },

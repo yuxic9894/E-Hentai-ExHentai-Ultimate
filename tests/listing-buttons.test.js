@@ -234,6 +234,7 @@ describe('listing buttons three-step add flow', () => {
     const items = { ...initialItems };
     const toggles = [];
     const starts = [];
+    const rangeRequests = [];
     const api = mountListingButtons({
       document: doc,
       getRefs: () => refs,
@@ -248,13 +249,27 @@ describe('listing buttons three-step add flow', () => {
       },
       onView: vi.fn(),
       onAddAll: vi.fn(),
+      onRangeRequest: (gid, item) => {
+        rangeRequests.push({ gid, item });
+        if (callbacks.onRangeRequest) callbacks.onRangeRequest(gid, item);
+      },
     });
     const clickAdd = (gid) => {
       const btn = doc.querySelector(`.ehD-add-btn[data-ehd-add="${gid}"]`);
       btn.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }));
       return btn;
     };
-    return { dom, doc, api, items, toggles, starts, clickAdd };
+    const pointerEvent = (type, x = 100, y = 100, init = {}) => new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, ...init });
+    const press = (gid, ms = 3000) => {
+      const btn = doc.querySelector(`.ehD-add-btn[data-ehd-add="${gid}"]`);
+      btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
+      vi.advanceTimersByTime(ms);
+      btn.dispatchEvent(pointerEvent('pointerup', 100, 100));
+      const release = new dom.window.MouseEvent('click', { bubbles: true, cancelable: true });
+      btn.dispatchEvent(release);
+      return { btn, release };
+    };
+    return { dom, doc, api, items, toggles, starts, rangeRequests, clickAdd, pointerEvent, press };
   }
 
   afterEach(() => {
@@ -457,5 +472,88 @@ describe('listing buttons three-step add flow', () => {
     expect(h.doc.querySelector('.ehD-add-btn').getAttribute('data-add-state')).toBe('confirm');
     h.api.destroy();
     expect(() => vi.advanceTimersByTime(3000)).not.toThrow();
+  });
+
+  it('opens the range dialog after a 3s long press, suppresses the release click and keeps short clicks working', () => {
+    vi.useFakeTimers();
+    const h = setupFlow(views[0].html, {}, {
+      onToggle: (gid, items) => { if (!items[gid]) items[gid] = { status: 'queued' }; },
+    });
+    const btn = h.doc.querySelector('.ehD-add-btn[data-ehd-add="4436004"]');
+    btn.dispatchEvent(h.pointerEvent('pointerdown', 100, 100));
+    expect(btn.classList.contains('ehD-longpress-pressing')).toBe(true);
+    vi.advanceTimersByTime(2999);
+    expect(h.rangeRequests).toEqual([]);
+    expect(h.toggles).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(h.rangeRequests).toEqual([{ gid: '4436004', item: null }]);
+    expect(btn.classList.contains('ehD-longpress-pressing')).toBe(false);
+    btn.dispatchEvent(h.pointerEvent('pointerup', 100, 100));
+    const release = new h.dom.window.MouseEvent('click', { bubbles: true, cancelable: true });
+    btn.dispatchEvent(release);
+    expect(release.defaultPrevented).toBe(true);
+    expect(h.toggles).toEqual([]);
+    expect(h.items['4436004']).toBeUndefined();
+    expect(btn.getAttribute('data-add-state')).toBe('none');
+
+    btn.dispatchEvent(h.pointerEvent('pointerdown', 100, 100));
+    vi.advanceTimersByTime(800);
+    btn.dispatchEvent(h.pointerEvent('pointerup', 100, 100));
+    h.clickAdd('4436004');
+    expect(h.toggles).toEqual(['4436004']);
+    expect(btn.getAttribute('data-add-state')).toBe('added');
+    h.api.destroy();
+  });
+
+  it('passes queued items to onRangeRequest and cancels on pointerup, pointercancel, pointerleave, movement and scroll', () => {
+    vi.useFakeTimers();
+    const h = setupFlow(views[0].html, { '4436004': { status: 'queued' } });
+    const btn = h.doc.querySelector('.ehD-add-btn[data-ehd-add="4436004"]');
+    const cancelCases = [
+      ['pointerup', () => btn.dispatchEvent(h.pointerEvent('pointerup', 100, 100))],
+      ['pointercancel', () => btn.dispatchEvent(h.pointerEvent('pointercancel', 100, 100))],
+      ['pointerleave', () => btn.dispatchEvent(new h.dom.window.MouseEvent('pointerleave', { bubbles: false, cancelable: false }))],
+      ['move 11px', () => btn.dispatchEvent(h.pointerEvent('pointermove', 111, 100))],
+      ['scroll', () => h.doc.dispatchEvent(new h.dom.window.Event('scroll'))],
+    ];
+    for (const [name, cancel] of cancelCases) {
+      btn.dispatchEvent(h.pointerEvent('pointerdown', 100, 100));
+      expect(btn.classList.contains('ehD-longpress-pressing'), name).toBe(true);
+      cancel();
+      expect(btn.classList.contains('ehD-longpress-pressing'), name).toBe(false);
+      vi.advanceTimersByTime(3000);
+      expect(h.rangeRequests, name).toEqual([]);
+    }
+
+    btn.dispatchEvent(h.pointerEvent('pointerdown', 100, 100));
+    btn.dispatchEvent(h.pointerEvent('pointermove', 108, 105));
+    vi.advanceTimersByTime(3000);
+    expect(h.rangeRequests).toEqual([{ gid: '4436004', item: { status: 'queued' } }]);
+    h.api.destroy();
+  });
+
+  it('prevents the context menu while pressing, ignores right clicks and cleans up on destroy', () => {
+    vi.useFakeTimers();
+    const h = setupFlow(views[0].html, {});
+    const btn = h.doc.querySelector('.ehD-add-btn[data-ehd-add="4436004"]');
+    const idleMenu = new h.dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    btn.dispatchEvent(idleMenu);
+    expect(idleMenu.defaultPrevented).toBe(false);
+
+    btn.dispatchEvent(h.pointerEvent('pointerdown', 100, 100));
+    const menu = new h.dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    btn.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+    btn.dispatchEvent(h.pointerEvent('pointerup', 100, 100));
+
+    btn.dispatchEvent(h.pointerEvent('pointerdown', 100, 100, { button: 2 }));
+    vi.advanceTimersByTime(3000);
+    expect(h.rangeRequests).toEqual([]);
+
+    btn.dispatchEvent(h.pointerEvent('pointerdown', 100, 100));
+    h.api.destroy();
+    expect(btn.classList.contains('ehD-longpress-pressing')).toBe(false);
+    expect(() => vi.advanceTimersByTime(3000)).not.toThrow();
+    expect(h.rangeRequests).toEqual([]);
   });
 });

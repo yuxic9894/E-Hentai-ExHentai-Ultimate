@@ -451,7 +451,7 @@ export default {
 	's.file-name': 'Zip 파일 이름을 {input}(으)로 설정 *',
 	's.auto-favorite': '다운로드 완료 후 즐겨찾기에 추가',
 	's.auto-favorite.unavailable': '로그인하고 즐겨찾기 카테고리를 불러와야 사용할 수 있습니다',
-	's.favorite-category': '즐겨찾기 카테고리: {select}',
+	's.favorite-category': '즐겨찾기 카테고리',
 	's.compression-level': '압축 수준을 {input}(으)로 설정 (0~9, 0은 저장만)',
 	's.store-in-fs': 'File System Access API로 대용량 Zip 스트리밍 저장',
 	's.store-in-fs.unsupported': '이 기능은 Chrome / Edge만 지원합니다',

@@ -2,6 +2,7 @@ import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, addListState } from './format.js';
 import { createAddFlow } from './add-flow.js';
+import { createLongPress } from './long-press.js';
 import listingStyle from './listing-style.css';
 
 function mountListingButtons(deps) {
@@ -15,11 +16,26 @@ function mountListingButtons(deps) {
 	var onStart = deps.onStart || function () {};
 	var onView = deps.onView || function () {};
 	var onAddAll = deps.onAddAll || function () {};
+	var onRangeRequest = deps.onRangeRequest || function () {};
+	var win = deps.window || (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
 	var observer = null;
 	var throttleTimer = null;
 	var destroyed = false;
 	var addFlow = createAddFlow({
 		onExpire: function () { refresh(); }
+	});
+	var longPress = createLongPress({
+		document: doc,
+		window: win,
+		roots: [win, doc],
+		scrollRoots: [win, doc],
+		selector: '[data-ehd-add]',
+		onTrigger: function (info) {
+			var btn = info && info.target;
+			var gid = btn && typeof btn.getAttribute === 'function' ? btn.getAttribute('data-ehd-add') : '';
+			if (!gid) return;
+			onRangeRequest(gid, getItem(gid) || null);
+		}
 	});
 
 	function ensureStyle() {
@@ -275,6 +291,7 @@ function mountListingButtons(deps) {
 	function destroy() {
 		destroyed = true;
 		addFlow.dispose();
+		longPress.dispose();
 		if (throttleTimer !== null) clearTimeout(throttleTimer);
 		if (observer) observer.disconnect();
 		doc.removeEventListener('click', onClick, true);

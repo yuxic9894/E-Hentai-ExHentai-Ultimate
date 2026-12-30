@@ -451,7 +451,7 @@ export default {
 	's.file-name': 'Zip 文件名设为 {input} *',
 	's.auto-favorite': '下载完成后加入收藏夹',
 	's.auto-favorite.unavailable': '未登录或无法读取收藏夹分类，暂不可用',
-	's.favorite-category': '收藏夹分类：{select}',
+	's.favorite-category': '收藏夹分类',
 	's.compression-level': '压缩级别设为 {input} (0 ~ 9，0 表示仅存储)',
 	's.store-in-fs': '使用 File System Access API 流式保存大型 Zip',
 	's.store-in-fs.unsupported': '仅 Chrome / Edge 支持此功能',

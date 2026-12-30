@@ -113,6 +113,8 @@ html[data-ehd-theme="dark"] .ehD-page-scope {
   .ehD-add-btn[data-add-state="confirm"]:hover { border-color: var(--danger-fill); background: var(--danger-bg); color: var(--danger); }
 }
 .ehD-add-btn[data-add-state="confirm"] .ehD-icon { width: 16px; height: 16px; }
+.ehD-add-btn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ehD-add-btn.ehD-longpress-pressing { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .ehD-add-btn:active, .ehD-view-btn:active { transform: scale(0.97); }
 .ehD-add-btn .ehD-icon, .ehD-view-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ehD-add-btn:focus-visible, .ehD-view-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

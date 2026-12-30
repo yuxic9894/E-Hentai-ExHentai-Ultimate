@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.63');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.64');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -4143,6 +4143,195 @@ describe('built userscript gallery display name smoke test', () => {
         return !!(title && title.textContent === '最初の日本語タイトル');
       });
       expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+});
+
+describe('built userscript long-press range dialog smoke test', () => {
+  const viewerGalleryHtml = `<!DOCTYPE html><html><head><title>Sample Gallery Title</title></head><body>
+<div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>
+<div id="gdd"><table>
+<tr><td class="gdt1">File Size:</td><td class="gdt2">12.34 MiB</td></tr>
+<tr><td class="gdt1">Length:</td><td class="gdt2">2 pages</td></tr>
+<tr><td class="gdt1">Posted:</td><td class="gdt2">2026-12-01 12:34</td></tr>
+</table></div>
+<div class="gpc">Showing 1 - 2 of 2 images</div>
+<h1 id="gn">Sample Gallery Title</h1>
+<div id="gdc"><div class="cs">Doujinshi</div></div>
+<div id="gdn">uploader</div>
+<div id="gdt">
+<a href="https://e-hentai.org/s/a1/12345-1"><div title="Page 1: 001.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/s.webp) 0 0 no-repeat"></div></a>
+<a href="https://e-hentai.org/s/a2/12345-2"><div title="Page 2: 002.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/s.webp) -200px 0 no-repeat"></div></a>
+</div>
+</body></html>`;
+
+  function setupGM(w, stored) {
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? JSON.stringify({}) : stored[key]);
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+  }
+
+  function mockNetwork(w) {
+    class FailingXHR {
+      constructor() {
+        this.status = 0;
+        this.responseText = '';
+        this.timeout = 0;
+        this.onload = null;
+        this.onerror = null;
+        this.ontimeout = null;
+        this.onabort = null;
+      }
+      open(method, url) { this.url = url; }
+      setRequestHeader() {}
+      send() {
+        setTimeout(() => {
+          if (typeof this.onerror === 'function') this.onerror();
+        }, 0);
+      }
+      abort() {
+        if (typeof this.onabort === 'function') this.onabort();
+      }
+    }
+    w.XMLHttpRequest = FailingXHR;
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.</body></html>' }), 0);
+      }
+      else if (url.includes('/g/') || url.includes('/s/')) {
+        setTimeout(() => {
+          if (typeof details.onerror === 'function') details.onerror({ error: 'network' });
+        }, 0);
+      }
+      return { abort() {} };
+    };
+  }
+
+  function longPress(w, btn, holdMs = 3100) {
+    return new Promise((resolve) => {
+      btn.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, button: 0 }));
+      setTimeout(() => {
+        btn.dispatchEvent(new w.MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, button: 0 }));
+        const release = new w.MouseEvent('click', { bubbles: true, cancelable: true });
+        btn.dispatchEvent(release);
+        resolve(release);
+      }, holdMs);
+    });
+  }
+
+  it('long-presses the viewer add button to set a draft range, adds with it and updates the queued item', async () => {
+    const { w, errors } = createWindow(viewerGalleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
+    const stored = {};
+    setupGM(w, stored);
+    mockNetwork(w);
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        return !!(shadow && shadow.querySelector('.ehD-current-page [data-action="open-page-viewer"]'));
+      });
+      getShadow(w).querySelector('.ehD-current-page [data-action="open-page-viewer"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => !!getShadow(w).querySelector('.ehD-viewer-add'));
+      const viewerAdd = () => getShadow(w).querySelector('.ehD-viewer-add');
+      const dialog = () => getShadow(w).querySelector('.ehD-range-dialog');
+
+      const release = await longPress(w, viewerAdd());
+      expect(dialog()).not.toBeNull();
+      expect(dialog().getAttribute('data-range-origin')).toBe('viewer');
+      expect(dialog().querySelector('.ehD-range-dialog-gallery').textContent).toBe('Sample Gallery Title');
+      expect(dialog().querySelector('[data-range-input]').getAttribute('placeholder')).toBe('例如 -10,!8,12,14-20,70-');
+      expect(release.defaultPrevented).toBe(true);
+      expect(getShadow(w).querySelector('.ehD-viewer')).not.toBeNull();
+      expect(JSON.parse(stored['ehD-download-list'] || '{"items":[]}').items.length).toBe(0);
+      expect(viewerAdd().getAttribute('data-add-state')).toBe('none');
+
+      const input = dialog().querySelector('[data-range-input]');
+      input.value = 'bad';
+      input.dispatchEvent(new w.Event('input', { bubbles: true }));
+      dialog().querySelector('[data-action="range-apply"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(dialog()).not.toBeNull();
+      expect(dialog().querySelector('.ehD-range-dialog-error').textContent).toBe('页码范围格式不正确');
+      expect(getShadow(w).querySelector('.ehD-viewer')).not.toBeNull();
+
+      const rangeInput = dialog().querySelector('[data-range-input]');
+      rangeInput.value = '1';
+      rangeInput.dispatchEvent(new w.Event('input', { bubbles: true }));
+      dialog().querySelector('[data-action="range-apply"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(dialog()).toBeNull();
+      expect(getShadow(w).querySelector('.ehD-viewer')).not.toBeNull();
+      expect(JSON.parse(stored['ehD-download-list'] || '{"items":[]}').items.length).toBe(0);
+
+      viewerAdd().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items.length === 1 && viewerAdd().getAttribute('data-add-state') === 'added');
+      });
+      const added = JSON.parse(stored['ehD-download-list']).items[0];
+      expect(added.gid).toBe('12345');
+      expect(added.options.range).toBe('1');
+      expect(added.options.excludedPages).toEqual([]);
+
+      const queuedRelease = await longPress(w, viewerAdd());
+      expect(queuedRelease.defaultPrevented).toBe(true);
+      expect(dialog()).not.toBeNull();
+      expect(dialog().querySelector('[data-range-input]').value).toBe('1');
+      const queuedInput = dialog().querySelector('[data-range-input]');
+      queuedInput.value = '2';
+      queuedInput.dispatchEvent(new w.Event('input', { bubbles: true }));
+      queuedInput.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items[0] && saved.items[0].options.range === '2');
+      });
+      expect(dialog()).toBeNull();
+      expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
+      expect(JSON.parse(stored['ehD-download-list']).items[0].options.excludedPages).toEqual([]);
+      expect(getShadow(w).querySelector('.ehD-viewer')).not.toBeNull();
+      expect(errors.filter((entry) => !entry.includes('Failed to start download'))).toEqual([]);
+    } finally {
+      w.close();
+    }
+  }, 20000);
+
+  it('long-presses a listing add button to store a draft range that the next add carries into the queue', async () => {
+    const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
+    const stored = {};
+    setupGM(w, stored);
+    mockNetwork(w);
+    try {
+      w.eval(script);
+      await waitFor(() => w.document.querySelectorAll('.ehD-add-btn').length === 2 && !!getShadow(w) && !!getShadow(w).querySelector('.ehD-pick-list'));
+      const add = w.document.querySelector('.ehD-add-btn[data-ehd-add="4435713"]');
+      const dialog = () => getShadow(w).querySelector('.ehD-range-dialog');
+
+      const release = await longPress(w, add);
+      expect(dialog()).not.toBeNull();
+      expect(dialog().getAttribute('data-range-origin')).toBe('listing');
+      expect(dialog().querySelector('.ehD-range-dialog-gallery').textContent).toBe('First Gallery Title');
+      expect(release.defaultPrevented).toBe(true);
+      expect(add.getAttribute('data-add-state')).toBe('none');
+      expect(JSON.parse(stored['ehD-download-list'] || '{"items":[]}').items.length).toBe(0);
+
+      const input = dialog().querySelector('[data-range-input]');
+      input.value = '2-3';
+      input.dispatchEvent(new w.Event('input', { bubbles: true }));
+      dialog().querySelector('[data-action="range-apply"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(dialog()).toBeNull();
+      expect(JSON.parse(stored['ehD-download-list'] || '{"items":[]}').items.length).toBe(0);
+
+      add.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items.length === 1 && add.getAttribute('data-add-state') === 'added');
+      });
+      const added = JSON.parse(stored['ehD-download-list']).items[0];
+      expect(added.gid).toBe('4435713');
+      expect(added.options.range).toBe('2-3');
+      expect(added.options.excludedPages).toEqual([]);
+      expect(errors.filter((entry) => !entry.includes('Failed to start download'))).toEqual([]);
     } finally {
       w.close();
     }

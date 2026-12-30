@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.63 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.64 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -712,7 +712,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-mode:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-mode .ehD-icon { width: 14px; height: 14px; }
 .ehD-viewer-reading { flex: none; }
-.ehD-viewer-add { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); }
+.ehD-viewer-add { border: 1px solid var(--border); border-radius: 50%; background: var(--bg-window); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ehD-viewer-add.ehD-longpress-pressing { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .ehD-viewer-add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ehD-viewer-add[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
 .ehD-viewer-add[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); color: var(--on-accent); }
@@ -807,6 +808,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-setting-row--stack { display: flex; flex-direction: column; gap: 6px; }
 .ehD-setting-row--stack .ehD-setting-label { font-weight: 500; }
 .ehD-setting-row--pair { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 14px; }
+.ehD-setting-row--inline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .ehD-setting-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
 .ehD-setting-field .ehD-setting-label { font-weight: 500; }
 .ehD-setting-field .ehD-seg { max-width: 100%; flex-wrap: wrap; }
@@ -822,6 +824,22 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-settings-feedback { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
 .ehD-notes-body { display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 8px; color: var(--text-3); font-size: 10px; line-height: 15px; }
 .ehD-notes-body p { margin: 0; }
+
+/* Page range dialog */
+.ehD-range-dialog {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 52;
+  width: min(440px, calc(100vw - 24px)); padding: 12px 14px 13px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-dialog);
+  pointer-events: auto;
+}
+.ehD-range-dialog-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; min-width: 0; }
+.ehD-range-dialog-title { flex: none; color: var(--text); font-size: 12px; font-weight: 600; line-height: 16px; }
+.ehD-range-dialog-gallery { min-width: 0; overflow: hidden; color: var(--text-3); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-range-dialog-row { display: flex; align-items: center; gap: 6px; }
+.ehD-range-dialog-input { flex: 1; min-width: 0; height: 28px; }
+.ehD-range-dialog-hint { margin-top: 7px; color: var(--text-3); font-size: 10px; line-height: 14px; }
+.ehD-range-dialog-error { margin-top: 5px; }
 
 /* Toasts */
 .ehD-toasts {
@@ -870,6 +888,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-split-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; padding-right: 0; }
   .ehD-split-item { flex: 0 0 132px; }
   .ehD-viewer-hint { display: none; }
+  .ehD-range-dialog { width: calc(100vw - 16px); padding: 10px 12px 11px; }
+  .ehD-range-dialog-row { flex-wrap: wrap; }
+  .ehD-range-dialog-input { flex: 1 1 100%; }
   .ehD-viewer-strip { padding: 5px 8px 3px; gap: 6px; }
   .ehD-account-strip-inner { padding: 5px 12px 6px; gap: 5px; }
 }

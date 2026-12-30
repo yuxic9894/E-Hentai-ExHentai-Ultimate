@@ -2326,6 +2326,24 @@ function onSplitSelectionChange(itemId, patch) {
 	refreshAll();
 }
 
+function applyGalleryRange(gid, patch) {
+	if (!gid || !patch) return;
+	var item = downloadList.findByGid(gid);
+	if (item) {
+		onSplitSelectionChange(item.id, patch);
+		return;
+	}
+	var currentRef = getCurrentGalleryRef();
+	if (currentRef && String(currentRef.gid) === String(gid)) {
+		currentDraftOptions.range = patch.range || '';
+		if (Array.isArray(patch.excludedPages)) currentDraftOptions.excludedPages = patch.excludedPages.slice();
+		refreshAll();
+		return;
+	}
+	listingDraftOptions[gid] = Object.assign({ range: '', excludedPages: [] }, listingDraftOptions[gid] || {}, patch);
+	refreshAll();
+}
+
 function onOptionChange(key, value) {
 	var item = currentContext ? downloadList.findByGid(currentContext.gid) : null;
 	if (item) {
@@ -3174,6 +3192,7 @@ function getViewModel(ui) {
 		pauseActions: state.pauseActions,
 		retryCount: setting['retry-count'],
 		listing: listingRefs,
+		listingDraftOptions: Object.assign({}, listingDraftOptions),
 		listingAdded: listingAdded,
 		listingCosts: listingCosts,
 		listingSelectedPages: listingSelectedPages,
@@ -3260,6 +3279,7 @@ function setupWidget() {
 		onViewerFullImageRetry: retryViewerFullImage,
 		onRefreshLimits: function () { loadImageLimits(true); },
 		onSplitSelectionChange: onSplitSelectionChange,
+		onRangeApply: applyGalleryRange,
 		onOpenChange: function (open) {
 			if (open) {
 				if (downloadList) downloadList.load().then(refreshAll);
@@ -3290,6 +3310,9 @@ function setupListing() {
 			widget.openViewer({ source: 'listing', id: String(gid), page: 1, detailKey: detailKey });
 		},
 		onAddAll: addAllOnPage,
+		onRangeRequest: function (gid) {
+			if (widget && typeof widget.openRangeDialog === 'function') widget.openRangeDialog({ gid: gid, origin: 'listing' });
+		},
 		onMount: function () {
 			refreshListingRefs();
 			scheduleWidgetRefresh();

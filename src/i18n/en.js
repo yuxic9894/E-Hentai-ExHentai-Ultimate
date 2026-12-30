@@ -451,7 +451,7 @@ export default {
 	's.file-name': 'Set Zip file name as {input} *',
 	's.auto-favorite': 'Add to favorites after download completes',
 	's.auto-favorite.unavailable': 'Log in and load your favorite categories to use this',
-	's.favorite-category': 'Favorite category: {select}',
+	's.favorite-category': 'Favorite category',
 	's.compression-level': 'Set compression level as {input} (0 ~ 9, 0 is only store)',
 	's.store-in-fs': 'Use File System Access API to stream large Zip files',
 	's.store-in-fs.unsupported': 'Only Chrome / Edge supports this feature',

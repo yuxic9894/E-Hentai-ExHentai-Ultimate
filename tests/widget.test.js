@@ -71,6 +71,8 @@ function createHarness(overrides = {}) {
     currentResult: overrides.currentResult || null,
     activeProgress: overrides.activeProgress || null,
     logs: overrides.logs || [],
+    listingDraftOptions: overrides.listingDraftOptions || {},
+    currentRange: overrides.currentRange || '',
     warnings: overrides.warnings || [],
     limits: overrides.limits || { cur: 1200, total: 5000, available: 3800, suspended: false, ipBanned: false, loading: false },
     cost: overrides.cost || { cost: 12, normalCost: 12, leastCost: 15, gp: 3, isUsingGP: false, isUsingOriginal: true },
@@ -81,6 +83,7 @@ function createHarness(overrides = {}) {
   const currentPageRequests = [];
   const visiblePageReports = [];
   const splitSelections = [];
+  const rangeApplies = [];
   const fullImageRetries = [];
   const refreshLimits = [];
   const savedSettings = [];
@@ -167,7 +170,7 @@ function createHarness(overrides = {}) {
               source,
               id: source === 'listing' ? String(entry.gid) : entry.id,
               detailKey,
-              gallery: source === 'listing' ? { ...entry, id: detailKey } : entry,
+              gallery: source === 'listing' ? { ...entry, id: detailKey, options: state.listingDraftOptions[String(entry.gid)] || entry.options || { range: '', excludedPages: [] } } : entry,
               pages,
               total,
               selected: [],
@@ -194,7 +197,7 @@ function createHarness(overrides = {}) {
         currentProgress: state.currentProgress,
         currentResult: state.currentResult,
         currentStatusLabel: '',
-        options: { range: '', numberImages: false, fileName: '', dirName: '' },
+        options: { range: state.currentRange || '', numberImages: false, fileName: '', dirName: '' },
         optionsOutputName: '12345_abcdef0123/Sample Gallery Title.zip',
         limits: state.limits,
         cost: state.cost,
@@ -203,6 +206,7 @@ function createHarness(overrides = {}) {
         pauseActions: null,
         retryCount: 3,
         listing: state.listing,
+        listingDraftOptions: state.listingDraftOptions,
         listingAdded: 0,
         listingCosts: state.listingCosts,
         queue,
@@ -249,6 +253,19 @@ function createHarness(overrides = {}) {
       const item = state.queue.find((entry) => entry.id === id);
       if (item) item.options = { ...item.options, ...patch };
     },
+    onRangeApply: (gid, patch, meta) => {
+      rangeApplies.push({ gid, patch, meta });
+      const item = state.queue.find((entry) => String(entry.gid) === String(gid));
+      if (item) {
+        item.options = { ...item.options, ...patch };
+        return;
+      }
+      if (state.scenario === 'gallery' && state.gallery && String(state.gallery.gid) === String(gid)) {
+        state.currentRange = patch.range || '';
+        return;
+      }
+      state.listingDraftOptions[gid] = { ...(state.listingDraftOptions[gid] || { range: '', excludedPages: [] }), ...patch };
+    },
   });
 
   return {
@@ -260,6 +277,7 @@ function createHarness(overrides = {}) {
     currentPageRequests,
     visiblePageReports,
     splitSelections,
+    rangeApplies,
     fullImageRetries,
     refreshLimits,
     savedSettings,
@@ -342,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.63');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.64');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1212,9 +1230,16 @@ describe('settings tab', () => {
       const field = row.querySelector('[data-setting]');
       return field ? field.dataset.setting : null;
     }).filter(Boolean);
-    expect(keys.slice(0, 4)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
+    expect(keys.slice(0, 3)).toEqual(['auto-favorite', 'compression-level', 'store-in-fs']);
+    expect(Array.from(shadow.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting).slice(0, 4)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
     const checkbox = shadow.querySelector('[data-setting="auto-favorite"]');
     const select = shadow.querySelector('[data-setting="favorite-category"]');
+    const favoriteRow = checkbox.closest('.ehD-setting-row');
+    expect(favoriteRow).toBe(select.closest('.ehD-setting-row'));
+    expect(favoriteRow.className).toContain('ehD-setting-row--inline');
+    expect(favoriteRow.textContent).toContain('下载完成后加入收藏夹');
+    expect(favoriteRow.textContent).not.toContain('收藏夹分类');
+    expect(select.getAttribute('aria-label')).toBe('收藏夹分类');
     expect(checkbox.checked).toBe(false);
     expect(checkbox.disabled).toBe(false);
     expect(select.disabled).toBe(false);
@@ -1242,12 +1267,14 @@ describe('settings tab', () => {
     const select = shadow.querySelector('[data-setting="favorite-category"]');
     const checkboxRow = checkbox.closest('.ehD-setting-row');
     const selectRow = select.closest('.ehD-setting-row');
+    expect(checkboxRow).toBe(selectRow);
+    expect(checkboxRow.className).toContain('ehD-setting-row--inline');
     expect(checkbox.disabled).toBe(true);
     expect(select.disabled).toBe(true);
     expect(checkboxRow.className).toContain('ehD-setting-row--disabled');
-    expect(selectRow.className).toContain('ehD-setting-row--disabled');
     expect(checkboxRow.getAttribute('title')).toBe('未登录或无法读取收藏夹分类，暂不可用');
-    expect(selectRow.getAttribute('title')).toBe('未登录或无法读取收藏夹分类，暂不可用');
+    expect(checkboxRow.textContent).not.toContain('收藏夹分类');
+    expect(select.getAttribute('aria-label')).toBe('收藏夹分类');
     expect(Array.from(select.options).map((option) => option.textContent)).toEqual(['Favorites 0', 'Favorites 1', 'Favorites 2', 'Favorites 3', 'Favorites 4', 'Favorites 5', 'Favorites 6', 'Favorites 7', 'Favorites 8', 'Favorites 9']);
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event('change', { bubbles: true }));
@@ -3830,7 +3857,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.63');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.64');
     widget.destroy();
   });
 
@@ -6283,5 +6310,381 @@ describe('gallery display name setting', () => {
     click(shadow, '[data-action="toggle-log"]');
     const texts = Array.from(shadow.querySelectorAll('.ehD-log-text')).map((el) => el.textContent);
     expect(texts).toEqual(['开始下载：ログ日本語', '下载完成：Fallback Log Title']);
+  });
+});
+
+function longPressTarget(target, duration = 3000) {
+  target.dispatchEvent(pointerEvent('pointerdown', 100, 100));
+  vi.advanceTimersByTime(duration);
+  target.dispatchEvent(pointerEvent('pointerup', 100, 100));
+  const release = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+  target.dispatchEvent(release);
+  return release;
+}
+
+function keydownOn(target, key) {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true });
+  target.dispatchEvent(event);
+  return event;
+}
+
+function composedClickOn(target) {
+  const event = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event;
+}
+
+describe('viewer and listing range dialog long press', () => {
+  function openCurrentViewer(overrides = {}) {
+    const harness = createHarness(overrides);
+    harness.widget.openViewer({ source: 'current', id: harness.state.gallery.gid, page: 1 });
+    return harness;
+  }
+
+  function openQueueViewer(overrides = {}) {
+    const queue = overrides.queue || [makeItem(1)];
+    const harness = createHarness({ ...overrides, queue });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    return harness;
+  }
+
+  it('opens the range dialog after a 3s long press on the viewer add button and suppresses the release click', () => {
+    const harness = openCurrentViewer();
+    const { shadow, ui } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+    expect(btn).not.toBeNull();
+    btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
+    expect(btn.classList.contains('ehD-longpress-pressing')).toBe(true);
+    vi.advanceTimersByTime(2999);
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(ui.rangeDialog).toBeNull();
+    vi.advanceTimersByTime(1);
+    const dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog).not.toBeNull();
+    expect(btn.classList.contains('ehD-longpress-pressing')).toBe(false);
+    expect(dialog.getAttribute('role')).toBe('dialog');
+    expect(dialog.getAttribute('aria-label')).toBe('页码范围');
+    expect(dialog.getAttribute('data-range-origin')).toBe('viewer');
+    expect(dialog.getAttribute('data-range-dialog')).toBe('12345');
+    expect(dialog.querySelector('.ehD-range-dialog-title').textContent).toBe('页码范围');
+    expect(dialog.querySelector('.ehD-range-dialog-gallery').textContent).toBe('Sample Gallery Title');
+    const rangeInput = dialog.querySelector('[data-range-input]');
+    expect(rangeInput).not.toBeNull();
+    expect(rangeInput.value).toBe('');
+    expect(rangeInput.getAttribute('placeholder')).toBe('例如 -10,!8,12,14-20,70-');
+    expect(rangeInput.getAttribute('title')).toBe('按页码范围下载，多个范围用逗号分隔；! 开头表示排除；30-40/2 表示步长；70- 表示到最后一页');
+    expect(rangeInput.getAttribute('aria-label')).toBe('页码范围');
+    expect(dialog.querySelector('.ehD-range-dialog-hint').textContent).toBe('按页码范围下载，多个范围用逗号分隔；! 开头表示排除；30-40/2 表示步长；70- 表示到最后一页');
+    expect(dialog.querySelector('[data-action="range-apply"]').textContent).toBe('应用');
+    expect(dialog.querySelector('[data-action="range-cancel"]').textContent).toBe('取消');
+    expect(dialog.querySelector('.ehD-range-dialog-error')).toBeNull();
+    expect(ui.viewer).not.toBeNull();
+    expect(shadow.activeElement).toBe(rangeInput);
+
+    btn.dispatchEvent(pointerEvent('pointerup', 100, 100));
+    const release = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+    btn.dispatchEvent(release);
+    expect(release.defaultPrevented).toBe(true);
+    expect(harness.actions).toEqual([]);
+    expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
+    expect(ui.viewer).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-add').getAttribute('data-add-state')).toBe('none');
+
+    btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
+    vi.advanceTimersByTime(600);
+    btn.dispatchEvent(pointerEvent('pointerup', 100, 100));
+    click(shadow, '[data-action="range-cancel"]');
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    click(shadow, '.ehD-viewer-add');
+    expect(harness.actions[harness.actions.length - 1]).toEqual({ action: 'toggle-gallery', payload: { id: null, gid: '12345', page: null, tab: null } });
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    harness.widget.destroy();
+  });
+
+  it('keeps short clicks on the viewer add button working without opening the dialog', () => {
+    const harness = openCurrentViewer();
+    const { shadow } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+    btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
+    vi.advanceTimersByTime(1200);
+    btn.dispatchEvent(pointerEvent('pointerup', 100, 100));
+    const clickEvent = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+    btn.dispatchEvent(clickEvent);
+    expect(clickEvent.defaultPrevented).toBe(false);
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(harness.actions).toEqual([{ action: 'toggle-gallery', payload: { id: null, gid: '12345', page: null, tab: null } }]);
+    harness.widget.destroy();
+  });
+
+  it('cancels the viewer long press on pointerup, pointercancel, pointerleave, movement over 10px and scroll', () => {
+    const harness = openCurrentViewer();
+    const { shadow } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+    const cancelCases = [
+      ['pointerup', () => btn.dispatchEvent(pointerEvent('pointerup', 100, 100))],
+      ['pointercancel', () => btn.dispatchEvent(pointerEvent('pointercancel', 100, 100))],
+      ['pointerleave', () => btn.dispatchEvent(new MouseEvent('pointerleave', { bubbles: false, cancelable: false }))],
+      ['move 11px', () => btn.dispatchEvent(pointerEvent('pointermove', 111, 100))],
+      ['scroll', () => shadow.querySelector('.ehD-viewer-panel').dispatchEvent(new Event('scroll'))],
+      ['document scroll', () => document.dispatchEvent(new Event('scroll'))],
+    ];
+    for (const [name, cancel] of cancelCases) {
+      btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
+      expect(btn.classList.contains('ehD-longpress-pressing'), name).toBe(true);
+      cancel();
+      expect(btn.classList.contains('ehD-longpress-pressing'), name).toBe(false);
+      vi.advanceTimersByTime(3000);
+      expect(shadow.querySelector('.ehD-range-dialog'), name).toBeNull();
+      expect(harness.ui.rangeDialog, name).toBeNull();
+    }
+    btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
+    btn.dispatchEvent(pointerEvent('pointermove', 107, 107));
+    vi.advanceTimersByTime(3000);
+    expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
+    harness.widget.destroy();
+  });
+
+  it('prevents the context menu while pressing the viewer add button', () => {
+    const harness = openCurrentViewer();
+    const { shadow } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+    const idle = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    btn.dispatchEvent(idle);
+    expect(idle.defaultPrevented).toBe(false);
+    btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    btn.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+    btn.dispatchEvent(pointerEvent('pointerup', 100, 100));
+    harness.widget.destroy();
+  });
+
+  it('applies a range to the current gallery draft, prefills it next time and validates errors', () => {
+    const harness = openCurrentViewer();
+    const { shadow, ui } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+
+    longPressTarget(btn);
+    input(shadow, '[data-range-input]', '2-4');
+    click(shadow, '[data-action="range-apply"]');
+    expect(harness.rangeApplies).toEqual([{ gid: '12345', patch: { range: '2-4', excludedPages: [] }, meta: { origin: 'viewer' } }]);
+    expect(harness.state.currentRange).toBe('2-4');
+    expect(harness.splitSelections).toEqual([]);
+    expect(harness.actions).toEqual([]);
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(ui.rangeDialog).toBeNull();
+    expect(ui.viewer).not.toBeNull();
+
+    longPressTarget(btn);
+    expect(shadow.querySelector('[data-range-input]').value).toBe('2-4');
+    input(shadow, '[data-range-input]', 'bad range');
+    click(shadow, '[data-action="range-apply"]');
+    expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-range-dialog-error').textContent).toBe('页码范围格式不正确');
+    expect(shadow.querySelector('[data-range-input]').value).toBe('bad range');
+    expect(harness.rangeApplies.length).toBe(1);
+    expect(ui.viewer).not.toBeNull();
+
+    input(shadow, '[data-range-input]', '99-');
+    click(shadow, '[data-action="range-apply"]');
+    expect(shadow.querySelector('.ehD-range-dialog-error').textContent).toBe('未选择任何图片');
+    expect(harness.rangeApplies.length).toBe(1);
+
+    setLanguage('en');
+    harness.widget.refresh();
+    expect(shadow.querySelector('.ehD-range-dialog-title').textContent).toBe('Pages Range');
+    expect(shadow.querySelector('.ehD-range-dialog-hint').textContent).toBe('Download page ranges separated by commas; prefix ! to exclude; 30-40/2 sets a step; 70- goes to the last page');
+    expect(shadow.querySelector('[data-range-input]').getAttribute('placeholder')).toBe('e.g. -10,!8,12,14-20,70-');
+    expect(shadow.querySelector('[data-action="range-apply"]').textContent).toBe('Apply');
+    expect(shadow.querySelector('[data-action="range-cancel"]').textContent).toBe('Cancel');
+    input(shadow, '[data-range-input]', 'nope');
+    click(shadow, '[data-action="range-apply"]');
+    expect(shadow.querySelector('.ehD-range-dialog-error').textContent).toBe('Invalid pages range');
+    setLanguage('zh-CN');
+    harness.widget.refresh();
+    expect(shadow.querySelector('.ehD-range-dialog-title').textContent).toBe('页码范围');
+
+    input(shadow, '[data-range-input]', '1-3,5');
+    const enterEvent = keydownOn(shadow.querySelector('[data-range-input]'), 'Enter');
+    expect(enterEvent.defaultPrevented).toBe(true);
+    expect(harness.rangeApplies[harness.rangeApplies.length - 1]).toEqual({ gid: '12345', patch: { range: '1-3,5', excludedPages: [] }, meta: { origin: 'viewer' } });
+    expect(harness.state.currentRange).toBe('1-3,5');
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+
+    longPressTarget(btn);
+    input(shadow, '[data-range-input]', '');
+    click(shadow, '[data-action="range-apply"]');
+    expect(harness.rangeApplies[harness.rangeApplies.length - 1]).toEqual({ gid: '12345', patch: { range: '', excludedPages: [] }, meta: { origin: 'viewer' } });
+    expect(harness.state.currentRange).toBe('');
+    harness.widget.destroy();
+  });
+
+  it('updates queue item options through onSplitSelectionChange when the gallery is in the download list', () => {
+    const item = makeItem(1, { options: { range: '1-2', numberImages: null, fileName: '', dirName: '', excludedPages: [] } });
+    const harness = openQueueViewer({ queue: [item] });
+    const { shadow, ui } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+    expect(btn.getAttribute('data-gid')).toBe(item.gid);
+    longPressTarget(btn);
+    expect(shadow.querySelector('[data-range-input]').value).toBe('1-2');
+    expect(shadow.querySelector('.ehD-range-dialog-gallery').textContent).toBe('Gallery 1');
+    input(shadow, '[data-range-input]', '3-5');
+    click(shadow, '[data-action="range-apply"]');
+    expect(harness.splitSelections).toEqual([{ id: item.id, patch: { range: '3-5', excludedPages: [] } }]);
+    expect(item.options.range).toBe('3-5');
+    expect(item.options.excludedPages).toEqual([]);
+    expect(harness.rangeApplies).toEqual([]);
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(ui.viewer).not.toBeNull();
+    expect(ui.rangeDialog).toBeNull();
+
+    longPressTarget(btn);
+    expect(shadow.querySelector('[data-range-input]').value).toBe('3-5');
+    click(shadow, '[data-action="range-cancel"]');
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(item.options.range).toBe('3-5');
+    harness.widget.destroy();
+  });
+
+  it('cancels on cancel button, Escape and outside clicks while clicks inside the dialog keep the viewer open', () => {
+    const harness = openCurrentViewer();
+    const { shadow, ui } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+
+    longPressTarget(btn);
+    expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
+    const rangeInput = shadow.querySelector('[data-range-input]');
+    const inputClick = composedClickOn(rangeInput);
+    expect(inputClick.defaultPrevented).toBe(false);
+    expect(ui.viewer).not.toBeNull();
+    expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
+
+    const dialogClick = composedClickOn(shadow.querySelector('.ehD-range-dialog-title'));
+    expect(dialogClick.defaultPrevented).toBe(false);
+    expect(ui.viewer).not.toBeNull();
+    expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
+
+    click(shadow, '[data-action="range-cancel"]');
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(ui.rangeDialog).toBeNull();
+    expect(ui.viewer).not.toBeNull();
+
+    longPressTarget(btn);
+    const escapeEvent = keydownOn(shadow.querySelector('[data-range-input]'), 'Escape');
+    expect(escapeEvent.defaultPrevented).toBe(true);
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(ui.viewer).not.toBeNull();
+
+    longPressTarget(btn);
+    composedClickOn(shadow.querySelector('.ehD-viewer-body'));
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(ui.viewer).not.toBeNull();
+
+    longPressTarget(btn);
+    composedClickOn(shadow.querySelector('.ehD-range-dialog'));
+    expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
+    expect(ui.viewer).not.toBeNull();
+
+    longPressTarget(btn);
+    clickOutsidePage();
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(ui.rangeDialog).toBeNull();
+    expect(ui.viewer).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).toBeNull();
+    harness.widget.destroy();
+  });
+
+  it('applies through a composed click inside the dialog without closing the viewer', () => {
+    const harness = openCurrentViewer();
+    const { shadow, ui } = harness;
+    longPressTarget(shadow.querySelector('.ehD-viewer-add'));
+    input(shadow, '[data-range-input]', '2');
+    composedClickOn(shadow.querySelector('[data-action="range-apply"]'));
+    expect(harness.rangeApplies).toEqual([{ gid: '12345', patch: { range: '2', excludedPages: [] }, meta: { origin: 'viewer' } }]);
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(ui.viewer).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    harness.widget.destroy();
+  });
+
+  it('opens from the listing page entry and writes drafts vs queue options for the right gid', () => {
+    const queued = makeItem(2, { gid: '5002', id: '5002_aaaaaaaaa2', title: 'Listing Two', totalPages: 8, pages: 8, options: { range: '1', numberImages: null, fileName: '', dirName: '', excludedPages: [] } });
+    const listing = [
+      { gid: '5001', token: 'aaaaaaaaa1', url: 'https://e-hentai.org/g/5001/aaaaaaaaa1/', host: 'e-hentai.org', title: 'Listing One', pages: 10, category: 'Doujinshi', uploader: 'u', thumb: '' },
+      { gid: '5002', token: 'aaaaaaaaa2', url: 'https://e-hentai.org/g/5002/aaaaaaaaa2/', host: 'e-hentai.org', title: 'Listing Two', pages: 8, category: 'Doujinshi', uploader: 'u', thumb: '' },
+    ];
+    const harness = createHarness({ scenario: 'listing', listing, queue: [queued] });
+    const { shadow, ui } = harness;
+
+    harness.widget.openRangeDialog({ gid: '5001', origin: 'listing' });
+    let dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog).not.toBeNull();
+    expect(dialog.getAttribute('data-range-origin')).toBe('listing');
+    expect(dialog.getAttribute('data-range-dialog')).toBe('5001');
+    expect(dialog.querySelector('.ehD-range-dialog-gallery').textContent).toBe('Listing One');
+    expect(dialog.querySelector('[data-range-input]').value).toBe('');
+    expect(ui.viewer).toBeNull();
+    input(shadow, '[data-range-input]', '2-4');
+    click(shadow, '[data-action="range-apply"]');
+    expect(harness.rangeApplies).toEqual([{ gid: '5001', patch: { range: '2-4', excludedPages: [] }, meta: { origin: 'listing' } }]);
+    expect(harness.state.listingDraftOptions['5001']).toEqual({ range: '2-4', excludedPages: [] });
+    expect(harness.splitSelections).toEqual([]);
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+
+    harness.widget.openRangeDialog({ gid: '5001', origin: 'listing' });
+    expect(shadow.querySelector('[data-range-input]').value).toBe('2-4');
+    input(shadow, '[data-range-input]', 'nope');
+    click(shadow, '[data-action="range-apply"]');
+    expect(shadow.querySelector('.ehD-range-dialog-error').textContent).toBe('页码范围格式不正确');
+    expect(harness.rangeApplies.length).toBe(1);
+    click(shadow, '[data-action="range-cancel"]');
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(harness.state.listingDraftOptions['5001']).toEqual({ range: '2-4', excludedPages: [] });
+
+    harness.widget.openRangeDialog({ gid: '5002', origin: 'listing' });
+    dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog.querySelector('.ehD-range-dialog-gallery').textContent).toBe('Listing Two');
+    expect(dialog.querySelector('[data-range-input]').value).toBe('1');
+    input(shadow, '[data-range-input]', '3-6');
+    click(shadow, '[data-action="range-apply"]');
+    expect(harness.splitSelections).toEqual([{ id: queued.id, patch: { range: '3-6', excludedPages: [] } }]);
+    expect(queued.options.range).toBe('3-6');
+    expect(harness.rangeApplies.length).toBe(1);
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+
+    harness.widget.openRangeDialog({ gid: '5001', origin: 'listing' });
+    clickOutsidePage();
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(ui.rangeDialog).toBeNull();
+    harness.widget.destroy();
+  });
+
+  it('opens from the listing viewer add button for a listing gallery and saves a draft', () => {
+    const listing = [
+      { gid: '5001', token: 'aaaaaaaaa1', url: 'https://e-hentai.org/g/5001/aaaaaaaaa1/', host: 'e-hentai.org', title: 'Listing One', pages: 10, category: 'Doujinshi', uploader: 'u', thumb: '' },
+    ];
+    const harness = createHarness({ scenario: 'listing', listing, pagesByKey: { 'listing:5001': { loading: false, error: '', pages: Array.from({ length: 10 }, (_, i) => ({ index: i + 1, name: `${i + 1}.jpg`, thumb: '' })) } } });
+    harness.widget.openViewer({ source: 'listing', id: '5001', page: 1, detailKey: 'listing:5001' });
+    const { shadow, ui } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+    expect(btn.getAttribute('data-gid')).toBe('5001');
+    longPressTarget(btn);
+    const dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog).not.toBeNull();
+    expect(dialog.querySelector('.ehD-range-dialog-gallery').textContent).toBe('Listing One');
+    expect(dialog.querySelector('[data-range-input]').value).toBe('');
+    input(shadow, '[data-range-input]', '5-');
+    click(shadow, '[data-action="range-apply"]');
+    expect(harness.rangeApplies).toEqual([{ gid: '5001', patch: { range: '5-', excludedPages: [] }, meta: { origin: 'viewer' } }]);
+    expect(harness.state.listingDraftOptions['5001']).toEqual({ range: '5-', excludedPages: [] });
+    expect(ui.viewer).not.toBeNull();
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+
+    longPressTarget(btn);
+    expect(shadow.querySelector('[data-range-input]').value).toBe('5-');
+    keydownOn(shadow.querySelector('[data-range-input]'), 'Escape');
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    expect(ui.viewer).not.toBeNull();
+    harness.widget.destroy();
   });
 });

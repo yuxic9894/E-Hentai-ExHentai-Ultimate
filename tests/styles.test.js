@@ -303,6 +303,8 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
       '-webkit-scrollbar',
       '-webkit-scrollbar-thumb',
       '-webkit-tap-highlight-color',
+      '-webkit-touch-callout',
+      '-webkit-user-select',
     ]);
   });
 
@@ -440,6 +442,9 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
 
   it('lays out paired setting segments side by side with narrow-screen wrapping', () => {
     expect(css).toMatch(/\.ehD-setting-row--pair\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap/);
+    expect(css).toMatch(/\.ehD-setting-row--inline\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;[^}]*align-items:\s*center/);
+    expect(panelSettingsSource).toContain("attachedTo: 'auto-favorite'");
+    expect(panelSettingsSource).toContain("append: ['favorite-category']");
     expect(css).toMatch(/\.ehD-setting-field\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*min-width:\s*0;[^}]*max-width:\s*100%/);
     expect(css).toMatch(/\.ehD-setting-field \.ehD-seg\s*\{[^}]*max-width:\s*100%;[^}]*flex-wrap:\s*wrap/);
     expect(panelSettingsSource).toContain('ehD-setting-row--pair');
@@ -524,5 +529,57 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain("doc.removeEventListener('click', onDocumentClick, true)");
     expect(widgetSource).toContain('isPanelKeyboardTarget');
     expect(widgetSource).toContain('onDocumentKeydown');
+  });
+});
+
+describe('range dialog and long press styles', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/ui/styles.css'), 'utf8');
+  const listingCss = readFileSync(resolve(process.cwd(), 'src/ui/listing-style.css'), 'utf8');
+  const widgetSource = readFileSync(resolve(process.cwd(), 'src/ui/widget.js'), 'utf8');
+  const listingSource = readFileSync(resolve(process.cwd(), 'src/ui/listing-buttons.js'), 'utf8');
+  const longPressSource = readFileSync(resolve(process.cwd(), 'src/ui/long-press.js'), 'utf8');
+
+  it('places the range dialog above the viewer and toasts inside the shadow widget', () => {
+    expect(css).toMatch(/\.ehD-range-dialog\s*\{[^}]*position:\s*fixed;[^}]*z-index:\s*52/);
+    expect(css).toMatch(/\.ehD-range-dialog\s*\{[^}]*pointer-events:\s*auto/);
+    expect(css).toMatch(/\.ehD-range-dialog\s*\{[^}]*background:\s*var\(--bg-window\)/);
+    expect(css).toMatch(/\.ehD-range-dialog\s*\{[^}]*box-shadow:\s*var\(--shadow-dialog\)/);
+    expect(css).toContain('.ehD-range-dialog-input');
+    expect(css).toContain('.ehD-range-dialog-hint');
+    expect(css).toContain('.ehD-range-dialog-error');
+    expect(widgetSource).toContain("node.classList.contains('ehD-range-dialog')");
+    expect(widgetSource).toContain('renderRangeDialogHtml');
+    expect(widgetSource).toContain('data-action="range-apply"');
+    expect(widgetSource).toContain('data-action="range-cancel"');
+    expect(widgetSource).toContain('data-range-input');
+    expect(widgetSource).not.toContain('aria-modal="true"');
+  });
+
+  it('blocks text selection and touch callouts during long presses on both add buttons', () => {
+    expect(css).toMatch(/\.ehD-viewer-add\s*\{[^}]*user-select:\s*none;[^}]*-webkit-touch-callout:\s*none/);
+    expect(css).toContain('.ehD-viewer-add.ehD-longpress-pressing');
+    expect(listingCss).toContain('.ehD-add-btn.ehD-longpress-pressing');
+    expect(listingCss).toMatch(/\.ehD-add-btn\s*\{[^}]*-webkit-user-select:\s*none;[^}]*user-select:\s*none;[^}]*-webkit-touch-callout:\s*none/);
+  });
+
+  it('wires the shared 3s long-press controller into both add buttons', () => {
+    expect(longPressSource).toContain('var LONG_PRESS_MS = 3000;');
+    expect(longPressSource).toContain('var LONG_PRESS_MOVE_PX = 10;');
+    expect(longPressSource).toContain("['pointerdown', onPointerDown]");
+    expect(longPressSource).toContain("['pointermove', onPointerMove]");
+    expect(longPressSource).toContain("['pointerup', onPointerUp]");
+    expect(longPressSource).toContain("['pointercancel', onPointerCancel]");
+    expect(longPressSource).toContain("['pointerleave', onPointerLeave]");
+    expect(longPressSource).toContain("['contextmenu', onContextMenu]");
+    expect(longPressSource).toContain("['click', onClick]");
+    expect(longPressSource).toContain("'scroll', onScroll");
+    expect(longPressSource).toContain('event.preventDefault()');
+    expect(longPressSource).toContain('event.stopImmediatePropagation()');
+    expect(widgetSource).toContain("selector: '.ehD-viewer-add'");
+    expect(widgetSource).toContain('rangeLongPress.dispose()');
+    expect(widgetSource).toContain('openRangeDialog');
+    expect(listingSource).toContain("selector: '[data-ehd-add]'");
+    expect(listingSource).toContain('onRangeRequest');
+    expect(listingSource).toContain('longPress.dispose()');
   });
 });

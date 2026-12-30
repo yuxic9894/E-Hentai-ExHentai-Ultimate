@@ -451,7 +451,7 @@ export default {
 	's.file-name': 'Zip ファイル名を {input} に設定 *',
 	's.auto-favorite': 'ダウンロード完了後にお気に入りに追加',
 	's.auto-favorite.unavailable': 'ログインしてお気に入りカテゴリを取得すると利用できます',
-	's.favorite-category': 'お気に入りカテゴリ：{select}',
+	's.favorite-category': 'お気に入りカテゴリ',
 	's.compression-level': '圧縮レベルを {input} に設定（0〜9、0 は無圧縮）',
 	's.store-in-fs': 'File System Access API で大きな Zip をストリーミング保存',
 	's.store-in-fs.unsupported': 'この機能は Chrome / Edge のみ対応しています',
