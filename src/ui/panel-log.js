@@ -1,6 +1,7 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, fmtNum, formatClock } from './format.js';
+import { getGalleryDisplayTitle } from '../core/gallery-title.js';
 
 function renderLogSection(ctx) {
 	var logs = Array.isArray(ctx.logs) ? ctx.logs : [];
@@ -12,7 +13,11 @@ function renderLogSection(ctx) {
 		}
 		else {
 			rows = logs.map(function (entry) {
-				var text = entry.key ? t(entry.key, entry.params || {}) : (entry.message || '');
+				var params = entry.params || {};
+				if (Object.prototype.hasOwnProperty.call(params, 'subtitle')) {
+					params = Object.assign({}, params, { title: getGalleryDisplayTitle(params, ctx.galleryTitleMode) });
+				}
+				var text = entry.key ? t(entry.key, params) : (entry.message || '');
 				var level = entry.level || 'info';
 				return '<div class="ehD-log-row ehD-log-row--' + esc(level) + '" data-log-id="' + esc(entry.id) + '">' +
 					'<span class="ehD-log-time">' + esc(formatClock(entry.timestamp)) + '</span>' +

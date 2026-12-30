@@ -1366,3 +1366,90 @@ describe('DOM structure semantics', () => {
     expect(pick.querySelector('.ehD-pick-meta').tagName).toBe('SPAN');
   });
 });
+
+describe('gallery display title', () => {
+  const item = (overrides = {}) => ({
+    id: '4435713_394ebf9d8b',
+    gid: '4435713',
+    token: '394ebf9d8b',
+    url: 'https://exhentai.org/g/4435713/394ebf9d8b/',
+    title: 'English Gallery Title',
+    subtitle: '日本語タイトル',
+    category: 'Doujinshi',
+    uploader: 'u',
+    pages: 15,
+    totalPages: 15,
+    thumb: '',
+    status: 'queued',
+    progress: 0,
+    downloaded: 0,
+    failed: 0,
+    sizeMB: 0,
+    speed: '',
+    error: '',
+    finishedAt: 0,
+    options: { range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [] },
+    ...overrides,
+  });
+
+  it('renders the panel-current gallery summary in default and japanese modes with fallback', () => {
+    const gallery = { ...baseCtx().gallery, title: 'English Gallery Title', subtitle: '日本語タイトル' };
+    const defaultDom = toDom(renderCurrentTab(baseCtx({ gallery, galleryTitleMode: 'default' })));
+    expect(defaultDom.querySelector('.ehD-gallery-title').textContent).toBe('English Gallery Title');
+    expect(defaultDom.querySelector('.ehD-gallery-title').getAttribute('title')).toBe('English Gallery Title');
+    const japaneseDom = toDom(renderCurrentTab(baseCtx({ gallery, galleryTitleMode: 'japanese' })));
+    expect(japaneseDom.querySelector('.ehD-gallery-title').textContent).toBe('日本語タイトル');
+    expect(japaneseDom.querySelector('.ehD-gallery-title').getAttribute('title')).toBe('日本語タイトル');
+    const fallbackDom = toDom(renderCurrentTab(baseCtx({ gallery: { ...gallery, subtitle: '' }, galleryTitleMode: 'japanese' })));
+    expect(fallbackDom.querySelector('.ehD-gallery-title').textContent).toBe('English Gallery Title');
+  });
+
+  it('renders download list queue rows and split items in japanese mode with fallback', () => {
+    const queue = [
+      item(),
+      item({ id: '4435725_a529d7c71d', gid: '4435725', token: 'a529d7c71d', title: 'Fallback Gallery Title', subtitle: '' }),
+    ];
+    const japaneseDom = toDom(renderListTab(baseCtx({ queue, galleryTitleMode: 'japanese' })));
+    const titles = japaneseDom.querySelectorAll('.ehD-queue-title');
+    expect(titles[0].textContent).toBe('日本語タイトル');
+    expect(titles[0].getAttribute('title')).toBe('日本語タイトル');
+    expect(titles[1].textContent).toBe('Fallback Gallery Title');
+    const splitDom = toDom(renderListTab(baseCtx({ queue, splitMode: true, splitItem: queue[0], galleryTitleMode: 'japanese' })));
+    const splitTitles = splitDom.querySelectorAll('.ehD-split-item-title');
+    expect(splitTitles[0].textContent).toBe('日本語タイトル');
+    expect(splitTitles[1].textContent).toBe('Fallback Gallery Title');
+    const defaultDom = toDom(renderListTab(baseCtx({ queue, galleryTitleMode: 'default' })));
+    expect(defaultDom.querySelectorAll('.ehD-queue-title')[0].textContent).toBe('English Gallery Title');
+  });
+
+  it('renders listing tab rows and split items in japanese mode with fallback', () => {
+    const listing = [
+      { gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', title: 'Listing English Title', subtitle: 'リスト日本語タイトル', pages: 15, category: 'Doujinshi', uploader: 'u', thumb: '' },
+      { gid: '4435725', token: 'a529d7c71d', url: 'https://exhentai.org/g/4435725/a529d7c71d/', title: 'Listing Fallback Title', subtitle: '', pages: 5, category: 'Misc', uploader: 'v', thumb: '' },
+    ];
+    const japaneseDom = toDom(renderListingTab(baseCtx({ scenario: 'listing', listing, galleryTitleMode: 'japanese' })));
+    const titles = japaneseDom.querySelectorAll('.ehD-pick-title');
+    expect(titles[0].textContent).toBe('リスト日本語タイトル');
+    expect(titles[0].getAttribute('title')).toBe('リスト日本語タイトル');
+    expect(titles[1].textContent).toBe('Listing Fallback Title');
+    const splitDom = toDom(renderListingTab(baseCtx({ scenario: 'listing', listing, listingSplitMode: true, splitItem: listing[0], galleryTitleMode: 'japanese' })));
+    const splitTitles = splitDom.querySelectorAll('.ehD-split-item-title');
+    expect(splitTitles[0].textContent).toBe('リスト日本語タイトル');
+    expect(splitTitles[1].textContent).toBe('Listing Fallback Title');
+    const defaultDom = toDom(renderListingTab(baseCtx({ scenario: 'listing', listing, galleryTitleMode: 'default' })));
+    expect(defaultDom.querySelectorAll('.ehD-pick-title')[0].textContent).toBe('Listing English Title');
+  });
+
+  it('resolves gallery titles in log rows using the current display name mode', () => {
+    const logs = [
+      { id: 1, timestamp: new Date(2026, 11, 28, 9, 5, 7).getTime(), key: 'log.gallery.start', params: { title: 'English Gallery Title', subtitle: '日本語タイトル' }, level: 'info' },
+      { id: 2, timestamp: new Date(2026, 11, 28, 9, 5, 8).getTime(), key: 'log.gallery.done', params: { title: 'Fallback Gallery Title', subtitle: '' }, level: 'success' },
+      { id: 3, timestamp: new Date(2026, 11, 28, 9, 5, 9).getTime(), key: 'log.gallery.pause', params: { title: 'Legacy Title' }, level: 'warn' },
+    ];
+    const japaneseDom = toDom(renderLogSection(baseCtx({ logs, logOpen: true, galleryTitleMode: 'japanese' })));
+    const texts = Array.from(japaneseDom.querySelectorAll('.ehD-log-text')).map((el) => el.textContent);
+    expect(texts).toEqual(['开始下载：日本語タイトル', '下载完成：Fallback Gallery Title', '已暂停：Legacy Title']);
+    const defaultDom = toDom(renderLogSection(baseCtx({ logs, logOpen: true, galleryTitleMode: 'default' })));
+    expect(defaultDom.querySelectorAll('.ehD-log-text')[0].textContent).toBe('开始下载：English Gallery Title');
+  });
+});

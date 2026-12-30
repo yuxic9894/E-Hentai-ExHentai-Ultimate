@@ -3,6 +3,7 @@ import { icon } from './icons.js';
 import { esc, fmtNum, formatSize, tp, galleryMetaHtml, formatDuration, formatCost, formatCostTitle, addListState } from './format.js';
 import { renderCoverThumb, spriteInnerHtml, sharedThumbUrls, isSheetThumb, SPLIT_THUMB_WIDTH, SPLIT_THUMB_HEIGHT } from './thumb.js';
 import { PAGE_LIST_WINDOW_ROWS, SPLIT_PAGE_WINDOW } from '../core/constants.js';
+import { getGalleryDisplayTitle } from '../core/gallery-title.js';
 
 function pad2(n) {
 	var s = String(n);
@@ -40,6 +41,7 @@ function renderWarnings(ctx) {
 function renderGallerySummary(gallery, ctx) {
 	ctx = ctx || {};
 	var costText = ctx.cost ? formatCost(ctx.cost.cost) : '';
+	var title = getGalleryDisplayTitle(gallery, ctx.galleryTitleMode);
 	var metaHtml = galleryMetaHtml(gallery, {
 		selectedPages: ctx.selectedPages,
 		costText: costText,
@@ -48,7 +50,7 @@ function renderGallerySummary(gallery, ctx) {
 	return '<div class="ehD-gallery">' +
 		renderCoverThumb(gallery.thumb, gallery.thumbSprite, 48, 48) +
 		'<div class="ehD-gallery-copy">' +
-			'<span class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</span>' +
+			'<span class="ehD-gallery-title" title="' + esc(title) + '">' + esc(title) + '</span>' +
 			'<span class="ehD-gallery-meta">' + metaHtml + '</span>' +
 		'</div>' +
 	'</div>';

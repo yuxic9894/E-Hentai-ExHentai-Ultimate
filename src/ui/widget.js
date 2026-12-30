@@ -7,12 +7,13 @@ import { renderListTab, renderListItems, renderListFooter } from './panel-list.j
 import { renderSettingsTab } from './panel-settings.js';
 import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from './thumb.js';
 import { normalizeSetting } from '../core/settings.js';
+import { getGalleryDisplayTitle } from '../core/gallery-title.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
 import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.58';
+var VERSION = '2.0.59';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function resolveViewerSwipe(dx, dy) {
@@ -1893,7 +1894,7 @@ function mountWidget(deps) {
 		var page = pageByIndex[pageIndex] || { index: pageIndex, name: '', thumb: '' };
 		var name = page.name || ('#' + (pageIndex < 10 ? '0' : '') + pageIndex);
 		var gallery = viewer.gallery || {};
-		var galleryTitle = gallery.title || ('#' + (gallery.gid || ''));
+		var galleryTitle = getGalleryDisplayTitle(gallery, ctx.galleryTitleMode) || ('#' + (gallery.gid || ''));
 		var stageBox = estimateViewerStageSize();
 		var stageW = stageBox.width;
 		var stageH = stageBox.height;
@@ -2524,8 +2525,9 @@ function mountWidget(deps) {
 		ui.splitRangeError = '';
 		if (typeof deps.onSplitRequest === 'function') deps.onSplitRequest(target.detailKey || target.id);
 		render();
-		if (direction === 'next') toast(t('viewer.nextGallery', { title: target.title || String(target.id) }), 2000);
-		else if (direction === 'prev') toast(t('viewer.prevGallery', { title: target.title || String(target.id) }), 2000);
+		var targetTitle = getGalleryDisplayTitle(target, lastCtx && lastCtx.galleryTitleMode) || String(target.id);
+		if (direction === 'next') toast(t('viewer.nextGallery', { title: targetTitle }), 2000);
+		else if (direction === 'prev') toast(t('viewer.prevGallery', { title: targetTitle }), 2000);
 	}
 
 	function openViewer(target) {
@@ -2799,6 +2801,11 @@ function mountWidget(deps) {
 			var langValue = normalizeSetting({ language: el.dataset.value }).language;
 			if (typeof deps.onPreviewLanguage === 'function') deps.onPreviewLanguage(langValue);
 			saveSettingsPatch({ language: langValue }, ['language']);
+			return true;
+		}
+		if (action === 'set-gallery-title') {
+			var galleryTitleValue = el.dataset.value === 'japanese' ? 'japanese' : 'default';
+			saveSettingsPatch({ 'gallery-title': galleryTitleValue }, ['gallery-title']);
 			return true;
 		}
 		if (action === 'toggle-viewer-image') {

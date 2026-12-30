@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.58');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.59');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -3363,6 +3363,221 @@ describe('built userscript add-state and detail dedupe smoke test', () => {
       const detail = getShadow(w).querySelector('.ehD-queue-item[data-item-id="12345_abcdef0123"] .ehD-queue-detail-panel .ehD-split-detail');
       expect(detail.querySelector('.ehD-queue-output').textContent).toContain('Sample Gallery Title');
       expect(detail.querySelector('.ehD-split-title')).toBeNull();
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+});
+
+describe('built userscript gallery display name smoke test', () => {
+  const titleGalleryHtml = `<!DOCTYPE html><html><head><title>Gallery Display Title</title></head><body>
+<div id="nb"><a href="https://e-hentai.org/uconfig.php">Settings</a></div>
+<div id="gdd"><table>
+<tr><td class="gdt1">File Size:</td><td class="gdt2">12.34 MiB</td></tr>
+<tr><td class="gdt1">Length:</td><td class="gdt2">3 pages</td></tr>
+<tr><td class="gdt1">Posted:</td><td class="gdt2">2026-12-01 12:34</td></tr>
+</table></div>
+<div class="gpc">Showing 1 - 3 of 3 images</div>
+<h1 id="gn">English Gallery Title</h1>
+<h2 id="gj">日本語タイトル</h2>
+<div id="gdc"><div class="cs">Doujinshi</div></div>
+<div id="gdn">uploader</div>
+<div id="gdt">
+<a href="https://e-hentai.org/s/a1/12345-1"><div title="Page 1: 001.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/s.webp) 0 0 no-repeat"></div></a>
+<a href="https://e-hentai.org/s/a2/12345-2"><div title="Page 2: 002.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/s.webp) -200px 0 no-repeat"></div></a>
+<a href="https://e-hentai.org/s/a3/12345-3"><div title="Page 3: 003.jpg" style="width:100px;height:140px;background:url(https://ehgt.org/s.webp) -400px 0 no-repeat"></div></a>
+</div>
+</body></html>`;
+
+  const titleGalleryNoSubtitleHtml = titleGalleryHtml.replace('<h2 id="gj">日本語タイトル</h2>', '<h2 id="gj"></h2>');
+
+  function setupTitleEnv(w, stored, galleryResponse) {
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
+    w.GM_getValue = (key) => stored[key];
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></body></html>' }), 0);
+        return { abort() {} };
+      }
+      if (url.includes('/g/') && galleryResponse) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: galleryResponse, finalUrl: url }), 0);
+        return { abort() {} };
+      }
+      return { abort() {} };
+    };
+  }
+
+  function clickAction(w, selector) {
+    const shadow = getShadow(w);
+    const el = shadow && shadow.querySelector(selector);
+    if (!el) throw new Error('missing ' + selector);
+    el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+  }
+
+  it('switches between default and japanese titles immediately across summary, toast, queue and viewer', async () => {
+    const { w, errors } = createWindow(titleGalleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
+    const stored = {};
+    setupTitleEnv(w, stored, titleGalleryHtml);
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        const title = shadow && shadow.querySelector('.ehD-gallery-title');
+        return !!(title && title.textContent === 'English Gallery Title');
+      });
+      let shadow = getShadow(w);
+      clickAction(w, '[data-action="tab"][data-tab="settings"]');
+      shadow = getShadow(w);
+      expect(shadow.querySelector('[data-action="set-gallery-title"]')).not.toBeNull();
+      expect(shadow.querySelectorAll('[data-action="set-lang"]').length).toBe(5);
+      expect(shadow.querySelector('[data-action="set-gallery-title"][data-value="default"]').getAttribute('aria-checked')).toBe('true');
+      expect(shadow.querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('false');
+
+      clickAction(w, '[data-action="set-gallery-title"][data-value="japanese"]');
+      await waitFor(() => {
+        const saved = stored['ehD-setting'] ? JSON.parse(stored['ehD-setting']) : null;
+        return !!(saved && saved['gallery-title'] === 'japanese');
+      });
+      await waitFor(() => getShadow(w).querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked') === 'true');
+      const saved = JSON.parse(stored['ehD-setting']);
+      expect(saved.language).toBe('auto');
+      expect(getShadow(w).querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
+
+      clickAction(w, '[data-action="tab"][data-tab="current"]');
+      await waitFor(() => {
+        const title = getShadow(w).querySelector('.ehD-gallery-title');
+        return !!(title && title.textContent === '日本語タイトル');
+      });
+
+      clickAction(w, '[data-action="collect-current"]');
+      await waitFor(() => {
+        const toasts = Array.from(getShadow(w).querySelectorAll('.ehD-toast')).map((el) => el.textContent);
+        return toasts.some((text) => text === '已加入清单：日本語タイトル');
+      });
+      await waitFor(() => {
+        const list = stored['ehD-download-list'] ? JSON.parse(stored['ehD-download-list']) : null;
+        return !!(list && list.items && list.items.length === 1);
+      });
+      const item = JSON.parse(stored['ehD-download-list']).items[0];
+      expect(item.title).toBe('English Gallery Title');
+      expect(item.subtitle).toBe('日本語タイトル');
+
+      clickAction(w, '[data-action="tab"][data-tab="list"]');
+      await waitFor(() => {
+        const title = getShadow(w).querySelector('.ehD-queue-title');
+        return !!(title && title.textContent === '日本語タイトル');
+      });
+
+      clickAction(w, '[data-action="tab"][data-tab="current"]');
+      await waitFor(() => !!getShadow(w).querySelector('[data-current-page="1"] [data-action="open-page-viewer"]'));
+      clickAction(w, '[data-current-page="1"] [data-action="open-page-viewer"]');
+      await waitFor(() => {
+        const title = getShadow(w).querySelector('.ehD-viewer-gallery');
+        return !!(title && title.textContent === '日本語タイトル');
+      });
+      clickAction(w, '.ehD-viewer-close');
+      await waitFor(() => !getShadow(w).querySelector('.ehD-viewer'));
+
+      clickAction(w, '[data-action="tab"][data-tab="settings"]');
+      clickAction(w, '[data-action="set-gallery-title"][data-value="default"]');
+      await waitFor(() => {
+        const savedNow = stored['ehD-setting'] ? JSON.parse(stored['ehD-setting']) : null;
+        return !!(savedNow && savedNow['gallery-title'] === 'default');
+      });
+      clickAction(w, '[data-action="tab"][data-tab="current"]');
+      await waitFor(() => {
+        const title = getShadow(w).querySelector('.ehD-gallery-title');
+        return !!(title && title.textContent === 'English Gallery Title');
+      });
+      clickAction(w, '[data-action="tab"][data-tab="list"]');
+      await waitFor(() => {
+        const title = getShadow(w).querySelector('.ehD-queue-title');
+        return !!(title && title.textContent === 'English Gallery Title');
+      });
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('falls back to the default title on galleries without a japanese subtitle', async () => {
+    const { w, errors } = createWindow(titleGalleryNoSubtitleHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
+    const stored = { 'ehD-setting': JSON.stringify({ 'gallery-title': 'japanese' }) };
+    setupTitleEnv(w, stored, titleGalleryNoSubtitleHtml);
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        const title = shadow && shadow.querySelector('.ehD-gallery-title');
+        return !!(title && title.textContent === 'English Gallery Title');
+      });
+      const shadow = getShadow(w);
+      expect(shadow.querySelector('.ehD-gallery-title').getAttribute('title')).toBe('English Gallery Title');
+      clickAction(w, '[data-action="tab"][data-tab="settings"]');
+      expect(getShadow(w).querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('true');
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('keeps listing rows on the default title when listing HTML has no japanese title while queue rows use their subtitle', async () => {
+    const list = {
+      version: 1,
+      activeId: null,
+      queuePaused: false,
+      updatedAt: 1,
+      items: [{
+        id: '4435713_394ebf9d8b',
+        gid: '4435713',
+        token: '394ebf9d8b',
+        url: 'https://e-hentai.org/g/4435713/394ebf9d8b/',
+        host: 'e-hentai.org',
+        title: 'First Gallery Title',
+        subtitle: '最初の日本語タイトル',
+        category: 'Doujinshi',
+        uploader: 'Temporaling',
+        pages: 15,
+        totalPages: 15,
+        thumb: 'https://ehgt.org/t/thumb1.jpg',
+        sizeKB: 1024,
+        posted: '2026-12-27 14:28',
+        addedAt: 1767000000000,
+        status: 'queued',
+        progress: 0,
+        downloaded: 0,
+        failed: 0,
+        selectedPages: 15,
+        sizeMB: 0,
+        speed: '',
+        error: '',
+        startedAt: 0,
+        finishedAt: 0,
+        options: { range: '', numberImages: null, fileName: '', dirName: '', excludedPages: [] },
+      }],
+    };
+    const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
+    const stored = {
+      'ehD-setting': JSON.stringify({ 'gallery-title': 'japanese' }),
+      'ehD-download-list': JSON.stringify(list),
+    };
+    setupTitleEnv(w, stored, null);
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        return !!(shadow && shadow.querySelectorAll('.ehD-pick-title').length === 2);
+      });
+      const titles = Array.from(getShadow(w).querySelectorAll('.ehD-pick-title')).map((el) => el.textContent);
+      expect(titles).toEqual(['First Gallery Title', 'Second Gallery Title']);
+      clickAction(w, '[data-action="tab"][data-tab="list"]');
+      await waitFor(() => {
+        const title = getShadow(w).querySelector('.ehD-queue-title');
+        return !!(title && title.textContent === '最初の日本語タイトル');
+      });
       expect(errors).toEqual([]);
     } finally {
       w.close();

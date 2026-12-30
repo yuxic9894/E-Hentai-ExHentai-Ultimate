@@ -161,7 +161,7 @@ function createHarness(overrides = {}) {
             const detailKey = source === 'listing' ? `listing:${entry.gid}` : entry.id;
             const pages = pagesFor(detailKey);
             const total = source === 'listing' ? (Number(entry.pages) || (pages.pages ? pages.pages.length : 0)) : (Number(entry.totalPages || entry.pages) || (pages.pages ? pages.pages.length : 0));
-            const target = (e) => e ? { source, id: source === 'listing' ? String(e.gid) : e.id, detailKey: source === 'listing' ? `listing:${e.gid}` : e.id, title: e.title || '', thumb: e.thumb || '', thumbSprite: e.thumbSprite || null } : null;
+            const target = (e) => e ? { source, id: source === 'listing' ? String(e.gid) : e.id, detailKey: source === 'listing' ? `listing:${e.gid}` : e.id, title: e.title || '', subtitle: e.subtitle || '', thumb: e.thumb || '', thumbSprite: e.thumbSprite || null } : null;
             viewer = {
               source,
               id: source === 'listing' ? String(entry.gid) : entry.id,
@@ -184,6 +184,7 @@ function createHarness(overrides = {}) {
       }
       return {
         scenario: state.scenario,
+        galleryTitleMode: state.settings['gallery-title'],
         gallery: state.scenario === 'gallery' ? state.gallery : null,
         currentPages: state.currentPages,
         currentPagesKey: state.scenario === 'gallery' && state.gallery ? `current:${state.gallery.gid}` : null,
@@ -338,7 +339,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.58');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.59');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -3367,7 +3368,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.58');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.59');
     widget.destroy();
   });
 
@@ -5687,5 +5688,132 @@ describe('detail list visible pages', () => {
     flow.dispatchEvent(new Event('scroll'));
     vi.advanceTimersByTime(50);
     expect(visiblePageReports.length).toBe(countBefore);
+  });
+});
+
+describe('gallery display name setting', () => {
+  const gallery = {
+    gid: '12345',
+    token: 'abcdef0123',
+    url: 'https://e-hentai.org/g/12345/abcdef0123/',
+    title: 'English Gallery Title',
+    subtitle: '日本語タイトル',
+    category: 'Doujinshi',
+    uploader: 'uploader',
+    pages: 15,
+    thumb: '',
+  };
+
+  it('renders the gallery display name segment separately from language and applies changes immediately', () => {
+    const { shadow, savedSettings, previewLanguages, state } = createHarness({ gallery });
+    expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('English Gallery Title');
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    const row = shadow.querySelector('[data-action="set-gallery-title"]').closest('.ehD-setting-row');
+    expect(row.textContent).toContain('图库显示名称');
+    expect(row.querySelector('[data-value="default"]').textContent).toBe('默认标题');
+    expect(row.querySelector('[data-value="japanese"]').textContent).toBe('日文标题');
+    expect(shadow.querySelector('[data-action="set-gallery-title"][data-value="default"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('false');
+    expect(shadow.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
+
+    click(shadow, '[data-action="set-gallery-title"][data-value="japanese"]');
+    expect(savedSettings[savedSettings.length - 1]['gallery-title']).toBe('japanese');
+    expect(savedSettings[savedSettings.length - 1].language).toBe('auto');
+    expect(previewLanguages).toEqual([]);
+    expect(state.settings['gallery-title']).toBe('japanese');
+    expect(shadow.querySelector('[data-action="set-gallery-title"][data-value="japanese"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-gallery-title"][data-value="default"]').getAttribute('aria-checked')).toBe('false');
+
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('日本語タイトル');
+    expect(shadow.querySelector('.ehD-gallery-title').getAttribute('title')).toBe('日本語タイトル');
+
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    click(shadow, '[data-action="set-lang"][data-value="ja"]');
+    expect(savedSettings[savedSettings.length - 1].language).toBe('ja');
+    expect(savedSettings[savedSettings.length - 1]['gallery-title']).toBe('japanese');
+    expect(previewLanguages).toEqual(['ja']);
+
+    click(shadow, '[data-action="set-gallery-title"][data-value="default"]');
+    expect(savedSettings[savedSettings.length - 1]['gallery-title']).toBe('default');
+    expect(savedSettings[savedSettings.length - 1].language).toBe('ja');
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('English Gallery Title');
+  });
+
+  it('falls back to the default title in japanese mode when the subtitle is missing', () => {
+    const { shadow } = createHarness({ gallery: { ...gallery, subtitle: '' }, settings: { 'gallery-title': 'japanese' } });
+    expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('English Gallery Title');
+    const queue = [makeItem(1, { subtitle: '' })];
+    const second = createHarness({ queue, settings: { 'gallery-title': 'japanese' } });
+    click(second.shadow, '[data-action="tab"][data-tab="list"]');
+    expect(second.shadow.querySelector('.ehD-queue-title').textContent).toBe('Gallery 1');
+    second.widget.destroy();
+  });
+
+  it('renders queue rows, split items, viewer header and gallery switch toasts in japanese mode', () => {
+    const queue = [
+      makeItem(1, { subtitle: '日本語ギャラリー1' }),
+      makeItem(2, { subtitle: '' }),
+    ];
+    const pages = { loading: false, error: '', pages: [{ index: 1, name: '001.jpg', thumb: 'https://ehgt.org/t/1.jpg' }] };
+    const { shadow } = createHarness({
+      queue,
+      settings: { 'gallery-title': 'japanese' },
+      pagesByKey: { [queue[0].id]: pages, [queue[1].id]: pages },
+      splitTotal: 1,
+    });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    let titles = shadow.querySelectorAll('.ehD-queue-title');
+    expect(titles[0].textContent).toBe('日本語ギャラリー1');
+    expect(titles[0].getAttribute('title')).toBe('日本語ギャラリー1');
+    expect(titles[1].textContent).toBe('Gallery 2');
+
+    click(shadow, '[data-action="toggle-split"]');
+    titles = shadow.querySelectorAll('.ehD-split-item-title');
+    expect(titles[0].textContent).toBe('日本語ギャラリー1');
+    expect(titles[1].textContent).toBe('Gallery 2');
+
+    click(shadow, '[data-action="open-page-viewer"][data-page="1"]');
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('日本語ギャラリー1');
+    expect(shadow.querySelector('.ehD-viewer-gallery').getAttribute('title')).toBe('日本語ギャラリー1');
+
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('Gallery 2');
+    let toasts = Array.from(shadow.querySelectorAll('.ehD-toast')).map((el) => el.textContent);
+    expect(toasts[toasts.length - 1]).toContain('Gallery 2');
+
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(shadow.querySelector('.ehD-viewer-gallery').textContent).toBe('日本語ギャラリー1');
+    toasts = Array.from(shadow.querySelectorAll('.ehD-toast')).map((el) => el.textContent);
+    expect(toasts[toasts.length - 1]).toContain('日本語ギャラリー1');
+  });
+
+  it('renders listing rows and split items in japanese mode with fallback', () => {
+    const listing = [
+      { gid: '4435713', token: '394ebf9d8b', url: 'https://exhentai.org/g/4435713/394ebf9d8b/', title: 'Listing English', subtitle: 'リスト日本語', pages: 1, category: 'Doujinshi', uploader: 'u', thumb: '' },
+      { gid: '4435725', token: 'a529d7c71d', url: 'https://exhentai.org/g/4435725/a529d7c71d/', title: 'Listing Fallback', subtitle: '', pages: 1, category: 'Misc', uploader: 'v', thumb: '' },
+    ];
+    const { shadow } = createHarness({ scenario: 'listing', listing, settings: { 'gallery-title': 'japanese' } });
+    const titles = shadow.querySelectorAll('.ehD-pick-title');
+    expect(titles[0].textContent).toBe('リスト日本語');
+    expect(titles[1].textContent).toBe('Listing Fallback');
+    click(shadow, '[data-action="toggle-listing-split"]');
+    const splitTitles = shadow.querySelectorAll('.ehD-split-item-title');
+    expect(splitTitles[0].textContent).toBe('リスト日本語');
+    expect(splitTitles[1].textContent).toBe('Listing Fallback');
+  });
+
+  it('resolves gallery log rows in japanese mode with fallback', () => {
+    const logs = [
+      { id: 1, timestamp: 1000, key: 'log.gallery.start', params: { title: 'English Log Title', subtitle: 'ログ日本語' }, level: 'info' },
+      { id: 2, timestamp: 1001, key: 'log.gallery.done', params: { title: 'Fallback Log Title', subtitle: '' }, level: 'success' },
+    ];
+    const { shadow } = createHarness({ logs, settings: { 'gallery-title': 'japanese' } });
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
+    click(shadow, '[data-action="toggle-log"]');
+    const texts = Array.from(shadow.querySelectorAll('.ehD-log-text')).map((el) => el.textContent);
+    expect(texts).toEqual(['开始下载：ログ日本語', '下载完成：Fallback Log Title']);
   });
 });

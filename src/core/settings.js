@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, SETTINGS_VERSION, NUMERIC_SETTING_LIMITS, VIEWER_IMAGE_MODES, VIEWER_READING_MODES, DOWNLOAD_IMAGE_MODES } from './constants.js';
+import { DEFAULT_SETTINGS, SETTINGS_VERSION, NUMERIC_SETTING_LIMITS, GALLERY_TITLE_MODES, VIEWER_IMAGE_MODES, VIEWER_READING_MODES, DOWNLOAD_IMAGE_MODES } from './constants.js';
 import { setLanguage, LANGUAGES, AUTO_LANGUAGE } from '../i18n/index.js';
 
 var SETTING_KEY = 'ehD-setting';
@@ -87,6 +87,7 @@ function normalizeSetting(raw) {
 		});
 	}
 	if (LANGUAGES.indexOf(s['language']) < 0 && s['language'] !== AUTO_LANGUAGE) s['language'] = DEFAULT_SETTINGS['language'];
+	if (GALLERY_TITLE_MODES.indexOf(s['gallery-title']) < 0) s['gallery-title'] = DEFAULT_SETTINGS['gallery-title'];
 	if (THEMES.indexOf(s['theme']) < 0) s['theme'] = 'auto';
 	if (VIEWER_IMAGE_MODES.indexOf(s['viewer-image']) < 0) s['viewer-image'] = DEFAULT_SETTINGS['viewer-image'];
 	if (VIEWER_READING_MODES.indexOf(s['viewer-reading']) < 0) s['viewer-reading'] = 'single';

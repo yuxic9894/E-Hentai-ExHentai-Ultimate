@@ -4,8 +4,10 @@ import { esc, fmtNum, summaryText, itemMeta, overallPercent, statusLabel, status
 import { renderCoverThumb } from './thumb.js';
 import { renderSplitDetail, itemCostText, itemCostTitle } from './panel-detail.js';
 import { renderQueuePageList } from './panel-current.js';
+import { getGalleryDisplayTitle } from '../core/gallery-title.js';
 
 function renderQueueItem(ctx, item) {
+	var displayTitle = getGalleryDisplayTitle(item, ctx.galleryTitleMode);
 	var progress = ctx.activeId === item.id ? ctx.activeProgress : null;
 	var pct = overallPercent(item, progress);
 	var active = item.status === 'downloading' || item.status === 'paused';
@@ -51,7 +53,7 @@ function renderQueueItem(ctx, item) {
 		renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) +
 		'<div class="ehD-queue-body">' +
 			'<div class="ehD-queue-top">' +
-				'<span class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span>' +
+				'<span class="ehD-queue-title" title="' + esc(displayTitle) + '">' + esc(displayTitle) + '</span>' +
 				'<div class="ehD-queue-actions">' + actions + '</div>' +
 			'</div>' +
 			'<div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + (item.status === 'done' ? ' ehD-state-pill--done' : '') + '">' + (item.status === 'done' ? icon('check') : '') + esc(statusLabel(item, pct)) + '</span> <span class="ehD-queue-meta">' + esc(itemMeta(item)) + '</span>' + detailHtml + costSepHtml + costHtml + '</div>' +
@@ -63,13 +65,14 @@ function renderQueueItem(ctx, item) {
 }
 
 function renderSplitItem(ctx, item) {
+	var displayTitle = getGalleryDisplayTitle(item, ctx.galleryTitleMode);
 	var selected = ctx.splitItem && ctx.splitItem.id === item.id;
 	var pct = overallPercent(item, ctx.activeId === item.id ? ctx.activeProgress : null);
 	var status = item.status === 'downloading' ? t('list.status.downloading', { percent: pct }) : (item.status === 'paused' ? t('list.status.paused', { percent: pct }) : (item.status === 'done' ? t('list.status.done') : (item.status === 'failed' ? t('list.status.failed') : t('list.status.queued'))));
 	return '<button class="ehD-split-item' + (selected ? ' is-selected' : '') + '" type="button" data-action="split-select" data-id="' + esc(item.id) + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
 		renderCoverThumb(item.thumb, item.thumbSprite, 32, 40, 'ehD-split-item-cover') +
 		'<span class="ehD-split-item-copy">' +
-			'<span class="ehD-split-item-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span>' +
+			'<span class="ehD-split-item-title" title="' + esc(displayTitle) + '">' + esc(displayTitle) + '</span>' +
 			'<span class="ehD-split-item-meta">' + esc(status) + '</span>' +
 		'</span>' +
 	'</button>';

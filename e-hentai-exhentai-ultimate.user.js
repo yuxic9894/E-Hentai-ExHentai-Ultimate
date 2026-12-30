@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.58
+// @version      2.0.59
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8042,6 +8042,7 @@
     "store-in-fs": false,
     "theme": "auto",
     "language": "auto",
+    "gallery-title": "default",
     "viewer-image": "resample",
     "viewer-batch": 5,
     "viewer-zoom": false,
@@ -8067,6 +8068,7 @@
   var VIEWER_STRIP_WINDOW = 20;
   var VIEWER_STRIP_ALL_LIMIT = 300;
   var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
+  var GALLERY_TITLE_MODES = ["default", "japanese"];
   var VIEWER_IMAGE_MODES = ["sprite", "resample", "full"];
   var VIEWER_READING_MODES = ["single", "continuous"];
   var VIEWER_ZOOM_MIN = 1;
@@ -9486,6 +9488,9 @@
     "s.download-image": "下载图片",
     "s.download-image.original": "原图",
     "s.download-image.resample": "1280x 缩放图",
+    "s.gallery-title": "图库显示名称",
+    "s.gallery-title.default": "默认标题",
+    "s.gallery-title.japanese": "日文标题",
     "s.thread-count": "同时下载 {input} 张图片 (建议不超过 5)",
     "s.timeout": "当前图片下载超过 {input} 秒后中止 (0 表示永不中止)",
     "s.speed-detect": "若速度连续 {expired} 秒低于 {min} KB/s，则中止当前图片",
@@ -9927,6 +9932,9 @@ Are you sure to continue downloading?`,
     "s.download-image": "Download image",
     "s.download-image.original": "Original image",
     "s.download-image.resample": "1280x resized image",
+    "s.gallery-title": "Gallery display name",
+    "s.gallery-title.default": "Default title",
+    "s.gallery-title.japanese": "Japanese title",
     "s.thread-count": "Download {input} images at the same time (≤ 5 is recommended)",
     "s.timeout": "Abort downloading current image after {input} second(s) (0 is never abort)",
     "s.speed-detect": "Abort downloading current image if speed is less than {min} KB/s in {expired} second(s)",
@@ -10356,6 +10364,9 @@ Are you sure to continue downloading?`,
     "s.download-image": "ダウンロードする画像",
     "s.download-image.original": "原画像",
     "s.download-image.resample": "1280x リサイズ画像",
+    "s.gallery-title": "ギャラリー表示名",
+    "s.gallery-title.default": "デフォルトタイトル",
+    "s.gallery-title.japanese": "日本語タイトル",
     "s.thread-count": "同時に {input} 枚の画像をダウンロード（5 枚以下を推奨）",
     "s.timeout": "現在の画像のダウンロードが {input} 秒を超えたら中止（0 は中止しない）",
     "s.speed-detect": "速度が {expired} 秒間 {min} KB/s を下回ったら現在の画像を中止",
@@ -10785,6 +10796,9 @@ Are you sure to continue downloading?`,
     "s.download-image": "다운로드할 이미지",
     "s.download-image.original": "원본 이미지",
     "s.download-image.resample": "1280x 리사이즈 이미지",
+    "s.gallery-title": "갤러리 표시 이름",
+    "s.gallery-title.default": "기본 제목",
+    "s.gallery-title.japanese": "일본어 제목",
     "s.thread-count": "동시에 이미지 {input}장 다운로드 (5장 이하 권장)",
     "s.timeout": "현재 이미지 다운로드가 {input}초를 초과하면 중단 (0은 중단 안 함)",
     "s.speed-detect": "속도가 {expired}초 동안 {min} KB/s 미만이면 현재 이미지 중단",
@@ -10920,6 +10934,7 @@ Are you sure to continue downloading?`,
       });
     }
     if (LANGUAGES.indexOf(s["language"]) < 0 && s["language"] !== AUTO_LANGUAGE) s["language"] = DEFAULT_SETTINGS["language"];
+    if (GALLERY_TITLE_MODES.indexOf(s["gallery-title"]) < 0) s["gallery-title"] = DEFAULT_SETTINGS["gallery-title"];
     if (THEMES.indexOf(s["theme"]) < 0) s["theme"] = "auto";
     if (VIEWER_IMAGE_MODES.indexOf(s["viewer-image"]) < 0) s["viewer-image"] = DEFAULT_SETTINGS["viewer-image"];
     if (VIEWER_READING_MODES.indexOf(s["viewer-reading"]) < 0) s["viewer-reading"] = "single";
@@ -10962,6 +10977,26 @@ Are you sure to continue downloading?`,
       previousVersion,
       versionChanged: previousVersion !== SETTINGS_VERSION
     };
+  }
+
+  // src/core/gallery-title.js
+  function normalizeGalleryTitleMode(value) {
+    if (typeof value === "string") {
+      return GALLERY_TITLE_MODES.indexOf(value) >= 0 ? value : "default";
+    }
+    if (value && typeof value === "object") {
+      var raw = value["gallery-title"];
+      return GALLERY_TITLE_MODES.indexOf(raw) >= 0 ? raw : "default";
+    }
+    return "default";
+  }
+  function getGalleryDisplayTitle(item, settingOrMode) {
+    var mode = normalizeGalleryTitleMode(settingOrMode);
+    var source = item && typeof item === "object" ? item : {};
+    var title = source.title == null ? "" : String(source.title);
+    var subtitle = source.subtitle == null ? "" : String(source.subtitle);
+    if (mode === "japanese" && subtitle.trim()) return subtitle.trim();
+    return title;
   }
 
   // src/core/time.js
@@ -16068,12 +16103,13 @@ Are you sure to continue downloading?`,
   function renderGallerySummary(gallery, ctx) {
     ctx = ctx || {};
     var costText = ctx.cost ? formatCost(ctx.cost.cost) : "";
+    var title = getGalleryDisplayTitle(gallery, ctx.galleryTitleMode);
     var metaHtml = galleryMetaHtml(gallery, {
       selectedPages: ctx.selectedPages,
       costText,
       costTitle: costText ? costTitleText(ctx) : ""
     });
-    return '<div class="ehD-gallery">' + renderCoverThumb(gallery.thumb, gallery.thumbSprite, 48, 48) + '<div class="ehD-gallery-copy"><span class="ehD-gallery-title" title="' + esc(gallery.title) + '">' + esc(gallery.title) + '</span><span class="ehD-gallery-meta">' + metaHtml + "</span></div></div>";
+    return '<div class="ehD-gallery">' + renderCoverThumb(gallery.thumb, gallery.thumbSprite, 48, 48) + '<div class="ehD-gallery-copy"><span class="ehD-gallery-title" title="' + esc(title) + '">' + esc(title) + '</span><span class="ehD-gallery-meta">' + metaHtml + "</span></div></div>";
   }
   function rangeHelpText() {
     return t("box.range.title").replace(/&#13;|&#x0[dD];/g, "\n");
@@ -16398,8 +16434,9 @@ Are you sure to continue downloading?`,
 
   // src/ui/panel-listing.js
   function renderListingSplitItem(ctx, g) {
+    var displayTitle = getGalleryDisplayTitle(g, ctx.galleryTitleMode);
     var selected = !!(ctx.splitItem && String(ctx.splitItem.gid) === String(g.gid));
-    return '<button class="ehD-split-item' + (selected ? " is-selected" : "") + '" type="button" data-action="listing-split-select" data-gid="' + esc(g.gid) + '" aria-pressed="' + (selected ? "true" : "false") + '">' + renderCoverThumb(g.thumb, g.thumbSprite, 32, 40, "ehD-split-item-cover") + '<span class="ehD-split-item-copy"><span class="ehD-split-item-title" title="' + esc(g.title) + '">' + esc(g.title) + '</span><span class="ehD-split-item-meta">' + esc(itemMeta(g)) + "</span></span></button>";
+    return '<button class="ehD-split-item' + (selected ? " is-selected" : "") + '" type="button" data-action="listing-split-select" data-gid="' + esc(g.gid) + '" aria-pressed="' + (selected ? "true" : "false") + '">' + renderCoverThumb(g.thumb, g.thumbSprite, 32, 40, "ehD-split-item-cover") + '<span class="ehD-split-item-copy"><span class="ehD-split-item-title" title="' + esc(displayTitle) + '">' + esc(displayTitle) + '</span><span class="ehD-split-item-meta">' + esc(itemMeta(g)) + "</span></span></button>";
   }
   function renderListingTab(ctx) {
     var listing = ctx.listing || [];
@@ -16419,6 +16456,7 @@ Are you sure to continue downloading?`,
       }).join("") + "</div>" + renderSplitDetail(splitCtx) + "</div>";
     }
     var rows = listing.map(function(g) {
+      var displayTitle = getGalleryDisplayTitle(g, ctx.galleryTitleMode);
       var item = ctx.queueByGid ? ctx.queueByGid[g.gid] : null;
       var addState = addListState(item, "listing.addOne");
       var cost = costs[g.gid];
@@ -16433,13 +16471,14 @@ Are you sure to continue downloading?`,
       var expanded = !!(ctx.expandedListingGid && String(ctx.expandedListingGid) === String(g.gid));
       var expandLabel = expanded ? t("list.detail.collapse") : t("list.detail.expand");
       var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: ctx.splitItem && String(ctx.splitItem.gid) === String(g.gid) ? ctx.splitItem : null })) + "</div>" : "";
-      return '<article class="ehD-pick-item' + (expanded ? " is-expanded" : "") + '" data-gid="' + esc(g.gid) + '"><div class="ehD-pick-row">' + cover + '<div class="ehD-pick-copy"><span class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</span><span class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : "") + ">" + esc(meta) + '</span></div><button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + '</button><button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" data-add-state="' + addState.state + '" aria-pressed="' + (addState.pressed ? "true" : "false") + '" aria-label="' + esc(addState.label) + '" title="' + esc(addState.label) + '">' + icon(addState.icon) + "</button></div>" + detail + "</article>";
+      return '<article class="ehD-pick-item' + (expanded ? " is-expanded" : "") + '" data-gid="' + esc(g.gid) + '"><div class="ehD-pick-row">' + cover + '<div class="ehD-pick-copy"><span class="ehD-pick-title" title="' + esc(displayTitle) + '">' + esc(displayTitle) + '</span><span class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : "") + ">" + esc(meta) + '</span></div><button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon("chevronDown") + '</button><button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" data-add-state="' + addState.state + '" aria-pressed="' + (addState.pressed ? "true" : "false") + '" aria-label="' + esc(addState.label) + '" title="' + esc(addState.label) + '">' + icon(addState.icon) + "</button></div>" + detail + "</article>";
     }).join("");
     return head + '<div class="ehD-pick-list">' + rows + "</div>";
   }
 
   // src/ui/panel-list.js
   function renderQueueItem(ctx, item) {
+    var displayTitle = getGalleryDisplayTitle(item, ctx.galleryTitleMode);
     var progress = ctx.activeId === item.id ? ctx.activeProgress : null;
     var pct = overallPercent(item, progress);
     var active = item.status === "downloading" || item.status === "paused";
@@ -16470,13 +16509,14 @@ Are you sure to continue downloading?`,
     var costSepHtml = costHtml && (detailHtml || itemMeta(item)) ? ' <span class="ehD-queue-sep" aria-hidden="true">·</span> ' : "";
     var detail = expanded ? '<div class="ehD-queue-detail-panel">' + renderSplitDetail(Object.assign({}, ctx, { splitItem: item })) + "</div>" : "";
     var pageProgress = active && !expanded && progress && progress.pageStates && progress.pageStates.length ? '<div class="ehD-queue-pages">' + renderQueuePageList(progress, { retryCount: ctx.retryCount }) + "</div>" : "";
-    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><span class="ehD-queue-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span><div class="ehD-queue-actions">' + actions + '</div></div><div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + (item.status === "done" ? " ehD-state-pill--done" : "") + '">' + (item.status === "done" ? icon("check") : "") + esc(statusLabel(item, pct)) + '</span> <span class="ehD-queue-meta">' + esc(itemMeta(item)) + "</span>" + detailHtml + costSepHtml + costHtml + "</div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + pageProgress + detail + "</div></article>";
+    return '<article class="ehD-queue-item' + activeCls + (expanded ? " is-expanded" : "") + '" data-item-id="' + esc(item.id) + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 40, 40) + '<div class="ehD-queue-body"><div class="ehD-queue-top"><span class="ehD-queue-title" title="' + esc(displayTitle) + '">' + esc(displayTitle) + '</span><div class="ehD-queue-actions">' + actions + '</div></div><div class="ehD-queue-status"><span class="ehD-state-pill ' + statusPillClass(item) + (item.status === "done" ? " ehD-state-pill--done" : "") + '">' + (item.status === "done" ? icon("check") : "") + esc(statusLabel(item, pct)) + '</span> <span class="ehD-queue-meta">' + esc(itemMeta(item)) + "</span>" + detailHtml + costSepHtml + costHtml + "</div>" + (showTrack ? '<div class="ehD-progress-track ehD-progress-track--sm' + trackClass + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="ehD-progress-fill" style="width:' + pct + '%"></div></div>' : "") + pageProgress + detail + "</div></article>";
   }
   function renderSplitItem(ctx, item) {
+    var displayTitle = getGalleryDisplayTitle(item, ctx.galleryTitleMode);
     var selected = ctx.splitItem && ctx.splitItem.id === item.id;
     var pct = overallPercent(item, ctx.activeId === item.id ? ctx.activeProgress : null);
     var status = item.status === "downloading" ? t("list.status.downloading", { percent: pct }) : item.status === "paused" ? t("list.status.paused", { percent: pct }) : item.status === "done" ? t("list.status.done") : item.status === "failed" ? t("list.status.failed") : t("list.status.queued");
-    return '<button class="ehD-split-item' + (selected ? " is-selected" : "") + '" type="button" data-action="split-select" data-id="' + esc(item.id) + '" aria-pressed="' + (selected ? "true" : "false") + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 32, 40, "ehD-split-item-cover") + '<span class="ehD-split-item-copy"><span class="ehD-split-item-title" title="' + esc(item.title) + '">' + esc(item.title) + '</span><span class="ehD-split-item-meta">' + esc(status) + "</span></span></button>";
+    return '<button class="ehD-split-item' + (selected ? " is-selected" : "") + '" type="button" data-action="split-select" data-id="' + esc(item.id) + '" aria-pressed="' + (selected ? "true" : "false") + '">' + renderCoverThumb(item.thumb, item.thumbSprite, 32, 40, "ehD-split-item-cover") + '<span class="ehD-split-item-copy"><span class="ehD-split-item-title" title="' + esc(displayTitle) + '">' + esc(displayTitle) + '</span><span class="ehD-split-item-meta">' + esc(status) + "</span></span></button>";
   }
   function sortQueueForDisplay(queue) {
     var pending = [];
@@ -16581,7 +16621,11 @@ Are you sure to continue downloading?`,
         rows = '<div class="ehD-log-empty">' + esc(t("log.empty")) + "</div>";
       } else {
         rows = logs.map(function(entry) {
-          var text = entry.key ? t(entry.key, entry.params || {}) : entry.message || "";
+          var params = entry.params || {};
+          if (Object.prototype.hasOwnProperty.call(params, "subtitle")) {
+            params = Object.assign({}, params, { title: getGalleryDisplayTitle(params, ctx.galleryTitleMode) });
+          }
+          var text = entry.key ? t(entry.key, params) : entry.message || "";
           var level = entry.level || "info";
           return '<div class="ehD-log-row ehD-log-row--' + esc(level) + '" data-log-id="' + esc(entry.id) + '"><span class="ehD-log-time">' + esc(formatClock(entry.timestamp)) + '</span><span class="ehD-log-text">' + esc(text) + "</span></div>";
         }).join("");
@@ -16622,6 +16666,14 @@ Are you sure to continue downloading?`,
       max: 10,
       default: 5,
       inputWidth: "46px"
+    },
+    {
+      key: "gallery-title",
+      type: "segment",
+      group: "basic",
+      default: "default",
+      action: "set-gallery-title",
+      options: [["default", "s.gallery-title.default"], ["japanese", "s.gallery-title.japanese"]]
     },
     {
       key: "download-image",
@@ -16836,7 +16888,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.58 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.59 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -17826,7 +17878,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.58";
+  var VERSION = "2.0.59";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
@@ -19492,7 +19544,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var page = pageByIndex[pageIndex] || { index: pageIndex, name: "", thumb: "" };
       var name = page.name || "#" + (pageIndex < 10 ? "0" : "") + pageIndex;
       var gallery = viewer.gallery || {};
-      var galleryTitle = gallery.title || "#" + (gallery.gid || "");
+      var galleryTitle = getGalleryDisplayTitle(gallery, ctx.galleryTitleMode) || "#" + (gallery.gid || "");
       var stageBox = estimateViewerStageSize();
       var stageW = stageBox.width;
       var stageH = stageBox.height;
@@ -20047,8 +20099,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ui.splitRangeError = "";
       if (typeof deps.onSplitRequest === "function") deps.onSplitRequest(target.detailKey || target.id);
       render();
-      if (direction === "next") toast2(t("viewer.nextGallery", { title: target.title || String(target.id) }), 2e3);
-      else if (direction === "prev") toast2(t("viewer.prevGallery", { title: target.title || String(target.id) }), 2e3);
+      var targetTitle = getGalleryDisplayTitle(target, lastCtx && lastCtx.galleryTitleMode) || String(target.id);
+      if (direction === "next") toast2(t("viewer.nextGallery", { title: targetTitle }), 2e3);
+      else if (direction === "prev") toast2(t("viewer.prevGallery", { title: targetTitle }), 2e3);
     }
     function openViewer(target) {
       if (!target || !target.source || target.id === void 0 || target.id === null) return;
@@ -20311,6 +20364,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         var langValue = normalizeSetting({ language: el.dataset.value }).language;
         if (typeof deps.onPreviewLanguage === "function") deps.onPreviewLanguage(langValue);
         saveSettingsPatch({ language: langValue }, ["language"]);
+        return true;
+      }
+      if (action === "set-gallery-title") {
+        var galleryTitleValue = el.dataset.value === "japanese" ? "japanese" : "default";
+        saveSettingsPatch({ "gallery-title": galleryTitleValue }, ["gallery-title"]);
         return true;
       }
       if (action === "toggle-viewer-image") {
@@ -21537,10 +21595,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     state.pauseActions = null;
     state.activity = cancelled ? { kind: "failed", reason: t("list.error.cancelled") } : failedCount > 0 ? { kind: "failed", reason: t("list.error.network") } : { kind: "done" };
     var item = itemId && downloadList ? downloadList.getItem(itemId) : null;
-    var logTitle = item ? item.title || item.gid || "" : "";
-    if (cancelled) logEvent("log.gallery.cancelled", { title: logTitle }, "warn");
-    else if (failedCount > 0) logEvent("log.gallery.failed", { title: logTitle, reason: failedCount === 1 ? t("list.error.partial.one") : t("list.error.partial", { n: failedCount }) }, "error");
-    else logEvent("log.gallery.done", { title: logTitle }, "success");
+    var logParams = item ? { title: item.title || item.gid || "", subtitle: item.subtitle || "" } : { title: "", subtitle: "" };
+    if (cancelled) logEvent("log.gallery.cancelled", logParams, "warn");
+    else if (failedCount > 0) logEvent("log.gallery.failed", { title: logParams.title, subtitle: logParams.subtitle, reason: failedCount === 1 ? t("list.error.partial.one") : t("list.error.partial", { n: failedCount }) }, "error");
+    else logEvent("log.gallery.done", logParams, "success");
     if (item && runner) {
       if (cancelled) runner.reportFailed("cancelled", { failed: failedCount, done, total });
       else if (failedCount > 0) runner.reportFailed("partial", { failed: failedCount, done, total });
@@ -21989,7 +22047,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   function pauseCurrentDownload() {
     if (!state.isDownloading || state.isPausing) return;
     var pauseItem = state.currentItemId && downloadList ? downloadList.getItem(state.currentItemId) : null;
-    logEvent("log.gallery.pause", { title: pauseItem ? pauseItem.title || pauseItem.gid || "" : "" }, "warn");
+    logEvent("log.gallery.pause", pauseItem ? { title: pauseItem.title || pauseItem.gid || "", subtitle: pauseItem.subtitle || "" } : { title: "", subtitle: "" }, "warn");
     state.isPausing = true;
     state.activity = { kind: "paused" };
     if (state.emptyAudio) state.emptyAudio.pause();
@@ -21999,7 +22057,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   function resumeCurrentDownload() {
     if (!state.isPausing) return;
     var resumeItem = state.currentItemId && downloadList ? downloadList.getItem(state.currentItemId) : null;
-    logEvent("log.gallery.resume", { title: resumeItem ? resumeItem.title || resumeItem.gid || "" : "" }, "info");
+    logEvent("log.gallery.resume", resumeItem ? { title: resumeItem.title || resumeItem.gid || "", subtitle: resumeItem.subtitle || "" } : { title: "", subtitle: "" }, "info");
     state.isPausing = false;
     state.activity = { kind: "downloading" };
     checkFailed();
@@ -22724,9 +22782,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   function startGalleryDownload(item, opts) {
     opts = opts || {};
-    var logTitle = item ? item.title || item.gid || "" : "";
-    if (opts.retryFailed) logEvent("log.gallery.retry", { title: logTitle }, "info");
-    else logEvent("log.gallery.start", { title: logTitle }, "info");
+    var logParams = item ? { title: item.title || item.gid || "", subtitle: item.subtitle || "" } : { title: "", subtitle: "" };
+    if (opts.retryFailed) logEvent("log.gallery.retry", logParams, "info");
+    else logEvent("log.gallery.start", logParams, "info");
     if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0 && state.downloadedCount + state.failedCount === state.totalCount) {
       state.isDownloading = true;
       state.isPausing = false;
@@ -22813,6 +22871,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   };
   function handleRunnerEvent(event) {
     var item = event.item;
+    var displayTitle = item ? getGalleryDisplayTitle(item, setting) : "";
     if (event.type === "item:progress") {
       scheduleWidgetRefresh();
       return;
@@ -22820,15 +22879,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (event.type === "busy") {
       toast(t("list.busyToast"));
     } else if (event.type === "item:started") {
-      toast(t(event.retry ? "list.retryToast" : "list.startedToast", { title: item ? item.title : "" }));
+      toast(t(event.retry ? "list.retryToast" : "list.startedToast", { title: displayTitle }));
     } else if (event.type === "item:paused") {
-      toast(t("list.pausedToast", { title: item ? item.title : "" }));
+      toast(t("list.pausedToast", { title: displayTitle }));
     } else if (event.type === "item:resumed") {
-      toast(t(event.restarted ? "list.restartedToast" : "list.resumedToast", { title: item ? item.title : "" }));
+      toast(t(event.restarted ? "list.restartedToast" : "list.resumedToast", { title: displayTitle }));
     } else if (event.type === "item:failed" && event.reason === "cancelled") {
-      toast(t("progress.cancelToast", { title: item ? item.title : "" }));
+      toast(t("progress.cancelToast", { title: displayTitle }));
     } else if (event.type === "item:removed") {
-      toast(t("list.removedToast", { title: item ? item.title : "" }));
+      toast(t("list.removedToast", { title: displayTitle }));
     } else if (event.type === "queue:cleared-done") {
       toast(tp("list.clearedDoneToast", event.removed, { n: fmtNum(event.removed) }));
     } else if (event.type === "queue:cleared") {
@@ -22904,7 +22963,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     if (!ref) return;
     var added = addGalleryFromRef(ref, ref.gid === (getCurrentGalleryRef() || {}).gid ? currentDraftOptions : void 0);
-    if (added) toast(t("gallery.addedToast", { title: added.title }));
+    if (added) toast(t("gallery.addedToast", { title: getGalleryDisplayTitle(added, setting) }));
   }
   function addAllOnPage() {
     var added = 0;
@@ -23166,7 +23225,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         refreshAll();
         return;
       }
-      toast(t("gallery.addedToast", { title: added.title }));
+      toast(t("gallery.addedToast", { title: getGalleryDisplayTitle(added, setting) }));
       refreshAll();
       return;
     }
@@ -23195,7 +23254,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (action === "collect-current") {
       if (!currentContext) return;
       if (currentItem) {
-        toast(t("gallery.inListToast", { title: currentItem.title }));
+        toast(t("gallery.inListToast", { title: getGalleryDisplayTitle(currentItem, setting) }));
         widget.setTab("list");
         return;
       }
@@ -23211,7 +23270,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         posted: currentContext.posted
       });
       var added = addGalleryFromRef(ref, currentDraftOptions);
-      if (added) toast(t("gallery.addedToast", { title: added.title }));
+      if (added) toast(t("gallery.addedToast", { title: getGalleryDisplayTitle(added, setting) }));
       return;
     }
     if (action === "start-current") {
@@ -23700,6 +23759,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   function getViewModel(ui) {
     var scenario = detectScenario();
+    var galleryTitleMode = normalizeGalleryTitleMode(setting["gallery-title"]);
     var gallery = scenario === "gallery" ? getCurrentGalleryContext() : null;
     var queueState = downloadList.getState();
     var queue = queueState.items;
@@ -23906,9 +23966,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
             if (!entry) return null;
             if (viewerSource === "listing") {
               var q = downloadList.findByGid(entry.gid);
-              return { source: "listing", id: String(entry.gid), detailKey: q ? q.id : "listing:" + entry.gid, title: entry.title || "", thumb: entry.thumb || "", thumbSprite: entry.thumbSprite || null };
+              return { source: "listing", id: String(entry.gid), detailKey: q ? q.id : "listing:" + entry.gid, title: entry.title || "", subtitle: entry.subtitle || "", thumb: entry.thumb || "", thumbSprite: entry.thumbSprite || null };
             }
-            return { source: "queue", id: entry.id, detailKey: entry.id, title: entry.title || "", thumb: entry.thumb || "", thumbSprite: entry.thumbSprite || null };
+            return { source: "queue", id: entry.id, detailKey: entry.id, title: entry.title || "", subtitle: entry.subtitle || "", thumb: entry.thumb || "", thumbSprite: entry.thumbSprite || null };
           };
           viewer = {
             source: viewerSource,
@@ -23963,6 +24023,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var currentStatusLabel = currentItem ? currentItem.status === "downloading" ? t("list.status.downloading", { percent: currentItem.progress || 0 }) : currentItem.status === "paused" ? t("list.status.paused", { percent: currentItem.progress || 0 }) : currentItem.status === "done" ? t("list.status.done") : currentItem.status === "failed" ? t("list.status.failed") : t("list.status.queued") : "";
     return {
       scenario,
+      galleryTitleMode,
       gallery,
       currentPages: currentPagesState,
       currentPagesKey,

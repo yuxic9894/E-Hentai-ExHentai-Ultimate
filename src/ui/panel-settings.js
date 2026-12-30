@@ -36,6 +36,14 @@ var SETTINGS_SCHEMA = [
 		inputWidth: '46px'
 	},
 	{
+		key: 'gallery-title',
+		type: 'segment',
+		group: 'basic',
+		default: 'default',
+		action: 'set-gallery-title',
+		options: [['default', 's.gallery-title.default'], ['japanese', 's.gallery-title.japanese']]
+	},
+	{
 		key: 'download-image',
 		type: 'segment',
 		group: 'basic',

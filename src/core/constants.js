@@ -13,6 +13,7 @@ var DEFAULT_SETTINGS = {
 	'store-in-fs': false,
 	'theme': 'auto',
 	'language': 'auto',
+	'gallery-title': 'default',
 	'viewer-image': 'resample',
 	'viewer-batch': 5,
 	'viewer-zoom': false,
@@ -61,6 +62,7 @@ var SPLIT_PAGE_WINDOW = 150;
 var VIEWER_STRIP_WINDOW = 20;
 var VIEWER_STRIP_ALL_LIMIT = 300;
 var VIEWER_STRIP_LAZY_NEIGHBORS = 2;
+var GALLERY_TITLE_MODES = ['default', 'japanese'];
 var VIEWER_IMAGE_MODES = ['sprite', 'resample', 'full'];
 var VIEWER_READING_MODES = ['single', 'continuous'];
 var VIEWER_ZOOM_MIN = 1;
@@ -135,6 +137,7 @@ export {
 	VIEWER_STRIP_WINDOW,
 	VIEWER_STRIP_ALL_LIMIT,
 	VIEWER_STRIP_LAZY_NEIGHBORS,
+	GALLERY_TITLE_MODES,
 	VIEWER_IMAGE_MODES,
 	VIEWER_READING_MODES,
 	VIEWER_ZOOM_MIN,

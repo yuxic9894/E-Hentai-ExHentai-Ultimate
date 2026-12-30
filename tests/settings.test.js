@@ -15,13 +15,14 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION, BUILTIN_SETTINGS } from '../src/cor
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('v2 settings schema', () => {
-  it('keeps only the 19 KEEP keys in DEFAULT_SETTINGS', () => {
+  it('keeps only the 20 KEEP keys in DEFAULT_SETTINGS', () => {
     expect(SETTINGS_VERSION).toBe(2);
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
       'compression-level',
       'dir-name',
       'download-image',
       'file-name',
+      'gallery-title',
       'language',
       'number-images',
       'number-separator',
@@ -69,6 +70,7 @@ describe('normalizeSetting', () => {
     expect(d['store-in-fs']).toBe(false);
     expect(d['theme']).toBe('auto');
     expect(d['language']).toBe('auto');
+    expect(d['gallery-title']).toBe('default');
     expect(d['viewer-image']).toBe('resample');
     expect(d['viewer-batch']).toBe(5);
     expect(d['viewer-zoom']).toBe(false);
@@ -83,6 +85,21 @@ describe('normalizeSetting', () => {
     const cleared = normalizeSetting({ 'dir-name': '', 'file-name': '' });
     expect(cleared['dir-name']).toBe('');
     expect(cleared['file-name']).toBe('');
+  });
+
+  it('normalizes gallery-title to default or japanese with a default default', () => {
+    expect(normalizeSetting({ 'gallery-title': 'default' })['gallery-title']).toBe('default');
+    expect(normalizeSetting({ 'gallery-title': 'japanese' })['gallery-title']).toBe('japanese');
+    expect(normalizeSetting({ 'gallery-title': 'ja' })['gallery-title']).toBe('default');
+    expect(normalizeSetting({ 'gallery-title': '' })['gallery-title']).toBe('default');
+    expect(normalizeSetting({ 'gallery-title': null })['gallery-title']).toBe('default');
+    expect(normalizeSetting({})['gallery-title']).toBe('default');
+  });
+
+  it('keeps gallery-title independent from language', () => {
+    expect(normalizeSetting({ language: 'ja', 'gallery-title': 'default' })).toMatchObject({ language: 'ja', 'gallery-title': 'default' });
+    expect(normalizeSetting({ language: 'en', 'gallery-title': 'japanese' })).toMatchObject({ language: 'en', 'gallery-title': 'japanese' });
+    expect(normalizeSetting({ language: 'bad', 'gallery-title': 'japanese' })).toMatchObject({ language: 'auto', 'gallery-title': 'japanese' });
   });
 
   it('normalizes viewer-image to resample, sprite or full with a resample default', () => {

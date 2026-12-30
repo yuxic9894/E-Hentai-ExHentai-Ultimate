@@ -3,13 +3,15 @@ import { icon } from './icons.js';
 import { esc, itemMeta, detectedText, formatCost, formatCostTitle, addListState } from './format.js';
 import { renderCoverThumb } from './thumb.js';
 import { renderSplitDetail } from './panel-detail.js';
+import { getGalleryDisplayTitle } from '../core/gallery-title.js';
 
 function renderListingSplitItem(ctx, g) {
+	var displayTitle = getGalleryDisplayTitle(g, ctx.galleryTitleMode);
 	var selected = !!(ctx.splitItem && String(ctx.splitItem.gid) === String(g.gid));
 	return '<button class="ehD-split-item' + (selected ? ' is-selected' : '') + '" type="button" data-action="listing-split-select" data-gid="' + esc(g.gid) + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
 		renderCoverThumb(g.thumb, g.thumbSprite, 32, 40, 'ehD-split-item-cover') +
 		'<span class="ehD-split-item-copy">' +
-			'<span class="ehD-split-item-title" title="' + esc(g.title) + '">' + esc(g.title) + '</span>' +
+			'<span class="ehD-split-item-title" title="' + esc(displayTitle) + '">' + esc(displayTitle) + '</span>' +
 			'<span class="ehD-split-item-meta">' + esc(itemMeta(g)) + '</span>' +
 		'</span>' +
 	'</button>';
@@ -44,6 +46,7 @@ function renderListingTab(ctx) {
 			'</div>';
 	}
 	var rows = listing.map(function (g) {
+		var displayTitle = getGalleryDisplayTitle(g, ctx.galleryTitleMode);
 		var item = ctx.queueByGid ? ctx.queueByGid[g.gid] : null;
 		var addState = addListState(item, 'listing.addOne');
 		var cost = costs[g.gid];
@@ -63,7 +66,7 @@ function renderListingTab(ctx) {
 		return '<article class="ehD-pick-item' + (expanded ? ' is-expanded' : '') + '" data-gid="' + esc(g.gid) + '">' +
 			'<div class="ehD-pick-row">' +
 				cover +
-				'<div class="ehD-pick-copy"><span class="ehD-pick-title" title="' + esc(g.title) + '">' + esc(g.title) + '</span><span class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : '') + '>' + esc(meta) + '</span></div>' +
+				'<div class="ehD-pick-copy"><span class="ehD-pick-title" title="' + esc(displayTitle) + '">' + esc(displayTitle) + '</span><span class="ehD-pick-meta"' + (metaTitle ? ' title="' + esc(metaTitle) + '"' : '') + '>' + esc(meta) + '</span></div>' +
 				'<button class="ehD-icon-btn ehD-icon-btn--sm ehD-queue-expand" type="button" data-action="toggle-listing-detail" data-gid="' + esc(g.gid) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon('chevronDown') + '</button>' +
 				'<button class="ehD-add-toggle" type="button" data-action="toggle-gallery" data-gid="' + esc(g.gid) + '" data-add-state="' + addState.state + '" aria-pressed="' + (addState.pressed ? 'true' : 'false') + '" aria-label="' + esc(addState.label) + '" title="' + esc(addState.label) + '">' + icon(addState.icon) + '</button>' +
 			'</div>' +

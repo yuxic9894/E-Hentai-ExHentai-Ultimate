@@ -12,6 +12,7 @@ import { classifyImageResponse } from './core/parse/response.js';
 import { parseMpvResponse } from './core/parse/mpv.js';
 import { parseImageLimits, parseResolutionSetting } from './core/parse/limits.js';
 import { SETTING_KEY, normalizeSetting, migrateSetting, applyTheme, loadSetting, saveSetting, flushSetting } from './core/settings.js';
+import { getGalleryDisplayTitle, normalizeGalleryTitleMode } from './core/gallery-title.js';
 import { readGalleryMeta, isRecentGallery, isAncientGallery, invalidateDonatorCache } from './core/gallery-meta.js';
 import { isInPeakHours } from './core/time.js';
 import { getSha1Checksum } from './core/checksum.js';
@@ -533,10 +534,10 @@ function finishDownload() {
 		? { kind: 'failed', reason: t('list.error.cancelled') }
 		: (failedCount > 0 ? { kind: 'failed', reason: t('list.error.network') } : { kind: 'done' });
 	var item = itemId && downloadList ? downloadList.getItem(itemId) : null;
-	var logTitle = item ? (item.title || item.gid || '') : '';
-	if (cancelled) logEvent('log.gallery.cancelled', { title: logTitle }, 'warn');
-	else if (failedCount > 0) logEvent('log.gallery.failed', { title: logTitle, reason: failedCount === 1 ? t('list.error.partial.one') : t('list.error.partial', { n: failedCount }) }, 'error');
-	else logEvent('log.gallery.done', { title: logTitle }, 'success');
+	var logParams = item ? { title: item.title || item.gid || '', subtitle: item.subtitle || '' } : { title: '', subtitle: '' };
+	if (cancelled) logEvent('log.gallery.cancelled', logParams, 'warn');
+	else if (failedCount > 0) logEvent('log.gallery.failed', { title: logParams.title, subtitle: logParams.subtitle, reason: failedCount === 1 ? t('list.error.partial.one') : t('list.error.partial', { n: failedCount }) }, 'error');
+	else logEvent('log.gallery.done', logParams, 'success');
 	if (item && runner) {
 		if (cancelled) runner.reportFailed('cancelled', { failed: failedCount, done: done, total: total });
 		else if (failedCount > 0) runner.reportFailed('partial', { failed: failedCount, done: done, total: total });
@@ -1012,7 +1013,7 @@ function cancelDownload() {
 function pauseCurrentDownload() {
 	if (!state.isDownloading || state.isPausing) return;
 	var pauseItem = state.currentItemId && downloadList ? downloadList.getItem(state.currentItemId) : null;
-	logEvent('log.gallery.pause', { title: pauseItem ? (pauseItem.title || pauseItem.gid || '') : '' }, 'warn');
+	logEvent('log.gallery.pause', pauseItem ? { title: pauseItem.title || pauseItem.gid || '', subtitle: pauseItem.subtitle || '' } : { title: '', subtitle: '' }, 'warn');
 	state.isPausing = true;
 	state.activity = { kind: 'paused' };
 	if (state.emptyAudio) state.emptyAudio.pause();
@@ -1023,7 +1024,7 @@ function pauseCurrentDownload() {
 function resumeCurrentDownload() {
 	if (!state.isPausing) return;
 	var resumeItem = state.currentItemId && downloadList ? downloadList.getItem(state.currentItemId) : null;
-	logEvent('log.gallery.resume', { title: resumeItem ? (resumeItem.title || resumeItem.gid || '') : '' }, 'info');
+	logEvent('log.gallery.resume', resumeItem ? { title: resumeItem.title || resumeItem.gid || '', subtitle: resumeItem.subtitle || '' } : { title: '', subtitle: '' }, 'info');
 	state.isPausing = false;
 	state.activity = { kind: 'downloading' };
 	checkFailed();
@@ -1734,9 +1735,9 @@ function getPageData(index) {
 
 function startGalleryDownload(item, opts) {
 	opts = opts || {};
-	var logTitle = item ? (item.title || item.gid || '') : '';
-	if (opts.retryFailed) logEvent('log.gallery.retry', { title: logTitle }, 'info');
-	else logEvent('log.gallery.start', { title: logTitle }, 'info');
+	var logParams = item ? { title: item.title || item.gid || '', subtitle: item.subtitle || '' } : { title: '', subtitle: '' };
+	if (opts.retryFailed) logEvent('log.gallery.retry', logParams, 'info');
+	else logEvent('log.gallery.start', logParams, 'info');
 	if (opts.retryFailed && state.currentItemId === item.id && state.currentContext && state.imageList && state.imageList.length && state.failed.size > 0 && state.downloadedCount + state.failedCount === state.totalCount) {
 		state.isDownloading = true;
 		state.isPausing = false;
@@ -1821,6 +1822,7 @@ var engine = {
 
 function handleRunnerEvent(event) {
 	var item = event.item;
+	var displayTitle = item ? getGalleryDisplayTitle(item, setting) : '';
 	if (event.type === 'item:progress') {
 		scheduleWidgetRefresh();
 		return;
@@ -1829,19 +1831,19 @@ function handleRunnerEvent(event) {
 		toast(t('list.busyToast'));
 	}
 	else if (event.type === 'item:started') {
-		toast(t(event.retry ? 'list.retryToast' : 'list.startedToast', { title: item ? item.title : '' }));
+		toast(t(event.retry ? 'list.retryToast' : 'list.startedToast', { title: displayTitle }));
 	}
 	else if (event.type === 'item:paused') {
-		toast(t('list.pausedToast', { title: item ? item.title : '' }));
+		toast(t('list.pausedToast', { title: displayTitle }));
 	}
 	else if (event.type === 'item:resumed') {
-		toast(t(event.restarted ? 'list.restartedToast' : 'list.resumedToast', { title: item ? item.title : '' }));
+		toast(t(event.restarted ? 'list.restartedToast' : 'list.resumedToast', { title: displayTitle }));
 	}
 	else if (event.type === 'item:failed' && event.reason === 'cancelled') {
-		toast(t('progress.cancelToast', { title: item ? item.title : '' }));
+		toast(t('progress.cancelToast', { title: displayTitle }));
 	}
 	else if (event.type === 'item:removed') {
-		toast(t('list.removedToast', { title: item ? item.title : '' }));
+		toast(t('list.removedToast', { title: displayTitle }));
 	}
 	else if (event.type === 'queue:cleared-done') {
 		toast(tp('list.clearedDoneToast', event.removed, { n: fmtNum(event.removed) }));
@@ -1921,7 +1923,7 @@ function toggleGallery(gid) {
 	}
 	if (!ref) return;
 	var added = addGalleryFromRef(ref, ref.gid === (getCurrentGalleryRef() || {}).gid ? currentDraftOptions : undefined);
-	if (added) toast(t('gallery.addedToast', { title: added.title }));
+	if (added) toast(t('gallery.addedToast', { title: getGalleryDisplayTitle(added, setting) }));
 }
 
 function addAllOnPage() {
@@ -2190,7 +2192,7 @@ function onSplitSelectionChange(itemId, patch) {
 			refreshAll();
 			return;
 		}
-		toast(t('gallery.addedToast', { title: added.title }));
+		toast(t('gallery.addedToast', { title: getGalleryDisplayTitle(added, setting) }));
 		refreshAll();
 		return;
 	}
@@ -2222,7 +2224,7 @@ function handleAction(action, payload) {
 	if (action === 'collect-current') {
 		if (!currentContext) return;
 		if (currentItem) {
-			toast(t('gallery.inListToast', { title: currentItem.title }));
+			toast(t('gallery.inListToast', { title: getGalleryDisplayTitle(currentItem, setting) }));
 			widget.setTab('list');
 			return;
 		}
@@ -2238,7 +2240,7 @@ function handleAction(action, payload) {
 			posted: currentContext.posted
 		});
 		var added = addGalleryFromRef(ref, currentDraftOptions);
-		if (added) toast(t('gallery.addedToast', { title: added.title }));
+		if (added) toast(t('gallery.addedToast', { title: getGalleryDisplayTitle(added, setting) }));
 		return;
 	}
 	if (action === 'start-current') {
@@ -2751,6 +2753,7 @@ function startViewerPrefetch(viewer, page, key, mode, generation) {
 
 function getViewModel(ui) {
 	var scenario = detectScenario();
+	var galleryTitleMode = normalizeGalleryTitleMode(setting['gallery-title']);
 	var gallery = scenario === 'gallery' ? getCurrentGalleryContext() : null;
 	var queueState = downloadList.getState();
 	var queue = queueState.items;
@@ -2963,9 +2966,9 @@ function getViewModel(ui) {
 					if (!entry) return null;
 					if (viewerSource === 'listing') {
 						var q = downloadList.findByGid(entry.gid);
-						return { source: 'listing', id: String(entry.gid), detailKey: q ? q.id : ('listing:' + entry.gid), title: entry.title || '', thumb: entry.thumb || '', thumbSprite: entry.thumbSprite || null };
+						return { source: 'listing', id: String(entry.gid), detailKey: q ? q.id : ('listing:' + entry.gid), title: entry.title || '', subtitle: entry.subtitle || '', thumb: entry.thumb || '', thumbSprite: entry.thumbSprite || null };
 					}
-					return { source: 'queue', id: entry.id, detailKey: entry.id, title: entry.title || '', thumb: entry.thumb || '', thumbSprite: entry.thumbSprite || null };
+					return { source: 'queue', id: entry.id, detailKey: entry.id, title: entry.title || '', subtitle: entry.subtitle || '', thumb: entry.thumb || '', thumbSprite: entry.thumbSprite || null };
 				};
 				viewer = {
 					source: viewerSource,
@@ -3021,6 +3024,7 @@ function getViewModel(ui) {
 	var currentStatusLabel = currentItem ? (currentItem.status === 'downloading' ? t('list.status.downloading', { percent: currentItem.progress || 0 }) : (currentItem.status === 'paused' ? t('list.status.paused', { percent: currentItem.progress || 0 }) : (currentItem.status === 'done' ? t('list.status.done') : (currentItem.status === 'failed' ? t('list.status.failed') : t('list.status.queued'))))) : '';
 	return {
 		scenario: scenario,
+		galleryTitleMode: galleryTitleMode,
 		gallery: gallery,
 		currentPages: currentPagesState,
 		currentPagesKey: currentPagesKey,
