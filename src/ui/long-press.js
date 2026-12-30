@@ -1,4 +1,4 @@
-var LONG_PRESS_MS = 3000;
+var LONG_PRESS_MS = 2000;
 var LONG_PRESS_MOVE_PX = 10;
 
 function createLongPress(options) {
@@ -10,6 +10,8 @@ function createLongPress(options) {
 	var moveThreshold = typeof options.moveThreshold === 'number' && options.moveThreshold > 0 ? options.moveThreshold : LONG_PRESS_MOVE_PX;
 	var pressingClass = options.pressingClass || 'ehD-longpress-pressing';
 	var onTrigger = options.onTrigger || function () {};
+	var onSuppressClick = options.onSuppressClick || function () {};
+	var acceptTarget = options.acceptTarget || function () { return true; };
 	var roots = [];
 	function addRoot(root) {
 		if (!root || typeof root.addEventListener !== 'function') return;
@@ -104,7 +106,7 @@ function createLongPress(options) {
 		if (event.ctrlKey) return;
 		if (event.isPrimary === false) return;
 		var button = findButton(resolveTarget(event));
-		if (!button) return;
+		if (!button || !acceptTarget(button, event)) return;
 		clearActive();
 		active = {
 			target: button,
@@ -112,7 +114,8 @@ function createLongPress(options) {
 			startX: Number(event.clientX) || 0,
 			startY: Number(event.clientY) || 0,
 			timer: null,
-			triggered: false
+			triggered: false,
+			startedAt: Date.now()
 		};
 		setPressing(button, true);
 		active.timer = setTimeout(trigger, durationMs);
@@ -129,13 +132,21 @@ function createLongPress(options) {
 			return;
 		}
 		var target = resolveTarget(event);
-		if (target && typeof target.closest === 'function' && findButton(target) !== active.target) clearActive();
+		if (target && typeof target.closest === 'function') {
+			var overButton = findButton(target);
+			if (!sameButton(active.target, overButton)) clearActive();
+		}
 	}
 
 	function onPointerUp(event) {
 		if (disposed || !active) return;
 		if (markHandled(event)) return;
 		if (active.pointerId !== undefined && event.pointerId !== undefined && active.pointerId !== event.pointerId) return;
+		if (!active.triggered && Date.now() - active.startedAt >= durationMs) {
+			trigger();
+			clearActive();
+			return;
+		}
 		clearActive();
 	}
 
@@ -149,7 +160,9 @@ function createLongPress(options) {
 		if (disposed || !active) return;
 		if (markHandled(event)) return;
 		if (active.pointerId !== undefined && event.pointerId !== undefined && active.pointerId !== event.pointerId) return;
-		if (resolveTarget(event) === active.target) clearActive();
+		if (active.target && active.target.isConnected === false) return;
+		var button = findButton(resolveTarget(event));
+		if (sameButton(active.target, button)) clearActive();
 	}
 
 	function onScroll() {
@@ -162,7 +175,7 @@ function createLongPress(options) {
 		if (!active && !suppressTarget) return;
 		var button = findButton(resolveTarget(event));
 		if (!button) return;
-		if ((active && active.target === button) || (suppressTarget && sameButton(suppressTarget, button))) {
+		if ((active && sameButton(active.target, button)) || (suppressTarget && sameButton(suppressTarget, button))) {
 			event.preventDefault();
 			if (typeof event.stopPropagation === 'function') event.stopPropagation();
 		}
@@ -177,6 +190,7 @@ function createLongPress(options) {
 		event.preventDefault();
 		event.stopPropagation();
 		if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+		onSuppressClick(event);
 	}
 
 	var listeners = [

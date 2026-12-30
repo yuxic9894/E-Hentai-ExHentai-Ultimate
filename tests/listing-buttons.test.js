@@ -235,6 +235,7 @@ describe('listing buttons three-step add flow', () => {
     const toggles = [];
     const starts = [];
     const rangeRequests = [];
+    const rangeAnchors = [];
     const api = mountListingButtons({
       document: doc,
       getRefs: () => refs,
@@ -249,8 +250,9 @@ describe('listing buttons three-step add flow', () => {
       },
       onView: vi.fn(),
       onAddAll: vi.fn(),
-      onRangeRequest: (gid, item) => {
+      onRangeRequest: (gid, item, anchorRect) => {
         rangeRequests.push({ gid, item });
+        rangeAnchors.push(anchorRect);
         if (callbacks.onRangeRequest) callbacks.onRangeRequest(gid, item);
       },
     });
@@ -260,7 +262,7 @@ describe('listing buttons three-step add flow', () => {
       return btn;
     };
     const pointerEvent = (type, x = 100, y = 100, init = {}) => new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, ...init });
-    const press = (gid, ms = 3000) => {
+    const press = (gid, ms = 2000) => {
       const btn = doc.querySelector(`.ehD-add-btn[data-ehd-add="${gid}"]`);
       btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
       vi.advanceTimersByTime(ms);
@@ -269,7 +271,7 @@ describe('listing buttons three-step add flow', () => {
       btn.dispatchEvent(release);
       return { btn, release };
     };
-    return { dom, doc, api, items, toggles, starts, rangeRequests, clickAdd, pointerEvent, press };
+    return { dom, doc, api, items, toggles, starts, rangeRequests, rangeAnchors, clickAdd, pointerEvent, press };
   }
 
   afterEach(() => {
@@ -474,19 +476,21 @@ describe('listing buttons three-step add flow', () => {
     expect(() => vi.advanceTimersByTime(3000)).not.toThrow();
   });
 
-  it('opens the range dialog after a 3s long press, suppresses the release click and keeps short clicks working', () => {
+  it('opens the range dialog after a 2s long press with the button rect, suppresses the release click and keeps short clicks working', () => {
     vi.useFakeTimers();
     const h = setupFlow(views[0].html, {}, {
       onToggle: (gid, items) => { if (!items[gid]) items[gid] = { status: 'queued' }; },
     });
     const btn = h.doc.querySelector('.ehD-add-btn[data-ehd-add="4436004"]');
+    btn.getBoundingClientRect = () => ({ left: 300, top: 200, width: 24, height: 24, right: 324, bottom: 224 });
     btn.dispatchEvent(h.pointerEvent('pointerdown', 100, 100));
     expect(btn.classList.contains('ehD-longpress-pressing')).toBe(true);
-    vi.advanceTimersByTime(2999);
+    vi.advanceTimersByTime(1999);
     expect(h.rangeRequests).toEqual([]);
     expect(h.toggles).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(h.rangeRequests).toEqual([{ gid: '4436004', item: null }]);
+    expect(h.rangeAnchors).toEqual([{ left: 300, top: 200, width: 24, height: 24, right: 324, bottom: 224 }]);
     expect(btn.classList.contains('ehD-longpress-pressing')).toBe(false);
     btn.dispatchEvent(h.pointerEvent('pointerup', 100, 100));
     const release = new h.dom.window.MouseEvent('click', { bubbles: true, cancelable: true });
@@ -521,13 +525,13 @@ describe('listing buttons three-step add flow', () => {
       expect(btn.classList.contains('ehD-longpress-pressing'), name).toBe(true);
       cancel();
       expect(btn.classList.contains('ehD-longpress-pressing'), name).toBe(false);
-      vi.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(2000);
       expect(h.rangeRequests, name).toEqual([]);
     }
 
     btn.dispatchEvent(h.pointerEvent('pointerdown', 100, 100));
     btn.dispatchEvent(h.pointerEvent('pointermove', 108, 105));
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(2000);
     expect(h.rangeRequests).toEqual([{ gid: '4436004', item: { status: 'queued' } }]);
     h.api.destroy();
   });
@@ -547,13 +551,13 @@ describe('listing buttons three-step add flow', () => {
     btn.dispatchEvent(h.pointerEvent('pointerup', 100, 100));
 
     btn.dispatchEvent(h.pointerEvent('pointerdown', 100, 100, { button: 2 }));
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(2000);
     expect(h.rangeRequests).toEqual([]);
 
     btn.dispatchEvent(h.pointerEvent('pointerdown', 100, 100));
     h.api.destroy();
     expect(btn.classList.contains('ehD-longpress-pressing')).toBe(false);
-    expect(() => vi.advanceTimersByTime(3000)).not.toThrow();
+    expect(() => vi.advanceTimersByTime(2000)).not.toThrow();
     expect(h.rangeRequests).toEqual([]);
   });
 });

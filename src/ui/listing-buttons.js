@@ -34,7 +34,12 @@ function mountListingButtons(deps) {
 			var btn = info && info.target;
 			var gid = btn && typeof btn.getAttribute === 'function' ? btn.getAttribute('data-ehd-add') : '';
 			if (!gid) return;
-			onRangeRequest(gid, getItem(gid) || null);
+			var anchorRect = null;
+			if (btn && typeof btn.getBoundingClientRect === 'function') {
+				var rect = btn.getBoundingClientRect();
+				if (rect) anchorRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom };
+			}
+			onRangeRequest(gid, getItem(gid) || null, anchorRect);
 		}
 	});
 

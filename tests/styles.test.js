@@ -539,19 +539,27 @@ describe('range dialog and long press styles', () => {
   const listingSource = readFileSync(resolve(process.cwd(), 'src/ui/listing-buttons.js'), 'utf8');
   const longPressSource = readFileSync(resolve(process.cwd(), 'src/ui/long-press.js'), 'utf8');
 
-  it('places the range dialog above the viewer and toasts inside the shadow widget', () => {
+  it('places the range dialog as a fixed popover above the viewer and toasts inside the shadow widget', () => {
     expect(css).toMatch(/\.ehD-range-dialog\s*\{[^}]*position:\s*fixed;[^}]*z-index:\s*52/);
+    expect(css).not.toMatch(/\.ehD-range-dialog\s*\{[^}]*left:\s*50%/);
+    expect(css).not.toMatch(/\.ehD-range-dialog\s*\{[^}]*transform:\s*translate\(-50%/);
     expect(css).toMatch(/\.ehD-range-dialog\s*\{[^}]*pointer-events:\s*auto/);
     expect(css).toMatch(/\.ehD-range-dialog\s*\{[^}]*background:\s*var\(--bg-window\)/);
     expect(css).toMatch(/\.ehD-range-dialog\s*\{[^}]*box-shadow:\s*var\(--shadow-dialog\)/);
     expect(css).toContain('.ehD-range-dialog-input');
-    expect(css).toContain('.ehD-range-dialog-hint');
+    expect(css).not.toContain('.ehD-range-dialog-hint');
     expect(css).toContain('.ehD-range-dialog-error');
     expect(widgetSource).toContain("node.classList.contains('ehD-range-dialog')");
     expect(widgetSource).toContain('renderRangeDialogHtml');
     expect(widgetSource).toContain('data-action="range-apply"');
     expect(widgetSource).toContain('data-action="range-cancel"');
     expect(widgetSource).toContain('data-range-input');
+    expect(widgetSource).toContain('computeRangeDialogPosition');
+    expect(widgetSource).toContain('positionRangeDialog');
+    expect(widgetSource).toContain('readAnchorRect');
+    expect(widgetSource).toContain('data-placement');
+    expect(widgetSource).not.toContain('ehD-range-dialog-hint');
+    expect(widgetSource).not.toContain("t('gallery.range.title')");
     expect(widgetSource).not.toContain('aria-modal="true"');
   });
 
@@ -562,8 +570,8 @@ describe('range dialog and long press styles', () => {
     expect(listingCss).toMatch(/\.ehD-add-btn\s*\{[^}]*-webkit-user-select:\s*none;[^}]*user-select:\s*none;[^}]*-webkit-touch-callout:\s*none/);
   });
 
-  it('wires the shared 3s long-press controller into both add buttons', () => {
-    expect(longPressSource).toContain('var LONG_PRESS_MS = 3000;');
+  it('wires the shared 2s long-press controller into both add buttons', () => {
+    expect(longPressSource).toContain('var LONG_PRESS_MS = 2000;');
     expect(longPressSource).toContain('var LONG_PRESS_MOVE_PX = 10;');
     expect(longPressSource).toContain("['pointerdown', onPointerDown]");
     expect(longPressSource).toContain("['pointermove', onPointerMove]");

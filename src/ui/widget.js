@@ -15,7 +15,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.65';
+var VERSION = '2.0.66';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function resolveViewerSwipe(dx, dy) {
@@ -27,6 +27,94 @@ function resolveViewerSwipe(dx, dy) {
 	}
 	if (absY < VIEWER_SWIPE_THRESHOLD) return null;
 	return dy < 0 ? 'nextGallery' : 'prevGallery';
+}
+
+var RANGE_DIALOG_MARGIN = 8;
+var RANGE_DIALOG_GAP = 6;
+var RANGE_DIALOG_MAX_WIDTH = 440;
+var RANGE_DIALOG_ESTIMATE_HEIGHT = 80;
+var RANGE_DIALOG_ESTIMATE_ERROR_HEIGHT = 100;
+
+function normalizeAnchorRect(rect) {
+	if (!rect) return null;
+	var left = Number(rect.left);
+	var top = Number(rect.top);
+	if (!isFinite(left)) left = 0;
+	if (!isFinite(top)) top = 0;
+	var width = Number(rect.width);
+	var height = Number(rect.height);
+	var right = Number(rect.right);
+	var bottom = Number(rect.bottom);
+	if (!isFinite(width)) width = isFinite(right) ? right - left : 0;
+	if (!isFinite(height)) height = isFinite(bottom) ? bottom - top : 0;
+	if (!isFinite(right)) right = left + width;
+	if (!isFinite(bottom)) bottom = top + height;
+	return { left: left, top: top, width: width, height: height, right: right, bottom: bottom };
+}
+
+function readAnchorRect(el) {
+	if (!el || typeof el.getBoundingClientRect !== 'function') return null;
+	var rect;
+	try {
+		rect = el.getBoundingClientRect();
+	}
+	catch (e) {
+		return null;
+	}
+	var normalized = normalizeAnchorRect(rect);
+	if (!normalized) return null;
+	if (normalized.width === 0 && normalized.height === 0 && normalized.left === 0 && normalized.top === 0) return null;
+	return normalized;
+}
+
+function computeRangeDialogPosition(anchor, size, viewport, options) {
+	options = options || {};
+	var margin = typeof options.margin === 'number' ? options.margin : RANGE_DIALOG_MARGIN;
+	var gap = typeof options.gap === 'number' ? options.gap : RANGE_DIALOG_GAP;
+	var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+	var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+	var w = Math.max(0, Number(size && size.width) || 0);
+	var h = Math.max(0, Number(size && size.height) || 0);
+	if (!anchor) {
+		var centerLeft = vw > 0 ? Math.max(margin, (vw - w) / 2) : margin;
+		var centerTop = vh > 0 ? Math.max(margin, (vh - h) / 2) : margin;
+		return { left: Math.round(centerLeft), top: Math.round(centerTop), placement: 'center' };
+	}
+	var a = normalizeAnchorRect(anchor);
+	var left = a.left + a.width / 2 - w / 2;
+	if (vw > 0) {
+		var maxLeft = Math.max(margin, vw - margin - w);
+		if (left < margin) left = margin;
+		if (left > maxLeft) left = maxLeft;
+	}
+	else if (left < margin) {
+		left = margin;
+	}
+	var belowTop = a.top + a.height + gap;
+	var aboveTop = a.top - gap - h;
+	var placement = 'bottom';
+	var top = belowTop;
+	if (vh > 0) {
+		var maxTop = Math.max(margin, vh - margin - h);
+		if (belowTop + h > vh - margin) {
+			if (aboveTop >= margin) {
+				placement = 'top';
+				top = aboveTop;
+			}
+			else {
+				var spaceBelow = (vh - margin) - belowTop;
+				var spaceAbove = (a.top - gap) - margin;
+				placement = spaceAbove > spaceBelow ? 'top' : 'bottom';
+				top = placement === 'top' ? aboveTop : belowTop;
+			}
+		}
+		if (top < margin) top = margin;
+		if (top > maxTop) top = maxTop;
+	}
+	else if (top < margin) {
+		top = margin;
+	}
+	return { left: Math.round(left), top: Math.round(top), placement: placement };
 }
 
 
@@ -262,6 +350,8 @@ function mountWidget(deps) {
 	var visiblePagesFrameType = '';
 	var reportedVisibleKeys = {};
 	var detailScrollNodes = new WeakSet();
+	var pointerDownOrigin = null;
+	var clickPointerOrigin = null;
 
 	var host = doc.createElement('div');
 	host.id = 'ehd-root';
@@ -272,16 +362,28 @@ function mountWidget(deps) {
 	(doc.documentElement || doc.body).appendChild(host);
 	var widgetEl = shadow.getElementById('ehd-widget');
 	var toastsEl = shadow.getElementById('ehd-toasts');
+	doc.addEventListener('click', onDocumentClickCapture, true);
 	var rangeLongPress = createLongPress({
 		document: doc,
 		window: win,
 		roots: [win, doc, shadow],
 		scrollRoots: [win, doc, shadow],
 		selector: '.ehD-viewer-add',
+		acceptTarget: function (target) {
+			if (!target) return false;
+			if (typeof target.getRootNode === 'function' && target.getRootNode() === shadow) return true;
+			return !!(typeof shadow.contains === 'function' && shadow.contains(target));
+		},
+		onSuppressClick: function () {
+			pointerDownOrigin = null;
+			clickPointerOrigin = null;
+		},
 		onTrigger: function (info) {
 			var target = info && info.target;
 			var gid = target && typeof target.getAttribute === 'function' ? target.getAttribute('data-gid') : '';
-			if (gid) showRangeDialog(gid, 'viewer');
+			if (!gid) return;
+			pointerDownOrigin = { inViewerPanel: true, inPanelChrome: false, inViewerMinimize: false, inRangeDialog: true };
+			showRangeDialog(gid, 'viewer', readAnchorRect(target));
 		}
 	});
 
@@ -1889,6 +1991,7 @@ function mountWidget(deps) {
 
 	function onViewerResize() {
 		scheduleVisibleDetailPages();
+		if (ui.rangeDialog) positionRangeDialog();
 		if (!ui.viewer) return;
 		if (viewerReadingMode() === 'continuous') {
 			if (flowEl) {
@@ -2303,6 +2406,7 @@ function mountWidget(deps) {
 		if (deferList) skipSelectors.push(ctx.splitMode ? '.ehD-split-list' : '.ehD-queue-list');
 		if (ui.viewer && viewerReadingMode() === 'continuous') skipSelectors.push('.ehD-viewer-flow');
 		patchWidgetHtml(html, skipSelectors.length ? skipSelectors.join(', ') : null);
+		positionRangeDialog();
 		if (ui.viewer && viewerReadingMode() !== 'continuous') {
 			syncViewerStageSize();
 			if (Number(ui.viewerZoom.scale) > 1) clampSingleZoomPan();
@@ -2763,17 +2867,75 @@ function mountWidget(deps) {
 		}
 	}
 
-	function showRangeDialog(gid, origin) {
+	function getRangeDialogViewport() {
+		var width = win && typeof win.innerWidth === 'number' ? win.innerWidth : 0;
+		var height = win && typeof win.innerHeight === 'number' ? win.innerHeight : 0;
+		if (!width && doc && doc.documentElement) width = Number(doc.documentElement.clientWidth) || 0;
+		if (!height && doc && doc.documentElement) height = Number(doc.documentElement.clientHeight) || 0;
+		return { width: width, height: height };
+	}
+
+	function rangeDialogEstimatedSize(dialog, viewport) {
+		var vw = viewport && viewport.width ? viewport.width : 0;
+		var width = vw > 0 && vw <= 520 ? Math.max(0, vw - 16) : Math.min(RANGE_DIALOG_MAX_WIDTH, vw > 0 ? Math.max(0, vw - 24) : RANGE_DIALOG_MAX_WIDTH);
+		return { width: width, height: dialog && dialog.error ? RANGE_DIALOG_ESTIMATE_ERROR_HEIGHT : RANGE_DIALOG_ESTIMATE_HEIGHT };
+	}
+
+	function findRangeAnchor(gid, origin) {
+		var targetGid = String(gid);
+		if (origin === 'listing') {
+			var buttons = doc.querySelectorAll('.ehD-add-btn[data-ehd-add]');
+			for (var i = 0; i < buttons.length; i++) {
+				if (buttons[i].getAttribute('data-ehd-add') === targetGid) return readAnchorRect(buttons[i]);
+			}
+			return null;
+		}
+		var viewerButtons = shadow.querySelectorAll('.ehD-viewer-add[data-gid]');
+		for (var j = 0; j < viewerButtons.length; j++) {
+			if (viewerButtons[j].getAttribute('data-gid') === targetGid) return readAnchorRect(viewerButtons[j]);
+		}
+		return null;
+	}
+
+	function positionRangeDialog() {
+		if (!ui.rangeDialog) return;
+		var el = shadow.querySelector('.ehD-range-dialog');
+		if (!el) return;
+		var viewport = getRangeDialogViewport();
+		var estimate = rangeDialogEstimatedSize(ui.rangeDialog, viewport);
+		var width = estimate.width;
+		var height = estimate.height;
+		var rect = null;
+		try {
+			rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+		}
+		catch (e) {
+			rect = null;
+		}
+		if (rect && Number(rect.width) > 0) width = Number(rect.width);
+		else if (Number(el.offsetWidth) > 0) width = Number(el.offsetWidth);
+		if (rect && Number(rect.height) > 0) height = Number(rect.height);
+		else if (Number(el.offsetHeight) > 0) height = Number(el.offsetHeight);
+		var pos = computeRangeDialogPosition(ui.rangeDialog.anchor, { width: width, height: height }, viewport);
+		el.style.left = pos.left + 'px';
+		el.style.top = pos.top + 'px';
+		if (typeof el.setAttribute === 'function') el.setAttribute('data-placement', pos.placement);
+	}
+
+	function showRangeDialog(gid, origin, anchorRect) {
 		gid = String(gid || '');
 		if (!gid) return;
 		var info = resolveRangeDialogInfo(gid);
+		var normalizedOrigin = origin === 'listing' ? 'listing' : 'viewer';
+		var anchor = normalizeAnchorRect(anchorRect) || findRangeAnchor(gid, normalizedOrigin);
 		ui.rangeDialog = {
 			gid: gid,
-			origin: origin === 'listing' ? 'listing' : 'viewer',
+			origin: normalizedOrigin,
 			title: info.title || '',
 			total: info.total || 0,
 			draft: info.range || '',
-			error: ''
+			error: '',
+			anchor: anchor
 		};
 		render();
 		focusRangeInput(true);
@@ -2820,17 +2982,19 @@ function mountWidget(deps) {
 		if (!dialog) return '';
 		var title = dialog.title || '';
 		var errorHtml = dialog.error ? '<div class="ehD-split-error ehD-range-dialog-error" role="alert">' + esc(dialog.error) + '</div>' : '';
-		return '<div class="ehD-range-dialog" role="dialog" aria-label="' + esc(t('gallery.range')) + '" data-range-dialog="' + esc(dialog.gid) + '" data-range-origin="' + esc(dialog.origin) + '">' +
+		var viewport = getRangeDialogViewport();
+		var estimate = rangeDialogEstimatedSize(dialog, viewport);
+		var pos = computeRangeDialogPosition(dialog.anchor, estimate, viewport);
+		return '<div class="ehD-range-dialog" role="dialog" aria-label="' + esc(t('gallery.range')) + '" data-range-dialog="' + esc(dialog.gid) + '" data-range-origin="' + esc(dialog.origin) + '" data-placement="' + esc(pos.placement) + '" style="left:' + pos.left + 'px;top:' + pos.top + 'px">' +
 			'<div class="ehD-range-dialog-head">' +
 				'<span class="ehD-range-dialog-title">' + esc(t('gallery.range')) + '</span>' +
 				(title ? '<span class="ehD-range-dialog-gallery" title="' + esc(title) + '">' + esc(title) + '</span>' : '') +
 			'</div>' +
 			'<div class="ehD-range-dialog-row">' +
-				'<input class="ehD-text-input ehD-text-input--mono ehD-range-dialog-input" type="text" data-range-input value="' + esc(dialog.draft || '') + '" placeholder="' + esc(t('gallery.range.placeholder')) + '" aria-label="' + esc(t('gallery.range')) + '" title="' + esc(t('gallery.range.title')) + '" autocomplete="off" spellcheck="false">' +
+				'<input class="ehD-text-input ehD-text-input--mono ehD-range-dialog-input" type="text" data-range-input value="' + esc(dialog.draft || '') + '" placeholder="' + esc(t('gallery.range.placeholder')) + '" aria-label="' + esc(t('gallery.range')) + '" autocomplete="off" spellcheck="false">' +
 				'<button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="range-apply">' + esc(t('list.split.rangeApply')) + '</button>' +
 				'<button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="range-cancel">' + esc(t('settings.cancel')) + '</button>' +
 			'</div>' +
-			'<div class="ehD-range-dialog-hint">' + esc(t('gallery.range.title')) + '</div>' +
 			errorHtml +
 		'</div>';
 	}
@@ -3447,36 +3611,68 @@ function mountWidget(deps) {
 		onKeydown(event);
 	}
 
-	function onDocumentClick(event) {
-		if (!ui.viewer && !ui.infoOpen && !ui.rangeDialog) return;
-		var clickTarget = event.target;
-		if (clickTarget && typeof clickTarget.closest === 'function' && clickTarget.closest('[data-ehd-save]')) return;
-		var path = typeof event.composedPath === 'function' ? event.composedPath() : [];
-		for (var p = 0; p < path.length; p++) {
-			var pathNode = path[p];
-			if (pathNode && typeof pathNode.hasAttribute === 'function' && pathNode.hasAttribute('data-ehd-save')) return;
-		}
-		var inViewerPanel = false;
-		var inPanelChrome = false;
-		var inViewerMinimize = false;
-		var inRangeDialog = false;
+	function classifyInteractionTarget(event) {
+		var flags = { inViewerPanel: false, inPanelChrome: false, inViewerMinimize: false, inRangeDialog: false };
+		var path = event && typeof event.composedPath === 'function' ? event.composedPath() : [];
 		for (var i = 0; i < path.length; i++) {
 			var node = path[i];
 			if (!node || !node.classList) continue;
-			if (node.classList.contains('ehD-viewer-panel')) inViewerPanel = true;
-			else if (node.classList.contains('ehD-panel') || node.classList.contains('ehD-launcher')) inPanelChrome = true;
-			else if (node.classList.contains('ehD-range-dialog')) inRangeDialog = true;
-			if (node.getAttribute && node.getAttribute('data-action') === 'minimize') inViewerMinimize = true;
+			if (node.classList.contains('ehD-viewer-panel')) flags.inViewerPanel = true;
+			else if (node.classList.contains('ehD-panel') || node.classList.contains('ehD-launcher')) flags.inPanelChrome = true;
+			else if (node.classList.contains('ehD-range-dialog')) flags.inRangeDialog = true;
+			if (node.getAttribute && node.getAttribute('data-action') === 'minimize') flags.inViewerMinimize = true;
 		}
 		if (!path.length) {
-			var target = event.target;
+			var target = event ? event.target : null;
 			if (target && typeof target.closest === 'function') {
-				if (target.closest('.ehD-viewer-panel')) inViewerPanel = true;
-				else if (target.closest('.ehD-panel') || target.closest('.ehD-launcher')) inPanelChrome = true;
-				else if (target.closest('.ehD-range-dialog')) inRangeDialog = true;
-				if (target.closest('[data-action="minimize"]')) inViewerMinimize = true;
+				if (target.closest('.ehD-viewer-panel')) flags.inViewerPanel = true;
+				else if (target.closest('.ehD-panel') || target.closest('.ehD-launcher')) flags.inPanelChrome = true;
+				else if (target.closest('.ehD-range-dialog')) flags.inRangeDialog = true;
+				if (target.closest('[data-action="minimize"]')) flags.inViewerMinimize = true;
 			}
 		}
+		return flags;
+	}
+
+	function onDocumentPointerDown(event) {
+		if (!ui.viewer && !ui.infoOpen && !ui.rangeDialog) {
+			pointerDownOrigin = null;
+			return;
+		}
+		if (event && event.button !== undefined && event.button !== 0) return;
+		pointerDownOrigin = classifyInteractionTarget(event);
+	}
+
+	function onDocumentClickCapture() {
+		clickPointerOrigin = pointerDownOrigin;
+		pointerDownOrigin = null;
+	}
+
+	function onDocumentClick(event) {
+		if (!ui.viewer && !ui.infoOpen && !ui.rangeDialog) {
+			clickPointerOrigin = null;
+			return;
+		}
+		var clickTarget = event.target;
+		if (clickTarget && typeof clickTarget.closest === 'function' && clickTarget.closest('[data-ehd-save]')) {
+			clickPointerOrigin = null;
+			return;
+		}
+		var path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+		for (var p = 0; p < path.length; p++) {
+			var pathNode = path[p];
+			if (pathNode && typeof pathNode.hasAttribute === 'function' && pathNode.hasAttribute('data-ehd-save')) {
+				clickPointerOrigin = null;
+				return;
+			}
+		}
+		var flags = classifyInteractionTarget(event);
+		if (clickPointerOrigin) flags = clickPointerOrigin;
+		clickPointerOrigin = null;
+		var inViewerPanel = flags.inViewerPanel;
+		var inPanelChrome = flags.inPanelChrome;
+		var inViewerMinimize = flags.inViewerMinimize;
+		var inRangeDialog = flags.inRangeDialog;
 		var dialogCancelled = false;
 		if (ui.rangeDialog && !inRangeDialog) {
 			ui.rangeDialog = null;
@@ -3534,6 +3730,7 @@ function mountWidget(deps) {
 	shadow.addEventListener('dblclick', onViewerDblClick);
 	shadow.addEventListener('keydown', onListingScrollKeydown);
 	doc.addEventListener('keydown', onDocumentKeydown);
+	doc.addEventListener('pointerdown', onDocumentPointerDown, true);
 	doc.addEventListener('click', onDocumentClick, true);
 	if (win && typeof win.addEventListener === 'function') win.addEventListener('resize', onViewerResize);
 
@@ -3575,7 +3772,9 @@ function mountWidget(deps) {
 		shadow.removeEventListener('dblclick', onViewerDblClick);
 		shadow.removeEventListener('keydown', onListingScrollKeydown);
 		doc.removeEventListener('keydown', onDocumentKeydown);
+		doc.removeEventListener('pointerdown', onDocumentPointerDown, true);
 		doc.removeEventListener('click', onDocumentClick, true);
+		doc.removeEventListener('click', onDocumentClickCapture, true);
 		if (win && typeof win.removeEventListener === 'function') win.removeEventListener('resize', onViewerResize);
 		if (host.parentNode) host.parentNode.removeChild(host);
 	}
@@ -3593,7 +3792,7 @@ function mountWidget(deps) {
 		toast: toast,
 		openViewer: openViewer,
 		openRangeDialog: function (target) {
-			if (target && typeof target === 'object') showRangeDialog(target.gid, target.origin);
+			if (target && typeof target === 'object') showRangeDialog(target.gid, target.origin, target.anchorRect || target.rect || target.anchor || null);
 			else showRangeDialog(target, 'viewer');
 		},
 		refresh: render,
@@ -3624,4 +3823,4 @@ function mountWidget(deps) {
 	};
 }
 
-export { mountWidget, VERSION, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe };
+export { mountWidget, VERSION, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition };

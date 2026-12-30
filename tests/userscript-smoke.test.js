@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.65');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.66');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -4210,7 +4210,7 @@ describe('built userscript long-press range dialog smoke test', () => {
     };
   }
 
-  function longPress(w, btn, holdMs = 3100) {
+  function longPress(w, btn, holdMs = 2100) {
     return new Promise((resolve) => {
       btn.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, button: 0 }));
       setTimeout(() => {
@@ -4222,7 +4222,7 @@ describe('built userscript long-press range dialog smoke test', () => {
     });
   }
 
-  it('long-presses the viewer add button to set a draft range, adds with it and updates the queued item', async () => {
+  it('long-presses the viewer add button to position the dialog below it, adds the gallery with the range and updates it afterwards', async () => {
     const { w, errors } = createWindow(viewerGalleryHtml, 'https://e-hentai.org/g/12345/abcdef0123/');
     const stored = {};
     setupGM(w, stored);
@@ -4237,12 +4237,20 @@ describe('built userscript long-press range dialog smoke test', () => {
       await waitFor(() => !!getShadow(w).querySelector('.ehD-viewer-add'));
       const viewerAdd = () => getShadow(w).querySelector('.ehD-viewer-add');
       const dialog = () => getShadow(w).querySelector('.ehD-range-dialog');
+      const vw = w.innerWidth;
 
+      viewerAdd().getBoundingClientRect = () => ({ left: 600, top: 80, width: 32, height: 32, right: 632, bottom: 112 });
       const release = await longPress(w, viewerAdd());
       expect(dialog()).not.toBeNull();
       expect(dialog().getAttribute('data-range-origin')).toBe('viewer');
+      expect(dialog().getAttribute('data-placement')).toBe('bottom');
+      expect(dialog().style.top).toBe('118px');
+      expect(dialog().style.left).toBe(`${Math.min(Math.max(616 - 220, 8), vw - 8 - 440)}px`);
       expect(dialog().querySelector('.ehD-range-dialog-gallery').textContent).toBe('Sample Gallery Title');
       expect(dialog().querySelector('[data-range-input]').getAttribute('placeholder')).toBe('例如 -10,!8,12,14-20,70-');
+      expect(dialog().querySelector('[data-range-input]').getAttribute('title')).toBeNull();
+      expect(dialog().querySelector('.ehD-range-dialog-hint')).toBeNull();
+      expect(dialog().textContent).not.toContain('30-40/2');
       expect(release.defaultPrevented).toBe(true);
       expect(getShadow(w).querySelector('.ehD-viewer')).not.toBeNull();
       expect(JSON.parse(stored['ehD-download-list'] || '{"items":[]}').items.length).toBe(0);
@@ -4255,6 +4263,7 @@ describe('built userscript long-press range dialog smoke test', () => {
       expect(dialog()).not.toBeNull();
       expect(dialog().querySelector('.ehD-range-dialog-error').textContent).toBe('页码范围格式不正确');
       expect(getShadow(w).querySelector('.ehD-viewer')).not.toBeNull();
+      expect(JSON.parse(stored['ehD-download-list'] || '{"items":[]}').items.length).toBe(0);
 
       const rangeInput = dialog().querySelector('[data-range-input]');
       rangeInput.value = '1';
@@ -4262,9 +4271,6 @@ describe('built userscript long-press range dialog smoke test', () => {
       dialog().querySelector('[data-action="range-apply"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       expect(dialog()).toBeNull();
       expect(getShadow(w).querySelector('.ehD-viewer')).not.toBeNull();
-      expect(JSON.parse(stored['ehD-download-list'] || '{"items":[]}').items.length).toBe(0);
-
-      viewerAdd().dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
         const saved = JSON.parse(stored['ehD-download-list'] || '{}');
         return !!(saved.items && saved.items.length === 1 && viewerAdd().getAttribute('data-add-state') === 'added');
@@ -4273,6 +4279,8 @@ describe('built userscript long-press range dialog smoke test', () => {
       expect(added.gid).toBe('12345');
       expect(added.options.range).toBe('1');
       expect(added.options.excludedPages).toEqual([]);
+      const toasts = Array.from(getShadow(w).querySelectorAll('.ehD-toast')).map((el) => el.textContent);
+      expect(toasts.some((text) => text.includes('已加入清单') && text.includes('Sample Gallery Title'))).toBe(true);
 
       const queuedRelease = await longPress(w, viewerAdd());
       expect(queuedRelease.defaultPrevented).toBe(true);
@@ -4296,7 +4304,7 @@ describe('built userscript long-press range dialog smoke test', () => {
     }
   }, 20000);
 
-  it('long-presses a listing add button to store a draft range that the next add carries into the queue', async () => {
+  it('long-presses a listing add button to position the dialog below it, adds the gallery with the range and updates it afterwards', async () => {
     const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
     const stored = {};
     setupGM(w, stored);
@@ -4306,11 +4314,18 @@ describe('built userscript long-press range dialog smoke test', () => {
       await waitFor(() => w.document.querySelectorAll('.ehD-add-btn').length === 2 && !!getShadow(w) && !!getShadow(w).querySelector('.ehD-pick-list'));
       const add = w.document.querySelector('.ehD-add-btn[data-ehd-add="4435713"]');
       const dialog = () => getShadow(w).querySelector('.ehD-range-dialog');
+      const vw = w.innerWidth;
 
+      add.getBoundingClientRect = () => ({ left: 900, top: 200, width: 24, height: 24, right: 924, bottom: 224 });
       const release = await longPress(w, add);
       expect(dialog()).not.toBeNull();
       expect(dialog().getAttribute('data-range-origin')).toBe('listing');
+      expect(dialog().getAttribute('data-placement')).toBe('bottom');
+      expect(dialog().style.top).toBe('230px');
+      expect(dialog().style.left).toBe(`${vw - 8 - 440}px`);
       expect(dialog().querySelector('.ehD-range-dialog-gallery').textContent).toBe('First Gallery Title');
+      expect(dialog().querySelector('.ehD-range-dialog-hint')).toBeNull();
+      expect(dialog().querySelector('[data-range-input]').getAttribute('title')).toBeNull();
       expect(release.defaultPrevented).toBe(true);
       expect(add.getAttribute('data-add-state')).toBe('none');
       expect(JSON.parse(stored['ehD-download-list'] || '{"items":[]}').items.length).toBe(0);
@@ -4320,9 +4335,6 @@ describe('built userscript long-press range dialog smoke test', () => {
       input.dispatchEvent(new w.Event('input', { bubbles: true }));
       dialog().querySelector('[data-action="range-apply"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       expect(dialog()).toBeNull();
-      expect(JSON.parse(stored['ehD-download-list'] || '{"items":[]}').items.length).toBe(0);
-
-      add.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => {
         const saved = JSON.parse(stored['ehD-download-list'] || '{}');
         return !!(saved.items && saved.items.length === 1 && add.getAttribute('data-add-state') === 'added');
@@ -4331,6 +4343,22 @@ describe('built userscript long-press range dialog smoke test', () => {
       expect(added.gid).toBe('4435713');
       expect(added.options.range).toBe('2-3');
       expect(added.options.excludedPages).toEqual([]);
+      const toasts = Array.from(getShadow(w).querySelectorAll('.ehD-toast')).map((el) => el.textContent);
+      expect(toasts.some((text) => text.includes('已加入清单') && text.includes('First Gallery Title'))).toBe(true);
+
+      const againRelease = await longPress(w, add);
+      expect(againRelease.defaultPrevented).toBe(true);
+      expect(dialog().querySelector('[data-range-input]').value).toBe('2-3');
+      const againInput = dialog().querySelector('[data-range-input]');
+      againInput.value = '4';
+      againInput.dispatchEvent(new w.Event('input', { bubbles: true }));
+      dialog().querySelector('[data-action="range-apply"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items.length === 1 && saved.items[0].options.range === '4');
+      });
+      expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
+      expect(add.getAttribute('data-add-state')).toBe('added');
       expect(errors.filter((entry) => !entry.includes('Failed to start download'))).toEqual([]);
     } finally {
       w.close();
@@ -4340,7 +4368,7 @@ describe('built userscript long-press range dialog smoke test', () => {
 
 describe('built userscript download list persistence smoke test', () => {
   function setupPersistenceGM(w, stored) {
-    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.65' } };
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.66' } };
     w.GM_getValue = (key) => (key === 'ehD-setting' ? (stored['ehD-setting'] !== undefined ? stored['ehD-setting'] : JSON.stringify({})) : stored[key]);
     w.GM_setValue = (key, value) => { stored[key] = value; };
     w.GM_xmlhttpRequest = (details) => {

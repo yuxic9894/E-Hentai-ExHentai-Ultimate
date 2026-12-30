@@ -45,19 +45,19 @@ afterEach(() => {
 });
 
 describe('long press controller', () => {
-  it('exposes 3s and 10px defaults', () => {
-    expect(LONG_PRESS_MS).toBe(3000);
+  it('exposes 2s and 10px defaults', () => {
+    expect(LONG_PRESS_MS).toBe(2000);
     expect(LONG_PRESS_MOVE_PX).toBe(10);
   });
 
-  it('triggers after holding for 3 seconds and marks the button while pressing', () => {
+  it('triggers after holding for 2 seconds and marks the button while pressing', () => {
     vi.useFakeTimers();
     const h = setup();
     h.down();
     expect(h.triggered).toEqual([]);
     expect(h.btn.classList.contains('ehD-longpress-pressing')).toBe(true);
     expect(h.controller.isPressing()).toBe(true);
-    vi.advanceTimersByTime(2999);
+    vi.advanceTimersByTime(1999);
     expect(h.triggered).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(h.triggered).toEqual([h.btn]);
@@ -100,7 +100,7 @@ describe('long press controller', () => {
       cancel(h);
       expect(h.controller.isPressing(), name).toBe(false);
       expect(h.btn.classList.contains('ehD-longpress-pressing'), name).toBe(false);
-      vi.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(2000);
       expect(h.triggered, name).toEqual([]);
     }
   });
@@ -111,7 +111,7 @@ describe('long press controller', () => {
     h.down(h.btn, 100, 100);
     h.move(h.btn, 106, 108);
     h.move(h.btn, 108, 100);
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(2000);
     expect(h.triggered).toEqual([h.btn]);
   });
 
@@ -120,7 +120,7 @@ describe('long press controller', () => {
     const h = setup();
     h.down();
     h.move(h.other, 101, 100);
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(2000);
     expect(h.triggered).toEqual([]);
   });
 
@@ -146,7 +146,7 @@ describe('long press controller', () => {
     let bubbleClicks = 0;
     h.btn.addEventListener('click', () => { bubbleClicks++; });
     h.down();
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(2000);
     h.up();
     const suppressed = h.click();
     expect(suppressed.defaultPrevented).toBe(true);
@@ -164,7 +164,7 @@ describe('long press controller', () => {
     let bubbleClicks = 0;
     h.btn.addEventListener('click', () => { bubbleClicks++; });
     h.down();
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(2000);
     h.doc.dispatchEvent(new h.win.Event('scroll'));
     h.up(h.doc.body);
     const suppressed = h.click();
@@ -184,7 +184,7 @@ describe('long press controller', () => {
     expect(shortClick.defaultPrevented).toBe(false);
     expect(bubbleClicks).toBe(1);
     h.down();
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(2000);
     h.up();
     expect(h.controller.isTriggered()).toBe(true);
     h.down();
@@ -198,11 +198,58 @@ describe('long press controller', () => {
     vi.useFakeTimers();
     const h = setup();
     h.down();
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(2000);
     h.up();
     expect(h.controller.consumeClick(h.other)).toBe(false);
     expect(h.controller.consumeClick(h.btn)).toBe(true);
     expect(h.controller.consumeClick(h.btn)).toBe(false);
+  });
+
+  it('keeps the timer and click suppression when the button node is replaced mid-press', () => {
+    vi.useFakeTimers();
+    const h = setup();
+    h.down();
+    const replacement = h.btn.cloneNode(true);
+    h.btn.parentNode.replaceChild(replacement, h.btn);
+    h.move(replacement, 104, 102);
+    vi.advanceTimersByTime(1999);
+    expect(h.triggered).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(h.triggered).toEqual([h.btn]);
+    h.up(replacement);
+    const suppressed = h.click(replacement);
+    expect(suppressed.defaultPrevented).toBe(true);
+    h.up();
+    const normal = h.click();
+    expect(normal.defaultPrevented).toBe(false);
+  });
+
+  it('triggers on pointerup when the hold elapsed the threshold even if the timer did not fire', () => {
+    vi.useFakeTimers();
+    const h = setup();
+    h.down();
+    vi.setSystemTime(Date.now() + 1999);
+    h.up();
+    expect(h.triggered).toEqual([]);
+    h.down();
+    vi.setSystemTime(Date.now() + 2000);
+    h.up();
+    expect(h.triggered).toEqual([h.btn]);
+    expect(h.controller.isTriggered()).toBe(true);
+    const suppressed = h.click();
+    expect(suppressed.defaultPrevented).toBe(true);
+  });
+
+  it('ignores presses rejected by acceptTarget', () => {
+    vi.useFakeTimers();
+    const h = setup({ acceptTarget: (btn) => btn.id === 'other' });
+    h.down(h.btn);
+    expect(h.btn.classList.contains('ehD-longpress-pressing')).toBe(false);
+    vi.advanceTimersByTime(2000);
+    expect(h.triggered).toEqual([]);
+    h.down(h.other);
+    vi.advanceTimersByTime(2000);
+    expect(h.triggered).toEqual([h.other]);
   });
 
   it('supports custom durations, custom pressing class and dispose', () => {

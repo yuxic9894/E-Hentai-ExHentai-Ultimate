@@ -2334,7 +2334,28 @@ function applyGalleryRange(gid, patch) {
 		return;
 	}
 	var currentRef = getCurrentGalleryRef();
-	if (currentRef && String(currentRef.gid) === String(gid)) {
+	var isCurrent = !!(currentRef && String(currentRef.gid) === String(gid));
+	var ref = findListingRef(gid);
+	if (ref) {
+		var base = isCurrent ? currentDraftOptions : listingDraftOptions[gid];
+		var merged = Object.assign({ range: '', excludedPages: [] }, base || {}, patch);
+		var added = addGalleryFromRef(ref, merged);
+		if (added) {
+			toast(t('gallery.addedToast', { title: getGalleryDisplayTitle(added, setting) }));
+			refreshAll();
+			return;
+		}
+		if (isCurrent) {
+			currentDraftOptions.range = merged.range || '';
+			if (Array.isArray(merged.excludedPages)) currentDraftOptions.excludedPages = merged.excludedPages.slice();
+		}
+		else {
+			listingDraftOptions[gid] = merged;
+		}
+		refreshAll();
+		return;
+	}
+	if (isCurrent) {
 		currentDraftOptions.range = patch.range || '';
 		if (Array.isArray(patch.excludedPages)) currentDraftOptions.excludedPages = patch.excludedPages.slice();
 		refreshAll();
@@ -3317,8 +3338,8 @@ function setupListing() {
 			widget.openViewer({ source: 'listing', id: String(gid), page: 1, detailKey: detailKey });
 		},
 		onAddAll: addAllOnPage,
-		onRangeRequest: function (gid) {
-			if (widget && typeof widget.openRangeDialog === 'function') widget.openRangeDialog({ gid: gid, origin: 'listing' });
+		onRangeRequest: function (gid, item, anchorRect) {
+			if (widget && typeof widget.openRangeDialog === 'function') widget.openRangeDialog({ gid: gid, origin: 'listing', anchorRect: anchorRect || null });
 		},
 		onMount: function () {
 			refreshListingRefs();

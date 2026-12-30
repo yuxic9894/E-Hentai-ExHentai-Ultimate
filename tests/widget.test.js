@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe } from '../src/ui/widget.js';
+import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition } from '../src/ui/widget.js';
 import { normalizeSetting } from '../src/core/settings.js';
 import { resolveSelectedPages } from '../src/core/download-list.js';
 import { renderListTab } from '../src/ui/panel-list.js';
@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.65');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.66');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -3857,7 +3857,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.65');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.66');
     widget.destroy();
   });
 
@@ -6313,7 +6313,7 @@ describe('gallery display name setting', () => {
   });
 });
 
-function longPressTarget(target, duration = 3000) {
+function longPressTarget(target, duration = 2000) {
   target.dispatchEvent(pointerEvent('pointerdown', 100, 100));
   vi.advanceTimersByTime(duration);
   target.dispatchEvent(pointerEvent('pointerup', 100, 100));
@@ -6348,14 +6348,14 @@ describe('viewer and listing range dialog long press', () => {
     return harness;
   }
 
-  it('opens the range dialog after a 3s long press on the viewer add button and suppresses the release click', () => {
+  it('opens the range dialog after a 2s long press on the viewer add button and suppresses the release click', () => {
     const harness = openCurrentViewer();
     const { shadow, ui } = harness;
     const btn = shadow.querySelector('.ehD-viewer-add');
     expect(btn).not.toBeNull();
     btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
     expect(btn.classList.contains('ehD-longpress-pressing')).toBe(true);
-    vi.advanceTimersByTime(2999);
+    vi.advanceTimersByTime(1999);
     expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
     expect(ui.rangeDialog).toBeNull();
     vi.advanceTimersByTime(1);
@@ -6372,9 +6372,11 @@ describe('viewer and listing range dialog long press', () => {
     expect(rangeInput).not.toBeNull();
     expect(rangeInput.value).toBe('');
     expect(rangeInput.getAttribute('placeholder')).toBe('例如 -10,!8,12,14-20,70-');
-    expect(rangeInput.getAttribute('title')).toBe('按页码范围下载，多个范围用逗号分隔；! 开头表示排除；30-40/2 表示步长；70- 表示到最后一页');
+    expect(rangeInput.getAttribute('title')).toBeNull();
     expect(rangeInput.getAttribute('aria-label')).toBe('页码范围');
-    expect(dialog.querySelector('.ehD-range-dialog-hint').textContent).toBe('按页码范围下载，多个范围用逗号分隔；! 开头表示排除；30-40/2 表示步长；70- 表示到最后一页');
+    expect(dialog.querySelector('.ehD-range-dialog-hint')).toBeNull();
+    expect(dialog.textContent).not.toContain('按页码范围下载');
+    expect(dialog.textContent).not.toContain('30-40/2');
     expect(dialog.querySelector('[data-action="range-apply"]').textContent).toBe('应用');
     expect(dialog.querySelector('[data-action="range-cancel"]').textContent).toBe('取消');
     expect(dialog.querySelector('.ehD-range-dialog-error')).toBeNull();
@@ -6433,13 +6435,13 @@ describe('viewer and listing range dialog long press', () => {
       expect(btn.classList.contains('ehD-longpress-pressing'), name).toBe(true);
       cancel();
       expect(btn.classList.contains('ehD-longpress-pressing'), name).toBe(false);
-      vi.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(2000);
       expect(shadow.querySelector('.ehD-range-dialog'), name).toBeNull();
       expect(harness.ui.rangeDialog, name).toBeNull();
     }
     btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
     btn.dispatchEvent(pointerEvent('pointermove', 107, 107));
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(2000);
     expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
     harness.widget.destroy();
   });
@@ -6493,7 +6495,9 @@ describe('viewer and listing range dialog long press', () => {
     setLanguage('en');
     harness.widget.refresh();
     expect(shadow.querySelector('.ehD-range-dialog-title').textContent).toBe('Pages Range');
-    expect(shadow.querySelector('.ehD-range-dialog-hint').textContent).toBe('Download page ranges separated by commas; prefix ! to exclude; 30-40/2 sets a step; 70- goes to the last page');
+    expect(shadow.querySelector('.ehD-range-dialog-hint')).toBeNull();
+    expect(shadow.querySelector('.ehD-range-dialog').textContent).not.toContain('Download page ranges');
+    expect(shadow.querySelector('[data-range-input]').getAttribute('title')).toBeNull();
     expect(shadow.querySelector('[data-range-input]').getAttribute('placeholder')).toBe('e.g. -10,!8,12,14-20,70-');
     expect(shadow.querySelector('[data-action="range-apply"]').textContent).toBe('Apply');
     expect(shadow.querySelector('[data-action="range-cancel"]').textContent).toBe('Cancel');
@@ -6686,5 +6690,221 @@ describe('viewer and listing range dialog long press', () => {
     expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
     expect(ui.viewer).not.toBeNull();
     harness.widget.destroy();
+  });
+
+  it('anchors the viewer range dialog below the add button, clamps horizontally and flips above near the bottom edge', () => {
+    const harness = openCurrentViewer();
+    const { shadow } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    btn.getBoundingClientRect = () => ({ left: 400, top: 100, width: 32, height: 32, right: 432, bottom: 132 });
+    longPressTarget(btn);
+    let dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog.getAttribute('data-placement')).toBe('bottom');
+    expect(dialog.style.left).toBe(`${Math.min(Math.max(416 - 220, 8), vw - 8 - 440)}px`);
+    expect(dialog.style.top).toBe('138px');
+    click(shadow, '[data-action="range-cancel"]');
+
+    btn.getBoundingClientRect = () => ({ left: vw - 24, top: 100, width: 32, height: 32, right: vw + 8, bottom: 132 });
+    longPressTarget(btn);
+    dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog.getAttribute('data-placement')).toBe('bottom');
+    expect(dialog.style.left).toBe(`${vw - 8 - 440}px`);
+    expect(dialog.style.top).toBe('138px');
+    click(shadow, '[data-action="range-cancel"]');
+
+    btn.getBoundingClientRect = () => ({ left: 0, top: 100, width: 32, height: 32, right: 32, bottom: 132 });
+    longPressTarget(btn);
+    dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog.style.left).toBe('8px');
+    click(shadow, '[data-action="range-cancel"]');
+
+    btn.getBoundingClientRect = () => ({ left: 400, top: vh - 28, width: 32, height: 32, right: 432, bottom: vh + 4 });
+    longPressTarget(btn);
+    dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog.getAttribute('data-placement')).toBe('top');
+    expect(dialog.style.top).toBe(`${vh - 28 - 6 - 80}px`);
+    expect(dialog.style.left).toBe(`${Math.min(Math.max(416 - 220, 8), vw - 8 - 440)}px`);
+    harness.widget.destroy();
+  });
+
+  it('anchors the listing range dialog below the clicked listing button and keeps the anchor on validation rerender', () => {
+    const listing = [
+      { gid: '5001', token: 'aaaaaaaaa1', url: 'https://e-hentai.org/g/5001/aaaaaaaaa1/', host: 'e-hentai.org', title: 'Listing One', pages: 10, category: 'Doujinshi', uploader: 'u', thumb: '' },
+    ];
+    const harness = createHarness({ scenario: 'listing', listing });
+    const { shadow } = harness;
+    const vw = window.innerWidth;
+    harness.widget.openRangeDialog({ gid: '5001', origin: 'listing', anchorRect: { left: 200, top: 300, width: 24, height: 24, right: 224, bottom: 324 } });
+    let dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog.getAttribute('data-placement')).toBe('bottom');
+    expect(dialog.style.left).toBe('8px');
+    expect(dialog.style.top).toBe('330px');
+    input(shadow, '[data-range-input]', 'bad');
+    click(shadow, '[data-action="range-apply"]');
+    dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog.querySelector('.ehD-range-dialog-error')).not.toBeNull();
+    expect(dialog.getAttribute('data-placement')).toBe('bottom');
+    expect(dialog.style.left).toBe('8px');
+    expect(dialog.style.top).toBe('330px');
+    click(shadow, '[data-action="range-cancel"]');
+
+    harness.widget.openRangeDialog({ gid: '5001', origin: 'listing', anchorRect: { left: vw - 20, top: 300, width: 24, height: 24, right: vw + 4, bottom: 324 } });
+    dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog.style.left).toBe(`${vw - 8 - 440}px`);
+    expect(dialog.style.top).toBe('330px');
+    harness.widget.destroy();
+  });
+
+  it('never renders the range help hint or title tooltip in any language', () => {
+    const harness = openCurrentViewer();
+    const { shadow } = harness;
+    longPressTarget(shadow.querySelector('.ehD-viewer-add'));
+    for (const lang of ['zh-CN', 'en', 'ja', 'ko']) {
+      setLanguage(lang);
+      harness.widget.refresh();
+      const dialog = shadow.querySelector('.ehD-range-dialog');
+      expect(dialog, lang).not.toBeNull();
+      expect(dialog.querySelector('.ehD-range-dialog-hint'), lang).toBeNull();
+      expect(dialog.querySelector('[data-range-input]').getAttribute('title'), lang).toBeNull();
+      expect(dialog.textContent, lang).not.toContain('30-40/2');
+    }
+    setLanguage('zh-CN');
+    harness.widget.destroy();
+  });
+
+  it('keeps the viewer and dialog open when a drag-select starts inside the input and releases outside', () => {
+    const harness = openCurrentViewer();
+    const { shadow, ui } = harness;
+    longPressTarget(shadow.querySelector('.ehD-viewer-add'));
+    const rangeInput = shadow.querySelector('[data-range-input]');
+    rangeInput.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, button: 0 }));
+    document.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, composed: true, cancelable: true, button: 0 }));
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+    expect(ui.viewer).not.toBeNull();
+    expect(ui.rangeDialog).not.toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
+
+    shadow.querySelector('.ehD-range-dialog-title').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, button: 0 }));
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+    expect(ui.viewer).not.toBeNull();
+    expect(ui.rangeDialog).not.toBeNull();
+
+    shadow.querySelector('.ehD-viewer-body').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, button: 0 }));
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+    expect(ui.viewer).not.toBeNull();
+    expect(ui.rangeDialog).toBeNull();
+
+    longPressTarget(shadow.querySelector('.ehD-viewer-add'));
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, button: 0 }));
+    document.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, composed: true, cancelable: true, button: 0 }));
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+    expect(ui.viewer).toBeNull();
+    expect(ui.rangeDialog).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer')).toBeNull();
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    harness.widget.destroy();
+  });
+
+  it('keeps the long press timing and positions from the live button after a re-render replaces it', () => {
+    const harness = openCurrentViewer();
+    const { shadow } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+    btn.dispatchEvent(pointerEvent('pointerdown', 100, 100, { composed: true }));
+    const replacement = btn.cloneNode(true);
+    replacement.getBoundingClientRect = () => ({ left: 400, top: 100, width: 32, height: 32, right: 432, bottom: 132 });
+    btn.parentNode.replaceChild(replacement, btn);
+    harness.widget.refresh();
+    const live = shadow.querySelector('.ehD-viewer-add');
+    live.getBoundingClientRect = () => ({ left: 400, top: 100, width: 32, height: 32, right: 432, bottom: 132 });
+    live.dispatchEvent(pointerEvent('pointermove', 103, 102, { composed: true }));
+    vi.advanceTimersByTime(1999);
+    expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    vi.advanceTimersByTime(1);
+    const dialog = shadow.querySelector('.ehD-range-dialog');
+    expect(dialog).not.toBeNull();
+    expect(dialog.style.top).toBe('138px');
+    expect(dialog.style.left).toBe(`${Math.min(Math.max(416 - 220, 8), window.innerWidth - 8 - 440)}px`);
+    live.dispatchEvent(pointerEvent('pointerup', 103, 102, { composed: true }));
+    const release = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+    live.dispatchEvent(release);
+    expect(release.defaultPrevented).toBe(true);
+    expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
+    harness.widget.destroy();
+
+    const second = openCurrentViewer();
+    const btn2 = second.shadow.querySelector('.ehD-viewer-add');
+    btn2.dispatchEvent(pointerEvent('pointerdown', 100, 100, { composed: true }));
+    const clone2 = btn2.cloneNode(true);
+    btn2.parentNode.replaceChild(clone2, btn2);
+    clone2.dispatchEvent(pointerEvent('pointerup', 100, 100, { composed: true }));
+    vi.advanceTimersByTime(2000);
+    expect(second.shadow.querySelector('.ehD-range-dialog')).toBeNull();
+    second.widget.destroy();
+  });
+
+  it('opens the dialog on pointerup when the hold elapsed the threshold even if the timer was delayed', () => {
+    const harness = openCurrentViewer();
+    const { shadow, ui } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+    btn.dispatchEvent(pointerEvent('pointerdown', 100, 100, { composed: true }));
+    vi.setSystemTime(Date.now() + 2000);
+    btn.dispatchEvent(pointerEvent('pointerup', 100, 100, { composed: true }));
+    expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
+    expect(ui.rangeDialog).not.toBeNull();
+    expect(ui.viewer).not.toBeNull();
+    harness.widget.destroy();
+  });
+
+  it('does not reuse a suppressed long-press pointerdown as an outside click origin', () => {
+    const harness = openCurrentViewer();
+    const { shadow, ui } = harness;
+    const btn = shadow.querySelector('.ehD-viewer-add');
+    btn.dispatchEvent(pointerEvent('pointerdown', 100, 100, { composed: true }));
+    vi.advanceTimersByTime(2000);
+    btn.dispatchEvent(pointerEvent('pointerup', 100, 100, { composed: true }));
+    const release = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+    btn.dispatchEvent(release);
+    expect(release.defaultPrevented).toBe(true);
+    expect(ui.viewer).not.toBeNull();
+    expect(ui.rangeDialog).not.toBeNull();
+    clickOutsidePage();
+    expect(ui.viewer).toBeNull();
+    expect(ui.rangeDialog).toBeNull();
+    harness.widget.destroy();
+  });
+});
+
+describe('range dialog popover position', () => {
+  const viewport = { width: 1024, height: 768 };
+
+  it('places the dialog below the button, horizontally centered on it', () => {
+    const pos = computeRangeDialogPosition({ left: 400, top: 100, width: 32, height: 32, right: 432, bottom: 132 }, { width: 440, height: 80 }, viewport);
+    expect(pos).toEqual({ left: 196, top: 138, placement: 'bottom' });
+  });
+
+  it('clamps the dialog inside the viewport margins on both horizontal edges', () => {
+    const right = computeRangeDialogPosition({ left: 1000, top: 100, width: 32, height: 32, right: 1032, bottom: 132 }, { width: 440, height: 80 }, viewport);
+    expect(right).toEqual({ left: 576, top: 138, placement: 'bottom' });
+    const left = computeRangeDialogPosition({ left: 0, top: 100, width: 32, height: 32, right: 32, bottom: 132 }, { width: 440, height: 80 }, viewport);
+    expect(left).toEqual({ left: 8, top: 138, placement: 'bottom' });
+  });
+
+  it('flips above the button when space below is insufficient and clamps to the viewport', () => {
+    const flipped = computeRangeDialogPosition({ left: 400, top: 700, width: 32, height: 32, right: 432, bottom: 732 }, { width: 440, height: 80 }, viewport);
+    expect(flipped).toEqual({ left: 196, top: 614, placement: 'top' });
+    const tight = computeRangeDialogPosition({ left: 400, top: 720, width: 32, height: 32, right: 432, bottom: 752 }, { width: 440, height: 80 }, { width: 1024, height: 720 });
+    expect(tight.top).toBeGreaterThanOrEqual(8);
+    expect(tight.top + 80).toBeLessThanOrEqual(712);
+    const narrow = computeRangeDialogPosition({ left: 20, top: 100, width: 32, height: 32, right: 52, bottom: 132 }, { width: 344, height: 80 }, { width: 360, height: 800 });
+    expect(narrow).toEqual({ left: 8, top: 138, placement: 'bottom' });
+  });
+
+  it('falls back to centering only when no anchor rect exists', () => {
+    const pos = computeRangeDialogPosition(null, { width: 440, height: 80 }, viewport);
+    expect(pos).toEqual({ left: 292, top: 344, placement: 'center' });
   });
 });

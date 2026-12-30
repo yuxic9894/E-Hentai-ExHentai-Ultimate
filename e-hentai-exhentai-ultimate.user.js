@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.65
+// @version      2.0.66
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -17244,7 +17244,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/long-press.js
-  var LONG_PRESS_MS = 3e3;
+  var LONG_PRESS_MS = 2e3;
   var LONG_PRESS_MOVE_PX = 10;
   function createLongPress(options) {
     options = options || {};
@@ -17255,6 +17255,11 @@ Are you sure to continue downloading?`,
     var moveThreshold = typeof options.moveThreshold === "number" && options.moveThreshold > 0 ? options.moveThreshold : LONG_PRESS_MOVE_PX;
     var pressingClass = options.pressingClass || "ehD-longpress-pressing";
     var onTrigger = options.onTrigger || function() {
+    };
+    var onSuppressClick = options.onSuppressClick || function() {
+    };
+    var acceptTarget = options.acceptTarget || function() {
+      return true;
     };
     var roots = [];
     function addRoot(root) {
@@ -17340,7 +17345,7 @@ Are you sure to continue downloading?`,
       if (event.ctrlKey) return;
       if (event.isPrimary === false) return;
       var button = findButton(resolveTarget(event));
-      if (!button) return;
+      if (!button || !acceptTarget(button, event)) return;
       clearActive();
       active = {
         target: button,
@@ -17348,7 +17353,8 @@ Are you sure to continue downloading?`,
         startX: Number(event.clientX) || 0,
         startY: Number(event.clientY) || 0,
         timer: null,
-        triggered: false
+        triggered: false,
+        startedAt: Date.now()
       };
       setPressing(button, true);
       active.timer = setTimeout(trigger, durationMs);
@@ -17364,12 +17370,20 @@ Are you sure to continue downloading?`,
         return;
       }
       var target = resolveTarget(event);
-      if (target && typeof target.closest === "function" && findButton(target) !== active.target) clearActive();
+      if (target && typeof target.closest === "function") {
+        var overButton = findButton(target);
+        if (!sameButton(active.target, overButton)) clearActive();
+      }
     }
     function onPointerUp(event) {
       if (disposed || !active) return;
       if (markHandled(event)) return;
       if (active.pointerId !== void 0 && event.pointerId !== void 0 && active.pointerId !== event.pointerId) return;
+      if (!active.triggered && Date.now() - active.startedAt >= durationMs) {
+        trigger();
+        clearActive();
+        return;
+      }
       clearActive();
     }
     function onPointerCancel(event) {
@@ -17381,7 +17395,9 @@ Are you sure to continue downloading?`,
       if (disposed || !active) return;
       if (markHandled(event)) return;
       if (active.pointerId !== void 0 && event.pointerId !== void 0 && active.pointerId !== event.pointerId) return;
-      if (resolveTarget(event) === active.target) clearActive();
+      if (active.target && active.target.isConnected === false) return;
+      var button = findButton(resolveTarget(event));
+      if (sameButton(active.target, button)) clearActive();
     }
     function onScroll() {
       if (disposed) return;
@@ -17392,7 +17408,7 @@ Are you sure to continue downloading?`,
       if (!active && !suppressTarget) return;
       var button = findButton(resolveTarget(event));
       if (!button) return;
-      if (active && active.target === button || suppressTarget && sameButton(suppressTarget, button)) {
+      if (active && sameButton(active.target, button) || suppressTarget && sameButton(suppressTarget, button)) {
         event.preventDefault();
         if (typeof event.stopPropagation === "function") event.stopPropagation();
       }
@@ -17406,6 +17422,7 @@ Are you sure to continue downloading?`,
       event.preventDefault();
       event.stopPropagation();
       if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
+      onSuppressClick(event);
     }
     var listeners = [
       ["pointerdown", onPointerDown],
@@ -18406,7 +18423,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.65 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.66 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19235,7 +19252,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 
 /* Page range dialog */
 .ehD-range-dialog {
-  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 52;
+  position: fixed; z-index: 52;
   width: min(440px, calc(100vw - 24px)); padding: 12px 14px 13px;
   border: 1px solid var(--border); border-radius: 12px;
   background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-dialog);
@@ -19246,7 +19263,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-range-dialog-gallery { min-width: 0; overflow: hidden; color: var(--text-3); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .ehD-range-dialog-row { display: flex; align-items: center; gap: 6px; }
 .ehD-range-dialog-input { flex: 1; min-width: 0; height: 28px; }
-.ehD-range-dialog-hint { margin-top: 7px; color: var(--text-3); font-size: 10px; line-height: 14px; }
 .ehD-range-dialog-error { margin-top: 5px; }
 
 /* Toasts */
@@ -19438,7 +19454,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.65";
+  var VERSION = "2.0.66";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
@@ -19449,6 +19465,86 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     if (absY < VIEWER_SWIPE_THRESHOLD) return null;
     return dy < 0 ? "nextGallery" : "prevGallery";
+  }
+  var RANGE_DIALOG_MARGIN = 8;
+  var RANGE_DIALOG_GAP = 6;
+  var RANGE_DIALOG_MAX_WIDTH = 440;
+  var RANGE_DIALOG_ESTIMATE_HEIGHT = 80;
+  var RANGE_DIALOG_ESTIMATE_ERROR_HEIGHT = 100;
+  function normalizeAnchorRect(rect) {
+    if (!rect) return null;
+    var left = Number(rect.left);
+    var top = Number(rect.top);
+    if (!isFinite(left)) left = 0;
+    if (!isFinite(top)) top = 0;
+    var width = Number(rect.width);
+    var height = Number(rect.height);
+    var right = Number(rect.right);
+    var bottom = Number(rect.bottom);
+    if (!isFinite(width)) width = isFinite(right) ? right - left : 0;
+    if (!isFinite(height)) height = isFinite(bottom) ? bottom - top : 0;
+    if (!isFinite(right)) right = left + width;
+    if (!isFinite(bottom)) bottom = top + height;
+    return { left, top, width, height, right, bottom };
+  }
+  function readAnchorRect(el) {
+    if (!el || typeof el.getBoundingClientRect !== "function") return null;
+    var rect;
+    try {
+      rect = el.getBoundingClientRect();
+    } catch (e) {
+      return null;
+    }
+    var normalized = normalizeAnchorRect(rect);
+    if (!normalized) return null;
+    if (normalized.width === 0 && normalized.height === 0 && normalized.left === 0 && normalized.top === 0) return null;
+    return normalized;
+  }
+  function computeRangeDialogPosition(anchor, size, viewport, options) {
+    options = options || {};
+    var margin = typeof options.margin === "number" ? options.margin : RANGE_DIALOG_MARGIN;
+    var gap = typeof options.gap === "number" ? options.gap : RANGE_DIALOG_GAP;
+    var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+    var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+    var w = Math.max(0, Number(size && size.width) || 0);
+    var h = Math.max(0, Number(size && size.height) || 0);
+    if (!anchor) {
+      var centerLeft = vw > 0 ? Math.max(margin, (vw - w) / 2) : margin;
+      var centerTop = vh > 0 ? Math.max(margin, (vh - h) / 2) : margin;
+      return { left: Math.round(centerLeft), top: Math.round(centerTop), placement: "center" };
+    }
+    var a = normalizeAnchorRect(anchor);
+    var left = a.left + a.width / 2 - w / 2;
+    if (vw > 0) {
+      var maxLeft = Math.max(margin, vw - margin - w);
+      if (left < margin) left = margin;
+      if (left > maxLeft) left = maxLeft;
+    } else if (left < margin) {
+      left = margin;
+    }
+    var belowTop = a.top + a.height + gap;
+    var aboveTop = a.top - gap - h;
+    var placement = "bottom";
+    var top = belowTop;
+    if (vh > 0) {
+      var maxTop = Math.max(margin, vh - margin - h);
+      if (belowTop + h > vh - margin) {
+        if (aboveTop >= margin) {
+          placement = "top";
+          top = aboveTop;
+        } else {
+          var spaceBelow = vh - margin - belowTop;
+          var spaceAbove = a.top - gap - margin;
+          placement = spaceAbove > spaceBelow ? "top" : "bottom";
+          top = placement === "top" ? aboveTop : belowTop;
+        }
+      }
+      if (top < margin) top = margin;
+      if (top > maxTop) top = maxTop;
+    } else if (top < margin) {
+      top = margin;
+    }
+    return { left: Math.round(left), top: Math.round(top), placement };
   }
   function prefersReducedMotion(container) {
     try {
@@ -19614,6 +19710,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var visiblePagesFrameType = "";
     var reportedVisibleKeys = {};
     var detailScrollNodes = /* @__PURE__ */ new WeakSet();
+    var pointerDownOrigin = null;
+    var clickPointerOrigin = null;
     var host = doc.createElement("div");
     host.id = "ehd-root";
     host.setAttribute("data-theme", "light");
@@ -19623,16 +19721,28 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     (doc.documentElement || doc.body).appendChild(host);
     var widgetEl = shadow.getElementById("ehd-widget");
     var toastsEl = shadow.getElementById("ehd-toasts");
+    doc.addEventListener("click", onDocumentClickCapture, true);
     var rangeLongPress = createLongPress({
       document: doc,
       window: win,
       roots: [win, doc, shadow],
       scrollRoots: [win, doc, shadow],
       selector: ".ehD-viewer-add",
+      acceptTarget: function(target) {
+        if (!target) return false;
+        if (typeof target.getRootNode === "function" && target.getRootNode() === shadow) return true;
+        return !!(typeof shadow.contains === "function" && shadow.contains(target));
+      },
+      onSuppressClick: function() {
+        pointerDownOrigin = null;
+        clickPointerOrigin = null;
+      },
       onTrigger: function(info) {
         var target = info && info.target;
         var gid = target && typeof target.getAttribute === "function" ? target.getAttribute("data-gid") : "";
-        if (gid) showRangeDialog(gid, "viewer");
+        if (!gid) return;
+        pointerDownOrigin = { inViewerPanel: true, inPanelChrome: false, inViewerMinimize: false, inRangeDialog: true };
+        showRangeDialog(gid, "viewer", readAnchorRect(target));
       }
     });
     function attrValue(node, attr) {
@@ -21101,6 +21211,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     function onViewerResize() {
       scheduleVisibleDetailPages();
+      if (ui.rangeDialog) positionRangeDialog();
       if (!ui.viewer) return;
       if (viewerReadingMode() === "continuous") {
         if (flowEl) {
@@ -21445,6 +21556,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (deferList) skipSelectors.push(ctx.splitMode ? ".ehD-split-list" : ".ehD-queue-list");
       if (ui.viewer && viewerReadingMode() === "continuous") skipSelectors.push(".ehD-viewer-flow");
       patchWidgetHtml(html, skipSelectors.length ? skipSelectors.join(", ") : null);
+      positionRangeDialog();
       if (ui.viewer && viewerReadingMode() !== "continuous") {
         syncViewerStageSize();
         if (Number(ui.viewerZoom.scale) > 1) clampSingleZoomPan();
@@ -21896,17 +22008,70 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
       }
     }
-    function showRangeDialog(gid, origin) {
+    function getRangeDialogViewport() {
+      var width = win && typeof win.innerWidth === "number" ? win.innerWidth : 0;
+      var height = win && typeof win.innerHeight === "number" ? win.innerHeight : 0;
+      if (!width && doc && doc.documentElement) width = Number(doc.documentElement.clientWidth) || 0;
+      if (!height && doc && doc.documentElement) height = Number(doc.documentElement.clientHeight) || 0;
+      return { width, height };
+    }
+    function rangeDialogEstimatedSize(dialog, viewport) {
+      var vw = viewport && viewport.width ? viewport.width : 0;
+      var width = vw > 0 && vw <= 520 ? Math.max(0, vw - 16) : Math.min(RANGE_DIALOG_MAX_WIDTH, vw > 0 ? Math.max(0, vw - 24) : RANGE_DIALOG_MAX_WIDTH);
+      return { width, height: dialog && dialog.error ? RANGE_DIALOG_ESTIMATE_ERROR_HEIGHT : RANGE_DIALOG_ESTIMATE_HEIGHT };
+    }
+    function findRangeAnchor(gid, origin) {
+      var targetGid = String(gid);
+      if (origin === "listing") {
+        var buttons = doc.querySelectorAll(".ehD-add-btn[data-ehd-add]");
+        for (var i = 0; i < buttons.length; i++) {
+          if (buttons[i].getAttribute("data-ehd-add") === targetGid) return readAnchorRect(buttons[i]);
+        }
+        return null;
+      }
+      var viewerButtons = shadow.querySelectorAll(".ehD-viewer-add[data-gid]");
+      for (var j = 0; j < viewerButtons.length; j++) {
+        if (viewerButtons[j].getAttribute("data-gid") === targetGid) return readAnchorRect(viewerButtons[j]);
+      }
+      return null;
+    }
+    function positionRangeDialog() {
+      if (!ui.rangeDialog) return;
+      var el = shadow.querySelector(".ehD-range-dialog");
+      if (!el) return;
+      var viewport = getRangeDialogViewport();
+      var estimate = rangeDialogEstimatedSize(ui.rangeDialog, viewport);
+      var width = estimate.width;
+      var height = estimate.height;
+      var rect = null;
+      try {
+        rect = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+      } catch (e) {
+        rect = null;
+      }
+      if (rect && Number(rect.width) > 0) width = Number(rect.width);
+      else if (Number(el.offsetWidth) > 0) width = Number(el.offsetWidth);
+      if (rect && Number(rect.height) > 0) height = Number(rect.height);
+      else if (Number(el.offsetHeight) > 0) height = Number(el.offsetHeight);
+      var pos = computeRangeDialogPosition(ui.rangeDialog.anchor, { width, height }, viewport);
+      el.style.left = pos.left + "px";
+      el.style.top = pos.top + "px";
+      if (typeof el.setAttribute === "function") el.setAttribute("data-placement", pos.placement);
+    }
+    function showRangeDialog(gid, origin, anchorRect) {
       gid = String(gid || "");
       if (!gid) return;
       var info = resolveRangeDialogInfo(gid);
+      var normalizedOrigin = origin === "listing" ? "listing" : "viewer";
+      var anchor = normalizeAnchorRect(anchorRect) || findRangeAnchor(gid, normalizedOrigin);
       ui.rangeDialog = {
         gid,
-        origin: origin === "listing" ? "listing" : "viewer",
+        origin: normalizedOrigin,
         title: info.title || "",
         total: info.total || 0,
         draft: info.range || "",
-        error: ""
+        error: "",
+        anchor
       };
       render();
       focusRangeInput(true);
@@ -21948,7 +22113,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!dialog) return "";
       var title = dialog.title || "";
       var errorHtml = dialog.error ? '<div class="ehD-split-error ehD-range-dialog-error" role="alert">' + esc(dialog.error) + "</div>" : "";
-      return '<div class="ehD-range-dialog" role="dialog" aria-label="' + esc(t("gallery.range")) + '" data-range-dialog="' + esc(dialog.gid) + '" data-range-origin="' + esc(dialog.origin) + '"><div class="ehD-range-dialog-head"><span class="ehD-range-dialog-title">' + esc(t("gallery.range")) + "</span>" + (title ? '<span class="ehD-range-dialog-gallery" title="' + esc(title) + '">' + esc(title) + "</span>" : "") + '</div><div class="ehD-range-dialog-row"><input class="ehD-text-input ehD-text-input--mono ehD-range-dialog-input" type="text" data-range-input value="' + esc(dialog.draft || "") + '" placeholder="' + esc(t("gallery.range.placeholder")) + '" aria-label="' + esc(t("gallery.range")) + '" title="' + esc(t("gallery.range.title")) + '" autocomplete="off" spellcheck="false"><button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="range-apply">' + esc(t("list.split.rangeApply")) + '</button><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="range-cancel">' + esc(t("settings.cancel")) + '</button></div><div class="ehD-range-dialog-hint">' + esc(t("gallery.range.title")) + "</div>" + errorHtml + "</div>";
+      var viewport = getRangeDialogViewport();
+      var estimate = rangeDialogEstimatedSize(dialog, viewport);
+      var pos = computeRangeDialogPosition(dialog.anchor, estimate, viewport);
+      return '<div class="ehD-range-dialog" role="dialog" aria-label="' + esc(t("gallery.range")) + '" data-range-dialog="' + esc(dialog.gid) + '" data-range-origin="' + esc(dialog.origin) + '" data-placement="' + esc(pos.placement) + '" style="left:' + pos.left + "px;top:" + pos.top + 'px"><div class="ehD-range-dialog-head"><span class="ehD-range-dialog-title">' + esc(t("gallery.range")) + "</span>" + (title ? '<span class="ehD-range-dialog-gallery" title="' + esc(title) + '">' + esc(title) + "</span>" : "") + '</div><div class="ehD-range-dialog-row"><input class="ehD-text-input ehD-text-input--mono ehD-range-dialog-input" type="text" data-range-input value="' + esc(dialog.draft || "") + '" placeholder="' + esc(t("gallery.range.placeholder")) + '" aria-label="' + esc(t("gallery.range")) + '" autocomplete="off" spellcheck="false"><button class="ehD-btn ehD-btn--primary ehD-btn--sm" type="button" data-action="range-apply">' + esc(t("list.split.rangeApply")) + '</button><button class="ehD-btn ehD-btn--secondary ehD-btn--sm" type="button" data-action="range-cancel">' + esc(t("settings.cancel")) + "</button></div>" + errorHtml + "</div>";
     }
     function clearAddConfirm() {
       addFlow.clearConfirm();
@@ -22546,36 +22714,65 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (path && path.indexOf(shadow) >= 0) return;
       onKeydown(event);
     }
-    function onDocumentClick(event) {
-      if (!ui.viewer && !ui.infoOpen && !ui.rangeDialog) return;
-      var clickTarget = event.target;
-      if (clickTarget && typeof clickTarget.closest === "function" && clickTarget.closest("[data-ehd-save]")) return;
-      var path = typeof event.composedPath === "function" ? event.composedPath() : [];
-      for (var p = 0; p < path.length; p++) {
-        var pathNode = path[p];
-        if (pathNode && typeof pathNode.hasAttribute === "function" && pathNode.hasAttribute("data-ehd-save")) return;
-      }
-      var inViewerPanel = false;
-      var inPanelChrome = false;
-      var inViewerMinimize = false;
-      var inRangeDialog = false;
+    function classifyInteractionTarget(event) {
+      var flags = { inViewerPanel: false, inPanelChrome: false, inViewerMinimize: false, inRangeDialog: false };
+      var path = event && typeof event.composedPath === "function" ? event.composedPath() : [];
       for (var i = 0; i < path.length; i++) {
         var node = path[i];
         if (!node || !node.classList) continue;
-        if (node.classList.contains("ehD-viewer-panel")) inViewerPanel = true;
-        else if (node.classList.contains("ehD-panel") || node.classList.contains("ehD-launcher")) inPanelChrome = true;
-        else if (node.classList.contains("ehD-range-dialog")) inRangeDialog = true;
-        if (node.getAttribute && node.getAttribute("data-action") === "minimize") inViewerMinimize = true;
+        if (node.classList.contains("ehD-viewer-panel")) flags.inViewerPanel = true;
+        else if (node.classList.contains("ehD-panel") || node.classList.contains("ehD-launcher")) flags.inPanelChrome = true;
+        else if (node.classList.contains("ehD-range-dialog")) flags.inRangeDialog = true;
+        if (node.getAttribute && node.getAttribute("data-action") === "minimize") flags.inViewerMinimize = true;
       }
       if (!path.length) {
-        var target = event.target;
+        var target = event ? event.target : null;
         if (target && typeof target.closest === "function") {
-          if (target.closest(".ehD-viewer-panel")) inViewerPanel = true;
-          else if (target.closest(".ehD-panel") || target.closest(".ehD-launcher")) inPanelChrome = true;
-          else if (target.closest(".ehD-range-dialog")) inRangeDialog = true;
-          if (target.closest('[data-action="minimize"]')) inViewerMinimize = true;
+          if (target.closest(".ehD-viewer-panel")) flags.inViewerPanel = true;
+          else if (target.closest(".ehD-panel") || target.closest(".ehD-launcher")) flags.inPanelChrome = true;
+          else if (target.closest(".ehD-range-dialog")) flags.inRangeDialog = true;
+          if (target.closest('[data-action="minimize"]')) flags.inViewerMinimize = true;
         }
       }
+      return flags;
+    }
+    function onDocumentPointerDown(event) {
+      if (!ui.viewer && !ui.infoOpen && !ui.rangeDialog) {
+        pointerDownOrigin = null;
+        return;
+      }
+      if (event && event.button !== void 0 && event.button !== 0) return;
+      pointerDownOrigin = classifyInteractionTarget(event);
+    }
+    function onDocumentClickCapture() {
+      clickPointerOrigin = pointerDownOrigin;
+      pointerDownOrigin = null;
+    }
+    function onDocumentClick(event) {
+      if (!ui.viewer && !ui.infoOpen && !ui.rangeDialog) {
+        clickPointerOrigin = null;
+        return;
+      }
+      var clickTarget = event.target;
+      if (clickTarget && typeof clickTarget.closest === "function" && clickTarget.closest("[data-ehd-save]")) {
+        clickPointerOrigin = null;
+        return;
+      }
+      var path = typeof event.composedPath === "function" ? event.composedPath() : [];
+      for (var p = 0; p < path.length; p++) {
+        var pathNode = path[p];
+        if (pathNode && typeof pathNode.hasAttribute === "function" && pathNode.hasAttribute("data-ehd-save")) {
+          clickPointerOrigin = null;
+          return;
+        }
+      }
+      var flags = classifyInteractionTarget(event);
+      if (clickPointerOrigin) flags = clickPointerOrigin;
+      clickPointerOrigin = null;
+      var inViewerPanel = flags.inViewerPanel;
+      var inPanelChrome = flags.inPanelChrome;
+      var inViewerMinimize = flags.inViewerMinimize;
+      var inRangeDialog = flags.inRangeDialog;
       var dialogCancelled = false;
       if (ui.rangeDialog && !inRangeDialog) {
         ui.rangeDialog = null;
@@ -22631,6 +22828,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     shadow.addEventListener("dblclick", onViewerDblClick);
     shadow.addEventListener("keydown", onListingScrollKeydown);
     doc.addEventListener("keydown", onDocumentKeydown);
+    doc.addEventListener("pointerdown", onDocumentPointerDown, true);
     doc.addEventListener("click", onDocumentClick, true);
     if (win && typeof win.addEventListener === "function") win.addEventListener("resize", onViewerResize);
     function destroy() {
@@ -22671,7 +22869,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       shadow.removeEventListener("dblclick", onViewerDblClick);
       shadow.removeEventListener("keydown", onListingScrollKeydown);
       doc.removeEventListener("keydown", onDocumentKeydown);
+      doc.removeEventListener("pointerdown", onDocumentPointerDown, true);
       doc.removeEventListener("click", onDocumentClick, true);
+      doc.removeEventListener("click", onDocumentClickCapture, true);
       if (win && typeof win.removeEventListener === "function") win.removeEventListener("resize", onViewerResize);
       if (host.parentNode) host.parentNode.removeChild(host);
     }
@@ -22691,7 +22891,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       toast: toast2,
       openViewer,
       openRangeDialog: function(target) {
-        if (target && typeof target === "object") showRangeDialog(target.gid, target.origin);
+        if (target && typeof target === "object") showRangeDialog(target.gid, target.origin, target.anchorRect || target.rect || target.anchor || null);
         else showRangeDialog(target, "viewer");
       },
       refresh: render,
@@ -22774,7 +22974,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         var btn = info && info.target;
         var gid = btn && typeof btn.getAttribute === "function" ? btn.getAttribute("data-ehd-add") : "";
         if (!gid) return;
-        onRangeRequest(gid, getItem(gid) || null);
+        var anchorRect = null;
+        if (btn && typeof btn.getBoundingClientRect === "function") {
+          var rect = btn.getBoundingClientRect();
+          if (rect) anchorRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom };
+        }
+        onRangeRequest(gid, getItem(gid) || null, anchorRect);
       }
     });
     function ensureStyle() {
@@ -25244,7 +25449,27 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return;
     }
     var currentRef = getCurrentGalleryRef();
-    if (currentRef && String(currentRef.gid) === String(gid)) {
+    var isCurrent = !!(currentRef && String(currentRef.gid) === String(gid));
+    var ref = findListingRef(gid);
+    if (ref) {
+      var base = isCurrent ? currentDraftOptions : listingDraftOptions[gid];
+      var merged = Object.assign({ range: "", excludedPages: [] }, base || {}, patch);
+      var added = addGalleryFromRef(ref, merged);
+      if (added) {
+        toast(t("gallery.addedToast", { title: getGalleryDisplayTitle(added, setting) }));
+        refreshAll();
+        return;
+      }
+      if (isCurrent) {
+        currentDraftOptions.range = merged.range || "";
+        if (Array.isArray(merged.excludedPages)) currentDraftOptions.excludedPages = merged.excludedPages.slice();
+      } else {
+        listingDraftOptions[gid] = merged;
+      }
+      refreshAll();
+      return;
+    }
+    if (isCurrent) {
       currentDraftOptions.range = patch.range || "";
       if (Array.isArray(patch.excludedPages)) currentDraftOptions.excludedPages = patch.excludedPages.slice();
       refreshAll();
@@ -26199,8 +26424,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         widget.openViewer({ source: "listing", id: String(gid), page: 1, detailKey });
       },
       onAddAll: addAllOnPage,
-      onRangeRequest: function(gid) {
-        if (widget && typeof widget.openRangeDialog === "function") widget.openRangeDialog({ gid, origin: "listing" });
+      onRangeRequest: function(gid, item, anchorRect) {
+        if (widget && typeof widget.openRangeDialog === "function") widget.openRangeDialog({ gid, origin: "listing", anchorRect: anchorRect || null });
       },
       onMount: function() {
         refreshListingRefs();
