@@ -13,6 +13,7 @@ import {
   applyRangeSelection,
   effectivePagesForDownload,
   createDefaultStorage,
+  salvageList,
   createDownloadList,
 } from '../src/core/download-list.js';
 import { DOWNLOAD_LIST_KEY, DOWNLOAD_LIST_MAX_ITEMS } from '../src/core/constants.js';
@@ -377,6 +378,365 @@ describe('download list store', () => {
     unsubscribe();
     list.add(makeRef());
     expect(events).toEqual(['item:added', 'active:changed', 'queue:paused', 'item:removed']);
+  });
+});
+
+describe('download list multi-tab and navigation persistence', () => {
+  function refFor(n, overrides = {}) {
+    const token = String(n).padStart(10, 'a').slice(-10);
+    return makeRef({
+      gid: String(n),
+      token,
+      url: `https://e-hentai.org/g/${n}/${token}/`,
+      title: `Gallery ${n}`,
+      ...overrides,
+    });
+  }
+
+  function storedList(storage) {
+    return JSON.parse(storage.data[DOWNLOAD_LIST_KEY]);
+  }
+
+  const tick = () => new Promise((resolvePromise) => setTimeout(resolvePromise, 0));
+
+  it('keeps items added and downloaded in another tab when a stale empty tab adds an item', async () => {
+    const storage = createMemoryStorage();
+    let clock = 1000;
+    const now = () => ++clock;
+    const stale = createDownloadList({ storage, now, throttleMs: 0 });
+    await stale.load();
+    const active = createDownloadList({ storage, now, throttleMs: 0 });
+    await active.load();
+    const item = active.add(refFor(1)).item;
+    active.setActive(item.id);
+    active.update(item.id, { status: 'downloading' });
+    active.update(item.id, { status: 'done', progress: 100 });
+    active.setActive(null);
+    expect(storedList(storage).items.map((entry) => entry.gid)).toEqual(['1']);
+
+    stale.add(refFor(2));
+    const items = storedList(storage).items;
+    expect(items.map((entry) => entry.gid).sort()).toEqual(['1', '2']);
+    expect(items.find((entry) => entry.gid === '1').status).toBe('done');
+  });
+
+  it('keeps items added in another tab when a stale tab updates its own item', async () => {
+    const storage = createMemoryStorage();
+    let clock = 1000;
+    const now = () => ++clock;
+    const first = createDownloadList({ storage, now, throttleMs: 0 });
+    await first.load();
+    const firstItem = first.add(refFor(1)).item;
+    const second = createDownloadList({ storage, now, throttleMs: 0 });
+    await second.load();
+    const secondItem = second.add(refFor(2)).item;
+    second.update(secondItem.id, { status: 'downloading' });
+    second.update(secondItem.id, { status: 'done', progress: 100 });
+    second.setActive(null);
+
+    first.update(firstItem.id, { title: 'Renamed' });
+    const items = storedList(storage).items;
+    expect(items.map((entry) => entry.gid).sort()).toEqual(['1', '2']);
+    expect(items.find((entry) => entry.gid === '1').title).toBe('Renamed');
+    expect(items.find((entry) => entry.gid === '2').status).toBe('done');
+  });
+
+  it('merges different fields edited concurrently on the same item', async () => {
+    const storage = createMemoryStorage();
+    let clock = 1000;
+    const now = () => ++clock;
+    const first = createDownloadList({ storage, now, throttleMs: 0 });
+    await first.load();
+    const item = first.add(refFor(1)).item;
+    const second = createDownloadList({ storage, now, throttleMs: 0 });
+    await second.load();
+    first.update(item.id, { progress: 40 }, { immediate: false });
+    second.update(item.id, { options: { range: '2-5' } });
+    first.flush();
+    const saved = storedList(storage).items[0];
+    expect(saved.progress).toBe(40);
+    expect(saved.options.range).toBe('2-5');
+  });
+
+  it('keeps the active download and other tabs items on visibility load and flush', async () => {
+    const storage = createMemoryStorage();
+    let clock = 1000;
+    const now = () => ++clock;
+    const downloading = createDownloadList({ storage, now, throttleMs: 0 });
+    await downloading.load();
+    const activeItem = downloading.add(refFor(1)).item;
+    downloading.setActive(activeItem.id);
+    downloading.update(activeItem.id, { status: 'downloading', progress: 10 });
+
+    const other = createDownloadList({ storage, now, throttleMs: 0 });
+    await other.load();
+    const otherItem = other.add(refFor(2)).item;
+    other.update(otherItem.id, { status: 'downloading', progress: 20 });
+    other.update(otherItem.id, { status: 'done', progress: 100 });
+    other.setActive(null);
+
+    downloading.update(activeItem.id, { progress: 50 }, { immediate: false });
+    await downloading.load();
+    downloading.flush();
+    const items = storedList(storage).items;
+    expect(items.map((entry) => entry.gid).sort()).toEqual(['1', '2']);
+    const active = items.find((entry) => entry.gid === '1');
+    expect(active.status).toBe('downloading');
+    expect(active.progress).toBe(50);
+    expect(items.find((entry) => entry.gid === '2').status).toBe('done');
+    expect(downloading.getState().activeId).toBe(activeItem.id);
+  });
+
+  it('does not let equal updatedAt timestamps overwrite a newer item', async () => {
+    const storage = createMemoryStorage();
+    const fixedNow = () => 5000;
+    const first = createDownloadList({ storage, now: fixedNow, throttleMs: 0 });
+    await first.load();
+    first.add(refFor(1));
+    const stale = createDownloadList({ storage, now: fixedNow, throttleMs: 0 });
+    await stale.load();
+    const reloaded = createDownloadList({ storage, now: fixedNow, throttleMs: 0 });
+    await reloaded.load();
+
+    first.add(refFor(2));
+    expect(storedList(storage).items.map((entry) => entry.gid).sort()).toEqual(['1', '2']);
+    stale.update(stale.getState().items[0].id, { progress: 40 });
+    expect(storedList(storage).items.map((entry) => entry.gid).sort()).toEqual(['1', '2']);
+    await reloaded.load();
+    expect(reloaded.getState().items.map((entry) => entry.gid).sort()).toEqual(['1', '2']);
+  });
+
+  it('keeps a new item added while load() is still pending', async () => {
+    const stored = JSON.stringify({
+      version: 1,
+      activeId: null,
+      queuePaused: false,
+      updatedAt: 1000,
+      items: [{ gid: '1', token: 'aaaaaaaaa1', url: 'https://e-hentai.org/g/1/aaaaaaaaa1/', title: 'G1', status: 'queued' }],
+    });
+    const storage = createMemoryStorage({ [DOWNLOAD_LIST_KEY]: stored });
+    let clock = 2000;
+    const list = createDownloadList({ storage, now: () => ++clock, throttleMs: 0 });
+    const pending = list.load();
+    list.add(refFor(2));
+    await pending;
+    expect(list.getState().items.map((entry) => entry.gid).sort()).toEqual(['1', '2']);
+    expect(storedList(storage).items.map((entry) => entry.gid).sort()).toEqual(['1', '2']);
+  });
+
+  it('keeps the finished item after immediate pagehide flush and navigation', async () => {
+    const storage = createMemoryStorage();
+    let clock = 1000;
+    const now = () => ++clock;
+    const page = createDownloadList({ storage, now, throttleMs: 250 });
+    await page.load();
+    const item = page.add(refFor(1)).item;
+    page.setActive(item.id);
+    page.update(item.id, { status: 'downloading' });
+    page.update(item.id, { progress: 99 }, { immediate: false });
+    page.update(item.id, { status: 'done', progress: 100 });
+    page.setActive(null);
+    page.flush();
+
+    const nextPage = createDownloadList({ storage, now, throttleMs: 250 });
+    await nextPage.load();
+    expect(nextPage.getState().items.map((entry) => entry.gid)).toEqual(['1']);
+    expect(nextPage.getState().items[0].status).toBe('done');
+  });
+
+  it('salvages complete items from truncated JSON, backs up the raw value and repairs storage', async () => {
+    const full = {
+      version: 1,
+      activeId: '2_aaaaaaaaa2',
+      queuePaused: true,
+      updatedAt: 1000,
+      items: [
+        { gid: '1', token: 'aaaaaaaaa1', url: 'https://e-hentai.org/g/1/aaaaaaaaa1/', title: 'G1 "quoted" {braces}', status: 'done', pages: 5, options: { range: '', excludedPages: [] } },
+        { gid: '2', token: 'aaaaaaaaa2', url: 'https://e-hentai.org/g/2/aaaaaaaaa2/', title: 'G2', status: 'queued', pages: 7, options: { range: '1-3', excludedPages: [2] } },
+        { gid: '3', token: 'aaaaaaaaa3', url: 'https://e-hentai.org/g/3/aaaaaaaaa3/', title: 'G3', status: 'queued', pages: 9, options: { range: '', excludedPages: [] } },
+      ],
+    };
+    const raw = JSON.stringify(full);
+    const truncated = raw.slice(0, raw.length - 40);
+    const storage = createMemoryStorage({ [DOWNLOAD_LIST_KEY]: truncated });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const list = createDownloadList({ storage, now: () => 2000, throttleMs: 0 });
+      await list.load();
+      expect(list.getState().items.map((entry) => entry.gid)).toEqual(['1', '2']);
+      expect(list.getState().items[0].title).toBe('G1 "quoted" {braces}');
+      expect(list.getState().items[1].options).toMatchObject({ range: '1-3', excludedPages: [2] });
+      expect(list.getState().activeId).toBe('2_aaaaaaaaa2');
+      expect(list.getState().queuePaused).toBe(true);
+      expect(storage.data[DOWNLOAD_LIST_KEY + '-backup']).toBe(truncated);
+      expect(storedList(storage).items.map((entry) => entry.gid)).toEqual(['1', '2']);
+      expect(storedList(storage).items[0].status).toBe('done');
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('backs up unparseable JSON without overwriting it with an empty list', async () => {
+    const raw = '{not valid json';
+    const storage = createMemoryStorage({ [DOWNLOAD_LIST_KEY]: raw });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const list = createDownloadList({ storage, now: () => 2000, throttleMs: 0 });
+      await list.load();
+      expect(list.count()).toBe(0);
+      expect(storage.data[DOWNLOAD_LIST_KEY]).toBe(raw);
+      expect(storage.data[DOWNLOAD_LIST_KEY + '-backup']).toBe(raw);
+      expect(storage.set).toHaveBeenCalledWith(DOWNLOAD_LIST_KEY + '-backup', raw);
+      list.add(refFor(5));
+      expect(storedList(storage).items.map((entry) => entry.gid)).toEqual(['5']);
+      expect(storage.data[DOWNLOAD_LIST_KEY + '-backup']).toBe(raw);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('retries a failed synchronous write on flush', async () => {
+    const storage = createMemoryStorage();
+    let clock = 1000;
+    const list = createDownloadList({ storage, now: () => ++clock, throttleMs: 0 });
+    await list.load();
+    const originalSet = storage.set.getMockImplementation();
+    let failures = 1;
+    storage.set.mockImplementation((key, value) => {
+      if (key === DOWNLOAD_LIST_KEY && failures > 0) {
+        failures--;
+        throw new Error('GM_setValue failed');
+      }
+      return originalSet(key, value);
+    });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      list.add(refFor(1));
+      expect(storage.data[DOWNLOAD_LIST_KEY]).toBeUndefined();
+      list.flush();
+      expect(storedList(storage).items.map((entry) => entry.gid)).toEqual(['1']);
+      expect(errors).toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('retries when GM_setValue throws through the default GM storage', async () => {
+    let stored;
+    let failures = 1;
+    globalThis.GM_getValue = vi.fn(() => stored);
+    globalThis.GM_setValue = vi.fn((key, value) => {
+      if (failures > 0) {
+        failures--;
+        throw new Error('GM_setValue blocked');
+      }
+      stored = value;
+    });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const list = createDownloadList({ now: () => 1000, throttleMs: 0 });
+      await list.load();
+      list.add(refFor(1));
+      expect(stored).toBeUndefined();
+      list.flush();
+      expect(JSON.parse(stored).items.map((entry) => entry.gid)).toEqual(['1']);
+      expect(errors).toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('keeps dirty state and retries when an async write rejects', async () => {
+    const storage = createMemoryStorage();
+    const originalSet = storage.set.getMockImplementation();
+    let fail = true;
+    storage.set.mockImplementation((key, value) => {
+      if (key === DOWNLOAD_LIST_KEY && fail) return Promise.reject(new Error('async failure'));
+      return originalSet(key, value);
+    });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const list = createDownloadList({ storage, now: () => 1000, throttleMs: 0 });
+      await list.load();
+      list.add(refFor(1));
+      await tick();
+      await tick();
+      expect(storage.data[DOWNLOAD_LIST_KEY]).toBeUndefined();
+      fail = false;
+      list.flush();
+      await tick();
+      await tick();
+      expect(storedList(storage).items.map((entry) => entry.gid)).toEqual(['1']);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('writes directly on flush when async storage get never resolves', async () => {
+    let stored = null;
+    const pendingGets = [];
+    const asyncStorage = {
+      get: vi.fn(() => new Promise((resolve) => { pendingGets.push(resolve); })),
+      set: vi.fn((key, value) => {
+        stored = value;
+        return Promise.resolve();
+      }),
+    };
+    const list = createDownloadList({ storage: asyncStorage, now: () => 1000, throttleMs: 0 });
+    const loading = list.load();
+    pendingGets.shift()(null);
+    await loading;
+    list.add(refFor(1));
+    list.flush();
+    expect(stored).toBeTruthy();
+    expect(JSON.parse(stored).items.map((entry) => entry.gid)).toEqual(['1']);
+  });
+
+  it('does not write an empty list from a fresh page', async () => {
+    const storage = createMemoryStorage();
+    const list = createDownloadList({ storage, now: () => 999999, throttleMs: 0 });
+    await list.load();
+    list.flush();
+    list.setQueuePaused(false);
+    list.setActive(null);
+    expect(storage.set).not.toHaveBeenCalled();
+    expect(storage.data[DOWNLOAD_LIST_KEY]).toBeUndefined();
+  });
+
+  it('clearDone and clearAll still remove items known to other tabs', async () => {
+    const storage = createMemoryStorage();
+    let clock = 1000;
+    const now = () => ++clock;
+    const first = createDownloadList({ storage, now, throttleMs: 0 });
+    await first.load();
+    const firstItem = first.add(refFor(1)).item;
+    first.update(firstItem.id, { status: 'done' });
+    const second = createDownloadList({ storage, now, throttleMs: 0 });
+    await second.load();
+    const secondItem = second.add(refFor(2)).item;
+    second.update(secondItem.id, { status: 'done' });
+
+    first.clearDone();
+    expect(storedList(storage).items).toEqual([]);
+    second.add(refFor(3));
+    first.clearAll();
+    expect(storedList(storage).items).toEqual([]);
+  });
+
+  it('salvageList ignores truncated trailing entries and keeps metadata', () => {
+    const raw = JSON.stringify({
+      version: 1,
+      activeId: '1_aaaaaaaaa1',
+      queuePaused: false,
+      updatedAt: 777,
+      items: [
+        { gid: '1', token: 'aaaaaaaaa1', url: 'https://e-hentai.org/g/1/aaaaaaaaa1/', title: 'G1', status: 'queued' },
+      ],
+    });
+    const salvaged = salvageList(raw.slice(0, raw.length - 2));
+    expect(salvaged.updatedAt).toBe(777);
+    expect(salvaged.items.map((entry) => entry.gid)).toEqual(['1']);
+    expect(salvageList('{broken')).toBeNull();
   });
 });
 

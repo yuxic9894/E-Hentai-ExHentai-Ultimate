@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.64
+// @version      2.0.65
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8382,6 +8382,97 @@
       }
     };
   }
+  function parseStoredList(raw) {
+    if (raw === null || raw === void 0 || raw === "") {
+      return { status: "empty", state: null, raw };
+    }
+    var data = raw;
+    if (typeof data === "string") {
+      try {
+        data = JSON.parse(data);
+      } catch (e) {
+        return { status: "corrupt", state: null, raw };
+      }
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { status: "corrupt", state: null, raw };
+    }
+    if (data.items === void 0) {
+      return { status: "empty", state: null, raw };
+    }
+    if (!Array.isArray(data.items)) {
+      return { status: "corrupt", state: null, raw };
+    }
+    var normalized = normalizeList(data);
+    if (data.items.length > 0 && normalized.items.length === 0) {
+      return { status: "corrupt", state: null, raw };
+    }
+    return { status: "ok", state: normalized, raw };
+  }
+  function salvageList(raw) {
+    var text = typeof raw === "string" ? raw : "";
+    if (!text) return null;
+    var items = [];
+    var itemsMatch = text.search(/"items"\s*:\s*\[/);
+    if (itemsMatch >= 0) {
+      var bracket = text.indexOf("[", itemsMatch);
+      var depth = 0;
+      var objStart = -1;
+      var inString = false;
+      var escaped = false;
+      for (var i = bracket + 1; i < text.length; i++) {
+        var ch = text.charAt(i);
+        if (inString) {
+          if (escaped) escaped = false;
+          else if (ch === "\\") escaped = true;
+          else if (ch === '"') inString = false;
+          continue;
+        }
+        if (ch === '"') {
+          inString = true;
+          continue;
+        }
+        if (ch === "{") {
+          if (depth === 0) objStart = i;
+          depth++;
+          continue;
+        }
+        if (ch === "}") {
+          if (depth > 0) depth--;
+          if (depth === 0 && objStart >= 0) {
+            var chunk = text.slice(objStart, i + 1);
+            objStart = -1;
+            try {
+              var item = normalizeItem(JSON.parse(chunk));
+              if (item) items.push(item);
+            } catch (e) {
+            }
+          }
+          continue;
+        }
+        if (ch === "]" && depth === 0) break;
+      }
+    }
+    if (!items.length) return null;
+    var updatedAtMatch = text.match(/"updatedAt"\s*:\s*(\d+)/);
+    var activeIdMatch = text.match(/"activeId"\s*:\s*"([^"]+)"/);
+    var queuePausedMatch = text.match(/"queuePaused"\s*:\s*(true|false)/);
+    var seen = {};
+    var unique = [];
+    items.forEach(function(item2) {
+      if (seen[item2.id]) return;
+      seen[item2.id] = true;
+      unique.push(item2);
+    });
+    if (unique.length > DOWNLOAD_LIST_MAX_ITEMS) unique = unique.slice(0, DOWNLOAD_LIST_MAX_ITEMS);
+    return normalizeList({
+      version: DOWNLOAD_LIST_VERSION,
+      activeId: activeIdMatch ? activeIdMatch[1] : null,
+      queuePaused: queuePausedMatch ? queuePausedMatch[1] === "true" : false,
+      updatedAt: updatedAtMatch ? Number(updatedAtMatch[1]) : 0,
+      items: unique
+    });
+  }
   function createDownloadList(deps) {
     deps = deps || {};
     var storage = deps.storage || createDefaultStorage();
@@ -8391,11 +8482,21 @@
     var throttleMs = deps.throttleMs === void 0 ? DOWNLOAD_LIST_WRITE_THROTTLE : deps.throttleMs;
     var key = deps.key || DOWNLOAD_LIST_KEY;
     var state2 = normalizeList(null);
+    var base = snapshotState(state2);
     var listeners = [];
     var writeTimer = null;
+    var retryTimer = null;
+    var retryDelay = 0;
     var pendingWrite = false;
     var dirty = false;
     var loaded = false;
+    var mutationSeq = 0;
+    var writeVersion = 0;
+    var asyncPending = 0;
+    var asyncChain = Promise.resolve();
+    var corruptBackupRaw = "";
+    var clearAllPending = false;
+    var clearDonePending = false;
     function emit(event) {
       listeners.slice().forEach(function(fn) {
         try {
@@ -8405,109 +8506,462 @@
         }
       });
     }
-    function serialize() {
+    function serializeState(target) {
       return JSON.stringify({
         version: DOWNLOAD_LIST_VERSION,
-        activeId: state2.activeId,
-        queuePaused: state2.queuePaused,
-        updatedAt: state2.updatedAt,
-        items: state2.items
+        activeId: target.activeId,
+        queuePaused: target.queuePaused,
+        updatedAt: target.updatedAt,
+        items: target.items
       });
+    }
+    function snapshotState(target) {
+      return normalizeList(serializeState(target));
+    }
+    function sameItem(a, b) {
+      if (!a || !b) return a === b;
+      return JSON.stringify(a) === JSON.stringify(b);
+    }
+    function sameContent(a, b) {
+      if (!a || !b) return false;
+      if ((a.activeId || null) !== (b.activeId || null)) return false;
+      if (!!a.queuePaused !== !!b.queuePaused) return false;
+      if (!a.items || !b.items || a.items.length !== b.items.length) return false;
+      for (var i = 0; i < a.items.length; i++) {
+        if (a.items[i].id !== b.items[i].id) return false;
+        if (!sameItem(a.items[i], b.items[i])) return false;
+      }
+      return true;
+    }
+    function mapItems(items) {
+      var map = {};
+      for (var i = 0; i < items.length; i++) map[items[i].id] = items[i];
+      return map;
+    }
+    function syncItemFrom(target, source) {
+      var fresh = normalizeItem(source);
+      if (!fresh) return target;
+      Object.keys(target).forEach(function(field) {
+        if (!Object.prototype.hasOwnProperty.call(fresh, field)) delete target[field];
+      });
+      Object.keys(fresh).forEach(function(field) {
+        target[field] = fresh[field];
+      });
+      return target;
+    }
+    function mergeItemFieldwise(baseItem, localItem, storedItem) {
+      var baseNormalized = baseItem ? normalizeItem(baseItem) || {} : null;
+      var localNormalized = normalizeItem(localItem) || {};
+      var storedNormalized = normalizeItem(storedItem) || {};
+      var keys = {};
+      Object.keys(storedNormalized).forEach(function(field) {
+        keys[field] = true;
+      });
+      Object.keys(localNormalized).forEach(function(field) {
+        keys[field] = true;
+      });
+      var out = {};
+      Object.keys(keys).forEach(function(field) {
+        if (field === "id") {
+          out[field] = localNormalized.id;
+          return;
+        }
+        if (!baseNormalized) {
+          out[field] = localNormalized[field] !== void 0 ? localNormalized[field] : storedNormalized[field];
+          return;
+        }
+        var baseJson = JSON.stringify(baseNormalized[field]);
+        var localJson = JSON.stringify(localNormalized[field]);
+        if (localJson !== baseJson) out[field] = localNormalized[field];
+        else out[field] = storedNormalized[field];
+      });
+      return normalizeItem(out) || normalizeItem(localItem) || localItem;
+    }
+    function mergeStates(baseState, localState, storedState, flags) {
+      flags = flags || {};
+      var baseItems = baseState && baseState.items || [];
+      var localItems = localState && localState.items || [];
+      if (!storedState) {
+        return {
+          activeId: localState ? localState.activeId : null,
+          queuePaused: !!(localState && localState.queuePaused),
+          items: localItems.slice(),
+          updatedAt: localState ? localState.updatedAt : 0
+        };
+      }
+      var baseMap = mapItems(baseItems);
+      var localMap = mapItems(localItems);
+      var storedMap = mapItems(storedState.items);
+      var items = [];
+      var included = {};
+      localItems.forEach(function(localItem) {
+        var id = localItem.id;
+        var baseItem = baseMap[id] || null;
+        var storedItem = storedMap[id] || null;
+        var isActiveDownload = localItem.status === "downloading";
+        if (!storedItem) {
+          if (baseItem && !isActiveDownload) return;
+          included[id] = true;
+          items.push(localItem);
+          return;
+        }
+        if (baseItem && sameItem(baseItem, localItem)) {
+          included[id] = true;
+          items.push(sameItem(localItem, storedItem) ? localItem : normalizeItem(storedItem) || storedItem);
+          return;
+        }
+        if (isActiveDownload) {
+          included[id] = true;
+          items.push(localItem);
+          return;
+        }
+        if (baseItem && !sameItem(baseItem, storedItem)) {
+          included[id] = true;
+          items.push(mergeItemFieldwise(baseItem, localItem, storedItem));
+          return;
+        }
+        included[id] = true;
+        items.push(localItem);
+      });
+      storedState.items.forEach(function(storedItem) {
+        var id = storedItem.id;
+        if (included[id] || localMap[id] || baseMap[id]) return;
+        if (flags.clearAll) return;
+        if (flags.clearDone && storedItem.status === "done") return;
+        included[id] = true;
+        items.push(normalizeItem(storedItem) || storedItem);
+      });
+      if (flags.clearAll) {
+        items = items.filter(function(item) {
+          return !!localMap[item.id];
+        });
+      }
+      if (flags.clearDone) {
+        items = items.filter(function(item) {
+          if (item.status !== "done") return true;
+          var localItem = localMap[item.id];
+          return !!(localItem && !baseMap[item.id]);
+        });
+      }
+      if (items.length > DOWNLOAD_LIST_MAX_ITEMS) items = items.slice(0, DOWNLOAD_LIST_MAX_ITEMS);
+      var localActiveId = localState && localState.activeId && localMap[localState.activeId] ? localState.activeId : null;
+      var baseActiveId = baseState && baseState.activeId && baseMap[baseState.activeId] ? baseState.activeId : null;
+      var storedActiveId = storedState.activeId && storedMap[storedState.activeId] ? storedState.activeId : null;
+      var localDownloadingActive = !!localActiveId && localItems.some(function(item) {
+        return item.id === localActiveId && item.status === "downloading";
+      });
+      var activeId;
+      if (localDownloadingActive) activeId = localActiveId;
+      else if (localActiveId !== baseActiveId) activeId = localActiveId;
+      else if (storedActiveId !== baseActiveId) activeId = storedActiveId;
+      else activeId = localActiveId;
+      if (activeId && !included[activeId]) activeId = null;
+      var localPaused = !!(localState && localState.queuePaused);
+      var basePaused = !!(baseState && baseState.queuePaused);
+      var storedPaused = !!storedState.queuePaused;
+      var queuePaused;
+      if (localPaused !== basePaused) queuePaused = localPaused;
+      else if (storedPaused !== basePaused) queuePaused = storedPaused;
+      else queuePaused = localPaused;
+      return {
+        activeId,
+        queuePaused,
+        items,
+        updatedAt: Math.max(Number(storedState.updatedAt) || 0, Number(localState && localState.updatedAt) || 0)
+      };
+    }
+    function applyContent(merged, updatedAt) {
+      var localMap = mapItems(state2.items);
+      var nextItems = merged.items.map(function(item) {
+        var existing = localMap[item.id];
+        if (existing && existing !== item) return syncItemFrom(existing, item);
+        return item;
+      });
+      state2.items = nextItems;
+      state2.activeId = merged.activeId && nextItems.some(function(item) {
+        return item.id === merged.activeId;
+      }) ? merged.activeId : null;
+      state2.queuePaused = !!merged.queuePaused;
+      if (updatedAt !== void 0) state2.updatedAt = updatedAt;
+    }
+    function nextRevision(storedUpdatedAt) {
+      var current2 = Number(now()) || 0;
+      var prev = Math.max(
+        Number(state2.updatedAt) || 0,
+        Number(base && base.updatedAt) || 0,
+        Number(storedUpdatedAt) || 0
+      );
+      if (current2 <= prev) current2 = prev + 1;
+      return current2;
     }
     function touch() {
       state2.updatedAt = now();
+      mutationSeq++;
       dirty = true;
     }
-    function hasLocalActiveDownload() {
-      return state2.items.some(function(item) {
-        return item.status === "downloading";
-      });
-    }
-    function applyStoredIfNewer(raw) {
-      var stored = normalizeList(raw);
-      if (stored.updatedAt > state2.updatedAt) {
-        state2 = stored;
-        emit({ type: "loaded" });
-        return true;
+    function backupCorruptRaw(raw) {
+      var text = typeof raw === "string" ? raw : "";
+      if (!text) {
+        try {
+          text = JSON.stringify(raw);
+        } catch (e) {
+          text = String(raw);
+        }
       }
-      return false;
-    }
-    function writeSerialized() {
-      if (!state2.updatedAt) state2.updatedAt = now();
-      dirty = false;
+      if (!text || text === corruptBackupRaw) return;
+      corruptBackupRaw = text;
       try {
-        var result = storage.set(key, serialize());
+        var result = storage.set(key + "-backup", text);
         if (result && typeof result.then === "function") {
           result.catch(function(e) {
-            console.error("[EHD] Failed to save download list.", e);
+            console.error("[EHD] Failed to back up corrupted download list.", e);
           });
         }
       } catch (e) {
-        console.error("[EHD] Failed to save download list.", e);
+        console.error("[EHD] Failed to back up corrupted download list.", e);
       }
     }
-    function writeNow() {
+    function handleCorrupt(raw) {
+      console.error("[EHD] Download list storage is corrupted; keeping a backup and attempting recovery.");
+      backupCorruptRaw(raw);
+      var salvaged = salvageList(raw);
+      if (salvaged && salvaged.items.length) {
+        console.error("[EHD] Recovered " + salvaged.items.length + " download list item(s) from corrupted storage.");
+        return salvaged;
+      }
+      return null;
+    }
+    function onWriteSuccess(seqAtWrite, writtenSnapshot, usedFlags) {
+      retryDelay = 0;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      base = writtenSnapshot;
+      writeVersion++;
+      if (usedFlags) {
+        if (usedFlags.clearAll) clearAllPending = false;
+        if (usedFlags.clearDone) clearDonePending = false;
+      }
+      if (mutationSeq === seqAtWrite) {
+        dirty = false;
+      } else {
+        dirty = true;
+        scheduleWrite();
+      }
+    }
+    function onWriteFailed(error) {
+      console.error("[EHD] Failed to save download list.", error);
+      dirty = true;
+      if (retryTimer === null) {
+        retryDelay = retryDelay ? Math.min(retryDelay * 2, 5e3) : 500;
+        retryTimer = setTimeout(function() {
+          retryTimer = null;
+          if (dirty || pendingWrite) writeNow();
+        }, retryDelay);
+      }
+    }
+    function scheduleWrite() {
+      if (writeTimer !== null) return;
+      writeTimer = setTimeout(function() {
+        writeTimer = null;
+        if (pendingWrite || dirty) writeNow();
+      }, throttleMs);
+    }
+    function writeSerialized() {
+      if (!state2.updatedAt) state2.updatedAt = now();
+      var payload = serializeState(state2);
+      var seqAtWrite = mutationSeq;
+      var writtenSnapshot = snapshotState(state2);
+      var usedFlags = {
+        clearAll: clearAllPending,
+        clearDone: clearDonePending
+      };
+      var result;
+      try {
+        result = storage.set(key, payload);
+      } catch (e) {
+        onWriteFailed(e);
+        return;
+      }
+      if (result && typeof result.then === "function") {
+        asyncPending++;
+        result.then(function() {
+          asyncPending = Math.max(0, asyncPending - 1);
+          onWriteSuccess(seqAtWrite, writtenSnapshot, usedFlags);
+        }, function(e) {
+          asyncPending = Math.max(0, asyncPending - 1);
+          onWriteFailed(e);
+        });
+        return;
+      }
+      if (result === false || result === null) {
+        onWriteFailed(new Error("storage rejected write"));
+        return;
+      }
+      onWriteSuccess(seqAtWrite, writtenSnapshot, usedFlags);
+    }
+    function performWrite(raw, readError, options) {
+      options = options || {};
+      var parsed = readError ? { status: "error", state: null, raw } : parseStoredList(raw);
+      var stored = null;
+      if (parsed.status === "ok") stored = parsed.state;
+      else if (parsed.status === "corrupt") {
+        var recovered = handleCorrupt(parsed.raw);
+        if (recovered) {
+          stored = recovered;
+          parsed = { status: "salvaged", state: recovered, raw: parsed.raw };
+        }
+      }
+      var flags = { clearAll: clearAllPending, clearDone: clearDonePending };
+      var merged = mergeStates(base, state2, stored, flags);
+      var stateChanged = !sameContent(merged, state2);
+      if (stateChanged) {
+        applyContent(merged, stored ? Math.max(Number(merged.updatedAt) || 0, Number(stored.updatedAt) || 0) : merged.updatedAt);
+      }
+      var storedChanged = !!stored && !sameContent(merged, stored);
+      var needsWrite;
+      if (!stored) {
+        if (parsed.status === "corrupt" || parsed.status === "error") needsWrite = state2.items.length > 0 || dirty;
+        else needsWrite = dirty || pendingWrite || state2.items.length > 0 || Number(state2.updatedAt) > 0;
+      } else {
+        needsWrite = storedChanged || parsed.status === "salvaged";
+      }
+      if (!needsWrite) {
+        if (stored) {
+          base = snapshotState(stored);
+          dirty = false;
+          if (!state2.updatedAt) state2.updatedAt = stored.updatedAt;
+          if (flags.clearAll) clearAllPending = false;
+          if (flags.clearDone) clearDonePending = false;
+        }
+        if (stateChanged && !options.silent) emit({ type: "loaded" });
+        return stateChanged;
+      }
+      state2.updatedAt = nextRevision(stored ? stored.updatedAt : 0);
+      writeSerialized();
+      if (stateChanged && !options.silent) emit({ type: "loaded" });
+      return stateChanged;
+    }
+    function readStoredSync() {
+      var raw;
+      var readError = false;
+      try {
+        raw = storage.get(key);
+      } catch (e) {
+        raw = void 0;
+        readError = true;
+      }
+      return { raw, readError };
+    }
+    function writeNow(flushMode) {
       if (writeTimer !== null) {
         clearTimeout(writeTimer);
         writeTimer = null;
       }
-      pendingWrite = false;
-      var raw;
-      try {
-        raw = storage.get(key);
-      } catch (e) {
-        raw = null;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
       }
+      pendingWrite = false;
+      var read = readStoredSync();
+      var raw = read.raw;
       if (raw && typeof raw.then === "function") {
-        raw.then(function(value) {
-          if (!hasLocalActiveDownload()) applyStoredIfNewer(value);
+        if (flushMode) {
+          if (!dirty && !pendingWrite) return;
+          state2.updatedAt = nextRevision(0);
           writeSerialized();
+          return;
+        }
+        asyncPending++;
+        asyncChain = asyncChain.then(function() {
+          var fresh = readStoredSync();
+          return Promise.resolve(fresh.raw).then(function(value) {
+            performWrite(value, fresh.readError);
+          }, function() {
+            performWrite(void 0, true);
+          });
+        }).then(function() {
+          asyncPending = Math.max(0, asyncPending - 1);
         }, function() {
-          writeSerialized();
+          asyncPending = Math.max(0, asyncPending - 1);
         });
         return;
       }
-      if (!hasLocalActiveDownload()) applyStoredIfNewer(raw);
-      writeSerialized();
+      performWrite(raw, read.readError);
     }
     function save(immediate) {
       if (immediate === false) {
         pendingWrite = true;
-        if (writeTimer === null) {
-          writeTimer = setTimeout(function() {
-            writeTimer = null;
-            if (pendingWrite) writeNow();
-          }, throttleMs);
-        }
+        scheduleWrite();
         return;
       }
       writeNow();
     }
     function flush() {
-      if (pendingWrite || writeTimer !== null || dirty) writeNow();
+      if (writeTimer !== null) {
+        clearTimeout(writeTimer);
+        writeTimer = null;
+      }
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      if (!loaded && !dirty && !pendingWrite && asyncPending === 0 && state2.items.length === 0) return;
+      writeNow(true);
+    }
+    function applyLoaded(raw, readError) {
+      var parsed = readError ? { status: "error", state: null, raw } : parseStoredList(raw);
+      var stored = null;
+      if (parsed.status === "ok") stored = parsed.state;
+      else if (parsed.status === "corrupt") {
+        var recovered = handleCorrupt(parsed.raw);
+        if (recovered) {
+          stored = recovered;
+          parsed = { status: "salvaged", state: recovered, raw: parsed.raw };
+        }
+      }
+      if (!loaded) {
+        loaded = true;
+        if (stored) {
+          var merged = mergeStates(base, state2, stored, null);
+          applyContent(merged, stored.updatedAt);
+          base = snapshotState(stored);
+          var localExtra = !sameContent(merged, stored);
+          dirty = localExtra;
+          emit({ type: "loaded" });
+          if (parsed.status === "salvaged" || localExtra) {
+            state2.updatedAt = nextRevision(stored.updatedAt);
+            writeSerialized();
+          }
+          return;
+        }
+        base = snapshotState(state2);
+        emit({ type: "loaded" });
+        return;
+      }
+      if (!stored) {
+        emit({ type: "loaded" });
+        return;
+      }
+      performWrite(raw, readError, { silent: true });
+      emit({ type: "loaded" });
     }
     function load() {
-      var raw;
-      try {
-        raw = storage.get(key);
-      } catch (e) {
-        raw = null;
-      }
-      return Promise.resolve(raw).then(function(value) {
-        var incoming = normalizeList(value);
-        if (loaded && hasLocalActiveDownload()) {
-          writeNow();
+      var startWriteVersion = writeVersion;
+      var first = readStoredSync();
+      return Promise.resolve(first.raw).then(function() {
+        var current2 = first;
+        if (writeVersion !== startWriteVersion) current2 = readStoredSync();
+        return Promise.resolve(current2.raw).then(function(freshValue) {
+          applyLoaded(freshValue, current2.readError);
           return state2;
-        }
-        if (!loaded || incoming.updatedAt >= state2.updatedAt) {
-          state2 = incoming;
-          dirty = false;
-        }
-        loaded = true;
-        emit({ type: "loaded" });
-        return state2;
+        }, function() {
+          applyLoaded(void 0, true);
+          return state2;
+        });
       }, function() {
-        loaded = true;
+        applyLoaded(void 0, true);
         return state2;
       });
     }
@@ -8636,6 +9090,7 @@
       });
       var removed = before - state2.items.length;
       if (removed > 0) {
+        clearDonePending = true;
         touch();
         save(true);
         emit({ type: "queue:cleared-done", removed });
@@ -8647,6 +9102,7 @@
       state2.items = [];
       state2.activeId = null;
       state2.queuePaused = false;
+      clearAllPending = true;
       touch();
       save(true);
       emit({ type: "queue:cleared", removed });
@@ -17950,7 +18406,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.64 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.65 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -18982,7 +19438,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.64";
+  var VERSION = "2.0.65";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
@@ -25650,11 +26106,18 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     });
     document.addEventListener("visibilitychange", function() {
       handler.handleVisibilityChange();
-      if (!document.hidden) {
-        loadImageLimits();
-        if (downloadList) downloadList.load().then(refreshAll);
-        reloadSettingFromStorage({ keepDraft: true });
+      if (document.hidden) {
+        if (downloadList) {
+          try {
+            downloadList.flush();
+          } catch (e) {
+          }
+        }
+        return;
       }
+      loadImageLimits();
+      if (downloadList) downloadList.load().then(refreshAll);
+      reloadSettingFromStorage({ keepDraft: true });
     });
     handler.handleVisibilityChange();
   }

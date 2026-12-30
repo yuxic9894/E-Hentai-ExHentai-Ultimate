@@ -3228,11 +3228,18 @@ function initVisibilityListener() {
 	});
 	document.addEventListener('visibilitychange', function () {
 		handler.handleVisibilityChange();
-		if (!document.hidden) {
-			loadImageLimits();
-			if (downloadList) downloadList.load().then(refreshAll);
-			reloadSettingFromStorage({ keepDraft: true });
+		if (document.hidden) {
+			if (downloadList) {
+				try {
+					downloadList.flush();
+				}
+				catch (e) {}
+			}
+			return;
 		}
+		loadImageLimits();
+		if (downloadList) downloadList.load().then(refreshAll);
+		reloadSettingFromStorage({ keepDraft: true });
 	});
 	handler.handleVisibilityChange();
 }

@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.64');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.65');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -4334,6 +4334,73 @@ describe('built userscript long-press range dialog smoke test', () => {
       expect(errors.filter((entry) => !entry.includes('Failed to start download'))).toEqual([]);
     } finally {
       w.close();
+    }
+  });
+});
+
+describe('built userscript download list persistence smoke test', () => {
+  function setupPersistenceGM(w, stored) {
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.65' } };
+    w.GM_getValue = (key) => (key === 'ehD-setting' ? (stored['ehD-setting'] !== undefined ? stored['ehD-setting'] : JSON.stringify({})) : stored[key]);
+    w.GM_setValue = (key, value) => { stored[key] = value; };
+    w.GM_xmlhttpRequest = (details) => {
+      if (details && String(details.url || '').includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></body></html>' }), 0);
+      }
+      return { abort() {} };
+    };
+  }
+
+  it('recovers a truncated download list, backs up the raw value and keeps the list after navigation', async () => {
+    const full = {
+      version: 1,
+      activeId: null,
+      queuePaused: false,
+      updatedAt: 1767000000000,
+      items: [
+        { gid: '4435713', token: '394ebf9d8b', url: 'https://e-hentai.org/g/4435713/394ebf9d8b/', title: 'First Gallery Title', status: 'done', pages: 15, totalPages: 15, options: { range: '', excludedPages: [] } },
+        { gid: '4435725', token: 'a529d7c71d', url: 'https://e-hentai.org/g/4435725/a529d7c71d/', title: 'Second Gallery Title', status: 'queued', pages: 10, totalPages: 10, options: { range: '', excludedPages: [] } },
+      ],
+    };
+    const raw = JSON.stringify(full);
+    const truncated = raw.slice(0, raw.length - 30);
+    const stored = { 'ehD-download-list': truncated };
+    const first = createWindow(listingHtml, 'https://exhentai.org/');
+    setupPersistenceGM(first.w, stored);
+    try {
+      first.w.eval(script);
+      await waitFor(() => !!getShadow(first.w) && !!getShadow(first.w).querySelector('.ehD-panel'));
+      await waitFor(() => {
+        const count = getShadow(first.w).querySelector('.ehD-tab[data-tab="list"] .ehD-tab-count');
+        return !!(count && count.textContent === '1');
+      });
+      expect(stored['ehD-download-list-backup']).toBe(truncated);
+      const repaired = JSON.parse(stored['ehD-download-list']);
+      expect(repaired.items.length).toBe(1);
+      expect(repaired.items[0].gid).toBe('4435713');
+      expect(repaired.items[0].status).toBe('done');
+      first.w.dispatchEvent(new first.w.Event('beforeunload', { cancelable: true }));
+      first.w.dispatchEvent(new first.w.Event('pagehide'));
+    } finally {
+      first.w.close();
+    }
+
+    const second = createWindow(listingHtml, 'https://exhentai.org/?next=4435725');
+    setupPersistenceGM(second.w, stored);
+    try {
+      second.w.eval(script);
+      await waitFor(() => !!getShadow(second.w) && !!getShadow(second.w).querySelector('.ehD-panel'));
+      await waitFor(() => {
+        const count = getShadow(second.w).querySelector('.ehD-tab[data-tab="list"] .ehD-tab-count');
+        return !!(count && count.textContent === '1');
+      });
+      const shadow = getShadow(second.w);
+      shadow.querySelector('[data-action="tab"][data-tab="list"]').dispatchEvent(new second.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => getShadow(second.w).querySelectorAll('.ehD-queue-item').length === 1);
+      expect(getShadow(second.w).querySelector('.ehD-queue-title').textContent).toBe('First Gallery Title');
+      expect(second.errors.filter((entry) => !entry.includes('Download list storage is corrupted') && !entry.includes('Recovered '))).toEqual([]);
+    } finally {
+      second.w.close();
     }
   });
 });
