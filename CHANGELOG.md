@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.70] - 2026-12-30
+
+- **第二阶段 2C：初始化热路径优化 (EHEN-72 / EHEN-75 审查 I-01～I-05、I-07、I-08、I-12～I-14)**：纯等价整理，不改 UI、功能、交互语义、请求时机与顺序、事件名与 payload、下载 / ZIP 逻辑；未做 2B / 2D，未动 I-06 / I-09。
+- **I-01 首帧只渲染一次**：`src/ui/widget.js` `mountWidget` 新增 `initialRender` 选项（默认 `true`；`false` 时跳过挂载末尾同步 `render()` 并将初始 `panelAnim` 置空，使随后的一次渲染与原先第二次渲染的首帧 DOM 一致）；`src/main.js` `setupWidget` 传 `initialRender: false`，由 `initApp` 末尾 `refreshAll()` 完成唯一一次完整渲染 + `listingButtons.refresh()`；`setupListing` 的 `onMount` 仅在 `refreshListingRefs()` 实际重新解析时才 `scheduleWidgetRefresh()`。挂载后按钮插入触发的 `MutationObserver` 重挂载不再产生 120ms 后的额外全量渲染（列表页首帧 3 次全量渲染 → 1 次，画廊 / 其他页 2 次 → 1 次；jsdom 实测 `patchWidgetHtml` 模板解析次数列表页 3 → 1、画廊页 2 → 1）。
+- **I-02 避免重复解析 listing**：`src/main.js` `refreshListingRefs()` 记录列表容器（`table.itg, div.itg.gld, div.itg`）、容器文本与行数（`tr, .gl1t`）快照，容器与内容未变化时直接返回 `false` 不再调用 `parseListingRows`（`initApp` 解析后 `onMount` 不再重复解析；无限滚动新增行、标题 / 页数等文本变化、容器替换仍会重新解析并触发刷新）。
+- **I-03 60 秒轮询缓存命中不再刷新**：`loadImageLimits` 在 `!forced` 且缓存未过期时直接 `return`（原先 `refreshAll()`），60 秒定时器与真实过期后的请求 / 刷新路径不变。
+- **I-04 / I-13 visibilitychange 去重**：`src/main.js` 抽出 `reloadVisibleData()`（`loadImageLimits()` + `downloadList.load().then(refreshAll)`）供 `createVisibilityHandler` 的 `onVisible` 使用；外层 `visibilitychange` 可见分支仅在 `!state.emptyAudio` 时调用它（已有 `emptyAudio` 时由 handler 的 `onVisible` 执行，未开始下载时仍由外层执行），顺序仍为限额 → 下载列表 → `reloadSettingFromStorage({ keepDraft: true })`；删除空 `onTitleChange: function () {}`；初始化改为直接 `state.visibleState = !document.hidden`，不再调用一次 `handler.handleVisibilityChange()`。静音音频 play / pause 与隐藏时 `downloadList.flush()` 行为不变。
+- **I-05 storage 监听按 key 单次刷新**：`src/main.js` `storage` 监听改为 `switch (event.key)`：`ehd-resolution` 清缓存后 `refreshAll()`；`ehD-download-list` 仅 `downloadList.load().then(refreshAll)`（`downloadList` 未就绪时回退 `refreshAll()`）；`ehD-setting` 仅 `reloadSettingFromStorage({ keepDraft: true })`（完成后自身 `refreshAll()`）；其余 key / `null` 仍 `refreshAll()`。
+- **I-07 旧限额 key 清理**：`initSetting` 直接 `localStorage.removeItem` 两个旧 key（去掉多余 `getItem`），移除启动时的 `[EHD] E-Hentai / ExHentai Ultimate Setting > ... JSON.stringify(setting)` 序列化日志；其他日志不变。
+- **I-08 normalizeSetting 结果复用**：`src/ui/widget.js` 初始 `settingsDraft` / `settingsSaved` 改为对已归一化的 `initialSettings` 浅拷贝；`saveSettingsPatch`、`toggle-viewer-image`、`toggle-viewer-reading` 在草稿与已保存一致时（新增 `settingsEqual`）直接复用 `nextSaved` 的浅拷贝，草稿有未保存修改时仍完整归一化草稿；`syncSettings` 去掉 `keepDraft` 分支末尾的重复归一化、非 `keepDraft` 分支改为浅拷贝 `nextSaved`；`set-theme` / `set-lang` 改用 `THEMES` / `LANGUAGES` + `AUTO_LANGUAGE` / `DEFAULT_SETTINGS` 校验（与 `normalizeSetting` 校验规则一致），不再为单个值归一化整份设置。
+- **I-14 删除 `progress-table` 未使用的 `init()`**：`src/ui/progress-table.js` 只保留 `clear()`（运行时唯一调用），同步 `tests/progress-table.test.js`（辅助函数不再调用 `init`，用例改为只断言 `clear`）。
+- **I-12 跳过**：初始化并发请求 `startLimitsPolling`（`/home.php`）、`getResolutionSetting(false)`（`/uconfig.php`）、`refreshFavoriteCategories`（`/favorites.php`）保持现状；延迟收藏分类属未批准的 I-06，延迟分辨率请求或合并刷新回调会改变请求 / 渲染时机，按「不改请求时机」要求未做。
+- **保留未动**：I-06 / I-09（未批准）；I-10 / I-11 与 A 类内存分配、D/M 重复合并（属 2B / 2D）；全部 Safari / Tampermonkey 兼容代码；`src/ui/visibility.js` 的 `onTitleChange` 可选钩子（保留默认 noop，`tests/visibility.test.js` 不变）。
+- **测试与工程**：`npm run lint` 0 errors；Vitest 58 文件 / 1307 测试全部通过；jsdom 新旧产物对照验证首帧（早期 / 400ms 后、无限滚动新增行、晚到列表 DOM、visibilitychange、storage 各 key）DOM、按钮状态与请求顺序完全一致（仅版本号不同）；重建 `e-hentai-exhentai-ultimate.user.js`（1,140,801 B）。
+- 版本 2.0.69 → 2.0.70。
+
 ## [2.0.69] - 2026-12-30
 
 - **第二阶段 2A：死 CSS / 死 i18n / 过度导出清理 (EHEN-72 / EHEN-75 审查)**：纯删除与导出面收缩，不改 UI、功能、运行时行为、事件名与 payload、下载逻辑与 ZIP 输出。

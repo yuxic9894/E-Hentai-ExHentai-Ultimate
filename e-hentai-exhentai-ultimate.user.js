@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.69
+// @version      2.0.70
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -12835,14 +12835,10 @@
         if (!Number.isNaN(nameIndex)) onNameClick(nameIndex, rowCache.get(nameIndex), event);
       }
     }
-    function init() {
-      rowCache.clear();
-    }
     function clear() {
       rowCache.clear();
     }
     return {
-      init,
       clear,
       getRow,
       getCachedRow,
@@ -18051,7 +18047,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.69 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.70 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19073,8 +19069,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.69";
+  var VERSION = "2.0.70";
   var LISTING_SCROLL_SETTLE_MS = 700;
+  function settingsEqual(a, b) {
+    var keys = Object.keys(a);
+    if (keys.length !== Object.keys(b).length) return false;
+    for (var i = 0; i < keys.length; i++) {
+      if (a[keys[i]] !== b[keys[i]]) return false;
+    }
+    return true;
+  }
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
     var absY = Math.abs(Number(dy) || 0);
@@ -19231,6 +19235,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var doc = deps.document || (typeof document !== "undefined" ? document : null);
     if (!doc) throw new Error("mountWidget requires a document");
     var win = deps.window || (typeof window !== "undefined" ? window : null);
+    var initialRender = deps.initialRender !== false;
     var initialSettings = normalizeSetting(deps.getSettings ? deps.getSettings() : {});
     function readStoredBool(key, fallback) {
       try {
@@ -19257,10 +19262,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       confirmClearAll: false,
       addConfirmGid: null,
       addSteps: {},
-      panelAnim: "enter",
+      panelAnim: initialRender ? "enter" : "",
       panelClosing: false,
-      settingsDraft: normalizeSetting(initialSettings),
-      settingsSaved: normalizeSetting(initialSettings),
+      settingsDraft: Object.assign({}, initialSettings),
+      settingsSaved: Object.assign({}, initialSettings),
       splitMode: false,
       splitSelectedId: null,
       expandedItemId: null,
@@ -21303,8 +21308,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }, ttl);
     }
     function saveSettingsPatch(patch, changedKeys) {
+      var draftClean = settingsEqual(ui.settingsDraft, ui.settingsSaved);
       var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, patch || {}));
-      var nextDraft = normalizeSetting(Object.assign({}, ui.settingsDraft, patch || {}));
+      var nextDraft = draftClean ? Object.assign({}, nextSaved) : normalizeSetting(Object.assign({}, ui.settingsDraft, patch || {}));
       var keys = (changedKeys || Object.keys(nextSaved)).filter(function(key) {
         return key !== "__version" && nextSaved[key] !== ui.settingsSaved[key];
       });
@@ -21853,13 +21859,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return true;
       }
       if (action === "set-theme") {
-        var themeValue = normalizeSetting({ theme: el.dataset.value }).theme;
+        var rawTheme = el.dataset.value;
+        var themeValue = THEMES.indexOf(rawTheme) >= 0 ? rawTheme : "auto";
         if (typeof deps.onPreviewTheme === "function") deps.onPreviewTheme(themeValue);
         saveSettingsPatch({ theme: themeValue }, ["theme"]);
         return true;
       }
       if (action === "set-lang") {
-        var langValue = normalizeSetting({ language: el.dataset.value }).language;
+        var rawLang = el.dataset.value;
+        var langValue = LANGUAGES.indexOf(rawLang) < 0 && rawLang !== AUTO_LANGUAGE ? DEFAULT_SETTINGS["language"] : rawLang;
         if (typeof deps.onPreviewLanguage === "function") deps.onPreviewLanguage(langValue);
         saveSettingsPatch({ language: langValue }, ["language"]);
         return true;
@@ -21872,9 +21880,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "toggle-viewer-image") {
         var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : "resample";
         var nextImageMode = VIEWER_IMAGE_MODES[(VIEWER_IMAGE_MODES.indexOf(currentImageMode) + 1) % VIEWER_IMAGE_MODES.length];
+        var imageDraftClean = settingsEqual(ui.settingsDraft, ui.settingsSaved);
         var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { "viewer-image": nextImageMode }));
         ui.settingsSaved = nextSaved;
-        ui.settingsDraft = normalizeSetting(Object.assign({}, ui.settingsDraft, { "viewer-image": nextImageMode }));
+        ui.settingsDraft = imageDraftClean ? Object.assign({}, nextSaved) : normalizeSetting(Object.assign({}, ui.settingsDraft, { "viewer-image": nextImageMode }));
         if (typeof deps.onSaveSettings === "function") deps.onSaveSettings(nextSaved, ["viewer-image"]);
         render();
         return true;
@@ -21882,9 +21891,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "toggle-viewer-reading") {
         var currentReading = viewerReadingMode();
         var nextReading = currentReading === "continuous" ? "single" : "continuous";
+        var readingDraftClean = settingsEqual(ui.settingsDraft, ui.settingsSaved);
         var nextReadingSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { "viewer-reading": nextReading }));
         ui.settingsSaved = nextReadingSaved;
-        ui.settingsDraft = normalizeSetting(Object.assign({}, ui.settingsDraft, { "viewer-reading": nextReading }));
+        ui.settingsDraft = readingDraftClean ? Object.assign({}, nextReadingSaved) : normalizeSetting(Object.assign({}, ui.settingsDraft, { "viewer-reading": nextReading }));
         if (typeof deps.onSaveSettings === "function") deps.onSaveSettings(nextReadingSaved, ["viewer-reading"]);
         render();
         return true;
@@ -22429,7 +22439,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (win && typeof win.removeEventListener === "function") win.removeEventListener("resize", onViewerResize);
       if (host.parentNode) host.parentNode.removeChild(host);
     }
-    render();
+    if (initialRender) render();
     return {
       open: function() {
         setPanelOpen(true);
@@ -22472,11 +22482,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
             if (ui.settingsDraft[key] === prevSaved[key]) nextDraft[key] = nextSaved[key];
           });
           ui.settingsSaved = nextSaved;
-          ui.settingsDraft = normalizeSetting(nextDraft);
+          ui.settingsDraft = nextDraft;
           return;
         }
         ui.settingsSaved = nextSaved;
-        ui.settingsDraft = normalizeSetting(nextSaved);
+        ui.settingsDraft = Object.assign({}, nextSaved);
       },
       render
     };
@@ -22907,12 +22917,23 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   function getListingRefs() {
     return listingRefs;
   }
+  var listingRefsContainer = null;
+  var listingRefsText = null;
+  var listingRefsRowCount = -1;
   function refreshListingRefs() {
+    var container = document.querySelector("table.itg, div.itg.gld, div.itg");
+    var text = container ? container.textContent || "" : null;
+    var rowCount = container ? container.querySelectorAll("tr, .gl1t").length : 0;
+    if (container && container === listingRefsContainer && text === listingRefsText && rowCount === listingRefsRowCount) return false;
+    listingRefsContainer = container;
+    listingRefsText = text;
+    listingRefsRowCount = rowCount;
     listingRefs = parseListingRows(document, location.href);
     listingRefs.forEach(function(ref) {
       var extra = listingDetails[ref.gid];
       if (extra) Object.assign(ref, extra);
     });
+    return true;
   }
   function refreshWidget() {
     if (refreshTimer !== null) {
@@ -22991,10 +23012,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (host === "exhentai.org") host = "e-hentai.org";
     var url = "https://" + host + "/home.php";
     var preData = getImageLimits();
-    if (!forced && /* @__PURE__ */ new Date() - preData.timestamp < LIMITS_CACHE_TTL) {
-      refreshAll();
-      return;
-    }
+    if (!forced && /* @__PURE__ */ new Date() - preData.timestamp < LIMITS_CACHE_TTL) return;
     console.log("[EHD] Request Image Limits From " + host);
     state.limitsLoading = true;
     var attempt = 0;
@@ -25845,17 +25863,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       launcher: launcherInfo(queueState, activeProgress)
     };
   }
+  function reloadVisibleData() {
+    loadImageLimits();
+    if (downloadList) downloadList.load().then(refreshAll);
+  }
   function initVisibilityListener() {
     var handler = createVisibilityHandler({
       getState: function() {
         return state;
       },
-      onVisible: function() {
-        loadImageLimits();
-        if (downloadList) downloadList.load().then(refreshAll);
-      },
-      onTitleChange: function() {
-      }
+      onVisible: reloadVisibleData
     });
     document.addEventListener("visibilitychange", function() {
       handler.handleVisibilityChange();
@@ -25868,11 +25885,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         return;
       }
-      loadImageLimits();
-      if (downloadList) downloadList.load().then(refreshAll);
+      if (!state.emptyAudio) reloadVisibleData();
       reloadSettingFromStorage({ keepDraft: true });
     });
-    handler.handleVisibilityChange();
+    state.visibleState = !document.hidden;
   }
   function initSetting() {
     return loadSetting().then(function(res) {
@@ -25886,9 +25902,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var migrated = migrateSetting(parsed);
       setting = migrated.setting;
       setLanguage(setting["language"]);
-      if (localStorage.getItem("ehd-image-limits-g.e-hentai.org")) localStorage.removeItem("ehd-image-limits-g.e-hentai.org");
-      if (localStorage.getItem("ehd-image-limits-r.e-hentai.org")) localStorage.removeItem("ehd-image-limits-r.e-hentai.org");
-      console.log("[EHD] E-Hentai / ExHentai Ultimate Setting >", res, "-->", JSON.stringify(setting));
+      localStorage.removeItem("ehd-image-limits-g.e-hentai.org");
+      localStorage.removeItem("ehd-image-limits-r.e-hentai.org");
       if (migrated.legacy.singleThread) alert(t("alert.singleThread"));
       if (migrated.changed || migrated.versionChanged) saveSetting(JSON.stringify(setting));
       state.needNumberImages = !!setting["number-images"];
@@ -25901,6 +25916,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   function setupWidget() {
     widget = mountWidget({
+      initialRender: false,
       getSettings: function() {
         return setting;
       },
@@ -25956,8 +25972,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         if (widget && typeof widget.openRangeDialog === "function") widget.openRangeDialog({ gid, origin: "listing", anchorRect: anchorRect || null });
       },
       onMount: function() {
-        refreshListingRefs();
-        scheduleWidgetRefresh();
+        if (refreshListingRefs()) scheduleWidgetRefresh();
       }
     });
   }
@@ -26029,14 +26044,23 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
   }
   window.addEventListener("storage", function(event) {
-    if (event && event.key === "ehd-resolution") {
-      state.resolutionSettingCache = null;
-    }
-    if (event && event.key === "ehD-download-list" && downloadList) {
-      downloadList.load().then(refreshAll);
-    }
-    if (event && event.key === SETTING_KEY) {
-      reloadSettingFromStorage({ keepDraft: true });
+    var key = event && event.key;
+    switch (key) {
+      case "ehd-resolution":
+        state.resolutionSettingCache = null;
+        refreshAll();
+        return;
+      case "ehD-download-list":
+        if (downloadList) {
+          downloadList.load().then(refreshAll);
+          return;
+        }
+        break;
+      case SETTING_KEY:
+        reloadSettingFromStorage({ keepDraft: true });
+        return;
+      default:
+        break;
     }
     refreshAll();
   });

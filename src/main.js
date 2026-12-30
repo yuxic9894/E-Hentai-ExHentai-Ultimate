@@ -166,12 +166,24 @@ function getListingRefs() {
 	return listingRefs;
 }
 
+var listingRefsContainer = null;
+var listingRefsText = null;
+var listingRefsRowCount = -1;
+
 function refreshListingRefs() {
+	var container = document.querySelector('table.itg, div.itg.gld, div.itg');
+	var text = container ? (container.textContent || '') : null;
+	var rowCount = container ? container.querySelectorAll('tr, .gl1t').length : 0;
+	if (container && container === listingRefsContainer && text === listingRefsText && rowCount === listingRefsRowCount) return false;
+	listingRefsContainer = container;
+	listingRefsText = text;
+	listingRefsRowCount = rowCount;
 	listingRefs = parseListingRows(document, location.href);
 	listingRefs.forEach(function (ref) {
 		var extra = listingDetails[ref.gid];
 		if (extra) Object.assign(ref, extra);
 	});
+	return true;
 }
 
 function refreshWidget() {
@@ -262,10 +274,7 @@ function loadImageLimits(forced, host) {
 	if (host === 'exhentai.org') host = 'e-hentai.org';
 	var url = 'https://' + host + '/home.php';
 	var preData = getImageLimits();
-	if (!forced && new Date() - preData.timestamp < LIMITS_CACHE_TTL) {
-		refreshAll();
-		return;
-	}
+	if (!forced && new Date() - preData.timestamp < LIMITS_CACHE_TTL) return;
 	console.log('[EHD] Request Image Limits From ' + host);
 	state.limitsLoading = true;
 	var attempt = 0;
@@ -3221,14 +3230,15 @@ function getViewModel(ui) {
 	};
 }
 
+function reloadVisibleData() {
+	loadImageLimits();
+	if (downloadList) downloadList.load().then(refreshAll);
+}
+
 function initVisibilityListener() {
 	var handler = createVisibilityHandler({
 		getState: function () { return state; },
-		onVisible: function () {
-			loadImageLimits();
-			if (downloadList) downloadList.load().then(refreshAll);
-		},
-		onTitleChange: function () {}
+		onVisible: reloadVisibleData
 	});
 	document.addEventListener('visibilitychange', function () {
 		handler.handleVisibilityChange();
@@ -3241,11 +3251,10 @@ function initVisibilityListener() {
 			}
 			return;
 		}
-		loadImageLimits();
-		if (downloadList) downloadList.load().then(refreshAll);
+		if (!state.emptyAudio) reloadVisibleData();
 		reloadSettingFromStorage({ keepDraft: true });
 	});
-	handler.handleVisibilityChange();
+	state.visibleState = !document.hidden;
 }
 
 function initSetting() {
@@ -3261,9 +3270,8 @@ function initSetting() {
 		var migrated = migrateSetting(parsed);
 		setting = migrated.setting;
 		setLanguage(setting['language']);
-		if (localStorage.getItem('ehd-image-limits-g.e-hentai.org')) localStorage.removeItem('ehd-image-limits-g.e-hentai.org');
-		if (localStorage.getItem('ehd-image-limits-r.e-hentai.org')) localStorage.removeItem('ehd-image-limits-r.e-hentai.org');
-		console.log('[EHD] E-Hentai / ExHentai Ultimate Setting >', res, '-->', JSON.stringify(setting));
+		localStorage.removeItem('ehd-image-limits-g.e-hentai.org');
+		localStorage.removeItem('ehd-image-limits-r.e-hentai.org');
 		if (migrated.legacy.singleThread) alert(t('alert.singleThread'));
 		if (migrated.changed || migrated.versionChanged) saveSetting(JSON.stringify(setting));
 		state.needNumberImages = !!setting['number-images'];
@@ -3277,6 +3285,7 @@ function initSetting() {
 
 function setupWidget() {
 	widget = mountWidget({
+		initialRender: false,
 		getSettings: function () { return setting; },
 		getViewModel: getViewModel,
 		onAction: handleAction,
@@ -3325,8 +3334,7 @@ function setupListing() {
 			if (widget && typeof widget.openRangeDialog === 'function') widget.openRangeDialog({ gid: gid, origin: 'listing', anchorRect: anchorRect || null });
 		},
 		onMount: function () {
-			refreshListingRefs();
-			scheduleWidgetRefresh();
+			if (refreshListingRefs()) scheduleWidgetRefresh();
 		}
 	});
 }
@@ -3406,14 +3414,23 @@ function flushPersistence() {
 }
 
 window.addEventListener('storage', function (event) {
-	if (event && event.key === 'ehd-resolution') {
-		state.resolutionSettingCache = null;
-	}
-	if (event && event.key === 'ehD-download-list' && downloadList) {
-		downloadList.load().then(refreshAll);
-	}
-	if (event && event.key === SETTING_KEY) {
-		reloadSettingFromStorage({ keepDraft: true });
+	var key = event && event.key;
+	switch (key) {
+		case 'ehd-resolution':
+			state.resolutionSettingCache = null;
+			refreshAll();
+			return;
+		case 'ehD-download-list':
+			if (downloadList) {
+				downloadList.load().then(refreshAll);
+				return;
+			}
+			break;
+		case SETTING_KEY:
+			reloadSettingFromStorage({ keepDraft: true });
+			return;
+		default:
+			break;
 	}
 	refreshAll();
 });

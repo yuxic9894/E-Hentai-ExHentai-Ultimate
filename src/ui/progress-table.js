@@ -97,16 +97,11 @@ function createProgressTable(deps) {
 		}
 	}
 
-	function init() {
-		rowCache.clear();
-	}
-
 	function clear() {
 		rowCache.clear();
 	}
 
 	return {
-		init: init,
 		clear: clear,
 		getRow: getRow,
 		getCachedRow: getCachedRow,

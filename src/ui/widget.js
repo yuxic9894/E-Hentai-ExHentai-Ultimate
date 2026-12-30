@@ -1,4 +1,4 @@
-import { t } from '../i18n/index.js';
+import { t, LANGUAGES, AUTO_LANGUAGE } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, fmtNum, formatTime, addListState } from './format.js';
 import { createAddFlow } from './add-flow.js';
@@ -8,15 +8,24 @@ import { renderListingTab } from './panel-listing.js';
 import { renderListTab, renderListItems, renderListFooter } from './panel-list.js';
 import { renderSettingsTab } from './panel-settings.js';
 import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from './thumb.js';
-import { normalizeSetting } from '../core/settings.js';
+import { normalizeSetting, THEMES } from '../core/settings.js';
 import { getGalleryDisplayTitle } from '../core/gallery-title.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES, DEFAULT_SETTINGS } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.69';
+var VERSION = '2.0.70';
 var LISTING_SCROLL_SETTLE_MS = 700;
+
+function settingsEqual(a, b) {
+	var keys = Object.keys(a);
+	if (keys.length !== Object.keys(b).length) return false;
+	for (var i = 0; i < keys.length; i++) {
+		if (a[keys[i]] !== b[keys[i]]) return false;
+	}
+	return true;
+}
 
 function resolveViewerSwipe(dx, dy) {
 	var absX = Math.abs(Number(dx) || 0);
@@ -254,6 +263,7 @@ function mountWidget(deps) {
 	var doc = deps.document || (typeof document !== 'undefined' ? document : null);
 	if (!doc) throw new Error('mountWidget requires a document');
 	var win = deps.window || (typeof window !== 'undefined' ? window : null);
+	var initialRender = deps.initialRender !== false;
 	var initialSettings = normalizeSetting(deps.getSettings ? deps.getSettings() : {});
 	function readStoredBool(key, fallback) {
 		try {
@@ -280,10 +290,10 @@ function mountWidget(deps) {
 		confirmClearAll: false,
 		addConfirmGid: null,
 		addSteps: {},
-		panelAnim: 'enter',
+		panelAnim: initialRender ? 'enter' : '',
 		panelClosing: false,
-		settingsDraft: normalizeSetting(initialSettings),
-		settingsSaved: normalizeSetting(initialSettings),
+		settingsDraft: Object.assign({}, initialSettings),
+		settingsSaved: Object.assign({}, initialSettings),
 		splitMode: false,
 		splitSelectedId: null,
 		expandedItemId: null,
@@ -2529,8 +2539,9 @@ function mountWidget(deps) {
 	}
 
 	function saveSettingsPatch(patch, changedKeys) {
+		var draftClean = settingsEqual(ui.settingsDraft, ui.settingsSaved);
 		var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, patch || {}));
-		var nextDraft = normalizeSetting(Object.assign({}, ui.settingsDraft, patch || {}));
+		var nextDraft = draftClean ? Object.assign({}, nextSaved) : normalizeSetting(Object.assign({}, ui.settingsDraft, patch || {}));
 		var keys = (changedKeys || Object.keys(nextSaved)).filter(function (key) {
 			return key !== '__version' && nextSaved[key] !== ui.settingsSaved[key];
 		});
@@ -3117,13 +3128,15 @@ function mountWidget(deps) {
 			return true;
 		}
 		if (action === 'set-theme') {
-			var themeValue = normalizeSetting({ theme: el.dataset.value }).theme;
+			var rawTheme = el.dataset.value;
+			var themeValue = THEMES.indexOf(rawTheme) >= 0 ? rawTheme : 'auto';
 			if (typeof deps.onPreviewTheme === 'function') deps.onPreviewTheme(themeValue);
 			saveSettingsPatch({ theme: themeValue }, ['theme']);
 			return true;
 		}
 		if (action === 'set-lang') {
-			var langValue = normalizeSetting({ language: el.dataset.value }).language;
+			var rawLang = el.dataset.value;
+			var langValue = LANGUAGES.indexOf(rawLang) < 0 && rawLang !== AUTO_LANGUAGE ? DEFAULT_SETTINGS['language'] : rawLang;
 			if (typeof deps.onPreviewLanguage === 'function') deps.onPreviewLanguage(langValue);
 			saveSettingsPatch({ language: langValue }, ['language']);
 			return true;
@@ -3136,9 +3149,10 @@ function mountWidget(deps) {
 		if (action === 'toggle-viewer-image') {
 			var currentImageMode = lastCtx && lastCtx.viewer && VIEWER_IMAGE_MODES.indexOf(lastCtx.viewer.imageMode) >= 0 ? lastCtx.viewer.imageMode : 'resample';
 			var nextImageMode = VIEWER_IMAGE_MODES[(VIEWER_IMAGE_MODES.indexOf(currentImageMode) + 1) % VIEWER_IMAGE_MODES.length];
+			var imageDraftClean = settingsEqual(ui.settingsDraft, ui.settingsSaved);
 			var nextSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { 'viewer-image': nextImageMode }));
 			ui.settingsSaved = nextSaved;
-			ui.settingsDraft = normalizeSetting(Object.assign({}, ui.settingsDraft, { 'viewer-image': nextImageMode }));
+			ui.settingsDraft = imageDraftClean ? Object.assign({}, nextSaved) : normalizeSetting(Object.assign({}, ui.settingsDraft, { 'viewer-image': nextImageMode }));
 			if (typeof deps.onSaveSettings === 'function') deps.onSaveSettings(nextSaved, ['viewer-image']);
 			render();
 			return true;
@@ -3146,9 +3160,10 @@ function mountWidget(deps) {
 		if (action === 'toggle-viewer-reading') {
 			var currentReading = viewerReadingMode();
 			var nextReading = currentReading === 'continuous' ? 'single' : 'continuous';
+			var readingDraftClean = settingsEqual(ui.settingsDraft, ui.settingsSaved);
 			var nextReadingSaved = normalizeSetting(Object.assign({}, ui.settingsSaved, { 'viewer-reading': nextReading }));
 			ui.settingsSaved = nextReadingSaved;
-			ui.settingsDraft = normalizeSetting(Object.assign({}, ui.settingsDraft, { 'viewer-reading': nextReading }));
+			ui.settingsDraft = readingDraftClean ? Object.assign({}, nextReadingSaved) : normalizeSetting(Object.assign({}, ui.settingsDraft, { 'viewer-reading': nextReading }));
 			if (typeof deps.onSaveSettings === 'function') deps.onSaveSettings(nextReadingSaved, ['viewer-reading']);
 			render();
 			return true;
@@ -3710,7 +3725,7 @@ function mountWidget(deps) {
 		if (host.parentNode) host.parentNode.removeChild(host);
 	}
 
-	render();
+	if (initialRender) render();
 
 	return {
 		open: function () { setPanelOpen(true); },
@@ -3744,11 +3759,11 @@ function mountWidget(deps) {
 					if (ui.settingsDraft[key] === prevSaved[key]) nextDraft[key] = nextSaved[key];
 				});
 				ui.settingsSaved = nextSaved;
-				ui.settingsDraft = normalizeSetting(nextDraft);
+				ui.settingsDraft = nextDraft;
 				return;
 			}
 			ui.settingsSaved = nextSaved;
-			ui.settingsDraft = normalizeSetting(nextSaved);
+			ui.settingsDraft = Object.assign({}, nextSaved);
 		},
 		render: render
 	};

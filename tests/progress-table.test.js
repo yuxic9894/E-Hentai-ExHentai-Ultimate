@@ -11,7 +11,6 @@ function createController(overrides = {}) {
     onNameClick,
     onUpdate,
   });
-  controller.init();
   return { controller, onAbort, onNameClick, onUpdate };
 }
 
@@ -43,10 +42,10 @@ describe('progress table row cache (v2 row handles)', () => {
     expect(row.fileName.textContent).toBe('#12');
   });
 
-  it('clears the cache on init and clear', () => {
+  it('clears the cache on clear', () => {
     const { controller } = createController();
     const oldRow = controller.getRow(0, '#1');
-    controller.init();
+    controller.clear();
     expect(controller.rowCache.size).toBe(0);
     expect(controller.getCachedRow(0)).toBeUndefined();
     const newRow = controller.getRow(0, '#1');
