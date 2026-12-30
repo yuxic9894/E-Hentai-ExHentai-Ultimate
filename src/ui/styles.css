@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.62 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.63 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -793,6 +793,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-setting-row label { cursor: pointer; }
 .ehD-setting-num { width: 46px; height: 26px; padding: 0 4px; text-align: center; font-size: 11.5px; }
 .ehD-setting-text { width: 112px; height: 26px; padding: 0 6px; font-size: 11px; }
+.ehD-select {
+  height: 26px; max-width: 100%; min-width: 0; padding: 0 6px;
+  border: 1px solid var(--border); border-radius: 6px;
+  background-color: var(--bg-inset); color: var(--text);
+  font-family: inherit; font-size: 11.5px; line-height: 1.2; vertical-align: middle;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.ehD-select:hover { border-color: var(--border-strong); }
+.ehD-select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ehD-select:disabled { cursor: not-allowed; }
+.ehD-setting-row--disabled label, .ehD-setting-row--disabled .ehD-check-row { cursor: not-allowed; }
 .ehD-setting-row--stack { display: flex; flex-direction: column; gap: 6px; }
 .ehD-setting-row--stack .ehD-setting-label { font-weight: 500; }
 .ehD-setting-row--pair { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 14px; }

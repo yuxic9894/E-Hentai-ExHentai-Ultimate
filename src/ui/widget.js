@@ -14,7 +14,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.62';
+var VERSION = '2.0.63';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function resolveViewerSwipe(dx, dy) {
@@ -3144,6 +3144,7 @@ function mountWidget(deps) {
 			return;
 		}
 		if (el.dataset.setting) {
+			if (el.disabled) return;
 			var settingKey = el.dataset.setting;
 			if (el.type === 'checkbox') {
 				ui.settingsDraft[settingKey] = !!el.checked;
@@ -3172,6 +3173,7 @@ function mountWidget(deps) {
 			return;
 		}
 		if (el.dataset.setting) {
+			if (el.disabled) return;
 			var key = el.dataset.setting;
 			var settingPatch = {};
 			settingPatch[key] = el.type === 'checkbox' ? !!el.checked : el.value;

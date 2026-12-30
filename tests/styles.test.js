@@ -449,6 +449,25 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(panelSettingsSource).toContain("action: 'set-gallery-title'");
   });
 
+  it('styles the favorite-category select and disabled setting rows', () => {
+    expect(css).toMatch(/\.ehD-select\s*\{[^}]*height:\s*26px;[^}]*max-width:\s*100%;[^}]*min-width:\s*0/);
+    expect(css).toMatch(/\.ehD-select\s*\{[^}]*background-color:\s*var\(--bg-inset\);[^}]*color:\s*var\(--text\)/);
+    expect(css).toMatch(/\.ehD-select:hover\s*\{[^}]*border-color:\s*var\(--border-strong\)/);
+    expect(css).toMatch(/\.ehD-select:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus\)/);
+    expect(css).toMatch(/\.ehD-select:disabled\s*\{[^}]*cursor:\s*not-allowed/);
+    expect(css).toMatch(/\.ehD-setting-row--disabled label,\s*\.ehD-setting-row--disabled \.ehD-check-row\s*\{[^}]*cursor:\s*not-allowed/);
+    expect(panelSettingsSource).toContain("key: 'auto-favorite'");
+    expect(panelSettingsSource).toContain("key: 'favorite-category'");
+    expect(panelSettingsSource).toContain("type: 'select'");
+    expect(panelSettingsSource).toContain("disabledTitleKey: 's.auto-favorite.unavailable'");
+    expect(mainSource).toContain('function refreshFavoriteCategories');
+    expect(mainSource).toContain('function autoFavoriteAfterDone');
+    expect(mainSource).toContain("logEvent('log.favorite.added'");
+    expect(mainSource).toContain("logEvent('log.favorite.already'");
+    expect(mainSource).toContain("logEvent('log.favorite.skipped'");
+    expect(mainSource).toContain("logEvent('log.favorite.failed'");
+  });
+
   it('scopes listing-page styles to .ehD-page-scope in a separate stylesheet', () => {
     expect(listingCss).toContain('.ehD-page-scope');
     expect(listingCss).toContain('.ehD-add-btn');

@@ -79,6 +79,82 @@ describe('i18n tables', () => {
     setLanguage('zh-CN');
   });
 
+  it('labels the auto-favorite settings and logs in all four languages', () => {
+    const expected = {
+      'zh-CN': {
+        autoFavorite: '下载完成后加入收藏夹',
+        unavailable: '未登录或无法读取收藏夹分类，暂不可用',
+        category: '收藏夹分类：{select}',
+        added: '已加入收藏夹：{title} → {category}',
+        already: '已在收藏夹中：{title} ({category})',
+        skipped: '已跳过加入收藏夹(未登录或无法读取收藏夹分类)：{title}',
+        notLoggedIn: '未登录，无法加入收藏夹：{title}',
+        failed: '加入收藏夹失败：{title} ({reason})',
+        network: '网络错误',
+        site: '站点返回错误',
+      },
+      en: {
+        autoFavorite: 'Add to favorites after download completes',
+        unavailable: 'Log in and load your favorite categories to use this',
+        category: 'Favorite category: {select}',
+        added: 'Added to favorites: {title} → {category}',
+        already: 'Already in favorites: {title} ({category})',
+        skipped: 'Skipped adding to favorites (not logged in or categories unavailable): {title}',
+        notLoggedIn: 'Not logged in; cannot add to favorites: {title}',
+        failed: 'Failed to add to favorites: {title} ({reason})',
+        network: 'Network error',
+        site: 'Site returned an error',
+      },
+      ja: {
+        autoFavorite: 'ダウンロード完了後にお気に入りに追加',
+        unavailable: 'ログインしてお気に入りカテゴリを取得すると利用できます',
+        category: 'お気に入りカテゴリ：{select}',
+        added: 'お気に入りに追加：{title} → {category}',
+        already: 'すでにお気に入りに登録済み：{title}（{category}）',
+        skipped: 'お気に入りへの追加をスキップ（未ログインまたはカテゴリ取得不可）：{title}',
+        notLoggedIn: '未ログインのためお気に入りに追加できません：{title}',
+        failed: 'お気に入りへの追加に失敗：{title}（{reason}）',
+        network: 'ネットワークエラー',
+        site: 'サイトがエラーを返しました',
+      },
+      ko: {
+        autoFavorite: '다운로드 완료 후 즐겨찾기에 추가',
+        unavailable: '로그인하고 즐겨찾기 카테고리를 불러와야 사용할 수 있습니다',
+        category: '즐겨찾기 카테고리: {select}',
+        added: '즐겨찾기에 추가됨: {title} → {category}',
+        already: '이미 즐겨찾기에 있음: {title} ({category})',
+        skipped: '즐겨찾기 추가 건너뜀(로그인하지 않았거나 카테고리를 불러올 수 없음): {title}',
+        notLoggedIn: '로그인하지 않아 즐겨찾기에 추가할 수 없음: {title}',
+        failed: '즐겨찾기 추가 실패: {title} ({reason})',
+        network: '네트워크 오류',
+        site: '사이트 오류',
+      },
+    };
+    for (const [lang, labels] of Object.entries(expected)) {
+      const table = tables[lang];
+      expect(table['s.auto-favorite'], `${lang} s.auto-favorite`).toBe(labels.autoFavorite);
+      expect(table['s.auto-favorite.unavailable'], `${lang} s.auto-favorite.unavailable`).toBe(labels.unavailable);
+      expect(table['s.favorite-category'], `${lang} s.favorite-category`).toBe(labels.category);
+      expect(table['log.favorite.added'], `${lang} log.favorite.added`).toBe(labels.added);
+      expect(table['log.favorite.already'], `${lang} log.favorite.already`).toBe(labels.already);
+      expect(table['log.favorite.skipped'], `${lang} log.favorite.skipped`).toBe(labels.skipped);
+      expect(table['log.favorite.notLoggedIn'], `${lang} log.favorite.notLoggedIn`).toBe(labels.notLoggedIn);
+      expect(table['log.favorite.failed'], `${lang} log.favorite.failed`).toBe(labels.failed);
+      expect(table['favorite.reason.network'], `${lang} favorite.reason.network`).toBe(labels.network);
+      expect(table['favorite.reason.site'], `${lang} favorite.reason.site`).toBe(labels.site);
+    }
+    for (const [name, table] of Object.entries(tables)) {
+      expect(table['s.favorite-category'], name).toContain('{select}');
+      expect(table['log.favorite.added'], name).toContain('{title}');
+      expect(table['log.favorite.added'], name).toContain('{category}');
+      expect(table['log.favorite.failed'], name).toContain('{reason}');
+    }
+    expect(zhCN['s.favorite-category']).not.toContain('备注');
+    expect(zhCN['log.favorite.already']).toContain('(');
+    expect(zhCN['log.favorite.failed']).toContain('(');
+    expect(zhCN['log.favorite.failed']).not.toContain('（');
+  });
+
   it('labels the gallery display name setting in all four languages', () => {
     const expected = {
       'zh-CN': ['图库显示名称', '默认标题', '日文标题'],

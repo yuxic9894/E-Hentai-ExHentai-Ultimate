@@ -20,6 +20,8 @@ function renderTab(ctx = {}) {
     notesOpen: false,
     settingsDraft: normalizeSetting({}),
     isFileSystemAccessSupported: true,
+    favoriteAvailable: false,
+    favoriteCategories: null,
     ...ctx,
   });
   return panel;
@@ -46,12 +48,20 @@ describe('v2 settings schema', () => {
       'number-images',
       'dir-name',
       'file-name',
+      'auto-favorite',
+      'favorite-category',
       'compression-level',
       'store-in-fs',
     ]);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'viewer').map((entry) => entry.key)).toEqual(['gallery-title', 'viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['download-image', 'convert-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
-    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['compression-level', 'store-in-fs']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
+    expect(getSchemaEntry('auto-favorite').type).toBe('checkbox');
+    expect(getSchemaEntry('auto-favorite').default).toBe(false);
+    expect(getSchemaEntry('auto-favorite').disabledTitleKey).toBe('s.auto-favorite.unavailable');
+    expect(getSchemaEntry('favorite-category').type).toBe('select');
+    expect(getSchemaEntry('favorite-category').default).toBe(0);
+    expect(getSchemaEntry('favorite-category').disabledTitleKey).toBe('s.auto-favorite.unavailable');
     expect(getSchemaEntry('viewer-image').default).toBe('resample');
     expect(getSchemaEntry('viewer-reading').default).toBe('single');
     expect(getSchemaEntry('viewer-zoom').default).toBe(false);
@@ -351,9 +361,15 @@ describe('renderSettingsTab', () => {
 
   it('renders advanced rows, builtin note and notes disclosure', () => {
     const panel = renderTab({ settingsTab: 'advanced', notesOpen: true });
+    expect(control(panel, 'auto-favorite')).not.toBeNull();
+    expect(control(panel, 'favorite-category')).not.toBeNull();
     expect(control(panel, 'compression-level')).not.toBeNull();
     expect(control(panel, 'compression-level').getAttribute('max')).toBe('9');
     expect(control(panel, 'store-in-fs')).not.toBeNull();
+    expect(Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row')).map((row) => {
+      const field = row.querySelector('[data-setting]');
+      return field ? field.dataset.setting : null;
+    }).slice(0, 4)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
     expect(panel.textContent).toContain(t('settings.builtin.title'));
     expect(panel.textContent).toContain(t('settings.builtin.list'));
     expect(panel.querySelector('.ehD-notes-body').hasAttribute('hidden')).toBe(false);
@@ -402,6 +418,78 @@ describe('renderSettingsTab', () => {
     expect(row.className).toContain('ehD-setting-row--disabled');
     expect(row.getAttribute('title')).toBe(t('s.store-in-fs.unsupported'));
     expect(control(panel, 'store-in-fs').disabled).toBe(true);
+  });
+
+  it('renders auto-favorite and favorite-category above compression-level with custom category names', () => {
+    setLanguage('zh-CN');
+    const categories = ['Favorites 0', 'Action', 'RPG', 'Doujinshi & More', 'Favorites 4', 'Favorites 5', 'Favorites 6', 'Favorites 7', 'Favorites 8', 'To Read'];
+    const panel = renderTab({ settingsTab: 'advanced', favoriteAvailable: true, favoriteCategories: categories });
+    const rows = Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row'));
+    const keys = rows.map((row) => {
+      const field = row.querySelector('[data-setting]');
+      return field ? field.dataset.setting : null;
+    }).filter(Boolean);
+    expect(keys.slice(0, 4)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
+    const checkbox = control(panel, 'auto-favorite');
+    const select = control(panel, 'favorite-category');
+    expect(checkbox.type).toBe('checkbox');
+    expect(checkbox.checked).toBe(false);
+    expect(checkbox.disabled).toBe(false);
+    expect(checkbox.closest('.ehD-setting-row').className).not.toContain('ehD-setting-row--disabled');
+    expect(checkbox.closest('.ehD-setting-row').getAttribute('title')).toBeNull();
+    expect(checkbox.closest('.ehD-setting-row').textContent).toContain('下载完成后加入收藏夹');
+    expect(select.tagName).toBe('SELECT');
+    expect(select.disabled).toBe(false);
+    expect(select.value).toBe('0');
+    expect(Array.from(select.options).map((option) => option.value)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual(categories);
+    expect(select.closest('.ehD-setting-row').textContent).toContain('收藏夹分类');
+    expect(select.closest('.ehD-setting-row').getAttribute('title')).toBeNull();
+    const selectedPanel = renderTab({ settingsTab: 'advanced', favoriteAvailable: true, favoriteCategories: categories, settingsDraft: normalizeSetting({ 'favorite-category': 9 }) });
+    expect(control(selectedPanel, 'favorite-category').value).toBe('9');
+    const checkedPanel = renderTab({ settingsTab: 'advanced', favoriteAvailable: true, favoriteCategories: categories, settingsDraft: normalizeSetting({ 'auto-favorite': true }) });
+    expect(control(checkedPanel, 'auto-favorite').checked).toBe(true);
+  });
+
+  it('disables auto-favorite and favorite-category with Favorites 0..9 fallback when categories are unavailable', () => {
+    setLanguage('zh-CN');
+    for (const favoriteCategories of [null, undefined, []]) {
+      const panel = renderTab({ settingsTab: 'advanced', favoriteAvailable: false, favoriteCategories });
+      const checkbox = control(panel, 'auto-favorite');
+      const select = control(panel, 'favorite-category');
+      const checkboxRow = checkbox.closest('.ehD-setting-row');
+      const selectRow = select.closest('.ehD-setting-row');
+      expect(checkbox.disabled).toBe(true);
+      expect(select.disabled).toBe(true);
+      expect(checkboxRow.className).toContain('ehD-setting-row--disabled');
+      expect(selectRow.className).toContain('ehD-setting-row--disabled');
+      expect(checkboxRow.getAttribute('title')).toBe(t('s.auto-favorite.unavailable'));
+      expect(selectRow.getAttribute('title')).toBe(t('s.auto-favorite.unavailable'));
+      expect(Array.from(select.options).map((option) => option.textContent)).toEqual(['Favorites 0', 'Favorites 1', 'Favorites 2', 'Favorites 3', 'Favorites 4', 'Favorites 5', 'Favorites 6', 'Favorites 7', 'Favorites 8', 'Favorites 9']);
+    }
+    const availablePanel = renderTab({ settingsTab: 'advanced', favoriteAvailable: true, favoriteCategories: null });
+    expect(control(availablePanel, 'auto-favorite').disabled).toBe(false);
+    expect(Array.from(control(availablePanel, 'favorite-category').options).map((option) => option.textContent)).toEqual(['Favorites 0', 'Favorites 1', 'Favorites 2', 'Favorites 3', 'Favorites 4', 'Favorites 5', 'Favorites 6', 'Favorites 7', 'Favorites 8', 'Favorites 9']);
+  });
+
+  it('labels the auto-favorite settings in all four languages', () => {
+    const expected = {
+      'zh-CN': { label: '下载完成后加入收藏夹', category: '收藏夹分类', unavailable: '未登录或无法读取收藏夹分类，暂不可用' },
+      en: { label: 'Add to favorites after download completes', category: 'Favorite category', unavailable: 'Log in and load your favorite categories to use this' },
+      ja: { label: 'ダウンロード完了後にお気に入りに追加', category: 'お気に入りカテゴリ', unavailable: 'ログインしてお気に入りカテゴリを取得すると利用できます' },
+      ko: { label: '다운로드 완료 후 즐겨찾기에 추가', category: '즐겨찾기 카테고리', unavailable: '로그인하고 즐겨찾기 카테고리를 불러와야 사용할 수 있습니다' },
+    };
+    for (const [lang, labels] of Object.entries(expected)) {
+      setLanguage(lang);
+      const panel = renderTab({ settingsTab: 'advanced', favoriteAvailable: false });
+      expect(control(panel, 'auto-favorite').closest('.ehD-setting-row').textContent, lang).toContain(labels.label);
+      expect(control(panel, 'favorite-category').closest('.ehD-setting-row').textContent, lang).toContain(labels.category);
+      expect(control(panel, 'auto-favorite').closest('.ehD-setting-row').getAttribute('title'), lang).toBe(labels.unavailable);
+    }
+    setLanguage('zh-CN');
+    const basicPanel = renderTab();
+    expect(control(basicPanel, 'auto-favorite')).toBeNull();
+    expect(control(basicPanel, 'favorite-category')).toBeNull();
   });
 });
 
@@ -472,14 +560,18 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
   });
 
   it('fills and reads advanced controls', () => {
-    const advanced = normalizeSetting({ 'compression-level': 5, 'store-in-fs': true });
-    const panel = renderTab({ settingsTab: 'advanced' });
+    const advanced = normalizeSetting({ 'compression-level': 5, 'store-in-fs': true, 'auto-favorite': true, 'favorite-category': 7 });
+    const panel = renderTab({ settingsTab: 'advanced', favoriteAvailable: true });
     fillSettingsPanel(panel, advanced);
     expect(control(panel, 'compression-level').value).toBe('5');
     expect(control(panel, 'store-in-fs').checked).toBe(true);
+    expect(control(panel, 'auto-favorite').checked).toBe(true);
+    expect(control(panel, 'favorite-category').value).toBe('7');
     const raw = readSettingsPanel(panel);
     expect(raw['compression-level']).toBe(5);
     expect(raw['store-in-fs']).toBe(true);
+    expect(raw['auto-favorite']).toBe(true);
+    expect(raw['favorite-category']).toBe(7);
   });
 
   it('clamps numbers and falls back to defaults for empty values', () => {
@@ -508,6 +600,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     fillSettingsPanel(advancedPanel, normalizeSetting({}));
     control(advancedPanel, 'compression-level').value = '99';
     expect(readSettingsPanel(advancedPanel)['compression-level']).toBe(9);
+    expect(Array.from(control(advancedPanel, 'favorite-category').options).map((option) => option.value)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
   });
 });
 

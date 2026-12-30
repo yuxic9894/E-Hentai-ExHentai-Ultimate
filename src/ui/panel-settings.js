@@ -2,6 +2,8 @@ import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc } from './format.js';
 import { renderLogSection } from './panel-log.js';
+import { FAVORITE_CATEGORY_MIN, FAVORITE_CATEGORY_MAX } from '../core/constants.js';
+import { favoriteCategoryLabel } from '../core/favorites.js';
 
 var SETTINGS_SCHEMA = [
 	{
@@ -121,6 +123,22 @@ var SETTINGS_SCHEMA = [
 		inputWidth: '112px'
 	},
 	{
+		key: 'auto-favorite',
+		type: 'checkbox',
+		group: 'advanced',
+		default: false,
+		disabled: function (ctx) { return !ctx.favoriteAvailable; },
+		disabledTitleKey: 's.auto-favorite.unavailable'
+	},
+	{
+		key: 'favorite-category',
+		type: 'select',
+		group: 'advanced',
+		default: 0,
+		disabled: function (ctx) { return !ctx.favoriteAvailable; },
+		disabledTitleKey: 's.auto-favorite.unavailable'
+	},
+	{
 		key: 'compression-level',
 		type: 'number',
 		group: 'advanced',
@@ -156,9 +174,21 @@ function getSchemaEntry(key) {
 	return null;
 }
 
-function renderControl(entry, setting) {
+function renderControl(entry, setting, ctx) {
 	var value = setting[entry.key];
 	var attrs = 'class="ehD-text-input ehD-text-input--sm ehD-setting-num" data-setting="' + esc(entry.key) + '"';
+	if (entry.type === 'select') {
+		var rawValue = value === undefined || value === null || value === '' ? entry.default : value;
+		var numericValue = Number(rawValue);
+		if (!isFinite(numericValue)) numericValue = Number(entry.default) || 0;
+		var categories = ctx && Array.isArray(ctx.favoriteCategories) ? ctx.favoriteCategories : null;
+		var disabled = typeof entry.disabled === 'function' && entry.disabled(ctx || {});
+		var optionsHtml = '';
+		for (var index = FAVORITE_CATEGORY_MIN; index <= FAVORITE_CATEGORY_MAX; index++) {
+			optionsHtml += '<option value="' + index + '"' + (numericValue === index ? ' selected' : '') + '>' + esc(favoriteCategoryLabel(index, categories)) + '</option>';
+		}
+		return '<select class="ehD-select" data-setting="' + esc(entry.key) + '"' + (disabled ? ' disabled' : '') + '>' + optionsHtml + '</select>';
+	}
 	if (entry.type === 'number') {
 		attrs = 'type="number" ' + attrs;
 		if (entry.min !== undefined) attrs += ' min="' + entry.min + '"';
@@ -213,9 +243,9 @@ function renderSettingRow(entry, ctx) {
 		var inner = entry.inline && entry.inline.length ? interpolateLabel(label, controls) : esc(label);
 		content = '<label class="ehD-check-row"><input class="ehD-input-check" type="checkbox" data-setting="' + esc(entry.key) + '"' + (setting[entry.key] ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span>' + inner + '</span></label>';
 	}
-	else if (entry.type === 'number' || entry.type === 'text') {
-		var input = renderControl(entry, setting);
-		content = '<label>' + interpolateLabel(label, { input: input }) + '</label>';
+	else if (entry.type === 'number' || entry.type === 'text' || entry.type === 'select') {
+		var input = renderControl(entry, setting, ctx);
+		content = '<label>' + interpolateLabel(label, { input: input, select: input }) + '</label>';
 	}
 	else {
 		content = esc(label);
@@ -377,7 +407,7 @@ function readSettingsPanel(panel) {
 				result[entry.key] = !!control.checked;
 			}
 			else if (control.value !== '') {
-				if (entry.type === 'number') {
+				if (entry.type === 'number' || entry.type === 'select') {
 					var numValue = Number(control.value);
 					if (isNaN(numValue)) numValue = Number(entry.default);
 					if (isNaN(numValue)) numValue = 0;

@@ -15,13 +15,15 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION, BUILTIN_SETTINGS } from '../src/cor
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('v2 settings schema', () => {
-  it('keeps only the 21 KEEP keys in DEFAULT_SETTINGS', () => {
+  it('keeps only the 23 KEEP keys in DEFAULT_SETTINGS', () => {
     expect(SETTINGS_VERSION).toBe(2);
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
+      'auto-favorite',
       'compression-level',
       'convert-image',
       'dir-name',
       'download-image',
+      'favorite-category',
       'file-name',
       'gallery-title',
       'language',
@@ -64,6 +66,8 @@ describe('normalizeSetting', () => {
     expect(d['speed-expired']).toBe(30);
     expect(d['speed-min']).toBe(5);
     expect(d['compression-level']).toBe(0);
+    expect(d['auto-favorite']).toBe(false);
+    expect(d['favorite-category']).toBe(0);
     expect(d['number-images']).toBe(false);
     expect(d['number-separator']).toBe('');
     expect(d['dir-name']).toBe('{subtitle} ');
@@ -149,6 +153,40 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({})['convert-image']).toBe('none');
   });
 
+  it('normalizes auto-favorite to a boolean with a false default', () => {
+    expect(normalizeSetting({ 'auto-favorite': true })['auto-favorite']).toBe(true);
+    expect(normalizeSetting({ 'auto-favorite': false })['auto-favorite']).toBe(false);
+    expect(normalizeSetting({ 'auto-favorite': 'true' })['auto-favorite']).toBe(false);
+    expect(normalizeSetting({ 'auto-favorite': 1 })['auto-favorite']).toBe(false);
+    expect(normalizeSetting({ 'auto-favorite': null })['auto-favorite']).toBe(false);
+    expect(normalizeSetting({})['auto-favorite']).toBe(false);
+  });
+
+  it('normalizes favorite-category to an integer between 0 and 9', () => {
+    expect(normalizeSetting({})['favorite-category']).toBe(0);
+    expect(normalizeSetting({ 'favorite-category': 0 })['favorite-category']).toBe(0);
+    expect(normalizeSetting({ 'favorite-category': 9 })['favorite-category']).toBe(9);
+    expect(normalizeSetting({ 'favorite-category': '4' })['favorite-category']).toBe(4);
+    expect(normalizeSetting({ 'favorite-category': 3.9 })['favorite-category']).toBe(3);
+    expect(normalizeSetting({ 'favorite-category': -2 })['favorite-category']).toBe(0);
+    expect(normalizeSetting({ 'favorite-category': 99 })['favorite-category']).toBe(9);
+    expect(normalizeSetting({ 'favorite-category': 'abc' })['favorite-category']).toBe(0);
+    expect(normalizeSetting({ 'favorite-category': null })['favorite-category']).toBe(0);
+    expect(normalizeSetting({ 'favorite-category': '' })['favorite-category']).toBe(0);
+  });
+
+  it('keeps auto-favorite and favorite-category independent from other settings', () => {
+    expect(normalizeSetting({ 'auto-favorite': true, 'favorite-category': 5, 'compression-level': 7 })).toMatchObject({
+      'auto-favorite': true,
+      'favorite-category': 5,
+      'compression-level': 7,
+    });
+    expect(normalizeSetting({ 'auto-favorite': false, 'favorite-category': 2 })).toMatchObject({
+      'auto-favorite': false,
+      'favorite-category': 2,
+    });
+  });
+
   it('keeps convert-image independent from download-image', () => {
     expect(normalizeSetting({ 'download-image': 'resample', 'convert-image': 'jpeg' })).toMatchObject({
       'download-image': 'resample',
@@ -168,6 +206,7 @@ describe('normalizeSetting', () => {
       'speed-expired': 0,
       'speed-min': -1,
       'compression-level': 99,
+      'favorite-category': -3,
       'viewer-batch': 0,
     });
     expect(n['thread-count']).toBe(1);
@@ -176,6 +215,8 @@ describe('normalizeSetting', () => {
     expect(n['speed-expired']).toBe(1);
     expect(n['speed-min']).toBe(0);
     expect(n['compression-level']).toBe(9);
+    expect(n['favorite-category']).toBe(0);
+    expect(normalizeSetting({ 'favorite-category': 42 })['favorite-category']).toBe(9);
     expect(n['viewer-batch']).toBe(1);
     expect(normalizeSetting({ 'viewer-batch': 99 })['viewer-batch']).toBe(10);
     expect(normalizeSetting({ 'viewer-batch': '7' })['viewer-batch']).toBe(7);

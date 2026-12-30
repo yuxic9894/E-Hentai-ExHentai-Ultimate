@@ -39,6 +39,7 @@ import { createDownloadList, resolveSelectedPages } from './core/download-list.j
 import { createDerivedCache } from './core/derived-cache.js';
 import { createDownloadLog } from './core/download-log.js';
 import { createQueueRunner, isProgressPatch } from './core/queue-runner.js';
+import { normalizeFavoriteHost, normalizeFavoriteCategory, favoriteCategoryLabel, fetchFavoriteCategories, addGalleryToFavorites } from './core/favorites.js';
 import { parseListingRows, parseGalleryRefFromUrl, isGalleryUrl, isListingDoc } from './core/parse/listing.js';
 import { createGalleryContext, loadGalleryContext, getPageIndexFromLocation } from './core/gallery-context.js';
 import { mountWidget } from './ui/widget.js';
@@ -105,6 +106,11 @@ var pageListRequestSeq = 0;
 var downloadLog = createDownloadLog({ limit: 200 });
 var zipSession = null;
 var lastZipProgressTime = 0;
+var favoriteCategories = null;
+var favoriteCategoriesHost = '';
+var favoriteCategoriesAt = 0;
+var favoriteCategoriesRequest = null;
+var FAVORITE_CATEGORIES_TTL = 5 * 60 * 1000;
 
 function logEvent(key, params, level) {
 	downloadLog.add(key, params, level);
@@ -1858,6 +1864,85 @@ var engine = {
 	getProgress: getCurrentProgress
 };
 
+function favoriteRequest(details) {
+	return gmRequest(details).promise;
+}
+
+function refreshFavoriteCategories(options) {
+	options = options || {};
+	var host = normalizeFavoriteHost(location.hostname);
+	if (typeof GM_xmlhttpRequest !== 'function') {
+		favoriteCategories = null;
+		favoriteCategoriesHost = host;
+		favoriteCategoriesAt = 0;
+		return Promise.resolve(null);
+	}
+	var maxAgeMs = options.maxAgeMs === undefined ? FAVORITE_CATEGORIES_TTL : Math.max(0, Number(options.maxAgeMs) || 0);
+	var now = Date.now();
+	if (!options.force && favoriteCategories && favoriteCategoriesHost === host && now - favoriteCategoriesAt < maxAgeMs) {
+		return Promise.resolve(favoriteCategories);
+	}
+	if (favoriteCategoriesRequest) return favoriteCategoriesRequest;
+	favoriteCategoriesRequest = fetchFavoriteCategories(host, { request: favoriteRequest }).then(function (result) {
+		favoriteCategoriesRequest = null;
+		if (result && result.ok) {
+			favoriteCategories = result.categories;
+			favoriteCategoriesHost = host;
+			favoriteCategoriesAt = Date.now();
+		}
+		else {
+			favoriteCategories = null;
+			favoriteCategoriesHost = host;
+			favoriteCategoriesAt = 0;
+		}
+		if (widget) widget.refresh();
+		return favoriteCategories;
+	}, function () {
+		favoriteCategoriesRequest = null;
+		favoriteCategories = null;
+		favoriteCategoriesHost = host;
+		favoriteCategoriesAt = 0;
+		if (widget) widget.refresh();
+		return null;
+	});
+	return favoriteCategoriesRequest;
+}
+
+function autoFavoriteAfterDone(item) {
+	if (!item || !setting || !setting['auto-favorite']) return;
+	var title = getGalleryDisplayTitle(item, setting);
+	if (!favoriteCategories) {
+		logEvent('log.favorite.skipped', { title: title }, 'warn');
+		return;
+	}
+	var category = normalizeFavoriteCategory(setting['favorite-category']);
+	var categoryName = favoriteCategoryLabel(category, favoriteCategories);
+	addGalleryToFavorites(item, category, { request: favoriteRequest }).then(function (result) {
+		if (!result) return;
+		if (result.kind === 'ok') {
+			logEvent('log.favorite.added', { title: title, category: categoryName }, 'success');
+		}
+		else if (result.kind === 'already') {
+			logEvent('log.favorite.already', { title: title, category: categoryName }, 'success');
+		}
+		else if (result.kind === 'not-logged-in') {
+			favoriteCategories = null;
+			favoriteCategoriesHost = normalizeFavoriteHost(location.hostname);
+			favoriteCategoriesAt = 0;
+			logEvent('log.favorite.notLoggedIn', { title: title }, 'warn');
+			if (widget) widget.refresh();
+		}
+		else {
+			var reason = result.reason === 'network'
+				? t('favorite.reason.network')
+				: (result.reason === 'http' ? ('HTTP ' + (result.status || 0)) : t('favorite.reason.site'));
+			logEvent('log.favorite.failed', { title: title, reason: reason }, 'error');
+		}
+	}, function (error) {
+		logEvent('log.favorite.failed', { title: title, reason: (error && error.message) || t('favorite.reason.network') }, 'error');
+	});
+}
+
 function handleRunnerEvent(event) {
 	var item = event.item;
 	var displayTitle = item ? getGalleryDisplayTitle(item, setting) : '';
@@ -1888,6 +1973,9 @@ function handleRunnerEvent(event) {
 	}
 	else if (event.type === 'queue:cleared') {
 		toast(t('list.clearedAllToast'));
+	}
+	else if (event.type === 'item:done') {
+		autoFavoriteAfterDone(item);
 	}
 	refreshAll();
 }
@@ -3103,6 +3191,8 @@ function getViewModel(ui) {
 		splitSelected: splitSelected,
 		viewer: viewer,
 		isFileSystemAccessSupported: isFileSystemAccessSupported(),
+		favoriteCategories: favoriteCategories,
+		favoriteAvailable: !!favoriteCategories,
 		logs: downloadLog.list(),
 		launcher: launcherInfo(queueState, activeProgress)
 	};
@@ -3175,6 +3265,7 @@ function setupWidget() {
 				if (downloadList) downloadList.load().then(refreshAll);
 				loadImageLimits();
 				reloadSettingFromStorage({});
+				refreshFavoriteCategories();
 			}
 		}
 	});
@@ -3256,6 +3347,7 @@ function initApp() {
 		initVisibilityListener();
 		startLimitsPolling();
 		getResolutionSetting(false);
+		refreshFavoriteCategories();
 		refreshAll();
 	}).catch(function (e) {
 		console.error('[EHD] Failed to initialize app.', e);

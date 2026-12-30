@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.62
+// @version      2.0.63
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8039,6 +8039,8 @@
     "dir-name": "{subtitle} ",
     "file-name": "{subtitle} ",
     "compression-level": 0,
+    "auto-favorite": false,
+    "favorite-category": 0,
     "store-in-fs": false,
     "theme": "auto",
     "language": "auto",
@@ -8058,8 +8060,11 @@
     "speed-min": { min: 0 },
     "retry-count": { min: 1 },
     "compression-level": { min: 0, max: 9 },
+    "favorite-category": { min: 0, max: 9 },
     "viewer-batch": { min: 1, max: 10 }
   };
+  var FAVORITE_CATEGORY_MIN = 0;
+  var FAVORITE_CATEGORY_MAX = 9;
   var DOWNLOAD_LIST_KEY = "ehD-download-list";
   var DOWNLOAD_LIST_VERSION = 1;
   var DOWNLOAD_LIST_MAX_ITEMS = 200;
@@ -9370,6 +9375,13 @@
     "log.zip.start": "正在生成 Zip…",
     "log.zip.done": "Zip 已保存：{name}",
     "log.zip.failed": "Zip 生成失败：{reason}",
+    "log.favorite.added": "已加入收藏夹：{title} → {category}",
+    "log.favorite.already": "已在收藏夹中：{title} ({category})",
+    "log.favorite.skipped": "已跳过加入收藏夹(未登录或无法读取收藏夹分类)：{title}",
+    "log.favorite.notLoggedIn": "未登录，无法加入收藏夹：{title}",
+    "log.favorite.failed": "加入收藏夹失败：{title} ({reason})",
+    "favorite.reason.network": "网络错误",
+    "favorite.reason.site": "站点返回错误",
     "viewer.title": "图片浏览",
     "viewer.page": "第 {n} / {total} 页",
     "viewer.prev": "上一页",
@@ -9506,6 +9518,9 @@
     "s.number-images": "为图片编号添加分隔符 {input}",
     "s.dir-name": '文件夹名称设为 {input} (不想创建文件夹请填 "/")*',
     "s.file-name": "Zip 文件名设为 {input} *",
+    "s.auto-favorite": "下载完成后加入收藏夹",
+    "s.auto-favorite.unavailable": "未登录或无法读取收藏夹分类，暂不可用",
+    "s.favorite-category": "收藏夹分类：{select}",
     "s.compression-level": "压缩级别设为 {input} (0 ~ 9，0 表示仅存储)",
     "s.store-in-fs": "使用 File System Access API 流式保存大型 Zip",
     "s.store-in-fs.unsupported": "仅 Chrome / Edge 支持此功能",
@@ -9819,6 +9834,13 @@ Are you sure to continue downloading?`,
     "log.zip.start": "Generating Zip…",
     "log.zip.done": "Zip saved: {name}",
     "log.zip.failed": "Zip generation failed: {reason}",
+    "log.favorite.added": "Added to favorites: {title} → {category}",
+    "log.favorite.already": "Already in favorites: {title} ({category})",
+    "log.favorite.skipped": "Skipped adding to favorites (not logged in or categories unavailable): {title}",
+    "log.favorite.notLoggedIn": "Not logged in; cannot add to favorites: {title}",
+    "log.favorite.failed": "Failed to add to favorites: {title} ({reason})",
+    "favorite.reason.network": "Network error",
+    "favorite.reason.site": "Site returned an error",
     "viewer.title": "Image browsing",
     "viewer.page": "Page {n} / {total}",
     "viewer.prev": "Previous",
@@ -9955,6 +9977,9 @@ Are you sure to continue downloading?`,
     "s.number-images": "Add separator to image numbering {input}",
     "s.dir-name": `Set folder name as {input} (if you don't want to create folder, use "/") *`,
     "s.file-name": "Set Zip file name as {input} *",
+    "s.auto-favorite": "Add to favorites after download completes",
+    "s.auto-favorite.unavailable": "Log in and load your favorite categories to use this",
+    "s.favorite-category": "Favorite category: {select}",
     "s.compression-level": "Set compression level as {input} (0 ~ 9, 0 is only store)",
     "s.store-in-fs": "Use File System Access API to stream large Zip files",
     "s.store-in-fs.unsupported": "Only Chrome / Edge supports this feature",
@@ -10256,6 +10281,13 @@ Are you sure to continue downloading?`,
     "log.zip.start": "Zip を生成中…",
     "log.zip.done": "Zip を保存しました：{name}",
     "log.zip.failed": "Zip の生成に失敗：{reason}",
+    "log.favorite.added": "お気に入りに追加：{title} → {category}",
+    "log.favorite.already": "すでにお気に入りに登録済み：{title}（{category}）",
+    "log.favorite.skipped": "お気に入りへの追加をスキップ（未ログインまたはカテゴリ取得不可）：{title}",
+    "log.favorite.notLoggedIn": "未ログインのためお気に入りに追加できません：{title}",
+    "log.favorite.failed": "お気に入りへの追加に失敗：{title}（{reason}）",
+    "favorite.reason.network": "ネットワークエラー",
+    "favorite.reason.site": "サイトがエラーを返しました",
     "viewer.title": "画像閲覧",
     "viewer.page": "{n} / {total} ページ",
     "viewer.prev": "前のページ",
@@ -10392,6 +10424,9 @@ Are you sure to continue downloading?`,
     "s.number-images": "画像番号に区切り文字 {input} を追加",
     "s.dir-name": 'フォルダー名を {input} に設定（フォルダーを作成しない場合は "/" を入力）*',
     "s.file-name": "Zip ファイル名を {input} に設定 *",
+    "s.auto-favorite": "ダウンロード完了後にお気に入りに追加",
+    "s.auto-favorite.unavailable": "ログインしてお気に入りカテゴリを取得すると利用できます",
+    "s.favorite-category": "お気に入りカテゴリ：{select}",
     "s.compression-level": "圧縮レベルを {input} に設定（0〜9、0 は無圧縮）",
     "s.store-in-fs": "File System Access API で大きな Zip をストリーミング保存",
     "s.store-in-fs.unsupported": "この機能は Chrome / Edge のみ対応しています",
@@ -10693,6 +10728,13 @@ Are you sure to continue downloading?`,
     "log.zip.start": "Zip 생성 중…",
     "log.zip.done": "Zip 저장됨: {name}",
     "log.zip.failed": "Zip 생성 실패: {reason}",
+    "log.favorite.added": "즐겨찾기에 추가됨: {title} → {category}",
+    "log.favorite.already": "이미 즐겨찾기에 있음: {title} ({category})",
+    "log.favorite.skipped": "즐겨찾기 추가 건너뜀(로그인하지 않았거나 카테고리를 불러올 수 없음): {title}",
+    "log.favorite.notLoggedIn": "로그인하지 않아 즐겨찾기에 추가할 수 없음: {title}",
+    "log.favorite.failed": "즐겨찾기 추가 실패: {title} ({reason})",
+    "favorite.reason.network": "네트워크 오류",
+    "favorite.reason.site": "사이트 오류",
     "viewer.title": "이미지 탐색",
     "viewer.page": "{n} / {total} 페이지",
     "viewer.prev": "이전 페이지",
@@ -10829,6 +10871,9 @@ Are you sure to continue downloading?`,
     "s.number-images": "이미지 번호에 구분자 {input} 추가",
     "s.dir-name": '폴더 이름을 {input}(으)로 설정 (폴더를 만들지 않으려면 "/" 입력) *',
     "s.file-name": "Zip 파일 이름을 {input}(으)로 설정 *",
+    "s.auto-favorite": "다운로드 완료 후 즐겨찾기에 추가",
+    "s.auto-favorite.unavailable": "로그인하고 즐겨찾기 카테고리를 불러와야 사용할 수 있습니다",
+    "s.favorite-category": "즐겨찾기 카테고리: {select}",
     "s.compression-level": "압축 수준을 {input}(으)로 설정 (0~9, 0은 저장만)",
     "s.store-in-fs": "File System Access API로 대용량 Zip 스트리밍 저장",
     "s.store-in-fs.unsupported": "이 기능은 Chrome / Edge만 지원합니다",
@@ -10962,6 +11007,7 @@ Are you sure to continue downloading?`,
     if (VIEWER_IMAGE_MODES.indexOf(s["viewer-image"]) < 0) s["viewer-image"] = DEFAULT_SETTINGS["viewer-image"];
     if (VIEWER_READING_MODES.indexOf(s["viewer-reading"]) < 0) s["viewer-reading"] = "single";
     if (typeof s["viewer-zoom"] !== "boolean") s["viewer-zoom"] = DEFAULT_SETTINGS["viewer-zoom"];
+    if (typeof s["auto-favorite"] !== "boolean") s["auto-favorite"] = DEFAULT_SETTINGS["auto-favorite"];
     if (DOWNLOAD_IMAGE_MODES.indexOf(s["download-image"]) < 0) s["download-image"] = "original";
     if (IMAGE_CONVERT_MODES.indexOf(s["convert-image"]) < 0) s["convert-image"] = DEFAULT_SETTINGS["convert-image"];
     if (typeof s["number-separator"] !== "string") s["number-separator"] = String(s["number-separator"] == null ? "" : s["number-separator"]);
@@ -10976,6 +11022,7 @@ Are you sure to continue downloading?`,
       if (limits.max !== void 0 && num > limits.max) num = limits.max;
       s[key] = num;
     });
+    s["favorite-category"] = Math.floor(s["favorite-category"]);
     s.__version = SETTINGS_VERSION;
     return s;
   }
@@ -16183,6 +16230,220 @@ Are you sure to continue downloading?`,
     };
   }
 
+  // src/core/favorites.js
+  var FAVORITE_HOST_EHENTAI = "e-hentai.org";
+  var FAVORITE_HOST_EXHENTAI = "exhentai.org";
+  var FAVORITE_HOST_ONION = "exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion";
+  var FAVORITE_FETCH_TIMEOUT = 2e4;
+  var FAVORITE_ADD_TIMEOUT = 2e4;
+  var FAVORITE_ADD_RETRY_DELAY_MS = 1e3;
+  var FAVORITE_LOGIN_PATTERNS = [
+    /This page requires you to log on/i,
+    /ipb_login_form/i,
+    /E-Hentai\.org Login/i,
+    /bounce_login\.php/i,
+    /You are not logged in/i
+  ];
+  var FAVORITE_ALREADY_PATTERNS = [
+    /already\s+(?:in|added\s+to|on)\s+(?:your\s+)?favou?rites/i,
+    /already\s+favou?rited/i,
+    /has\s+already\s+been\s+(?:added|favou?rited)/i,
+    /已在收藏夹|已经收藏|已收藏过/,
+    /すでにお気に入り/,
+    /이미 즐겨찾기/
+  ];
+  var FAVORITE_ERROR_PATTERNS = [
+    /Your IP address has been temporarily banned/i,
+    /as your account has been suspended/i,
+    /maximum number of favou?rites/i,
+    /favou?rites(?:\s+list)?\s+(?:are|is)\s+full/i,
+    /You have reached .*favou?rites/i,
+    /cannot add .*favou?rites/i
+  ];
+  function normalizeFavoriteHost(host) {
+    var value = String(host == null ? "" : host).toLowerCase().trim();
+    if (value === FAVORITE_HOST_EXHENTAI || value === FAVORITE_HOST_ONION) return FAVORITE_HOST_EXHENTAI;
+    return FAVORITE_HOST_EHENTAI;
+  }
+  function resolveFavoriteHost(item) {
+    if (item && typeof item === "object") {
+      if (item.host) return normalizeFavoriteHost(item.host);
+      if (item.url) {
+        try {
+          return normalizeFavoriteHost(new URL(item.url).hostname);
+        } catch (e) {
+        }
+      }
+    }
+    return normalizeFavoriteHost(typeof location !== "undefined" && location ? location.hostname : "");
+  }
+  function normalizeFavoriteCategory(value) {
+    var num = Number(value);
+    if (!isFinite(num)) return FAVORITE_CATEGORY_MIN;
+    num = Math.floor(num);
+    if (num < FAVORITE_CATEGORY_MIN) return FAVORITE_CATEGORY_MIN;
+    if (num > FAVORITE_CATEGORY_MAX) return FAVORITE_CATEGORY_MAX;
+    return num;
+  }
+  function favoriteCategoryLabel(index, categories) {
+    var i = normalizeFavoriteCategory(index);
+    var name = Array.isArray(categories) ? categories[i] : "";
+    if (typeof name === "string" && name.trim()) return name.trim();
+    return "Favorites " + i;
+  }
+  function isFavoriteLoginPage(html) {
+    var text = typeof html === "string" ? html : "";
+    if (!text) return false;
+    for (var i = 0; i < FAVORITE_LOGIN_PATTERNS.length; i++) {
+      if (FAVORITE_LOGIN_PATTERNS[i].test(text)) return true;
+    }
+    return false;
+  }
+  function parseFavoriteCategories(html) {
+    if (typeof html !== "string" || !html) return null;
+    if (isFavoriteLoginPage(html)) return null;
+    var doc = null;
+    try {
+      doc = new DOMParser().parseFromString(html, "text/html");
+    } catch (e) {
+      doc = null;
+    }
+    if (!doc) return null;
+    var names = {};
+    var blocks = doc.querySelectorAll("div.fp");
+    for (var i = 0; i < blocks.length; i++) {
+      var block = blocks[i];
+      var onclick = block.getAttribute("onclick") || "";
+      if (onclick.indexOf("favorites.php") < 0) continue;
+      var match = onclick.match(/favcat=(\d+)/);
+      if (!match) continue;
+      var index = Number(match[1]);
+      if (!isFinite(index) || index < FAVORITE_CATEGORY_MIN || index > FAVORITE_CATEGORY_MAX) continue;
+      if (names[index] !== void 0) continue;
+      var icon2 = block.querySelector(".i");
+      var name = icon2 ? icon2.getAttribute("title") || "" : "";
+      if (!name.trim() && block.children.length >= 3) name = block.children[2].textContent || "";
+      name = String(name || "").replace(/\s+/g, " ").trim();
+      names[index] = name || "Favorites " + index;
+    }
+    var found = 0;
+    for (var j = FAVORITE_CATEGORY_MIN; j <= FAVORITE_CATEGORY_MAX; j++) {
+      if (names[j] !== void 0) found++;
+    }
+    if (found === 0) return null;
+    var result = [];
+    for (var k = FAVORITE_CATEGORY_MIN; k <= FAVORITE_CATEGORY_MAX; k++) {
+      result.push(names[k] !== void 0 ? names[k] : "Favorites " + k);
+    }
+    return result;
+  }
+  function classifyAddFavoriteResponse(status, responseText) {
+    var code = Number(status) || 0;
+    if (code !== 200) {
+      return {
+        kind: "error",
+        reason: "http",
+        status: code,
+        retryable: code === 0 || code === 408 || code === 429 || code >= 500
+      };
+    }
+    var text = typeof responseText === "string" ? responseText : "";
+    if (!text.trim()) return { kind: "not-logged-in", status: code, reason: "empty" };
+    if (isFavoriteLoginPage(text)) return { kind: "not-logged-in", status: code, reason: "login" };
+    for (var i = 0; i < FAVORITE_ALREADY_PATTERNS.length; i++) {
+      if (FAVORITE_ALREADY_PATTERNS[i].test(text)) return { kind: "already", status: code };
+    }
+    for (var j = 0; j < FAVORITE_ERROR_PATTERNS.length; j++) {
+      if (FAVORITE_ERROR_PATTERNS[j].test(text)) return { kind: "error", reason: "site", status: code, retryable: false };
+    }
+    return { kind: "ok", status: code };
+  }
+  function buildAddFavoriteRequest(item, category) {
+    var source = item && typeof item === "object" ? item : {};
+    var gid = source.gid == null ? "" : String(source.gid);
+    var token = source.token == null ? "" : String(source.token);
+    var host = resolveFavoriteHost(source);
+    var cat = normalizeFavoriteCategory(category);
+    return {
+      host,
+      url: "https://" + host + "/gallerypopups.php?gid=" + encodeURIComponent(gid) + "&t=" + encodeURIComponent(token) + "&act=addfav",
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "favcat=" + cat + "&favnote=&apply=Add+to+Favorites&update=1"
+    };
+  }
+  function defaultRequest(details) {
+    return gmRequest(details).promise;
+  }
+  function fetchFavoriteCategories(host, options) {
+    options = options || {};
+    var request = typeof options.request === "function" ? options.request : defaultRequest;
+    var normalizedHost = normalizeFavoriteHost(host);
+    var timeout = options.timeout === void 0 ? FAVORITE_FETCH_TIMEOUT : Number(options.timeout);
+    if (!isFinite(timeout)) timeout = FAVORITE_FETCH_TIMEOUT;
+    var details = {
+      method: "GET",
+      url: "https://" + normalizedHost + "/favorites.php",
+      timeout,
+      anonymous: false
+    };
+    return Promise.resolve().then(function() {
+      return request(details);
+    }).then(function(res) {
+      var status = res && res.status;
+      var text = res && res.responseText || "";
+      if (status !== 200) return { ok: false, reason: "http", status: Number(status) || 0, host: normalizedHost };
+      if (isFavoriteLoginPage(text)) return { ok: false, reason: "not-logged-in", status: 200, host: normalizedHost };
+      var categories = parseFavoriteCategories(text);
+      if (!categories) return { ok: false, reason: "unavailable", status: 200, host: normalizedHost };
+      return { ok: true, categories, host: normalizedHost };
+    }, function(error) {
+      return { ok: false, reason: "network", error, host: normalizedHost };
+    });
+  }
+  function addGalleryToFavorites(item, category, options) {
+    options = options || {};
+    var request = typeof options.request === "function" ? options.request : defaultRequest;
+    var requestData = buildAddFavoriteRequest(item, category);
+    var maxRetries = options.maxRetries === void 0 ? 1 : Math.max(0, Math.floor(Number(options.maxRetries) || 0));
+    var retryDelayMs = options.retryDelayMs === void 0 ? FAVORITE_ADD_RETRY_DELAY_MS : Math.max(0, Number(options.retryDelayMs) || 0);
+    var timeout = options.timeout === void 0 ? FAVORITE_ADD_TIMEOUT : Number(options.timeout);
+    if (!isFinite(timeout)) timeout = FAVORITE_ADD_TIMEOUT;
+    var details = {
+      method: requestData.method,
+      url: requestData.url,
+      headers: requestData.headers,
+      data: requestData.body,
+      timeout,
+      anonymous: false
+    };
+    var attempt = 0;
+    function retry() {
+      if (retryDelayMs <= 0) return run();
+      return new Promise(function(resolve) {
+        setTimeout(function() {
+          resolve(run());
+        }, retryDelayMs);
+      });
+    }
+    function run() {
+      attempt++;
+      return Promise.resolve().then(function() {
+        return request(details);
+      }).then(function(res) {
+        var result = classifyAddFavoriteResponse(res && res.status, res && res.responseText);
+        if (result.kind === "error" && result.retryable && attempt <= maxRetries) return retry();
+        return result;
+      }, function(error) {
+        var kind = error && error.kind;
+        var retryable = kind !== "abort" && !(error && error.retryable === false);
+        if (retryable && attempt <= maxRetries) return retry();
+        return { kind: "error", reason: "network", status: 0, network: true, error };
+      });
+    }
+    return run();
+  }
+
   // src/ui/icons.js
   var ICONS = {
     download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
@@ -17261,6 +17522,26 @@ Are you sure to continue downloading?`,
       inputWidth: "112px"
     },
     {
+      key: "auto-favorite",
+      type: "checkbox",
+      group: "advanced",
+      default: false,
+      disabled: function(ctx) {
+        return !ctx.favoriteAvailable;
+      },
+      disabledTitleKey: "s.auto-favorite.unavailable"
+    },
+    {
+      key: "favorite-category",
+      type: "select",
+      group: "advanced",
+      default: 0,
+      disabled: function(ctx) {
+        return !ctx.favoriteAvailable;
+      },
+      disabledTitleKey: "s.auto-favorite.unavailable"
+    },
+    {
       key: "compression-level",
       type: "number",
       group: "advanced",
@@ -17289,9 +17570,21 @@ Are you sure to continue downloading?`,
     ["ko", "한국어"]
   ];
   var TEMPLATE_KEYS = ["gid", "token", "title", "subtitle", "category", "uploader"];
-  function renderControl(entry, setting2) {
+  function renderControl(entry, setting2, ctx) {
     var value = setting2[entry.key];
     var attrs = 'class="ehD-text-input ehD-text-input--sm ehD-setting-num" data-setting="' + esc(entry.key) + '"';
+    if (entry.type === "select") {
+      var rawValue = value === void 0 || value === null || value === "" ? entry.default : value;
+      var numericValue = Number(rawValue);
+      if (!isFinite(numericValue)) numericValue = Number(entry.default) || 0;
+      var categories = ctx && Array.isArray(ctx.favoriteCategories) ? ctx.favoriteCategories : null;
+      var disabled = typeof entry.disabled === "function" && entry.disabled(ctx || {});
+      var optionsHtml = "";
+      for (var index = FAVORITE_CATEGORY_MIN; index <= FAVORITE_CATEGORY_MAX; index++) {
+        optionsHtml += '<option value="' + index + '"' + (numericValue === index ? " selected" : "") + ">" + esc(favoriteCategoryLabel(index, categories)) + "</option>";
+      }
+      return '<select class="ehD-select" data-setting="' + esc(entry.key) + '"' + (disabled ? " disabled" : "") + ">" + optionsHtml + "</select>";
+    }
     if (entry.type === "number") {
       attrs = 'type="number" ' + attrs;
       if (entry.min !== void 0) attrs += ' min="' + entry.min + '"';
@@ -17344,9 +17637,9 @@ Are you sure to continue downloading?`,
       });
       var inner = entry.inline && entry.inline.length ? interpolateLabel(label, controls) : esc(label);
       content = '<label class="ehD-check-row"><input class="ehD-input-check" type="checkbox" data-setting="' + esc(entry.key) + '"' + (setting2[entry.key] ? " checked" : "") + (disabled ? " disabled" : "") + "><span>" + inner + "</span></label>";
-    } else if (entry.type === "number" || entry.type === "text") {
-      var input = renderControl(entry, setting2);
-      content = "<label>" + interpolateLabel(label, { input }) + "</label>";
+    } else if (entry.type === "number" || entry.type === "text" || entry.type === "select") {
+      var input = renderControl(entry, setting2, ctx);
+      content = "<label>" + interpolateLabel(label, { input, select: input }) + "</label>";
     } else {
       content = esc(label);
     }
@@ -17438,7 +17731,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.62 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.63 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -18233,6 +18526,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-setting-row label { cursor: pointer; }
 .ehD-setting-num { width: 46px; height: 26px; padding: 0 4px; text-align: center; font-size: 11.5px; }
 .ehD-setting-text { width: 112px; height: 26px; padding: 0 6px; font-size: 11px; }
+.ehD-select {
+  height: 26px; max-width: 100%; min-width: 0; padding: 0 6px;
+  border: 1px solid var(--border); border-radius: 6px;
+  background-color: var(--bg-inset); color: var(--text);
+  font-family: inherit; font-size: 11.5px; line-height: 1.2; vertical-align: middle;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.ehD-select:hover { border-color: var(--border-strong); }
+.ehD-select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ehD-select:disabled { cursor: not-allowed; }
+.ehD-setting-row--disabled label, .ehD-setting-row--disabled .ehD-check-row { cursor: not-allowed; }
 .ehD-setting-row--stack { display: flex; flex-direction: column; gap: 6px; }
 .ehD-setting-row--stack .ehD-setting-label { font-weight: 500; }
 .ehD-setting-row--pair { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 14px; }
@@ -18438,7 +18742,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.62";
+  var VERSION = "2.0.63";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
@@ -21262,6 +21566,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return;
       }
       if (el.dataset.setting) {
+        if (el.disabled) return;
         var settingKey = el.dataset.setting;
         if (el.type === "checkbox") {
           ui.settingsDraft[settingKey] = !!el.checked;
@@ -21287,6 +21592,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return;
       }
       if (el.dataset.setting) {
+        if (el.disabled) return;
         var key = el.dataset.setting;
         var settingPatch = {};
         settingPatch[key] = el.type === "checkbox" ? !!el.checked : el.value;
@@ -21888,6 +22194,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   var downloadLog = createDownloadLog({ limit: 200 });
   var zipSession = null;
   var lastZipProgressTime = 0;
+  var favoriteCategories = null;
+  var favoriteCategoriesHost = "";
+  var favoriteCategoriesAt = 0;
+  var favoriteCategoriesRequest = null;
+  var FAVORITE_CATEGORIES_TTL = 5 * 60 * 1e3;
   function logEvent(key, params, level) {
     downloadLog.add(key, params, level);
     scheduleWidgetRefresh();
@@ -23589,6 +23900,76 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     },
     getProgress: getCurrentProgress
   };
+  function favoriteRequest(details) {
+    return gmRequest(details).promise;
+  }
+  function refreshFavoriteCategories(options) {
+    options = options || {};
+    var host = normalizeFavoriteHost(location.hostname);
+    if (typeof GM_xmlhttpRequest !== "function") {
+      favoriteCategories = null;
+      favoriteCategoriesHost = host;
+      favoriteCategoriesAt = 0;
+      return Promise.resolve(null);
+    }
+    var maxAgeMs = options.maxAgeMs === void 0 ? FAVORITE_CATEGORIES_TTL : Math.max(0, Number(options.maxAgeMs) || 0);
+    var now = Date.now();
+    if (!options.force && favoriteCategories && favoriteCategoriesHost === host && now - favoriteCategoriesAt < maxAgeMs) {
+      return Promise.resolve(favoriteCategories);
+    }
+    if (favoriteCategoriesRequest) return favoriteCategoriesRequest;
+    favoriteCategoriesRequest = fetchFavoriteCategories(host, { request: favoriteRequest }).then(function(result) {
+      favoriteCategoriesRequest = null;
+      if (result && result.ok) {
+        favoriteCategories = result.categories;
+        favoriteCategoriesHost = host;
+        favoriteCategoriesAt = Date.now();
+      } else {
+        favoriteCategories = null;
+        favoriteCategoriesHost = host;
+        favoriteCategoriesAt = 0;
+      }
+      if (widget) widget.refresh();
+      return favoriteCategories;
+    }, function() {
+      favoriteCategoriesRequest = null;
+      favoriteCategories = null;
+      favoriteCategoriesHost = host;
+      favoriteCategoriesAt = 0;
+      if (widget) widget.refresh();
+      return null;
+    });
+    return favoriteCategoriesRequest;
+  }
+  function autoFavoriteAfterDone(item) {
+    if (!item || !setting || !setting["auto-favorite"]) return;
+    var title = getGalleryDisplayTitle(item, setting);
+    if (!favoriteCategories) {
+      logEvent("log.favorite.skipped", { title }, "warn");
+      return;
+    }
+    var category = normalizeFavoriteCategory(setting["favorite-category"]);
+    var categoryName = favoriteCategoryLabel(category, favoriteCategories);
+    addGalleryToFavorites(item, category, { request: favoriteRequest }).then(function(result) {
+      if (!result) return;
+      if (result.kind === "ok") {
+        logEvent("log.favorite.added", { title, category: categoryName }, "success");
+      } else if (result.kind === "already") {
+        logEvent("log.favorite.already", { title, category: categoryName }, "success");
+      } else if (result.kind === "not-logged-in") {
+        favoriteCategories = null;
+        favoriteCategoriesHost = normalizeFavoriteHost(location.hostname);
+        favoriteCategoriesAt = 0;
+        logEvent("log.favorite.notLoggedIn", { title }, "warn");
+        if (widget) widget.refresh();
+      } else {
+        var reason = result.reason === "network" ? t("favorite.reason.network") : result.reason === "http" ? "HTTP " + (result.status || 0) : t("favorite.reason.site");
+        logEvent("log.favorite.failed", { title, reason }, "error");
+      }
+    }, function(error) {
+      logEvent("log.favorite.failed", { title, reason: error && error.message || t("favorite.reason.network") }, "error");
+    });
+  }
   function handleRunnerEvent(event) {
     var item = event.item;
     var displayTitle = item ? getGalleryDisplayTitle(item, setting) : "";
@@ -23612,6 +23993,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       toast(tp("list.clearedDoneToast", event.removed, { n: fmtNum(event.removed) }));
     } else if (event.type === "queue:cleared") {
       toast(t("list.clearedAllToast"));
+    } else if (event.type === "item:done") {
+      autoFavoriteAfterDone(item);
     }
     refreshAll();
   }
@@ -24784,6 +25167,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       splitSelected,
       viewer,
       isFileSystemAccessSupported: isFileSystemAccessSupported(),
+      favoriteCategories,
+      favoriteAvailable: !!favoriteCategories,
       logs: downloadLog.list(),
       launcher: launcherInfo(queueState, activeProgress)
     };
@@ -24859,6 +25244,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           if (downloadList) downloadList.load().then(refreshAll);
           loadImageLimits();
           reloadSettingFromStorage({});
+          refreshFavoriteCategories();
         }
       }
     });
@@ -24938,6 +25324,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       initVisibilityListener();
       startLimitsPolling();
       getResolutionSetting(false);
+      refreshFavoriteCategories();
       refreshAll();
     }).catch(function(e) {
       console.error("[EHD] Failed to initialize app.", e);

@@ -10,6 +10,8 @@ var DEFAULT_SETTINGS = {
 	'dir-name': '{subtitle} ',
 	'file-name': '{subtitle} ',
 	'compression-level': 0,
+	'auto-favorite': false,
+	'favorite-category': 0,
 	'store-in-fs': false,
 	'theme': 'auto',
 	'language': 'auto',
@@ -29,8 +31,11 @@ var NUMERIC_SETTING_LIMITS = {
 	'speed-min': { min: 0 },
 	'retry-count': { min: 1 },
 	'compression-level': { min: 0, max: 9 },
+	'favorite-category': { min: 0, max: 9 },
 	'viewer-batch': { min: 1, max: 10 }
 };
+var FAVORITE_CATEGORY_MIN = 0;
+var FAVORITE_CATEGORY_MAX = 9;
 var BUILTIN_SETTINGS = {
 	'number-auto-retry': true,
 	'auto-download-cancel': true,
@@ -129,6 +134,8 @@ export {
 	DEFAULT_SETTINGS,
 	SETTINGS_VERSION,
 	NUMERIC_SETTING_LIMITS,
+	FAVORITE_CATEGORY_MIN,
+	FAVORITE_CATEGORY_MAX,
 	BUILTIN_SETTINGS,
 	DOWNLOAD_LIST_KEY,
 	DOWNLOAD_LIST_VERSION,

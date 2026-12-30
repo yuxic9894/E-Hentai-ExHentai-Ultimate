@@ -131,6 +131,14 @@ function createEnv(options = {}) {
   const xmlHttpRequest = vi.fn((details) => {
     gmRequests.push(details);
     if (details.url.includes('/home.php')) return { abort() {} };
+    if (details.url.includes('/favorites.php')) {
+      setTimeout(() => {
+        if (typeof details.onload === 'function') {
+          details.onload({ status: 200, responseText: '<html><body>This page requires you to log on.</body></html>', responseHeaders: 'content-type: text/html', finalUrl: details.url });
+        }
+      }, 0);
+      return { abort() {} };
+    }
     const requestIndex = imageRequests.length;
     imageRequests.push(details.url);
     setTimeout(() => {

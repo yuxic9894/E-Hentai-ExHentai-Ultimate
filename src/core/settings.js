@@ -92,6 +92,7 @@ function normalizeSetting(raw) {
 	if (VIEWER_IMAGE_MODES.indexOf(s['viewer-image']) < 0) s['viewer-image'] = DEFAULT_SETTINGS['viewer-image'];
 	if (VIEWER_READING_MODES.indexOf(s['viewer-reading']) < 0) s['viewer-reading'] = 'single';
 	if (typeof s['viewer-zoom'] !== 'boolean') s['viewer-zoom'] = DEFAULT_SETTINGS['viewer-zoom'];
+	if (typeof s['auto-favorite'] !== 'boolean') s['auto-favorite'] = DEFAULT_SETTINGS['auto-favorite'];
 	if (DOWNLOAD_IMAGE_MODES.indexOf(s['download-image']) < 0) s['download-image'] = 'original';
 	if (IMAGE_CONVERT_MODES.indexOf(s['convert-image']) < 0) s['convert-image'] = DEFAULT_SETTINGS['convert-image'];
 	if (typeof s['number-separator'] !== 'string') s['number-separator'] = String(s['number-separator'] == null ? '' : s['number-separator']);
@@ -106,6 +107,7 @@ function normalizeSetting(raw) {
 		if (limits.max !== undefined && num > limits.max) num = limits.max;
 		s[key] = num;
 	});
+	s['favorite-category'] = Math.floor(s['favorite-category']);
 	s.__version = SETTINGS_VERSION;
 	return s;
 }
