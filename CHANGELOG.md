@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.62] - 2026-12-30
+
+- **列表页加入清单按钮三段式 (用户 00:48)**：新增共享状态机 `src/ui/add-flow.js`（`createAddFlow` / `ADD_CONFIRM_MS = 3000`：按 gid 的 `addConfirmGid` 单 gid 确认态 + 3 秒自动还原定时器、`addSteps` 第二步标记、`click(gid, item)` 返回 `add` / `start` / `confirm` / `remove`、`prune` 清理已消失的 gid、`dispose` 清理定时器）。`src/ui/widget.js` 的 `handleAddListClick` 改用该共享状态机，三处面板控件行为与 v2.0.61 完全一致。`src/ui/listing-buttons.js` 的 `.ehD-add-btn` 接入同一状态机：
+  - 未加入 (+)：点击派发原 `onToggle` 加入下载清单（沿用 `toggleGallery` 加入行为与 toast）。
+  - 已加入未完成 (↓)：点击通过 `src/main.js` 新增的 `onStart` 调用 `runner.startItem(item.id)` 直接开始下载（与图片浏览顶栏一致；另一任务下载中走既有 `list.busyToast`，暂停项按现有 resume / restart 规则，不跳转下载清单 tab）；第二次交互记录到 `addSteps`。
+  - 第三次点击：进入确认态（`data-add-state="confirm"`，红色垃圾桶 + ? 图标，`aria-label` / `title` 为 `listing.confirmRemove`「确认移除？」，3 秒不点自动还原为 ↓ 或 ✔，同一时间只作用于一个 gid）；确认态再点才派发 `onToggle` 移除，下载中的项沿用 `list.activeCannotRemove` 阻止并保持已加入，移除后回到 +。
+  - done 状态（绿色 ✔）：点击直接进入确认态（不开始下载），3 秒还原绿色 ✔，确认点击移除。
+  - 状态同步：`refresh()` / `mount()` 按 `getItem` 实时同步按钮状态并 `prune` 外部移除的 gid 与确认态；`destroy()` 清理定时器。
+- **下载完成不再关闭图片浏览 (用户 00:52)**：`src/core/zip/save.js` 的 `downloadBlob` 给临时下载 `<a>` 添加 `data-ehd-save` 标记；`src/ui/widget.js` 的 `onDocumentClick` 遇到 `target.closest('[data-ehd-save]')` 或 composedPath 中的 `[data-ehd-save]` 直接返回，保存触发的合成点击不再被当作外部点击关闭图片浏览或详情 info 弹层，正常外部点击逻辑与 zip 下载行为保持不变。已确认 `src/` 内程序化 `click()` 仅 `downloadBlob` 一处。
+- **确认态样式**：`src/ui/listing-style.css` 在三套 `.ehD-page-scope` token 块补充 `--danger` / `--danger-bg` / `--danger-fill`（浅色 `#b42318` / `#fdecea` / `#b42318`，深色 `#ff8f86` / `#3a1b1a` / `#b84038`），新增 `.ehD-add-btn[data-add-state="confirm"]` 与 hover 规则（红色图标 + 浅红底 + danger 边框），确认态图标放大到 16px；done 绿色与 added 蓝色保持 v2.0.58 样式。
+- **测试与工程**：新增 `tests/add-flow.test.js`（7 个共享状态机用例：add / start / confirm / remove、done 直接确认、下载中保留步骤、单 gid 隔离与定时器重置、prune、dispose）；`tests/listing-buttons.test.js` 新增 5 个用例（首次加入、第二次直接开始下载、第三次确认、3 秒自动还原、确认移除；done 直接确认 / 还原 / 移除；单 gid 隔离与定时器重置；队列变化与外部移除同步；destroy 清理定时器）；`tests/widget.test.js` 新增 2 个保存不关闭浏览用例（查看器打开时 `downloadBlob` 合成点击保持查看器打开且页面仍收到点击、info 弹层保持打开）；`tests/save.test.js` 断言 `data-ehd-save` 标记；`tests/styles.test.js` 新增列表页确认态 danger 样式 / 图标尺寸 / 共享状态机与保存标记源码断言；`tests/userscript-smoke.test.js` 更新既有列表页用例为三段式流程并新增 2 个构建产物冒烟用例（列表页按钮 加入 → 直接开始下载 → 确认 → 移除；暂停项重新开始下载、另一任务下载中 busy toast、下载中项确认移除被阻止）；版本 2.0.62（`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` / `tests/userscript-smoke.test.js`）；`npm run lint` 0 errors；Vitest 57 文件 / 1234 测试全部通过（原 56 文件 / 1218，新增 16 个用例）；Playwright 无头验证 Chromium 134/134、WebKit 134/134（1920×1080，浅色 / 深色：列表页按钮四态、加入 → 直接开始下载 → 确认 → 3 秒还原 → 阻止移除、done 直接确认 / 3 秒还原 / 移除、下载完成后按钮实时变绿色 ✔ 并触发 zip 下载、查看器打开时下载完成保存后仍保持打开，无 pageerror），截图位于 `renders/EHEN-67`（36 张）；重建 `e-hentai-exhentai-ultimate.user.js`（1,121,545 B）。
+- 版本 2.0.61 → 2.0.62。
+
 ## [2.0.61] - 2026-12-30
 
 - **加入清单按钮三段式交互 (用户 00:25)**：`src/ui/format.js` 的 `addListState(item, notAddedKey, confirming)` 新增确认态：`confirming` 且队列项存在时返回 `{ state: 'confirm', pressed: true, label: listing.confirmRemove, icon: 'trashQuestion' }`（未加入仍优先返回 `none`）；`src/ui/icons.js` 新增 `trashQuestion` 图标（垃圾桶 + 问号）。`src/ui/widget.js` 新增按 gid 的交互状态机：`ui.addSteps` 记录已完成第二次交互（跳转 / 直接下载）的 gid，`ui.addConfirmGid` 记录当前处于删除确认态的 gid，3 秒定时器 `addConfirmTimer` 自动还原（同 `clear-all` 的二次确认节奏）；`handleAddListClick(action, el)` 统一处理 `toggle-gallery` 与 `collect-current` 三处控件：

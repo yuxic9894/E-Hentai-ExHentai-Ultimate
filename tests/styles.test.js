@@ -15,6 +15,8 @@ const panelCurrentSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-cur
 const panelListingSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-listing.js'), 'utf8');
 const panelLogSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-log.js'), 'utf8');
 const iconsSource = readFileSync(resolve(process.cwd(), 'src/ui/icons.js'), 'utf8');
+const saveSource = readFileSync(resolve(process.cwd(), 'src/core/zip/save.js'), 'utf8');
+const addFlowSource = readFileSync(resolve(process.cwd(), 'src/ui/add-flow.js'), 'utf8');
 
 describe('styles.css (v2 Shadow DOM widget)', () => {
   it('is imported as text by widget.js and injected into the shadow root', () => {
@@ -399,6 +401,25 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(listingCss).toContain('--success-bg: #e7f5eb;');
     expect(listingCss).toContain('--success-bg: #153321;');
     expect(listingCss).toMatch(/\.ehD-add-btn\[data-add-state="done"\]\s*\{[^}]*background:\s*var\(--success-bg\);[^}]*color:\s*var\(--success\)/);
+    expect(listingCss).toContain('--danger: #b42318;');
+    expect(listingCss).toContain('--danger: #ff8f86;');
+    expect(listingCss).toContain('--danger-bg: #fdecea;');
+    expect(listingCss).toContain('--danger-bg: #3a1b1a;');
+    expect(listingCss).toContain('--danger-fill: #b84038;');
+    expect(listingCss).toMatch(/\.ehD-add-btn\[data-add-state="confirm"\]\s*\{[^}]*border-color:\s*var\(--danger\);[^}]*background:\s*var\(--danger-bg\);[^}]*color:\s*var\(--danger\)/);
+    expect(listingCss).toMatch(/\.ehD-add-btn\[data-add-state="confirm"\]:hover\s*\{[^}]*border-color:\s*var\(--danger-fill\);[^}]*background:\s*var\(--danger-bg\);[^}]*color:\s*var\(--danger\)/);
+    expect(listingCss).toMatch(/\.ehD-add-btn\[data-add-state="confirm"\] \.ehD-icon\s*\{[^}]*width:\s*16px;\s*height:\s*16px/);
+    expect(listingButtonsSource).toContain("from './add-flow.js'");
+    expect(listingButtonsSource).toContain('createAddFlow');
+    expect(listingButtonsSource).toContain('onStart');
+    expect(widgetSource).toContain("from './add-flow.js'");
+    expect(widgetSource).toContain('createAddFlow');
+    expect(addFlowSource).toContain('ADD_CONFIRM_MS = 3000');
+    expect(addFlowSource).toContain("return 'confirm'");
+    expect(addFlowSource).toContain("return 'remove'");
+    expect(saveSource).toContain("a.setAttribute('data-ehd-save', '')");
+    expect(widgetSource).toContain("clickTarget.closest('[data-ehd-save]')");
+    expect(widgetSource).toContain("pathNode.hasAttribute('data-ehd-save')");
     expect(widgetSource).toContain('data-add-state');
     expect(widgetSource).toContain("addListState(viewerGid && ctx.queueByGid ? ctx.queueByGid[viewerGid] : null, 'listing.addOne', viewerAddConfirm)");
     expect(widgetSource).toContain('function handleAddListClick(action, el)');

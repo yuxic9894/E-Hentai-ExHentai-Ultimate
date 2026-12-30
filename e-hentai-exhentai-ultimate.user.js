@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.61
+// @version      2.0.62
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -11964,6 +11964,7 @@ Are you sure to continue downloading?`,
     var a = document.createElement("a");
     a.href = url;
     a.download = filename;
+    a.setAttribute("data-ehd-save", "");
     a.style.display = "none";
     document.body.appendChild(a);
     a.click();
@@ -16448,6 +16449,83 @@ Are you sure to continue downloading?`,
     return t("cost.gp.title", { leastCost: fmtNum(gp.leastCost), gp: fmtNum(gp.gp) });
   }
 
+  // src/ui/add-flow.js
+  var ADD_CONFIRM_MS = 3e3;
+  function createAddFlow(options) {
+    options = options || {};
+    var state2 = options.state || {};
+    if (state2.addConfirmGid === void 0) state2.addConfirmGid = null;
+    if (!state2.addSteps || typeof state2.addSteps !== "object") state2.addSteps = {};
+    var confirmMs = typeof options.confirmMs === "number" && options.confirmMs > 0 ? options.confirmMs : ADD_CONFIRM_MS;
+    var onExpire = options.onExpire || function() {
+    };
+    var confirmTimer = null;
+    function clearConfirm() {
+      if (confirmTimer !== null) {
+        clearTimeout(confirmTimer);
+        confirmTimer = null;
+      }
+      state2.addConfirmGid = null;
+    }
+    function isConfirming(gid) {
+      return state2.addConfirmGid !== null && state2.addConfirmGid !== void 0 && gid !== void 0 && gid !== null && String(state2.addConfirmGid) === String(gid);
+    }
+    function beginConfirm(gid) {
+      gid = String(gid);
+      if (confirmTimer !== null) clearTimeout(confirmTimer);
+      state2.addConfirmGid = gid;
+      confirmTimer = setTimeout(function() {
+        confirmTimer = null;
+        if (state2.addConfirmGid === gid) {
+          state2.addConfirmGid = null;
+          onExpire(gid);
+        }
+      }, confirmMs);
+    }
+    function prune(presentGids) {
+      presentGids = presentGids || {};
+      Object.keys(state2.addSteps).forEach(function(gid) {
+        if (!presentGids[gid]) delete state2.addSteps[gid];
+      });
+      if (state2.addConfirmGid !== null && !presentGids[state2.addConfirmGid]) clearConfirm();
+    }
+    function click(gid, item) {
+      gid = String(gid);
+      if (!item) {
+        clearConfirm();
+        delete state2.addSteps[gid];
+        return "add";
+      }
+      if (state2.addConfirmGid === gid) {
+        clearConfirm();
+        if (item.status !== "downloading") delete state2.addSteps[gid];
+        return "remove";
+      }
+      if (item.status === "done" || state2.addSteps[gid]) {
+        beginConfirm(gid);
+        return "confirm";
+      }
+      state2.addSteps[gid] = 2;
+      clearConfirm();
+      return "start";
+    }
+    function dispose() {
+      if (confirmTimer !== null) {
+        clearTimeout(confirmTimer);
+        confirmTimer = null;
+      }
+    }
+    return {
+      state: state2,
+      isConfirming,
+      clearConfirm,
+      beginConfirm,
+      prune,
+      click,
+      dispose
+    };
+  }
+
   // src/ui/thumb.js
   var SPLIT_THUMB_WIDTH = 64;
   var SPLIT_THUMB_HEIGHT = 80;
@@ -17360,7 +17438,7 @@ Are you sure to continue downloading?`,
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.61 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.62 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -18360,7 +18438,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.61";
+  var VERSION = "2.0.62";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function resolveViewerSwipe(dx, dy) {
     var absX = Math.abs(Number(dx) || 0);
@@ -18489,6 +18567,12 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       lastTab: null,
       pageListScroll: { firstActive: null, scrollTop: 0 }
     };
+    var addFlow = createAddFlow({
+      state: ui,
+      onExpire: function() {
+        render();
+      }
+    });
     var lastCtx = null;
     var loadedSpriteUrls = /* @__PURE__ */ new Set();
     var pendingSpriteUrls = /* @__PURE__ */ new Set();
@@ -18520,7 +18604,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var animBoundNodes = /* @__PURE__ */ new WeakSet();
     var listItemHtmlCache = /* @__PURE__ */ new WeakMap();
     var confirmTimer = null;
-    var addConfirmTimer = null;
     var closingTimer = null;
     var accountStripTimer = null;
     var panelHover = false;
@@ -18738,10 +18821,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         presentGids[String(gid)] = true;
       });
       if (ctx.currentItem && ctx.currentItem.gid !== void 0 && ctx.currentItem.gid !== null) presentGids[String(ctx.currentItem.gid)] = true;
-      Object.keys(ui.addSteps).forEach(function(gid) {
-        if (!presentGids[gid]) delete ui.addSteps[gid];
-      });
-      if (ui.addConfirmGid !== null && !presentGids[ui.addConfirmGid]) clearAddConfirm();
+      addFlow.prune(presentGids);
       ctx.addConfirmGid = ui.addConfirmGid;
       ctx.splitMode = ui.splitMode;
       ctx.splitSelectedId = ui.splitSelectedId;
@@ -20735,24 +20815,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return null;
     }
     function clearAddConfirm() {
-      if (addConfirmTimer !== null) {
-        clearTimeout(addConfirmTimer);
-        addConfirmTimer = null;
-      }
-      ui.addConfirmGid = null;
-    }
-    function beginAddConfirm(gid) {
-      gid = String(gid);
-      if (addConfirmTimer !== null) clearTimeout(addConfirmTimer);
-      ui.addConfirmGid = gid;
-      addConfirmTimer = setTimeout(function() {
-        addConfirmTimer = null;
-        if (ui.addConfirmGid === gid) {
-          ui.addConfirmGid = null;
-          render();
-        }
-      }, 3e3);
-      render();
+      addFlow.clearConfirm();
     }
     function jumpToListFromAdd(gid) {
       var ctx = lastCtx || {};
@@ -20771,26 +20834,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var gid = isCollect ? String(ctx.gallery && ctx.gallery.gid || ctx.currentItem && ctx.currentItem.gid || "") : String(el && el.dataset && el.dataset.gid || "");
       if (!gid) return true;
       var item = findAddItem(gid);
-      if (!item) {
-        clearAddConfirm();
-        delete ui.addSteps[gid];
+      var step = addFlow.click(gid, item);
+      if (step === "add") {
         if (typeof deps.onAction === "function") deps.onAction(action, { id: null, gid: isCollect ? null : gid, page: null, tab: null });
         render();
         return true;
       }
-      if (ui.addConfirmGid === gid) {
-        clearAddConfirm();
-        if (item.status !== "downloading") delete ui.addSteps[gid];
+      if (step === "remove") {
         if (typeof deps.onAction === "function") deps.onAction("toggle-gallery", { id: null, gid, page: null, tab: null });
         render();
         return true;
       }
-      if (item.status === "done" || ui.addSteps[gid]) {
-        beginAddConfirm(gid);
+      if (step === "confirm") {
+        render();
         return true;
       }
-      ui.addSteps[gid] = 2;
-      clearAddConfirm();
       if (isViewer) {
         if (typeof deps.onAction === "function") deps.onAction("start-item", { id: item.id || null, gid, page: null, tab: null });
         render();
@@ -21324,7 +21382,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     function onDocumentClick(event) {
       if (!ui.viewer && !ui.infoOpen) return;
+      var clickTarget = event.target;
+      if (clickTarget && typeof clickTarget.closest === "function" && clickTarget.closest("[data-ehd-save]")) return;
       var path = typeof event.composedPath === "function" ? event.composedPath() : [];
+      for (var p = 0; p < path.length; p++) {
+        var pathNode = path[p];
+        if (pathNode && typeof pathNode.hasAttribute === "function" && pathNode.hasAttribute("data-ehd-save")) return;
+      }
       var inViewerPanel = false;
       var inPanelChrome = false;
       var inViewerMinimize = false;
@@ -21393,7 +21457,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       viewerTouch = null;
       viewerSwipeTouch = null;
       if (confirmTimer !== null) clearTimeout(confirmTimer);
-      if (addConfirmTimer !== null) clearTimeout(addConfirmTimer);
+      addFlow.dispose();
       if (closingTimer !== null) clearTimeout(closingTimer);
       clearAccountStripTimer();
       if (visiblePagesFrame !== null) {
@@ -21475,7 +21539,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/listing-style.css
-  var listing_style_default = '.ehD-page-scope {\n  color-scheme: light;\n  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans", "Helvetica Neue", sans-serif;\n  --bg-window: #ffffff;\n  --bg-subtle: #f5f5f7;\n  --bg-hover: #e9e9ed;\n  --bg-active: #dfdfe5;\n  --border: #d2d2d7;\n  --border-strong: #aeaeb5;\n  --text: #1d1d1f;\n  --text-2: #515154;\n  --text-3: #6e6e73;\n  --accent: #0a66d8;\n  --accent-fill: #0a66d8;\n  --on-accent: #ffffff;\n  --accent-soft: #e8f2ff;\n  --success: #176b36;\n  --success-bg: #e7f5eb;\n  --focus: #0a66d8;\n  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.14);\n  font-family: var(--font-sans);\n}\nhtml[data-ehd-theme="dark"] .ehD-page-scope {\n  color-scheme: dark;\n  --bg-window: #1c1c1e;\n  --bg-subtle: #242426;\n  --bg-hover: #2c2c2f;\n  --bg-active: #343438;\n  --border: #3a3a3d;\n  --border-strong: #5c5c61;\n  --text: #f5f5f7;\n  --text-2: #c7c7cc;\n  --text-3: #98989f;\n  --accent: #6baeff;\n  --accent-fill: #1769d2;\n  --on-accent: #ffffff;\n  --accent-soft: #142b46;\n  --success: #6fd894;\n  --success-bg: #153321;\n  --focus: #6baeff;\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n}\n@media (prefers-color-scheme: dark) {\n  html:not([data-ehd-theme="light"]) .ehD-page-scope {\n    color-scheme: dark;\n    --bg-window: #1c1c1e;\n    --bg-subtle: #242426;\n    --bg-hover: #2c2c2f;\n    --bg-active: #343438;\n    --border: #3a3a3d;\n    --border-strong: #5c5c61;\n    --text: #f5f5f7;\n    --text-2: #c7c7cc;\n    --text-3: #98989f;\n    --accent: #6baeff;\n    --accent-fill: #1769d2;\n    --on-accent: #ffffff;\n    --accent-soft: #142b46;\n    --success: #6fd894;\n    --success-bg: #153321;\n    --focus: #6baeff;\n    --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n  }\n}\n.ehD-page-scope *, .ehD-page-scope *::before, .ehD-page-scope *::after { box-sizing: border-box; }\n.ehD-listing-bar { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 4px 0 6px; }\n.ehD-page-scope .ehD-page-addall {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex; align-items: center; gap: 5px;\n  height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px;\n  background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-control);\n  font-family: var(--font-sans); font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n.ehD-page-scope .ehD-page-addall:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--accent); color: var(--accent); }\n.ehD-page-scope .ehD-page-addall:disabled { opacity: .6; cursor: default; }\n.ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: scale(0.97); }\n.ehD-page-scope .ehD-page-addall .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn,\n.ehD-view-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-grid; place-items: center; flex: none;\n  float: left; width: 24px; height: 24px; margin: 1px 6px 0 0; border: 1px solid transparent; border-radius: 50%;\n  background: var(--bg-window); color: var(--text-2);\n  box-shadow: var(--shadow-control);\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n.ehD-view-btn { position: relative; margin-left: 0; }\n.ehD-view-btn::before {\n  content: ""; position: absolute; left: -4px; top: 50%; width: 1px; height: 14px; margin-top: -7px;\n  background: var(--border-strong); opacity: .65; pointer-events: none;\n}\n@media (hover: hover) and (pointer: fine) {\n  .ehD-add-btn:hover, .ehD-view-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: scale(1.06); }\n}\n.ehD-add-btn[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }\n.ehD-add-btn[data-add-state="done"] { border-color: var(--success); background: var(--success-bg); color: var(--success); }\n@media (hover: hover) and (pointer: fine) {\n  .ehD-add-btn[data-add-state="done"]:hover { border-color: var(--success); background: var(--success-bg); color: var(--success); }\n}\n.ehD-add-btn:active, .ehD-view-btn:active { transform: scale(0.97); }\n.ehD-add-btn .ehD-icon, .ehD-view-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn:focus-visible, .ehD-view-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }\n.ehD-thumb-host { position: relative; }\n.ehD-thumb-host > .ehD-add-btn, .ehD-thumb-host > .ehD-view-btn { position: absolute; top: 6px; float: none; margin: 0; z-index: 2; }\n.ehD-thumb-host > .ehD-add-btn { left: 6px; }\n.ehD-thumb-host > .ehD-view-btn { left: 36px; }\n@media (prefers-reduced-motion: reduce) {\n  .ehD-add-btn:active, .ehD-view-btn:active, .ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: none; }\n  @media (hover: hover) and (pointer: fine) { .ehD-add-btn:hover, .ehD-view-btn:hover { transform: none; } }\n}\n';
+  var listing_style_default = '.ehD-page-scope {\n  color-scheme: light;\n  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans", "Helvetica Neue", sans-serif;\n  --bg-window: #ffffff;\n  --bg-subtle: #f5f5f7;\n  --bg-hover: #e9e9ed;\n  --bg-active: #dfdfe5;\n  --border: #d2d2d7;\n  --border-strong: #aeaeb5;\n  --text: #1d1d1f;\n  --text-2: #515154;\n  --text-3: #6e6e73;\n  --accent: #0a66d8;\n  --accent-fill: #0a66d8;\n  --on-accent: #ffffff;\n  --accent-soft: #e8f2ff;\n  --success: #176b36;\n  --success-bg: #e7f5eb;\n  --danger: #b42318;\n  --danger-bg: #fdecea;\n  --danger-fill: #b42318;\n  --focus: #0a66d8;\n  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.14);\n  font-family: var(--font-sans);\n}\nhtml[data-ehd-theme="dark"] .ehD-page-scope {\n  color-scheme: dark;\n  --bg-window: #1c1c1e;\n  --bg-subtle: #242426;\n  --bg-hover: #2c2c2f;\n  --bg-active: #343438;\n  --border: #3a3a3d;\n  --border-strong: #5c5c61;\n  --text: #f5f5f7;\n  --text-2: #c7c7cc;\n  --text-3: #98989f;\n  --accent: #6baeff;\n  --accent-fill: #1769d2;\n  --on-accent: #ffffff;\n  --accent-soft: #142b46;\n  --success: #6fd894;\n  --success-bg: #153321;\n  --danger: #ff8f86;\n  --danger-bg: #3a1b1a;\n  --danger-fill: #b84038;\n  --focus: #6baeff;\n  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n}\n@media (prefers-color-scheme: dark) {\n  html:not([data-ehd-theme="light"]) .ehD-page-scope {\n    color-scheme: dark;\n    --bg-window: #1c1c1e;\n    --bg-subtle: #242426;\n    --bg-hover: #2c2c2f;\n    --bg-active: #343438;\n    --border: #3a3a3d;\n    --border-strong: #5c5c61;\n    --text: #f5f5f7;\n    --text-2: #c7c7cc;\n    --text-3: #98989f;\n    --accent: #6baeff;\n    --accent-fill: #1769d2;\n    --on-accent: #ffffff;\n    --accent-soft: #142b46;\n    --success: #6fd894;\n    --success-bg: #153321;\n    --danger: #ff8f86;\n    --danger-bg: #3a1b1a;\n    --danger-fill: #b84038;\n    --focus: #6baeff;\n    --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.16);\n  }\n}\n.ehD-page-scope *, .ehD-page-scope *::before, .ehD-page-scope *::after { box-sizing: border-box; }\n.ehD-listing-bar { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 4px 0 6px; }\n.ehD-page-scope .ehD-page-addall {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex; align-items: center; gap: 5px;\n  height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px;\n  background: var(--bg-window); color: var(--text); box-shadow: var(--shadow-control);\n  font-family: var(--font-sans); font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n.ehD-page-scope .ehD-page-addall:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--accent); color: var(--accent); }\n.ehD-page-scope .ehD-page-addall:disabled { opacity: .6; cursor: default; }\n.ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: scale(0.97); }\n.ehD-page-scope .ehD-page-addall .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn,\n.ehD-view-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-grid; place-items: center; flex: none;\n  float: left; width: 24px; height: 24px; margin: 1px 6px 0 0; border: 1px solid transparent; border-radius: 50%;\n  background: var(--bg-window); color: var(--text-2);\n  box-shadow: var(--shadow-control);\n  cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);\n}\n.ehD-view-btn { position: relative; margin-left: 0; }\n.ehD-view-btn::before {\n  content: ""; position: absolute; left: -4px; top: 50%; width: 1px; height: 14px; margin-top: -7px;\n  background: var(--border-strong); opacity: .65; pointer-events: none;\n}\n@media (hover: hover) and (pointer: fine) {\n  .ehD-add-btn:hover, .ehD-view-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: scale(1.06); }\n}\n.ehD-add-btn[aria-pressed="true"] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }\n.ehD-add-btn[data-add-state="done"] { border-color: var(--success); background: var(--success-bg); color: var(--success); }\n.ehD-add-btn[data-add-state="confirm"] { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); }\n@media (hover: hover) and (pointer: fine) {\n  .ehD-add-btn[data-add-state="done"]:hover { border-color: var(--success); background: var(--success-bg); color: var(--success); }\n  .ehD-add-btn[data-add-state="confirm"]:hover { border-color: var(--danger-fill); background: var(--danger-bg); color: var(--danger); }\n}\n.ehD-add-btn[data-add-state="confirm"] .ehD-icon { width: 16px; height: 16px; }\n.ehD-add-btn:active, .ehD-view-btn:active { transform: scale(0.97); }\n.ehD-add-btn .ehD-icon, .ehD-view-btn .ehD-icon { width: 13px; height: 13px; display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }\n.ehD-add-btn:focus-visible, .ehD-view-btn:focus-visible, .ehD-page-scope .ehD-page-addall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }\n.ehD-thumb-host { position: relative; }\n.ehD-thumb-host > .ehD-add-btn, .ehD-thumb-host > .ehD-view-btn { position: absolute; top: 6px; float: none; margin: 0; z-index: 2; }\n.ehD-thumb-host > .ehD-add-btn { left: 6px; }\n.ehD-thumb-host > .ehD-view-btn { left: 36px; }\n@media (prefers-reduced-motion: reduce) {\n  .ehD-add-btn:active, .ehD-view-btn:active, .ehD-page-scope .ehD-page-addall:active:not(:disabled) { transform: none; }\n  @media (hover: hover) and (pointer: fine) { .ehD-add-btn:hover, .ehD-view-btn:hover { transform: none; } }\n}\n';
 
   // src/ui/listing-buttons.js
   function mountListingButtons(deps) {
@@ -21493,6 +21557,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     };
     var onToggle = deps.onToggle || function() {
     };
+    var onStart = deps.onStart || function() {
+    };
     var onView = deps.onView || function() {
     };
     var onAddAll = deps.onAddAll || function() {
@@ -21500,6 +21566,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var observer = null;
     var throttleTimer = null;
     var destroyed = false;
+    var addFlow = createAddFlow({
+      onExpire: function() {
+        refresh();
+      }
+    });
     function ensureStyle() {
       if (doc.getElementById("ehd-listing-style")) return;
       var style = doc.createElement("style");
@@ -21528,7 +21599,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return btn;
     }
     function syncButton(btn, gid) {
-      var state2 = addListState(getItem(gid), "listing.addOne");
+      var state2 = addListState(getItem(gid), "listing.addOne", addFlow.isConfirming(gid));
       var pressed = state2.pressed ? "true" : "false";
       if (btn.getAttribute("data-add-state") !== state2.state) {
         btn.setAttribute("data-add-state", state2.state);
@@ -21581,6 +21652,19 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       return link.closest("td.gl3c, td.gl3m") || link.parentNode;
     }
+    function pruneAddFlow() {
+      var present = {};
+      var refs = getRefs();
+      for (var i = 0; i < refs.length; i++) {
+        if (getItem(refs[i].gid)) present[String(refs[i].gid)] = true;
+      }
+      var buttons = doc.querySelectorAll("[data-ehd-add]");
+      for (var j = 0; j < buttons.length; j++) {
+        var gid = String(buttons[j].getAttribute("data-ehd-add"));
+        if (getItem(gid)) present[gid] = true;
+      }
+      addFlow.prune(present);
+    }
     function syncBar() {
       var bar = doc.querySelector(".ehD-listing-bar");
       if (!bar) return;
@@ -21609,6 +21693,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ensureStyle();
       ensureBar(container);
       if (typeof deps.onMount === "function") deps.onMount();
+      pruneAddFlow();
       var refs = getRefs();
       var refByGid = {};
       refs.forEach(function(ref) {
@@ -21656,6 +21741,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         mount();
       }, 150);
     }
+    function handleAddClick(gid) {
+      var item = getItem(gid);
+      var step = addFlow.click(gid, item);
+      if (step === "add" || step === "remove") {
+        onToggle(gid);
+        refresh();
+        return;
+      }
+      if (step === "start") {
+        onStart(gid, item);
+        refresh();
+        return;
+      }
+      refresh();
+    }
     function onClick(event) {
       var target = event.target;
       if (!target || typeof target.closest !== "function") return;
@@ -21663,7 +21763,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (addBtn) {
         event.preventDefault();
         event.stopPropagation();
-        onToggle(addBtn.getAttribute("data-ehd-add"));
+        handleAddClick(addBtn.getAttribute("data-ehd-add"));
         return;
       }
       var viewBtn = target.closest("[data-ehd-view]");
@@ -21682,6 +21782,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     function refresh() {
       if (destroyed) return;
+      pruneAddFlow();
       var buttons = doc.querySelectorAll("[data-ehd-add]");
       for (var i = 0; i < buttons.length; i++) {
         syncButton(buttons[i], buttons[i].getAttribute("data-ehd-add"));
@@ -21698,6 +21799,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     function destroy() {
       destroyed = true;
+      addFlow.dispose();
       if (throttleTimer !== null) clearTimeout(throttleTimer);
       if (observer) observer.disconnect();
       doc.removeEventListener("click", onClick, true);
@@ -24773,6 +24875,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return !!downloadList.findByGid(gid);
       },
       onToggle: toggleGallery,
+      onStart: function(gid) {
+        var item = downloadList.findByGid(gid);
+        if (item) runner.startItem(item.id);
+      },
       onView: function(gid) {
         if (!widget) return;
         var queued = downloadList.findByGid(gid);

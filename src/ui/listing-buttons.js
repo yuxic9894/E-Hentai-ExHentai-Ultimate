@@ -1,6 +1,7 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, addListState } from './format.js';
+import { createAddFlow } from './add-flow.js';
 import listingStyle from './listing-style.css';
 
 function mountListingButtons(deps) {
@@ -11,11 +12,15 @@ function mountListingButtons(deps) {
 	var isInList = deps.isInList || function () { return false; };
 	var getItem = deps.getItem || function (gid) { return isInList(gid) ? { status: 'queued' } : null; };
 	var onToggle = deps.onToggle || function () {};
+	var onStart = deps.onStart || function () {};
 	var onView = deps.onView || function () {};
 	var onAddAll = deps.onAddAll || function () {};
 	var observer = null;
 	var throttleTimer = null;
 	var destroyed = false;
+	var addFlow = createAddFlow({
+		onExpire: function () { refresh(); }
+	});
 
 	function ensureStyle() {
 		if (doc.getElementById('ehd-listing-style')) return;
@@ -48,7 +53,7 @@ function mountListingButtons(deps) {
 	}
 
 	function syncButton(btn, gid) {
-		var state = addListState(getItem(gid), 'listing.addOne');
+		var state = addListState(getItem(gid), 'listing.addOne', addFlow.isConfirming(gid));
 		var pressed = state.pressed ? 'true' : 'false';
 		if (btn.getAttribute('data-add-state') !== state.state) {
 			btn.setAttribute('data-add-state', state.state);
@@ -114,6 +119,20 @@ function mountListingButtons(deps) {
 		return link.closest('td.gl3c, td.gl3m') || link.parentNode;
 	}
 
+	function pruneAddFlow() {
+		var present = {};
+		var refs = getRefs();
+		for (var i = 0; i < refs.length; i++) {
+			if (getItem(refs[i].gid)) present[String(refs[i].gid)] = true;
+		}
+		var buttons = doc.querySelectorAll('[data-ehd-add]');
+		for (var j = 0; j < buttons.length; j++) {
+			var gid = String(buttons[j].getAttribute('data-ehd-add'));
+			if (getItem(gid)) present[gid] = true;
+		}
+		addFlow.prune(present);
+	}
+
 	function syncBar() {
 		var bar = doc.querySelector('.ehD-listing-bar');
 		if (!bar) return;
@@ -144,6 +163,7 @@ function mountListingButtons(deps) {
 		ensureStyle();
 		ensureBar(container);
 		if (typeof deps.onMount === 'function') deps.onMount();
+		pruneAddFlow();
 		var refs = getRefs();
 		var refByGid = {};
 		refs.forEach(function (ref) { refByGid[ref.gid] = ref; });
@@ -193,6 +213,22 @@ function mountListingButtons(deps) {
 		}, 150);
 	}
 
+	function handleAddClick(gid) {
+		var item = getItem(gid);
+		var step = addFlow.click(gid, item);
+		if (step === 'add' || step === 'remove') {
+			onToggle(gid);
+			refresh();
+			return;
+		}
+		if (step === 'start') {
+			onStart(gid, item);
+			refresh();
+			return;
+		}
+		refresh();
+	}
+
 	function onClick(event) {
 		var target = event.target;
 		if (!target || typeof target.closest !== 'function') return;
@@ -200,7 +236,7 @@ function mountListingButtons(deps) {
 		if (addBtn) {
 			event.preventDefault();
 			event.stopPropagation();
-			onToggle(addBtn.getAttribute('data-ehd-add'));
+			handleAddClick(addBtn.getAttribute('data-ehd-add'));
 			return;
 		}
 		var viewBtn = target.closest('[data-ehd-view]');
@@ -220,6 +256,7 @@ function mountListingButtons(deps) {
 
 	function refresh() {
 		if (destroyed) return;
+		pruneAddFlow();
 		var buttons = doc.querySelectorAll('[data-ehd-add]');
 		for (var i = 0; i < buttons.length; i++) {
 			syncButton(buttons[i], buttons[i].getAttribute('data-ehd-add'));
@@ -237,6 +274,7 @@ function mountListingButtons(deps) {
 
 	function destroy() {
 		destroyed = true;
+		addFlow.dispose();
 		if (throttleTimer !== null) clearTimeout(throttleTimer);
 		if (observer) observer.disconnect();
 		doc.removeEventListener('click', onClick, true);

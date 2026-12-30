@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.61');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.62');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -207,7 +207,15 @@ describe('built userscript smoke test', () => {
     w.GM_setValue = (key, value) => {
       stored[key] = value;
     };
-    w.GM_xmlhttpRequest = () => ({ abort() {} });
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/g/')) {
+        setTimeout(() => {
+          if (typeof details.onerror === 'function') details.onerror({ error: 'network' });
+        }, 0);
+      }
+      return { abort() {} };
+    };
 
     try {
       w.eval(script);
@@ -252,6 +260,24 @@ describe('built userscript smoke test', () => {
       expect(saved.items[0].pages).toBe(15);
 
       buttons[0].dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items[0] && saved.items[0].status === 'failed');
+      });
+      expect(buttons[0].getAttribute('data-add-state')).toBe('added');
+      expect(buttons[0].getAttribute('aria-label')).toBe('已加入清单');
+      expect(buttons[0].innerHTML).toContain('M12 3v12');
+
+      buttons[0].dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => buttons[0].getAttribute('data-add-state') === 'confirm');
+      expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+      expect(buttons[0].getAttribute('aria-label')).toBe('确认移除？');
+      expect(buttons[0].getAttribute('title')).toBe('确认移除？');
+      expect(buttons[0].innerHTML).toContain('M3.2 6.3h10.6');
+      expect(buttons[0].innerHTML).toContain('M15.9 5.4');
+      expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
+
+      buttons[0].dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => JSON.parse(stored['ehD-download-list']).items.length === 0);
       expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
       expect(buttons[0].getAttribute('data-add-state')).toBe('none');
@@ -267,7 +293,7 @@ describe('built userscript smoke test', () => {
       const savedAll = JSON.parse(stored['ehD-download-list']);
       expect(savedAll.items.length).toBe(2);
       expect(bar.querySelector('.ehD-page-addall').disabled).toBe(true);
-      expect(errors).toEqual([]);
+      expect(errors.filter((entry) => !entry.includes('Failed to start download'))).toEqual([]);
     } finally {
       w.close();
     }
@@ -3742,6 +3768,158 @@ describe('built userscript three-step add-control smoke test', () => {
       expect(JSON.parse(stored['ehD-download-list']).items[0].status).toBe('downloading');
       await waitFor(() => viewerAdd().getAttribute('data-add-state') === 'added');
       expect(viewerAdd().getAttribute('aria-label')).toBe('已加入清单');
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('cycles the listing-page add button through add, direct start, confirm and remove', async () => {
+    const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
+    const stored = {};
+    setupGM(w, stored);
+    class FailingXHR {
+      constructor() {
+        this.status = 0;
+        this.responseText = '';
+        this.timeout = 0;
+        this.onload = null;
+        this.onerror = null;
+        this.ontimeout = null;
+        this.onabort = null;
+      }
+      open(method, url) { this.url = url; }
+      setRequestHeader() {}
+      send() {
+        setTimeout(() => {
+          if (typeof this.onerror === 'function') this.onerror();
+        }, 0);
+      }
+      abort() {
+        if (typeof this.onabort === 'function') this.onabort();
+      }
+    }
+    w.XMLHttpRequest = FailingXHR;
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.</body></html>' }), 0);
+      }
+      else if (url.includes('/g/') || url.includes('/s/')) {
+        setTimeout(() => {
+          if (typeof details.onerror === 'function') details.onerror({ error: 'network' });
+        }, 0);
+      }
+      return { abort() {} };
+    };
+    try {
+      w.eval(script);
+      await waitFor(() => w.document.querySelectorAll('.ehD-add-btn').length === 2 && !!getShadow(w) && !!getShadow(w).querySelector('.ehD-pick-list'));
+      const add = w.document.querySelector('.ehD-add-btn[data-ehd-add="4435713"]');
+      const currentTab = () => getShadow(w).querySelector('.ehD-tab[data-tab="current"]');
+      const listTab = () => getShadow(w).querySelector('.ehD-tab[data-tab="list"]');
+      expect(add.getAttribute('data-add-state')).toBe('none');
+      expect(currentTab().getAttribute('aria-selected')).toBe('true');
+
+      add.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items.length === 1 && add.getAttribute('data-add-state') === 'added');
+      });
+      expect(add.getAttribute('aria-pressed')).toBe('true');
+      expect(add.getAttribute('aria-label')).toBe('已加入清单');
+      expect(add.getAttribute('title')).toBe('已加入清单');
+      expect(add.innerHTML).toContain('M12 3v12');
+      expect(JSON.parse(stored['ehD-download-list']).items[0].status).toBe('queued');
+
+      add.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items[0] && saved.items[0].status === 'failed');
+      }, 6000);
+      expect(add.getAttribute('data-add-state')).toBe('added');
+      expect(add.getAttribute('aria-label')).toBe('已加入清单');
+      expect(add.innerHTML).toContain('M12 3v12');
+      expect(currentTab().getAttribute('aria-selected')).toBe('true');
+      expect(listTab().getAttribute('aria-selected')).toBe('false');
+
+      add.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => add.getAttribute('data-add-state') === 'confirm');
+      expect(add.getAttribute('aria-pressed')).toBe('true');
+      expect(add.getAttribute('aria-label')).toBe('确认移除？');
+      expect(add.getAttribute('title')).toBe('确认移除？');
+      expect(add.innerHTML).toContain('M3.2 6.3h10.6');
+      expect(add.innerHTML).toContain('M15.9 5.4');
+      expect(JSON.parse(stored['ehD-download-list']).items.length).toBe(1);
+
+      add.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items.length === 0 && add.getAttribute('data-add-state') === 'none');
+      });
+      expect(add.getAttribute('aria-pressed')).toBe('false');
+      expect(add.getAttribute('aria-label')).toBe('加入清单');
+      expect(add.innerHTML).toContain('M12 5v14M5 12h14');
+      expect(errors.filter((entry) => !entry.includes('Failed to start download'))).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('starts paused listing items, reports busy when another download is active, and blocks removing the active download', async () => {
+    const paused = seedItem({ status: 'paused', progress: 30, downloaded: 5 });
+    const queued = seedItem({ gid: '4435725', token: 'a529d7c71d', id: '4435725_a529d7c71d', url: 'https://e-hentai.org/g/4435725/a529d7c71d/', title: 'Second Gallery Title', status: 'queued' });
+    const { w, errors } = createWindow(listingHtml, 'https://exhentai.org/');
+    const stored = { 'ehD-download-list': JSON.stringify({ version: 1, activeId: paused.id, queuePaused: true, updatedAt: 1, items: [paused, queued] }) };
+    setupGM(w, stored);
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url.includes('/home.php')) {
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText: '<html><body>You are currently at <strong>1,200</strong> towards your limit of <strong>5,000</strong>.</body></html>' }), 0);
+      }
+      return { abort() {} };
+    };
+    try {
+      w.eval(script);
+      await waitFor(() => w.document.querySelectorAll('.ehD-add-btn').length === 2 && !!getShadow(w));
+      const addA = w.document.querySelector('.ehD-add-btn[data-ehd-add="4435713"]');
+      const addB = w.document.querySelector('.ehD-add-btn[data-ehd-add="4435725"]');
+      expect(addA.getAttribute('data-add-state')).toBe('added');
+      expect(addB.getAttribute('data-add-state')).toBe('added');
+
+      addA.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const saved = JSON.parse(stored['ehD-download-list'] || '{}');
+        return !!(saved.items && saved.items[0] && saved.items[0].status === 'downloading');
+      });
+      await waitFor(() => {
+        const toasts = Array.from(getShadow(w).querySelectorAll('.ehD-toast')).map((el) => el.textContent);
+        return toasts.some((text) => text.includes('已重新开始下载'));
+      });
+      expect(addA.getAttribute('data-add-state')).toBe('added');
+
+      addB.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const toasts = Array.from(getShadow(w).querySelectorAll('.ehD-toast')).map((el) => el.textContent);
+        return toasts.includes('当前有下载任务进行中');
+      });
+      const afterBusy = JSON.parse(stored['ehD-download-list']);
+      expect(afterBusy.items.find((it) => it.gid === '4435725').status).toBe('queued');
+      expect(afterBusy.items.find((it) => it.gid === '4435713').status).toBe('downloading');
+      expect(addB.getAttribute('data-add-state')).toBe('added');
+
+      addA.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => addA.getAttribute('data-add-state') === 'confirm');
+      addA.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const toasts = Array.from(getShadow(w).querySelectorAll('.ehD-toast')).map((el) => el.textContent);
+        return toasts.includes('正在下载中，请先暂停或取消');
+      });
+      const afterBlocked = JSON.parse(stored['ehD-download-list']);
+      expect(afterBlocked.items.length).toBe(2);
+      expect(afterBlocked.items.find((it) => it.gid === '4435713').status).toBe('downloading');
+      await waitFor(() => addA.getAttribute('data-add-state') === 'added');
+      expect(addA.getAttribute('aria-label')).toBe('已加入清单');
       expect(errors).toEqual([]);
     } finally {
       w.close();

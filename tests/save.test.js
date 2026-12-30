@@ -98,6 +98,8 @@ describe('downloadBlob', () => {
     expect(clickedAnchor).not.toBeNull();
     expect(clickedAnchor.download).toBe('gallery.zip');
     expect(clickedAnchor.getAttribute('href')).toBe('blob:mock-url');
+    expect(clickedAnchor.hasAttribute('data-ehd-save')).toBe(true);
+    expect(clickedAnchor.getAttribute('data-ehd-save')).toBe('');
     expect(clickedAnchor.style.display).toBe('none');
     expect(clickedAnchor.parentNode).toBeNull();
     expect(document.body.contains(clickedAnchor)).toBe(false);

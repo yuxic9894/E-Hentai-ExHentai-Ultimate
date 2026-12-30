@@ -3188,6 +3188,10 @@ function setupListing() {
 		getItem: function (gid) { return downloadList.findByGid(gid); },
 		isInList: function (gid) { return !!downloadList.findByGid(gid); },
 		onToggle: toggleGallery,
+		onStart: function (gid) {
+			var item = downloadList.findByGid(gid);
+			if (item) runner.startItem(item.id);
+		},
 		onView: function (gid) {
 			if (!widget) return;
 			var queued = downloadList.findByGid(gid);

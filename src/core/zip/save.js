@@ -21,6 +21,7 @@ function downloadBlob(blob, filename, options) {
 	var a = document.createElement('a');
 	a.href = url;
 	a.download = filename;
+	a.setAttribute('data-ehd-save', '');
 	a.style.display = 'none';
 	document.body.appendChild(a);
 	a.click();

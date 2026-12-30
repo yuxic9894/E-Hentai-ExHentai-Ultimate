@@ -4,6 +4,7 @@ import { normalizeSetting } from '../src/core/settings.js';
 import { resolveSelectedPages } from '../src/core/download-list.js';
 import { renderListTab } from '../src/ui/panel-list.js';
 import { setLanguage } from '../src/i18n/index.js';
+import { downloadBlob } from '../src/core/zip/save.js';
 
 function makeItem(index, overrides = {}) {
   const gid = String(4000 + index);
@@ -339,7 +340,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.61');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.62');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -2416,6 +2417,55 @@ describe('panel and viewer interaction', () => {
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
   });
 
+  it('keeps the viewer open when a completed save clicks its synthetic download link', () => {
+    const { shadow, ui, widget } = createHarness({ currentPages: pages });
+    click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:save-url');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    let savedAnchor = null;
+    let pageClicks = 0;
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+      savedAnchor = this;
+      this.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    document.addEventListener('click', (event) => {
+      pageClicks += 1;
+      event.preventDefault();
+    }, { once: true });
+
+    const url = downloadBlob(new Blob(['zip-bytes'], { type: 'application/zip' }), 'gallery.zip', { revokeDelayMs: 1000 });
+
+    expect(url).toBe('blob:save-url');
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(savedAnchor).not.toBeNull();
+    expect(savedAnchor.getAttribute('data-ehd-save')).toBe('');
+    expect(pageClicks).toBe(1);
+    expect(ui.viewer).toEqual({ source: 'current', id: '12345', page: 1 });
+    expect(shadow.querySelector('.ehD-viewer')).not.toBeNull();
+    expect(shadow.getElementById('ehd-widget').classList.contains('ehD-viewer-open')).toBe(true);
+    expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
+    vi.advanceTimersByTime(1000);
+    expect(revokeSpy).toHaveBeenCalledWith('blob:save-url');
+    widget.destroy();
+  });
+
+  it('keeps the detail info popover open when a save link click bubbles past the document', () => {
+    const { ui, widget } = createHarness({ currentPages: pages });
+    ui.infoOpen = 'range';
+    widget.refresh();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:save-info-url');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+      this.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    document.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    downloadBlob(new Blob(['zip']), 'gallery.zip', { revokeDelayMs: 1000 });
+    expect(ui.infoOpen).toBe('range');
+    expect(ui.viewer).toBeNull();
+    widget.destroy();
+  });
+
   it('keeps Escape closing the viewer first and ignores panel controls until the viewer is closed', () => {
     const { shadow, ui } = createHarness({ currentPages: pages });
     click(shadow, '.ehD-current-page [data-action="open-page-viewer"][data-page="1"]');
@@ -3724,7 +3774,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.61');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.62');
     widget.destroy();
   });
 

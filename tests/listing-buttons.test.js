@@ -9,6 +9,7 @@ function setup(html, refs, overrides = {}) {
   windows.push(dom.window);
   const doc = dom.window.document;
   const onToggle = vi.fn();
+  const onStart = vi.fn();
   const onView = vi.fn();
   const onAddAll = vi.fn();
   const api = mountListingButtons({
@@ -17,10 +18,11 @@ function setup(html, refs, overrides = {}) {
     getItem: overrides.getItem,
     isInList: overrides.isInList || (() => false),
     onToggle,
+    onStart,
     onView,
     onAddAll,
   });
-  return { dom, doc, api, onToggle, onView, onAddAll };
+  return { dom, doc, api, onToggle, onStart, onView, onAddAll };
 }
 
 afterEach(() => {
@@ -210,5 +212,250 @@ describe('listing buttons', () => {
     expect(add.getAttribute('aria-label')).toBe('加入清单');
     expect(add.innerHTML).toContain('M12 5v14M5 12h14');
     api.destroy();
+  });
+});
+
+describe('listing buttons three-step add flow', () => {
+  const PLUS_PATH = 'M12 5v14M5 12h14';
+  const DOWNLOAD_PATH = 'M12 3v12';
+  const CHECK_PATH = 'm5 12 5 5L20 7';
+  const TRASH_PATH = 'M3.2 6.3h10.6';
+  const QUESTION_PATH = 'M15.9 5.4';
+
+  const twoItemsHtml = `<!DOCTYPE html><html><body><div class="itg gld">
+<div class="gl1t"><a href="https://e-hentai.org/g/4436004/3e11107b4c/"><div class="gl4t glname glink">First</div></a><div class="gl3t"><a href="https://e-hentai.org/g/4436004/3e11107b4c/"><img src="x"></a></div></div>
+<div class="gl1t"><a href="https://e-hentai.org/g/4436003/222b534d34/"><div class="gl4t glname glink">Second</div></a><div class="gl3t"><a href="https://e-hentai.org/g/4436003/222b534d34/"><img src="x"></a></div></div>
+</div></body></html>`;
+
+  function setupFlow(html, initialItems = {}, callbacks = {}) {
+    const dom = new JSDOM(html, { url: 'https://e-hentai.org/' });
+    windows.push(dom.window);
+    const doc = dom.window.document;
+    const items = { ...initialItems };
+    const toggles = [];
+    const starts = [];
+    const api = mountListingButtons({
+      document: doc,
+      getRefs: () => refs,
+      getItem: (gid) => items[gid] || null,
+      onToggle: (gid) => {
+        toggles.push(gid);
+        if (callbacks.onToggle) callbacks.onToggle(gid, items);
+      },
+      onStart: (gid, item) => {
+        starts.push({ gid, item });
+        if (callbacks.onStart) callbacks.onStart(gid, items);
+      },
+      onView: vi.fn(),
+      onAddAll: vi.fn(),
+    });
+    const clickAdd = (gid) => {
+      const btn = doc.querySelector(`.ehD-add-btn[data-ehd-add="${gid}"]`);
+      btn.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }));
+      return btn;
+    };
+    return { dom, doc, api, items, toggles, starts, clickAdd };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('adds on first click, starts the download on second, confirms on third and removes on confirm', () => {
+    vi.useFakeTimers();
+    const h = setupFlow(views[0].html, {}, {
+      onToggle: (gid, items) => {
+        if (!items[gid]) items[gid] = { status: 'queued' };
+        else if (items[gid].status !== 'downloading') delete items[gid];
+      },
+      onStart: (gid, items) => {
+        items[gid] = { status: 'downloading' };
+      },
+    });
+    const add = h.doc.querySelector('.ehD-add-btn[data-ehd-add="4436004"]');
+    expect(add.getAttribute('data-add-state')).toBe('none');
+
+    h.clickAdd('4436004');
+    expect(h.toggles).toEqual(['4436004']);
+    expect(h.starts).toEqual([]);
+    expect(add.getAttribute('data-add-state')).toBe('added');
+    expect(add.getAttribute('aria-pressed')).toBe('true');
+    expect(add.getAttribute('aria-label')).toBe('已加入清单');
+    expect(add.getAttribute('title')).toBe('已加入清单');
+    expect(add.innerHTML).toContain(DOWNLOAD_PATH);
+    expect(h.items['4436004']).toEqual({ status: 'queued' });
+
+    h.clickAdd('4436004');
+    expect(h.toggles).toEqual(['4436004']);
+    expect(h.starts.length).toBe(1);
+    expect(h.starts[0].gid).toBe('4436004');
+    expect(h.starts[0].item).toEqual({ status: 'queued' });
+    expect(add.getAttribute('data-add-state')).toBe('added');
+    expect(add.innerHTML).toContain(DOWNLOAD_PATH);
+
+    h.clickAdd('4436004');
+    expect(h.toggles.length).toBe(1);
+    expect(h.starts.length).toBe(1);
+    expect(add.getAttribute('data-add-state')).toBe('confirm');
+    expect(add.getAttribute('aria-pressed')).toBe('true');
+    expect(add.getAttribute('aria-label')).toBe('确认移除？');
+    expect(add.getAttribute('title')).toBe('确认移除？');
+    expect(add.innerHTML).toContain(TRASH_PATH);
+    expect(add.innerHTML).toContain(QUESTION_PATH);
+    expect(add.innerHTML).not.toContain(DOWNLOAD_PATH);
+    expect(h.items['4436004']).toEqual({ status: 'downloading' });
+
+    vi.advanceTimersByTime(2999);
+    expect(add.getAttribute('data-add-state')).toBe('confirm');
+    vi.advanceTimersByTime(1);
+    expect(add.getAttribute('data-add-state')).toBe('added');
+    expect(add.getAttribute('aria-label')).toBe('已加入清单');
+    expect(add.innerHTML).toContain(DOWNLOAD_PATH);
+
+    h.clickAdd('4436004');
+    expect(add.getAttribute('data-add-state')).toBe('confirm');
+    h.clickAdd('4436004');
+    expect(h.toggles).toEqual(['4436004', '4436004']);
+    expect(add.getAttribute('data-add-state')).toBe('added');
+    expect(add.getAttribute('aria-label')).toBe('已加入清单');
+    expect(h.items['4436004']).toEqual({ status: 'downloading' });
+
+    h.items['4436004'] = { status: 'failed' };
+    h.api.refresh();
+    expect(add.getAttribute('data-add-state')).toBe('added');
+    h.clickAdd('4436004');
+    expect(add.getAttribute('data-add-state')).toBe('confirm');
+    h.clickAdd('4436004');
+    expect(h.toggles).toEqual(['4436004', '4436004', '4436004']);
+    expect(h.items['4436004']).toBeUndefined();
+    expect(add.getAttribute('data-add-state')).toBe('none');
+    expect(add.getAttribute('aria-pressed')).toBe('false');
+    expect(add.getAttribute('aria-label')).toBe('加入清单');
+    expect(add.getAttribute('title')).toBe('加入清单');
+    expect(add.innerHTML).toContain(PLUS_PATH);
+    h.api.destroy();
+  });
+
+  it('enters confirm directly for done items, restores the green check after 3s and removes on confirm', () => {
+    vi.useFakeTimers();
+    const h = setupFlow(views[0].html, { '4436004': { status: 'done' } }, {
+      onToggle: (gid, items) => { delete items[gid]; },
+    });
+    const add = h.doc.querySelector('.ehD-add-btn[data-ehd-add="4436004"]');
+    expect(add.getAttribute('data-add-state')).toBe('done');
+    expect(add.getAttribute('aria-label')).toBe('已下载');
+    expect(add.innerHTML).toContain(CHECK_PATH);
+
+    h.clickAdd('4436004');
+    expect(h.toggles).toEqual([]);
+    expect(h.starts).toEqual([]);
+    expect(add.getAttribute('data-add-state')).toBe('confirm');
+    expect(add.getAttribute('aria-pressed')).toBe('true');
+    expect(add.getAttribute('aria-label')).toBe('确认移除？');
+    expect(add.getAttribute('title')).toBe('确认移除？');
+    expect(add.innerHTML).toContain(TRASH_PATH);
+    expect(add.innerHTML).toContain(QUESTION_PATH);
+
+    vi.advanceTimersByTime(2999);
+    expect(add.getAttribute('data-add-state')).toBe('confirm');
+    vi.advanceTimersByTime(1);
+    expect(add.getAttribute('data-add-state')).toBe('done');
+    expect(add.getAttribute('aria-label')).toBe('已下载');
+    expect(add.innerHTML).toContain(CHECK_PATH);
+
+    h.clickAdd('4436004');
+    expect(add.getAttribute('data-add-state')).toBe('confirm');
+    h.clickAdd('4436004');
+    expect(h.toggles).toEqual(['4436004']);
+    expect(h.items['4436004']).toBeUndefined();
+    expect(add.getAttribute('data-add-state')).toBe('none');
+    expect(add.getAttribute('aria-label')).toBe('加入清单');
+    expect(add.innerHTML).toContain(PLUS_PATH);
+    h.api.destroy();
+  });
+
+  it('scopes confirm to a single gid and resets the 3s timer when another item is clicked', () => {
+    vi.useFakeTimers();
+    const h = setupFlow(twoItemsHtml, { '4436004': { status: 'queued' }, '4436003': { status: 'done' } }, {
+      onToggle: (gid, items) => { delete items[gid]; },
+      onStart: (gid, items) => { items[gid] = { status: 'downloading' }; },
+    });
+    const first = () => h.doc.querySelector('.ehD-add-btn[data-ehd-add="4436004"]');
+    const second = () => h.doc.querySelector('.ehD-add-btn[data-ehd-add="4436003"]');
+
+    h.clickAdd('4436004');
+    expect(h.starts.length).toBe(1);
+    h.clickAdd('4436004');
+    expect(first().getAttribute('data-add-state')).toBe('confirm');
+    expect(second().getAttribute('data-add-state')).toBe('done');
+    vi.advanceTimersByTime(2000);
+
+    h.clickAdd('4436003');
+    expect(second().getAttribute('data-add-state')).toBe('confirm');
+    expect(first().getAttribute('data-add-state')).toBe('added');
+    vi.advanceTimersByTime(2000);
+    expect(second().getAttribute('data-add-state')).toBe('confirm');
+    vi.advanceTimersByTime(1000);
+    expect(second().getAttribute('data-add-state')).toBe('done');
+    expect(first().getAttribute('data-add-state')).toBe('added');
+
+    h.clickAdd('4436003');
+    expect(second().getAttribute('data-add-state')).toBe('confirm');
+    h.clickAdd('4436004');
+    expect(first().getAttribute('data-add-state')).toBe('confirm');
+    expect(second().getAttribute('data-add-state')).toBe('done');
+    h.api.destroy();
+  });
+
+  it('syncs with queue changes and clears confirm and steps when items disappear', () => {
+    vi.useFakeTimers();
+    const h = setupFlow(views[0].html, {}, {
+      onToggle: (gid, items) => {
+        if (!items[gid]) items[gid] = { status: 'queued' };
+        else delete items[gid];
+      },
+      onStart: (gid, items) => { items[gid] = { status: 'downloading' }; },
+    });
+    const add = h.doc.querySelector('.ehD-add-btn[data-ehd-add="4436004"]');
+    h.clickAdd('4436004');
+    expect(add.getAttribute('data-add-state')).toBe('added');
+    h.clickAdd('4436004');
+    expect(h.starts.length).toBe(1);
+    h.clickAdd('4436004');
+    expect(add.getAttribute('data-add-state')).toBe('confirm');
+
+    delete h.items['4436004'];
+    h.api.refresh();
+    expect(add.getAttribute('data-add-state')).toBe('none');
+    expect(add.getAttribute('aria-pressed')).toBe('false');
+    expect(add.getAttribute('aria-label')).toBe('加入清单');
+    expect(add.innerHTML).toContain(PLUS_PATH);
+    vi.advanceTimersByTime(3000);
+    expect(add.getAttribute('data-add-state')).toBe('none');
+
+    h.items['4436004'] = { status: 'queued' };
+    h.api.refresh();
+    expect(add.getAttribute('data-add-state')).toBe('added');
+    h.clickAdd('4436004');
+    expect(h.starts.length).toBe(2);
+    expect(add.getAttribute('data-add-state')).toBe('added');
+    h.clickAdd('4436004');
+    expect(add.getAttribute('data-add-state')).toBe('confirm');
+
+    h.items['4436004'] = { status: 'done' };
+    vi.advanceTimersByTime(3000);
+    expect(add.getAttribute('data-add-state')).toBe('done');
+    expect(add.getAttribute('aria-label')).toBe('已下载');
+    expect(add.innerHTML).toContain(CHECK_PATH);
+    h.api.destroy();
+  });
+
+  it('clears the confirm timer on destroy', () => {
+    vi.useFakeTimers();
+    const h = setupFlow(views[0].html, { '4436004': { status: 'done' } });
+    h.clickAdd('4436004');
+    expect(h.doc.querySelector('.ehD-add-btn').getAttribute('data-add-state')).toBe('confirm');
+    h.api.destroy();
+    expect(() => vi.advanceTimersByTime(3000)).not.toThrow();
   });
 });

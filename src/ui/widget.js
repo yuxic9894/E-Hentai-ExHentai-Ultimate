@@ -1,6 +1,7 @@
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { esc, fmtNum, formatTime, addListState } from './format.js';
+import { createAddFlow } from './add-flow.js';
 import { renderCurrentTab } from './panel-current.js';
 import { renderListingTab } from './panel-listing.js';
 import { renderListTab, renderListItems, renderListFooter } from './panel-list.js';
@@ -13,7 +14,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.61';
+var VERSION = '2.0.62';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function resolveViewerSwipe(dx, dy) {
@@ -215,6 +216,10 @@ function mountWidget(deps) {
 		lastTab: null,
 		pageListScroll: { firstActive: null, scrollTop: 0 }
 	};
+	var addFlow = createAddFlow({
+		state: ui,
+		onExpire: function () { render(); }
+	});
 	var lastCtx = null;
 	var loadedSpriteUrls = new Set();
 	var pendingSpriteUrls = new Set();
@@ -246,7 +251,6 @@ function mountWidget(deps) {
 	var animBoundNodes = new WeakSet();
 	var listItemHtmlCache = new WeakMap();
 	var confirmTimer = null;
-	var addConfirmTimer = null;
 	var closingTimer = null;
 	var accountStripTimer = null;
 	var panelHover = false;
@@ -481,10 +485,7 @@ function mountWidget(deps) {
 		var presentGids = {};
 		Object.keys(queueByGid).forEach(function (gid) { presentGids[String(gid)] = true; });
 		if (ctx.currentItem && ctx.currentItem.gid !== undefined && ctx.currentItem.gid !== null) presentGids[String(ctx.currentItem.gid)] = true;
-		Object.keys(ui.addSteps).forEach(function (gid) {
-			if (!presentGids[gid]) delete ui.addSteps[gid];
-		});
-		if (ui.addConfirmGid !== null && !presentGids[ui.addConfirmGid]) clearAddConfirm();
+		addFlow.prune(presentGids);
 		ctx.addConfirmGid = ui.addConfirmGid;
 		ctx.splitMode = ui.splitMode;
 		ctx.splitSelectedId = ui.splitSelectedId;
@@ -2688,25 +2689,7 @@ function mountWidget(deps) {
 	}
 
 	function clearAddConfirm() {
-		if (addConfirmTimer !== null) {
-			clearTimeout(addConfirmTimer);
-			addConfirmTimer = null;
-		}
-		ui.addConfirmGid = null;
-	}
-
-	function beginAddConfirm(gid) {
-		gid = String(gid);
-		if (addConfirmTimer !== null) clearTimeout(addConfirmTimer);
-		ui.addConfirmGid = gid;
-		addConfirmTimer = setTimeout(function () {
-			addConfirmTimer = null;
-			if (ui.addConfirmGid === gid) {
-				ui.addConfirmGid = null;
-				render();
-			}
-		}, 3000);
-		render();
+		addFlow.clearConfirm();
 	}
 
 	function jumpToListFromAdd(gid) {
@@ -2729,26 +2712,21 @@ function mountWidget(deps) {
 			: String((el && el.dataset && el.dataset.gid) || '');
 		if (!gid) return true;
 		var item = findAddItem(gid);
-		if (!item) {
-			clearAddConfirm();
-			delete ui.addSteps[gid];
+		var step = addFlow.click(gid, item);
+		if (step === 'add') {
 			if (typeof deps.onAction === 'function') deps.onAction(action, { id: null, gid: isCollect ? null : gid, page: null, tab: null });
 			render();
 			return true;
 		}
-		if (ui.addConfirmGid === gid) {
-			clearAddConfirm();
-			if (item.status !== 'downloading') delete ui.addSteps[gid];
+		if (step === 'remove') {
 			if (typeof deps.onAction === 'function') deps.onAction('toggle-gallery', { id: null, gid: gid, page: null, tab: null });
 			render();
 			return true;
 		}
-		if (item.status === 'done' || ui.addSteps[gid]) {
-			beginAddConfirm(gid);
+		if (step === 'confirm') {
+			render();
 			return true;
 		}
-		ui.addSteps[gid] = 2;
-		clearAddConfirm();
 		if (isViewer) {
 			if (typeof deps.onAction === 'function') deps.onAction('start-item', { id: item.id || null, gid: gid, page: null, tab: null });
 			render();
@@ -3294,7 +3272,13 @@ function mountWidget(deps) {
 
 	function onDocumentClick(event) {
 		if (!ui.viewer && !ui.infoOpen) return;
+		var clickTarget = event.target;
+		if (clickTarget && typeof clickTarget.closest === 'function' && clickTarget.closest('[data-ehd-save]')) return;
 		var path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+		for (var p = 0; p < path.length; p++) {
+			var pathNode = path[p];
+			if (pathNode && typeof pathNode.hasAttribute === 'function' && pathNode.hasAttribute('data-ehd-save')) return;
+		}
 		var inViewerPanel = false;
 		var inPanelChrome = false;
 		var inViewerMinimize = false;
@@ -3365,7 +3349,7 @@ function mountWidget(deps) {
 		viewerTouch = null;
 		viewerSwipeTouch = null;
 		if (confirmTimer !== null) clearTimeout(confirmTimer);
-		if (addConfirmTimer !== null) clearTimeout(addConfirmTimer);
+		addFlow.dispose();
 		if (closingTimer !== null) clearTimeout(closingTimer);
 		clearAccountStripTimer();
 		if (visiblePagesFrame !== null) {
