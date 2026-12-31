@@ -4,9 +4,10 @@
 
 E-Hentai와 ExHentai를 위한 올인원 강화 제품군으로, 만화 리더, 이미지 관리, 고급 다운로드 관리를 하나로 통합했습니다.
 
-- **버전:** 2.0.72
+- **버전:** 2.0.73
 - **스크립트 파일:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **저장소:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
+- **SleazyFork:** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/ko/scripts/613964-e-hentai-exhentai-ultimate)
 
 ## 개요
 
@@ -22,7 +23,7 @@ E-Hentai / ExHentai Ultimate는 갤러리 페이지, 첫 페이지, 목록 페�
 
 갤러리 페이지, 목록 페이지, 다운로드 목록에서 원본 이미지 페이지를 한 장씩 열지 않고 바로 읽습니다.
 
-- **페이지 내 탐색 오버레이**: 페이지 전체를 덮는 모달 오버레이(`Esc` 또는 배경 클릭으로 닫기). 현재 갤러리, 목록 상세, 다운로드 목록 상세의 페이지 썸네일 또는 목록 페이지의 눈 아이콘에서 열 수 있습니다.
+- **페이지 내 탐색 오버레이**: 비차단 오버레이(상하 16px 여백, 너비 90vw, 투명 배경으로 페이지 클릭을 막지 않으며 `Esc` 또는 오버레이 밖 빈 공간을 클릭하면 닫힘). 현재 갤러리, 목록 상세, 다운로드 목록 상세의 페이지 썸네일 또는 목록 페이지의 눈 아이콘에서 열 수 있습니다.
 - **페이지 이동**: `←` / `→` 키, 좌우 및 하단 버튼, 페이지 카운터, 하단 필름스트립 클릭으로 이동.
 - **이미지 확대/축소**: 두 손가락 핀치(1×–5×), 이미지를 더블 클릭하면 100%와 150%를 전환합니다(150% 미만이면 150%로 확대하고 가운데 정렬, 아니면 100%로 되돌리고 이동 초기화). 확대 시 드래그로 이동할 수 있고, 단일 페이지 모드에서는 페이지를 넘기면 100%로 초기화됩니다. 기본적으로 꺼져 있으며 「설정 → 탐색」에서 켤 수 있습니다.
 - **연속 모드**: 기본은 '단일 페이지 모드'이며, 「설정 → 탐색」에서 '연속 모드'로 전환하면 페이지를 세로로 이어서 읽을 수 있습니다. 뷰포트 근처 페이지만 불러오고(탐색 이미지 로더와 40개 / 100 MB LRU 캐시 재사용) 비율로 높이를 잡아 스크롤 튐을 줄입니다. 페이지 번호와 필름스트립은 스크롤에 따라 갱신되며, `←` / `→` 키나 필름스트립 클릭으로 이전/다음 페이지로 이동합니다.
@@ -50,34 +51,41 @@ E-Hentai / ExHentai Ultimate는 갤러리 페이지, 첫 페이지, 목록 페�
 - **대기열과 영속성**: 현재 갤러리를 바로 시작하거나 갤러리/목록 페이지에서 갤러리를 목록에 추가합니다(최대 200개, 순서대로 처리). 목록은 유저스크립트 저장소를 통해 새로고침, 페이지 이동, 탭 전환 후에도 유지됩니다.
 - **진행률과 제어**: 현재 작업 패널에 백분율, 속도, 다운로드한 크기, 성공 / 실패 / 대기 개수, 페이지별 목록을 표시하고, 목록에는 항목별 상태를 표시하며, 런처에는 현재 진행률, 대기열 수, 실패 수를 표시합니다. 일시정지(진행 중인 이미지가 끝날 때까지 대기)와 재개, 취소(다운로드한 페이지가 있으면 부분 압축 파일로 저장), 다운로드한 이미지 강제 저장, 실패 페이지 재시도, 단일 페이지 중단, 설정 → 고급의 로그를 지원합니다.
 - **안정성**: 동시 다운로드 수(기본 5), 제한 시간, 저속 시 중단, 재시도 횟수(기본 3)를 설정할 수 있습니다. 실패 페이지는 자동으로 한 차례 재시도하며 수동 "실패 페이지 재시도"도 가능합니다. 네트워크 오류 시 페이지/노드를 다시 가져오고 SHA-1 체크섬 검증을 내장하며 할당량 부족, IP 차단, 계정 정지 등을 안내합니다.
-- **Zip 패키징**: 페이지는 도착하는 대로 STORE Zip에 스트리밍 기록됩니다(피크 메모리 약 1×, JSZip 전체 복사 없음). 압축 수준 0~9(0은 무압축, > 0이면 분할별 JSZip DEFLATE), Blob 다운로드와 지원 브라우저의 File System Access API 스트리밍 저장(Chrome / Edge, Safari에서는 사용 불가)을 지원합니다. 파일 이름과 폴더 이름은 `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}`를 지원하며 기본값은 `{subtitle} `입니다. 이미지 번호와 구분자 설정, 원본 또는 1280x 축소 이미지 다운로드를 지원합니다.
-- **초대형 갤러리**: 예상 크기가 단일 압축 파일 예산(기본 768 MB, ≤2 GB 기기 384 MB, ≤4 GB 기기 512 MB, ≥8 GB 기기 1024 MB)을 넘으면 `이름.part1.zip`, `이름.part2.zip`…으로 자동 분할됩니다. 각 분할은 저장 후 즉시 해제한 뒤 다음 분할을 처리하며, 분할 간 파일 이름이 중복되지 않고 출력 미리보기에 분할 범위가 표시됩니다.
+- **Zip 패키징**: 페이지는 도착하는 대로 STORE Zip에 스트리밍 기록됩니다(피크 메모리 약 1×, JSZip 전체 복사 없음). 압축 수준 0~9(0은 무압축, > 0이면 분할별 JSZip DEFLATE), Blob 다운로드와 브라우저가 지원할 때의 File System Access API 스트리밍 저장(이 API는 Chrome / Edge 등에만 있으며 Safari는 Blob으로 대체. 이는 브라우저 API 기능 설명일 뿐 공식 지원 환경은 여전히 Safari + Tampermonkey입니다)을 지원합니다. 파일 이름과 폴더 이름은 `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}`를 지원하며 기본값은 `{subtitle} `입니다. 이미지 번호와 구분자 설정, 원본 또는 1280x 축소 이미지 다운로드를 지원합니다.
+- **초대형 갤러리**: 예상 크기가 단일 압축 파일 예산(기본 768 MB, ≤2 GB 기기 384 MB, ≤4 GB 기기 512 MB, ≥8 GB 기기 1024 MB; Safari는 기기 메모리 정보를 제공하지 않아 기본 768 MB를 사용)을 넘으면 `이름.part1.zip`, `이름.part2.zip`…으로 자동 분할됩니다. 각 분할은 저장 후 즉시 해제한 뒤 다음 분할을 처리하며, 분할 간 파일 이름이 중복되지 않고 출력 미리보기에 분할 범위가 표시됩니다.
+- **이미지 형식 변환**: 다운로드한 이미지를 JPEG 또는 PNG로 변환할 수 있습니다(기본값은 변환 안 함, 「설정 → 기본」에서 변경). 이미 변환 대상 형식인 이미지는 그대로 유지됩니다.
+- **즐겨찾기 자동 추가**: 다운로드가 완료되면 선택한 즐겨찾기 분류에 갤러리를 자동으로 추가할 수 있습니다(기본값은 꺼짐, 「설정 → 고급」에서 켜기; 로그인했고 즐겨찾기 분류를 불러올 수 있을 때만 사용 가능하며 E-Hentai / ExHentai 즐겨찾기에 기록합니다).
 
 ### 사용성과 성능
 
 - 모던 Shadow DOM 패널, 라이트 / 다크 / 시스템 테마, 4개 언어(简体中文 / English / 日本語 / 한국어) 및 "자동(브라우저 따르기)"를 지원하며 설정은 변경 즉시 자동 저장됩니다.
+- 갤러리 표시 이름: 「설정 → 탐색」에서 기본 제목 또는 일본어 제목(갤러리 부제목)을 선택할 수 있습니다.
 - 대형 갤러리 처리: 페이지 썸네일은 페이지 단위로 불러오고 다음 페이지를 2초 간격으로 미리 읽으며, 페이지 목록은 구간 단위로 표시하고 패널 갱신은 합쳐서 렌더링합니다.
-- 3000페이지(약 900 MB) 갤러리 검증: 스트리밍 기록으로 피크 메모리를 약 63 MB로 유지했고(전체 복사 방식 JSZip은 약 1.8 GB), 자동으로 두 개의 분할 파일로 나뉘었습니다.
+- 3000페이지 × 300 KB 합성 벤치마크(약 900 MB, 합성 데이터): 스트리밍 기록으로 피크 메모리를 약 63 MB로 유지했고(전체 복사 방식 JSZip은 약 1.8 GB), 자동으로 두 개의 분할 파일로 나뉘었습니다.
 
 ## 설치
 
 **Safari + Tampermonkey가 유일한 공식 지원 환경입니다.**
 
 1. Safari에서 [Tampermonkey](https://www.tampermonkey.net/)를 설치합니다.
-2. 스크립트 설치 URL을 열고 확장 프로그램 안내에 따라 설치를 확인합니다:
+2. [SleazyFork 스크립트 페이지](https://sleazyfork.org/ko/scripts/613964-e-hentai-exhentai-ultimate)를 열고 페이지 상단의 설치 버튼을 클릭합니다. 설치 URL을 직접 열어 확장 프로그램 안내에 따라 설치를 확인할 수도 있습니다:
 
-   https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
+   https://update.sleazyfork.org/scripts/613964/E-Hentai%20%20ExHentai%20Ultimate.user.js
 
 3. 아무 E-Hentai / ExHentai 페이지(갤러리 페이지, 첫 페이지 또는 목록 페이지)를 열면 오른쪽 아래에 "EH Ultimate" 런처 / 플로팅 패널이 표시됩니다.
 
-저장소의 [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)를 Tampermonkey 관리 페이지로 끌어다 놓거나 Tampermonkey의 "유틸리티 → 파일 가져오기"에서 가져올 수도 있습니다.
+### 업데이트 채널
+
+- **SleazyFork에서 설치**: 이후 버전은 [SleazyFork 스크립트 페이지](https://sleazyfork.org/ko/scripts/613964-e-hentai-exhentai-ultimate)에 게시되며, Tampermonkey는 해당 페이지의 업데이트 URL로 스크립트를 업데이트합니다.
+- **소스에서 설치**: 소스와 개발 빌드는 [GitHub 저장소](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)에 있습니다. raw URL `https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js`에서 설치하거나, 저장소의 [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)를 Tampermonkey 관리 페이지로 끌어다 놓거나 "유틸리티 → 파일 가져오기"로 가져옵니다. 이 채널은 GitHub 저장소를 따라 업데이트됩니다.
+- 두 채널은 같은 `@namespace`와 스크립트 이름을 사용하므로 다른 채널에서 다시 설치하면 Tampermonkey가 같은 스크립트로 인식하고 업데이트 소스를 전환합니다.
 
 ### Safari 참고
 
 - Tampermonkey 설정에서 `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network` 및 Tor onion 사이트에 대한 접근을 허용해야 합니다. 업그레이드 후 로드되지 않으면 다시 허용하세요.
-- Tampermonkey의 동기 API(`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`, `@grant` 전체 목록)만 사용하며 `unsafeWindow`에 의존하지 않습니다.
+- Tampermonkey의 legacy `GM_*` API(`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`, `@grant` 전체 목록)만 사용하며 `unsafeWindow`에 의존하지 않습니다.
 - `@connect`는 위의 특정 도메인으로만 제한되며 임의 도메인에 대한 교차 출처 권한을 요청하지 않습니다.
-- 이전 저장소 이름이나 이전 스크립트 이름으로 설치한 환경은 자동 업데이트되지 않습니다. 위의 새 URL에서 한 번 다시 설치하세요.
+- 이전 저장소 이름이나 이전 스크립트 이름으로 설치한 환경은 자동 업데이트되지 않습니다. 위의 설치 주소에서 한 번 다시 설치하세요.
 
 ## 사용법
 

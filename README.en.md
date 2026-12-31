@@ -4,9 +4,10 @@
 
 An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.72
+- **Version:** 2.0.73
 - **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
+- **SleazyFork:** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/en/scripts/613964-e-hentai-exhentai-ultimate)
 
 ## Overview
 
@@ -22,7 +23,7 @@ Unlike a simple downloader script, the three modules share the same gallery list
 
 Read directly on the gallery page, listing pages and download list without opening each original image page.
 
-- **In-page browsing overlay**: a modal overlay covering the page (Esc or clicking the backdrop closes it), opened from page thumbnails (current gallery, listing detail or download-list detail) or the eye button on listing pages.
+- **In-page browsing overlay**: a non-blocking overlay (90vw wide, 16px top/bottom inset, transparent background; the page stays clickable; Esc or clicking outside closes it), opened from page thumbnails (current gallery, listing detail or download-list detail) or the eye button on listing pages.
 - **Page navigation**: ←/→ keys, side and footer buttons, page counter, and click-to-jump from the bottom filmstrip.
 - **Image zoom**: two-finger pinch zoom (1×–5×); double-click the image to toggle between 100% and 150% (below 150% zooms to 150% centered, otherwise returns to 100% and resets pan); drag to pan when zoomed, reset to 100% on page change in Single Page mode, and off by default; enable it in Settings → Browse.
 - **Continuous mode**: Single Page by default; switch to Continuous in Settings → Browse to read pages vertically. Only pages near the viewport are loaded (reusing the browsing image loader and the 40-entry / 100 MB LRU cache) with aspect-ratio placeholders for stable scrolling; the page counter and filmstrip follow the scroll position, and ←/→ keys or filmstrip clicks jump to the previous/next page.
@@ -50,34 +51,41 @@ Single-gallery and multi-gallery batch downloads with a persistent queue, precis
 - **Queue & persistence**: start a gallery directly or add galleries from gallery and listing pages (up to 200 items, processed in order); the list survives reloads, page changes and tabs through userscript storage.
 - **Progress & control**: active task panel with percentage, speed, downloaded size, success / failed / pending counts and a per-page list; queue item statuses; the launcher shows current progress, queue size and failures; pause (in-flight images finish, no new images start) and resume, cancel (saves already-downloaded pages as a partial archive when present), force save downloaded images, retry failed pages, per-page abort, and a log in Settings → Advanced.
 - **Reliability**: configurable concurrency (default 5), timeout, slow-speed abort and retry count (default 3); one automatic retry round for failed pages plus manual "retry failed pages"; page/node re-fetch on network errors; built-in SHA-1 checksum verification; quota, IP-ban and suspended-account prompts.
-- **Zip packaging**: pages are streamed into a STORE Zip as they arrive (peak memory ≈ 1×, no full-archive JSZip copy); compression level 0–9 (0 = store, > 0 uses per-part JSZip DEFLATE); Blob download, plus File System Access streaming save where supported (Chrome / Edge; unavailable in Safari); output file and folder templates `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}` (default `{subtitle} `); optional image numbering with separator; download original or 1280x resample images.
-- **Very large galleries**: when the estimated size exceeds the per-archive budget (768 MB by default; 384 MB on ≤2 GB devices, 512 MB on ≤4 GB, 1024 MB on ≥8 GB), the archive splits automatically into `name.part1.zip`, `name.part2.zip`…; each part is saved and released before the next, file names stay unique across parts, and the output preview shows the part range.
+- **Zip packaging**: pages are streamed into a STORE Zip as they arrive (peak memory ≈ 1×, no full-archive JSZip copy); compression level 0–9 (0 = store, > 0 uses per-part JSZip DEFLATE); Blob download, plus File System Access streaming save where the browser supports it (only browsers such as Chrome / Edge provide this API; Safari falls back to Blob; this describes browser API capability only — the officially supported environment remains Safari + Tampermonkey); output file and folder templates `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}` (default `{subtitle} `); optional image numbering with separator; download original or 1280x resample images.
+- **Very large galleries**: when the estimated size exceeds the per-archive budget (768 MB by default; 384 MB on ≤2 GB devices, 512 MB on ≤4 GB, 1024 MB on ≥8 GB; Safari reports no device memory information and uses the default 768 MB), the archive splits automatically into `name.part1.zip`, `name.part2.zip`…; each part is saved and released before the next, file names stay unique across parts, and the output preview shows the part range.
+- **Image format conversion**: converts downloaded images to JPEG or PNG (default: no conversion; adjustable in Settings → Basic); images already in the target format are left unchanged.
+- **Auto-favorite**: optionally adds a gallery to the chosen favorite folder after its download completes (off by default; enable in Settings → Advanced; requires being logged in with readable favorite categories, and writes to your E-Hentai / ExHentai favorites).
 
 ### Experience & Performance
 
 - Modern Shadow DOM panel with light / dark / follow-system themes and four UI languages (简体中文 / English / 日本語 / 한국어) plus Auto (follow browser); settings save automatically on change.
+- Gallery display title: choose the default title or the Japanese title (gallery subtitle) in Settings → Browse.
 - Large-gallery handling: page thumbnails load page by page with a 2-second lookahead, page lists are windowed, and panel refreshes are coalesced.
-- Verified on a 3000-page gallery (~900 MB): streaming Zip writing kept peak memory around 63 MB (vs ~1.8 GB for a full-archive JSZip copy) and split the output into two parts automatically.
+- Synthetic 3000-page × 300 KB benchmark (~900 MB of synthetic data): streaming Zip writing kept peak memory around 63 MB (vs ~1.8 GB for a full-archive JSZip copy) and split the output into two parts automatically.
 
 ## Installation
 
 **Safari + Tampermonkey is the only officially supported environment.**
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) in Safari.
-2. Open the script install URL and confirm installation when prompted:
+2. Open the [SleazyFork script page](https://sleazyfork.org/en/scripts/613964-e-hentai-exhentai-ultimate) and click the install button at the top of the page; or open the install URL directly and confirm installation when prompted:
 
-   https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
+   https://update.sleazyfork.org/scripts/613964/E-Hentai%20%20ExHentai%20Ultimate.user.js
 
 3. Open any E-Hentai / ExHentai page (gallery page, front page or listing page); the "EH Ultimate" launcher / floating panel appears in the bottom-right corner.
 
-You can also drag [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js) into Tampermonkey's management page, or import it via "Utilities → Import File".
+### Update Channels
+
+- **Installed from SleazyFork**: future versions are published on the [SleazyFork script page](https://sleazyfork.org/en/scripts/613964-e-hentai-exhentai-ultimate), and Tampermonkey updates the script from that page's update URL.
+- **Installed from source**: source and development builds live in the [GitHub repository](https://github.com/yuxic9894/e-hentai-exhentai-ultimate). Install from the raw URL `https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js`, or drag [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js) into Tampermonkey's management page / import it via "Utilities → Import File"; this channel updates from GitHub.
+- Both channels share the same `@namespace` and script name, so installing again from the other channel is recognized by Tampermonkey as the same script and switches the update source.
 
 ### Safari Notes
 
 - Allow Tampermonkey to access `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network` and the Tor onion site in its settings; re-authorize after upgrading if content fails to load.
-- Uses only Tampermonkey's synchronous APIs (`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`, the complete `@grant` list); it does not rely on `unsafeWindow`.
+- Uses only Tampermonkey's legacy `GM_*` APIs (`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`, the complete `@grant` list); it does not rely on `unsafeWindow`.
 - `@connect` is limited to those specific domains and never requests cross-origin access to arbitrary domains.
-- Existing installations from the old repository name or script name do not update automatically — install once from the new URL above.
+- Existing installations from the old repository name or script name do not update automatically — install once from the installation address above.
 
 ## Usage
 
