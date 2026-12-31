@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.74] - 2026-12-31
+
+- **补全本地化元数据 (EHEN-84)**：`src/meta.js` 新增 `@name:ja` / `@description:ja`、`@name:ko` / `@description:ko` 与 `@name:en` / `@description:en`（en 名称与简介文案与默认 `@name` / `@description` 一致），解决 SleazyFork 本地化附加信息（ja / ko / en）提示缺少 `@name:xx` 的问题；无运行时行为变化。
+- **元数据校验**：`scripts/check-userscript.mjs` 增加对 `@name:zh-CN/en/ja/ko` 与对应 `@description` 的检查（必须成对存在、简介与名称不同、`@name:en` / `@description:en` 与默认值一致），源码与产物同步校验。
+- **版本与测试**：版本 2.0.74 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；重建 `e-hentai-exhentai-ultimate.user.js`；`npm run lint` 0 errors；Vitest 59 文件 / 1316 测试全部通过。
+- 版本 2.0.73 → 2.0.74。
+
 ## [2.0.73] - 2026-12-31
 
 - **README 文案与 SleazyFork 安装说明修正 (EHEN-82 F-02 / F-03 / F-07 / F-09)**：四份 README 同步更新；仅文档、版本号与测试版本断言改动，无运行时行为变化。

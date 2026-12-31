@@ -69,6 +69,27 @@ check(
   `src/meta.js @version (${sourceMeta.version && sourceMeta.version[0]}) must match package.json (${pkg.version})`
 );
 
+const localizedLocales = ['zh-CN', 'en', 'ja', 'ko'];
+for (const [label, fields] of [['artifact', artifactMeta], ['src/meta.js', sourceMeta]]) {
+  for (const locale of localizedLocales) {
+    const name = fields[`name:${locale}`];
+    const description = fields[`description:${locale}`];
+    check(name && name.length === 1 && name[0].length > 0, `${label}: missing @name:${locale}`);
+    check(description && description.length === 1 && description[0].length > 0, `${label}: missing @description:${locale}`);
+    if (name && description) {
+      check(description[0] !== name[0], `${label}: @description:${locale} must differ from @name:${locale}`);
+    }
+  }
+  check(
+    fields['name:en'] && fields.name && fields['name:en'][0] === fields.name[0],
+    `${label}: @name:en must match @name`
+  );
+  check(
+    fields['description:en'] && fields.description && fields['description:en'][0] === fields.description[0],
+    `${label}: @description:en must match @description`
+  );
+}
+
 const rawMainUrl =
   'https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js';
 check(

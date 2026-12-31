@@ -1,15 +1,21 @@
 // ==UserScript==
 // @name         E-Hentai / ExHentai Ultimate
 // @name:zh-CN   E-Hentai / ExHentai Ultimate
+// @name:en   E-Hentai / ExHentai Ultimate
+// @name:ja   E-Hentai / ExHentai Ultimate
+// @name:ko   E-Hentai / ExHentai Ultimate
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.73
+// @version      2.0.74
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @description  All-in-one enhancement suite for E-Hentai and ExHentai: manga reader, image manager and smart download manager.
 // @description:zh-CN  E-Hentai / ExHentai 一站式增强套件：漫画阅读器、图片管理与智能下载管理。
+// @description:en   All-in-one enhancement suite for E-Hentai and ExHentai: manga reader, image manager and smart download manager.
+// @description:ja  E-Hentai と ExHentai のためのオールインワン強化スイート：マンガリーダー、画像管理、スマートダウンロード管理。
+// @description:ko  E-Hentai와 ExHentai를 위한 올인원 강화 제품군: 만화 리더, 이미지 관리, 스마트 다운로드 관리.
 // @compatible   safari
 // @author       yuxic9894
 // @license      GPL-3.0
