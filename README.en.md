@@ -53,15 +53,15 @@ Single-gallery and multi-gallery batch downloads with a persistent queue, precis
 - **Reliability**: configurable concurrency (default 5), timeout, slow-speed abort and retry count (default 3); one automatic retry round for failed pages plus manual "retry failed pages"; page/node re-fetch on network errors; built-in SHA-1 checksum verification; quota, IP-ban and suspended-account prompts.
 - **Zip packaging**: pages are streamed into a STORE Zip as they arrive (peak memory ≈ 1×, no full-archive JSZip copy); compression level 0–9 (0 = store, > 0 uses per-part JSZip DEFLATE); Blob download, plus File System Access streaming save where the browser supports it (only browsers such as Chrome / Edge provide this API; Safari falls back to Blob; this describes browser API capability only — the officially supported environment remains Safari + Tampermonkey); output file and folder templates `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}` (default `{subtitle} `); optional image numbering with separator; download original or 1280x resample images.
 - **Very large galleries**: when the estimated size exceeds the per-archive budget (768 MB by default; 384 MB on ≤2 GB devices, 512 MB on ≤4 GB, 1024 MB on ≥8 GB; Safari reports no device memory information and uses the default 768 MB), the archive splits automatically into `name.part1.zip`, `name.part2.zip`…; each part is saved and released before the next, file names stay unique across parts, and the output preview shows the part range.
-- **Image format conversion**: converts downloaded images to JPEG or PNG (default: no conversion; adjustable in Settings → Basic); images already in the target format are left unchanged.
-- **Auto-favorite**: optionally adds a gallery to the chosen favorite folder after its download completes (off by default; enable in Settings → Advanced; requires being logged in with readable favorite categories, and writes to your E-Hentai / ExHentai favorites).
+- **Image format conversion**: converts downloaded images to JPEG or PNG (default: no conversion; adjustable in Settings → Basic); JPEG and PNG are the only target formats, transparent PNG backgrounds are flattened onto white when converting to JPEG, GIFs use the first frame, failed conversions keep the original image, and images already in the target format are left unchanged.
+- **Auto-favorite**: optionally adds a gallery to the chosen category of your E-Hentai site favorites after its download completes (off by default; enable in Settings → Advanced; requires being logged in with readable favorite categories).
 
 ### Experience & Performance
 
 - Modern Shadow DOM panel with light / dark / follow-system themes and four UI languages (简体中文 / English / 日本語 / 한국어) plus Auto (follow browser); settings save automatically on change.
 - Gallery display title: choose the default title or the Japanese title (gallery subtitle) in Settings → Browse.
 - Large-gallery handling: page thumbnails load page by page with a 2-second lookahead, page lists are windowed, and panel refreshes are coalesced.
-- Synthetic 3000-page × 300 KB benchmark (~900 MB of synthetic data): streaming Zip writing kept peak memory around 63 MB (vs ~1.8 GB for a full-archive JSZip copy) and split the output into two parts automatically.
+- 3000-page × 300 KB benchmark (~900 MB of synthetic data): streaming Zip writing kept peak memory around 63 MB (vs ~1.8 GB for a full-archive JSZip copy) and split the output into two parts automatically.
 
 ## Installation
 

@@ -4,9 +4,9 @@
 
 - **README 文案与 SleazyFork 安装说明修正 (EHEN-82 F-02 / F-03 / F-07 / F-09)**：四份 README 同步更新；仅文档、版本号与测试版本断言改动，无运行时行为变化。
 - **F-02 浏览浮层描述**：四份 README 漫画阅读器首条由「覆盖整个页面的模态浮层 / 点击遮罩关闭」改为与实际实现一致的非阻断浮层 (上下留 16px、宽 90vw、透明背景，不拦截页面点击；Esc 或点击浮层外空白关闭)。
-- **F-03 功能披露**：四份 README 功能清单补充图片格式转换 (JPEG / PNG，默认不转换，「设置 → 基础」；已是目标格式的图片保持原样)、自动收藏 (下载完成后加入指定收藏夹分类，默认关闭，「设置 → 高级」，需已登录且能读取收藏夹分类，会写入收藏夹)、图库显示名称 (默认标题 / 日文标题，「设置 → 浏览」)。
+- **F-03 功能披露**：四份 README 功能清单补充图片格式转换 (目标格式仅 JPEG / PNG，默认不转换，「设置 → 基础」；PNG 透明底转 JPEG 垫白，GIF 取首帧，转换失败保留原图，已是目标格式的图片保持原样)、自动收藏 (下载完成后把画廊加入 E-Hentai 站内收藏夹的指定分类，默认关闭，「设置 → 高级」，需已登录且能读取收藏夹分类)、图库显示名称 (默认标题 / 日文标题，「设置 → 浏览」)。
 - **F-07 SleazyFork 安装与更新渠道**：四份 README 顶部增加 SleazyFork 脚本页链接；安装节以 SleazyFork #613964 脚本页与安装地址 `https://update.sleazyfork.org/scripts/613964/E-Hentai%20%20ExHentai%20Ultimate.user.js` 为首选，新增「更新渠道」说明 SleazyFork 安装与 GitHub raw 源码渠道，以及两条渠道共用同一 `@namespace` 与脚本名、从另一渠道再次安装时 Tampermonkey 识别为同一脚本并切换更新源。
-- **F-09 措辞修正**：File System Access API 仅描述浏览器 API 能力并注明 Safari 回退为 Blob、正式支持环境仍为 Safari + Tampermonkey；「同步 API」改为 legacy `GM_*` API；「3000 页大画廊实测」改为「3000 页 × 300 KB 合成基准测试 (约 900 MB，合成数据)」；设备内存分档注明 Safari 不提供设备内存信息、使用默认 768 MB。
+- **F-09 措辞修正**：File System Access API 仅描述浏览器 API 能力并注明 Safari 回退为 Blob、正式支持环境仍为 Safari + Tampermonkey；「同步 API」改为 legacy `GM_*` API；「3000 页大画廊实测」改为「3000 页 × 300 KB 基准测试 (约 900 MB，合成数据)」；设备内存分档注明 Safari 不提供设备内存信息、使用默认 768 MB。
 - **版本与测试**：版本 2.0.73 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；重建 `e-hentai-exhentai-ultimate.user.js`；`npm run lint` 0 errors；Vitest 59 文件 / 1316 测试全部通过。
 - 版本 2.0.72 → 2.0.73。
 
