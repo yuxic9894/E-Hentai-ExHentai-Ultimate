@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.71');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.72');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -4259,7 +4259,7 @@ describe('built userscript long-press range dialog smoke test', () => {
     };
   }
 
-  function longPress(w, btn, holdMs = 2100) {
+  function longPress(w, btn, holdMs = 600) {
     return new Promise((resolve) => {
       btn.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, button: 0 }));
       setTimeout(() => {

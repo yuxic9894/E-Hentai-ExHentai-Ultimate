@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.71
+// @version      2.0.72
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -16783,7 +16783,7 @@
   }
 
   // src/ui/long-press.js
-  var LONG_PRESS_MS = 2e3;
+  var LONG_PRESS_MS = 500;
   var LONG_PRESS_MOVE_PX = 10;
   function createLongPress(options) {
     options = options || {};
@@ -17953,7 +17953,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.71 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.72 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -18975,7 +18975,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.71";
+  var VERSION = "2.0.72";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);

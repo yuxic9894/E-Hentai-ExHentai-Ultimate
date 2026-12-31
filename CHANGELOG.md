@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.72] - 2026-12-31
+
+- **长按调出页码范围输入器改为 0.5 秒 (用户 12-31 05:42)**：`src/ui/long-press.js` `LONG_PRESS_MS` 2000 → 500；图片浏览顶栏 `.ehD-viewer-add` 与列表页 `.ehD-add-btn` 共用的长按控制器默认阈值同步生效；其余逻辑不变（按住期间 `ehD-longpress-pressing` 类、10px 移动阈值、pointerup / pointercancel / pointerleave / scroll 取消、`contextmenu` 阻止、触发后吞掉松手 click、按钮被重渲染替换仍按时触发、pointerup 松手兜底触发）。
+- **测试与工程**：`tests/long-press.test.js`、`tests/listing-buttons.test.js`、`tests/widget.test.js`、`tests/styles.test.js` 同步 0.5 秒断言与计时（短按用例改为 < 500ms，自定义时长用例改为 800ms 以区别于默认值）；`tests/userscript-smoke.test.js` 构建产物冒烟长按按住时长 2100 → 600ms；版本 2.0.72（`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`）；`npm run lint` 0 errors；Vitest 59 文件 / 1316 测试全部通过；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.71 → 2.0.72。
+
 ## [2.0.71] - 2026-12-30
 
 - **第二阶段 2B：重复逻辑合并 (EHEN-72 / EHEN-75 审查 2B-1 / 2B-2 / 2B-3)**：纯等价重构 + ZIP 编码器统一；不改 UI、功能、交互语义、事件名与 payload、下载流程与 ZIP 文件结构；未做 2D / I-06 / I-09 及未批准项。

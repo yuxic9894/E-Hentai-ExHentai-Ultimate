@@ -1,4 +1,4 @@
-var LONG_PRESS_MS = 2000;
+var LONG_PRESS_MS = 500;
 var LONG_PRESS_MOVE_PX = 10;
 
 function createLongPress(options) {

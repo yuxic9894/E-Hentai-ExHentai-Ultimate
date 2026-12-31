@@ -579,8 +579,8 @@ describe('range dialog and long press styles', () => {
     expect(listingCss).toMatch(/\.ehD-add-btn\s*\{[^}]*-webkit-user-select:\s*none;[^}]*user-select:\s*none;[^}]*-webkit-touch-callout:\s*none/);
   });
 
-  it('wires the shared 2s long-press controller into both add buttons', () => {
-    expect(longPressSource).toContain('var LONG_PRESS_MS = 2000;');
+  it('wires the shared 0.5s long-press controller into both add buttons', () => {
+    expect(longPressSource).toContain('var LONG_PRESS_MS = 500;');
     expect(longPressSource).toContain('var LONG_PRESS_MOVE_PX = 10;');
     expect(longPressSource).toContain("['pointerdown', onPointerDown]");
     expect(longPressSource).toContain("['pointermove', onPointerMove]");

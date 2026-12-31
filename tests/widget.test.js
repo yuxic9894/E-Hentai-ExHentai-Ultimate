@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.71');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.72');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -3852,7 +3852,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.71');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.72');
     widget.destroy();
   });
 
@@ -6287,7 +6287,7 @@ describe('gallery display name setting', () => {
   });
 });
 
-function longPressTarget(target, duration = 2000) {
+function longPressTarget(target, duration = 500) {
   target.dispatchEvent(pointerEvent('pointerdown', 100, 100));
   vi.advanceTimersByTime(duration);
   target.dispatchEvent(pointerEvent('pointerup', 100, 100));
@@ -6322,14 +6322,14 @@ describe('viewer and listing range dialog long press', () => {
     return harness;
   }
 
-  it('opens the range dialog after a 2s long press on the viewer add button and suppresses the release click', () => {
+  it('opens the range dialog after a 0.5s long press on the viewer add button and suppresses the release click', () => {
     const harness = openCurrentViewer();
     const { shadow, ui } = harness;
     const btn = shadow.querySelector('.ehD-viewer-add');
     expect(btn).not.toBeNull();
     btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
     expect(btn.classList.contains('ehD-longpress-pressing')).toBe(true);
-    vi.advanceTimersByTime(1999);
+    vi.advanceTimersByTime(499);
     expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
     expect(ui.rangeDialog).toBeNull();
     vi.advanceTimersByTime(1);
@@ -6367,7 +6367,7 @@ describe('viewer and listing range dialog long press', () => {
     expect(shadow.querySelector('.ehD-viewer-add').getAttribute('data-add-state')).toBe('none');
 
     btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
-    vi.advanceTimersByTime(600);
+    vi.advanceTimersByTime(200);
     btn.dispatchEvent(pointerEvent('pointerup', 100, 100));
     click(shadow, '[data-action="range-cancel"]');
     expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
@@ -6382,7 +6382,7 @@ describe('viewer and listing range dialog long press', () => {
     const { shadow } = harness;
     const btn = shadow.querySelector('.ehD-viewer-add');
     btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
-    vi.advanceTimersByTime(1200);
+    vi.advanceTimersByTime(200);
     btn.dispatchEvent(pointerEvent('pointerup', 100, 100));
     const clickEvent = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
     btn.dispatchEvent(clickEvent);
@@ -6409,13 +6409,13 @@ describe('viewer and listing range dialog long press', () => {
       expect(btn.classList.contains('ehD-longpress-pressing'), name).toBe(true);
       cancel();
       expect(btn.classList.contains('ehD-longpress-pressing'), name).toBe(false);
-      vi.advanceTimersByTime(2000);
+      vi.advanceTimersByTime(500);
       expect(shadow.querySelector('.ehD-range-dialog'), name).toBeNull();
       expect(harness.ui.rangeDialog, name).toBeNull();
     }
     btn.dispatchEvent(pointerEvent('pointerdown', 100, 100));
     btn.dispatchEvent(pointerEvent('pointermove', 107, 107));
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(500);
     expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
     harness.widget.destroy();
   });
@@ -6795,7 +6795,7 @@ describe('viewer and listing range dialog long press', () => {
     const live = shadow.querySelector('.ehD-viewer-add');
     live.getBoundingClientRect = () => ({ left: 400, top: 100, width: 32, height: 32, right: 432, bottom: 132 });
     live.dispatchEvent(pointerEvent('pointermove', 103, 102, { composed: true }));
-    vi.advanceTimersByTime(1999);
+    vi.advanceTimersByTime(499);
     expect(shadow.querySelector('.ehD-range-dialog')).toBeNull();
     vi.advanceTimersByTime(1);
     const dialog = shadow.querySelector('.ehD-range-dialog');
@@ -6815,7 +6815,7 @@ describe('viewer and listing range dialog long press', () => {
     const clone2 = btn2.cloneNode(true);
     btn2.parentNode.replaceChild(clone2, btn2);
     clone2.dispatchEvent(pointerEvent('pointerup', 100, 100, { composed: true }));
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(500);
     expect(second.shadow.querySelector('.ehD-range-dialog')).toBeNull();
     second.widget.destroy();
   });
@@ -6825,7 +6825,7 @@ describe('viewer and listing range dialog long press', () => {
     const { shadow, ui } = harness;
     const btn = shadow.querySelector('.ehD-viewer-add');
     btn.dispatchEvent(pointerEvent('pointerdown', 100, 100, { composed: true }));
-    vi.setSystemTime(Date.now() + 2000);
+    vi.setSystemTime(Date.now() + 500);
     btn.dispatchEvent(pointerEvent('pointerup', 100, 100, { composed: true }));
     expect(shadow.querySelector('.ehD-range-dialog')).not.toBeNull();
     expect(ui.rangeDialog).not.toBeNull();
@@ -6838,7 +6838,7 @@ describe('viewer and listing range dialog long press', () => {
     const { shadow, ui } = harness;
     const btn = shadow.querySelector('.ehD-viewer-add');
     btn.dispatchEvent(pointerEvent('pointerdown', 100, 100, { composed: true }));
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(500);
     btn.dispatchEvent(pointerEvent('pointerup', 100, 100, { composed: true }));
     const release = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
     btn.dispatchEvent(release);
