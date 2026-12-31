@@ -82,7 +82,7 @@ E-Hentai / ExHentai Ultimate は、ギャラリーページ・トップページ
 
 ### ブラウザーに関する注意
 
-- Tampermonkey に `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` および Tor onion サイトへのアクセスを許可してください。アップグレード後に読み込めない場合は再許可が必要です。
+- Safari / Chrome / Edge のいずれでも、Tampermonkey に `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` および Tor onion サイトへのアクセスを許可してください（Tampermonkey の設定 / ブラウザーの拡張機能設定）。アップグレード後に読み込めない場合は再許可が必要です。
 - Chrome / Edge では、Tampermonkey 5.3+ で拡張機能の詳細ページの「Allow User Scripts（ユーザースクリプトを許可）」を有効にする必要があります（このトグルは Chrome 138 以降で利用可能。それ以前の Chrome では開発者モードを有効にします）。
 - Tampermonkey の legacy `GM_*` API（`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`、`@grant` はこの 4 つのみ）のみを使用し、`unsafeWindow` には依存しません。
 - `@connect` は上記の特定ドメインのみに限定され、任意のドメインへのクロスオリジンアクセスは要求しません。

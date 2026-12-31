@@ -82,7 +82,7 @@ Single-gallery and multi-gallery batch downloads with a persistent queue, precis
 
 ### Browser Notes
 
-- Allow Tampermonkey to access `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network` and the Tor onion site; re-authorize after upgrading if content fails to load.
+- On Safari / Chrome / Edge, allow Tampermonkey to access `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network` and the Tor onion site (in Tampermonkey settings / browser extension settings); re-authorize after upgrading if content fails to load.
 - On Chrome / Edge, Tampermonkey 5.3+ requires enabling "Allow User Scripts" on the extension details page (the toggle is available in Chrome 138+; Developer Mode works on older Chrome versions).
 - Uses only Tampermonkey's legacy `GM_*` APIs (`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`, the complete `@grant` list); it does not rely on `unsafeWindow`.
 - `@connect` is limited to those specific domains and never requests cross-origin access to arbitrary domains.

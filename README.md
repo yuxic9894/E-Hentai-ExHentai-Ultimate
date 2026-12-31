@@ -82,7 +82,7 @@ E-Hentai / ExHentai Ultimate 是一个完整的浏览器端增强套件，在画
 
 ### 浏览器说明
 
-- 需允许 Tampermonkey 访问 `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` 与 Tor onion 站点；升级后如无法加载请重新授权。
+- Safari / Chrome / Edge 都需允许 Tampermonkey 访问 `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` 与 Tor onion 站点 (在 Tampermonkey 设置 / 浏览器扩展设置中授权)；升级后如无法加载请重新授权。
 - 在 Chrome / Edge 上，Tampermonkey 5.3+ 需在扩展详情页开启「允许用户脚本 (Allow User Scripts)」(该开关自 Chrome 138+ 提供；旧版 Chrome 可开启开发者模式)。
 - 仅使用 Tampermonkey 的 legacy `GM_*` API (`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`，即全部 `@grant`)，不依赖 `unsafeWindow`。
 - `@connect` 仅包含上述具体域名，不请求任意域名的跨域权限。
