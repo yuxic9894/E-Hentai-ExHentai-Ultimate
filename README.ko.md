@@ -4,7 +4,7 @@
 
 E-Hentai와 ExHentai를 위한 올인원 강화 제품군으로, 만화 리더, 이미지 관리, 고급 다운로드 관리를 하나로 통합했습니다.
 
-- **버전:** 2.0.74
+- **버전:** 2.0.75
 - **스크립트 파일:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **저장소:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork:** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/ko/scripts/613964-e-hentai-exhentai-ultimate)
@@ -51,7 +51,7 @@ E-Hentai / ExHentai Ultimate는 갤러리 페이지, 첫 페이지, 목록 페�
 - **대기열과 영속성**: 현재 갤러리를 바로 시작하거나 갤러리/목록 페이지에서 갤러리를 목록에 추가합니다(최대 200개, 순서대로 처리). 목록은 유저스크립트 저장소를 통해 새로고침, 페이지 이동, 탭 전환 후에도 유지됩니다.
 - **진행률과 제어**: 현재 작업 패널에 백분율, 속도, 다운로드한 크기, 성공 / 실패 / 대기 개수, 페이지별 목록을 표시하고, 목록에는 항목별 상태를 표시하며, 런처에는 현재 진행률, 대기열 수, 실패 수를 표시합니다. 일시정지(진행 중인 이미지가 끝날 때까지 대기)와 재개, 취소(다운로드한 페이지가 있으면 부분 압축 파일로 저장), 다운로드한 이미지 강제 저장, 실패 페이지 재시도, 단일 페이지 중단, 설정 → 고급의 로그를 지원합니다.
 - **안정성**: 동시 다운로드 수(기본 5), 제한 시간, 저속 시 중단, 재시도 횟수(기본 3)를 설정할 수 있습니다. 실패 페이지는 자동으로 한 차례 재시도하며 수동 "실패 페이지 재시도"도 가능합니다. 네트워크 오류 시 페이지/노드를 다시 가져오고 SHA-1 체크섬 검증을 내장하며 할당량 부족, IP 차단, 계정 정지 등을 안내합니다.
-- **Zip 패키징**: 페이지는 도착하는 대로 STORE Zip에 스트리밍 기록됩니다(피크 메모리 약 1×, JSZip 전체 복사 없음). 압축 수준 0~9(0은 무압축, > 0이면 분할별 JSZip DEFLATE), Blob 다운로드와 브라우저가 지원할 때의 File System Access API 스트리밍 저장(이 API는 Chrome / Edge 등에만 있으며 Safari는 Blob으로 대체. 이는 브라우저 API 기능 설명일 뿐 공식 지원 환경은 여전히 Safari + Tampermonkey입니다)을 지원합니다. 파일 이름과 폴더 이름은 `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}`를 지원하며 기본값은 `{subtitle} `입니다. 이미지 번호와 구분자 설정, 원본 또는 1280x 축소 이미지 다운로드를 지원합니다.
+- **Zip 패키징**: 페이지는 도착하는 대로 STORE Zip에 스트리밍 기록됩니다(피크 메모리 약 1×, JSZip 전체 복사 없음). 압축 수준 0~9(0은 무압축, > 0이면 분할별 JSZip DEFLATE), Blob 다운로드와 브라우저가 지원할 때의 File System Access API 스트리밍 저장(Chrome / Edge가 이 API를 지원하며 Safari는 Blob으로 대체)을 지원합니다. 파일 이름과 폴더 이름은 `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}`를 지원하며 기본값은 `{subtitle} `입니다. 이미지 번호와 구분자 설정, 원본 또는 1280x 축소 이미지 다운로드를 지원합니다.
 - **초대형 갤러리**: 예상 크기가 단일 압축 파일 예산(기본 768 MB, ≤2 GB 기기 384 MB, ≤4 GB 기기 512 MB, ≥8 GB 기기 1024 MB; Safari는 기기 메모리 정보를 제공하지 않아 기본 768 MB를 사용)을 넘으면 `이름.part1.zip`, `이름.part2.zip`…으로 자동 분할됩니다. 각 분할은 저장 후 즉시 해제한 뒤 다음 분할을 처리하며, 분할 간 파일 이름이 중복되지 않고 출력 미리보기에 분할 범위가 표시됩니다.
 - **이미지 형식 변환**: 다운로드한 이미지를 JPEG 또는 PNG로 변환할 수 있습니다(기본값은 변환 안 함, 「설정 → 기본」에서 변경). 변환 대상은 JPEG / PNG 두 형식뿐이며, PNG 투명 배경을 JPEG로 변환할 때는 흰색으로 채우고, GIF는 첫 프레임을 사용하며, 변환에 실패하면 원본 이미지를 유지합니다. 이미 변환 대상 형식인 이미지는 그대로 유지됩니다.
 - **즐겨찾기 자동 추가**: 다운로드가 완료되면 E-Hentai 사이트 즐겨찾기의 지정 분류에 갤러리를 자동으로 추가할 수 있습니다(기본값은 꺼짐, 「설정 → 고급」에서 켜기; 로그인했고 즐겨찾기 분류를 불러올 수 있을 때만 사용 가능).
@@ -65,9 +65,9 @@ E-Hentai / ExHentai Ultimate는 갤러리 페이지, 첫 페이지, 목록 페�
 
 ## 설치
 
-**Safari + Tampermonkey가 유일한 공식 지원 환경입니다.**
+**공식 지원 환경: Safari / Chrome / Edge + Tampermonkey.**
 
-1. Safari에서 [Tampermonkey](https://www.tampermonkey.net/)를 설치합니다.
+1. Safari / Chrome / Edge에서 [Tampermonkey](https://www.tampermonkey.net/)를 설치합니다.
 2. [SleazyFork 스크립트 페이지](https://sleazyfork.org/ko/scripts/613964-e-hentai-exhentai-ultimate)를 열고 페이지 상단의 설치 버튼을 클릭합니다. 설치 URL을 직접 열어 확장 프로그램 안내에 따라 설치를 확인할 수도 있습니다:
 
    https://update.sleazyfork.org/scripts/613964/E-Hentai%20%20ExHentai%20Ultimate.user.js
@@ -80,9 +80,10 @@ E-Hentai / ExHentai Ultimate는 갤러리 페이지, 첫 페이지, 목록 페�
 - **소스에서 설치**: 소스와 개발 빌드는 [GitHub 저장소](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)에 있습니다. raw URL `https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js`에서 설치하거나, 저장소의 [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)를 Tampermonkey 관리 페이지로 끌어다 놓거나 "유틸리티 → 파일 가져오기"로 가져옵니다. 이 채널은 GitHub 저장소를 따라 업데이트됩니다.
 - 두 채널은 같은 `@namespace`와 스크립트 이름을 사용하므로 다른 채널에서 다시 설치하면 Tampermonkey가 같은 스크립트로 인식하고 업데이트 소스를 전환합니다.
 
-### Safari 참고
+### 브라우저 참고
 
-- Tampermonkey 설정에서 `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network` 및 Tor onion 사이트에 대한 접근을 허용해야 합니다. 업그레이드 후 로드되지 않으면 다시 허용하세요.
+- Tampermonkey가 `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network` 및 Tor onion 사이트에 접근할 수 있도록 허용해야 합니다. 업그레이드 후 로드되지 않으면 다시 허용하세요.
+- Chrome / Edge에서는 Tampermonkey 5.3+의 확장 프로그램 세부정보 페이지에서 "Allow User Scripts(사용자 스크립트 허용)"를 켜야 합니다(이 토글은 Chrome 138 이상에서 제공되며, 이전 Chrome 버전에서는 개발자 모드를 사용).
 - Tampermonkey의 legacy `GM_*` API(`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`, `@grant` 전체 목록)만 사용하며 `unsafeWindow`에 의존하지 않습니다.
 - `@connect`는 위의 특정 도메인으로만 제한되며 임의 도메인에 대한 교차 출처 권한을 요청하지 않습니다.
 - 이전 저장소 이름이나 이전 스크립트 이름으로 설치한 환경은 자동 업데이트되지 않습니다. 위의 설치 주소에서 한 번 다시 설치하세요.

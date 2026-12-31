@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.74
+// @version      2.0.75
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -17,6 +17,8 @@
 // @description:ko   E-Hentai와 ExHentai를 위한 올인원 강화 제품군으로, 만화 리더, 이미지 관리, 고급 다운로드 관리를 하나로 통합했습니다.
 // @description:en   All-in-one enhancement suite for E-Hentai and ExHentai: manga reader, image manager and smart download manager.
 // @compatible   safari
+// @compatible   chrome
+// @compatible   edge
 // @author       yuxic9894
 // @license      GPL-3.0
 // @include      http://exhentai.org/*

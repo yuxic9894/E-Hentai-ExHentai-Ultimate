@@ -178,14 +178,21 @@ check(
   sourceMeta.connect && new Set(sourceMeta.connect).size === sourceMeta.connect.length,
   'src/meta.js: duplicate @connect entries'
 );
-check(
-  artifactMeta.compatible && artifactMeta.compatible.some((value) => value.toLowerCase() === 'safari'),
-  'artifact: missing @compatible safari'
-);
-check(
-  sourceMeta.compatible && sourceMeta.compatible.some((value) => value.toLowerCase() === 'safari'),
-  'src/meta.js: missing @compatible safari'
-);
+const expectedCompatible = ['safari', 'chrome', 'edge'];
+for (const [label, fields] of [['artifact', artifactMeta], ['src/meta.js', sourceMeta]]) {
+  for (const browser of expectedCompatible) {
+    check(
+      fields.compatible && fields.compatible.some((value) => value.toLowerCase() === browser),
+      `${label}: missing @compatible ${browser}`
+    );
+  }
+  check(
+    fields.compatible &&
+      fields.compatible.length === expectedCompatible.length &&
+      fields.compatible.every((value) => expectedCompatible.includes(value.toLowerCase())),
+    `${label}: expected only ${expectedCompatible.join(', ')} @compatible entries`
+  );
+}
 const expectedGrants = ['GM_getValue', 'GM_setValue', 'GM_xmlhttpRequest', 'GM_info'];
 for (const grant of expectedGrants) {
   check(artifactMeta.grant && artifactMeta.grant.includes(grant), `artifact: missing @grant ${grant}`);
@@ -221,5 +228,6 @@ if (errors.length) {
 
 console.log(
   `Userscript metadata OK: @name="${artifactMeta.name[0]}", @version=${version}, ` +
-    `${artifactMeta.include.length} @include, ${artifactMeta.connect.length} @connect, ${artifactMeta.grant.length} @grant`
+    `${artifactMeta.include.length} @include, ${artifactMeta.connect.length} @connect, ${artifactMeta.grant.length} @grant, ` +
+    `@compatible=${artifactMeta.compatible.join('/')}`
 );

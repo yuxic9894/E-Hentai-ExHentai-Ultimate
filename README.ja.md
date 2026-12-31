@@ -4,7 +4,7 @@
 
 E-Hentai と ExHentai のためのオールインワン強化スイート。マンガリーダー、画像管理、高度なダウンロード管理をひとつにまとめました。
 
-- **バージョン：** 2.0.74
+- **バージョン：** 2.0.75
 - **スクリプトファイル：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **リポジトリ：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork：** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/ja/scripts/613964-e-hentai-exhentai-ultimate)
@@ -51,7 +51,7 @@ E-Hentai / ExHentai Ultimate は、ギャラリーページ・トップページ
 - **キューと永続化**：現在のギャラリーを直接開始するか、ギャラリーページ / 一覧ページからリストに追加（最大 200 件、順番に処理）。リストはユーザースクリプトのストレージを通じてリロード・ページ移動・タブ間で保持されます。
 - **進捗と操作**：現在のタスクパネルにパーセント、速度、ダウンロード済みサイズ、成功 / 失敗 / 待機の件数、ページごとの一覧を表示。リストには各項目の状態を表示。ランチャーには現在の進捗、キュー件数、失敗件数を表示。一時停止（処理中の画像の完了を待つ）と再開、キャンセル（ダウンロード済みページがあれば部分アーカイブとして保存）、ダウンロード済み画像の強制保存、失敗ページのリトライ、単一ページの中止、設定 → 詳細のログに対応。
 - **信頼性**：同時ダウンロード数（既定 5）、タイムアウト、低速時の中止、リトライ回数（既定 3）を設定可能。失敗ページは自動で 1 ラウンド再試行し、手動の「失敗ページを再試行」も可能。ネットワークエラー時はページ / ノードを再取得。SHA-1 チェックサム検証を内蔵し、クォータ不足・IP 一時停止・アカウント停止などを通知。
-- **Zip パッケージング**：ページは到着順に STORE Zip へストリーミング書き込み（ピークメモリ約 1×、JSZip による全体コピーなし）。圧縮レベル 0〜9（0 は無圧縮、> 0 では分割ごとに JSZip DEFLATE）。Blob ダウンロードに加え、ブラウザーが対応している場合は File System Access API によるストリーミング保存（この API を備えるのは Chrome / Edge などのみで、Safari は Blob にフォールバック。これはブラウザー API の機能の説明であり、公式サポート環境は引き続き Safari + Tampermonkey です）。ファイル名・フォルダー名は `{gid}`、`{token}`、`{title}`、`{subtitle}`、`{category}`、`{uploader}` に対応（既定 `{subtitle} `）。画像番号と区切り文字の付与も可能。原画像または 1280x 縮小画像をダウンロードできます。
+- **Zip パッケージング**：ページは到着順に STORE Zip へストリーミング書き込み（ピークメモリ約 1×、JSZip による全体コピーなし）。圧縮レベル 0〜9（0 は無圧縮、> 0 では分割ごとに JSZip DEFLATE）。Blob ダウンロードに加え、ブラウザーが対応している場合は File System Access API によるストリーミング保存（Chrome / Edge がこの API に対応しており、Safari は Blob にフォールバックします）。ファイル名・フォルダー名は `{gid}`、`{token}`、`{title}`、`{subtitle}`、`{category}`、`{uploader}` に対応（既定 `{subtitle} `）。画像番号と区切り文字の付与も可能。原画像または 1280x 縮小画像をダウンロードできます。
 - **超大規模ギャラリー**：推定サイズが 1 アーカイブの予算（既定 768 MB、≤2 GB の端末は 384 MB、≤4 GB は 512 MB、≥8 GB は 1024 MB。Safari は端末のメモリ情報を提供しないため既定の 768 MB を使用）を超えると、`名前.part1.zip`、`名前.part2.zip`… に自動分割。各分割は保存後に解放してから次へ進み、分割間でファイル名の重複を防ぎ、出力プレビューに分割範囲を表示します。
 - **画像形式の変換**：ダウンロードした画像を JPEG または PNG に変換できます（既定は変換なし、「設定 → 基本」で変更）。変換先は JPEG / PNG の 2 形式のみで、PNG の透明背景を JPEG に変換する場合は白で塗りつぶし、GIF は最初のフレームを使用し、変換に失敗した場合は元の画像を保持します。変換先の形式と同じ画像はそのまま保持されます。
 - **お気に入りへの自動追加**：ダウンロード完了後、E-Hentai サイト内のお気に入りの指定カテゴリへギャラリーを自動追加できます（既定は無効、「設定 → 詳細」で有効化。ログイン済みでお気に入りカテゴリを取得できる場合のみ利用可能）。
@@ -65,9 +65,9 @@ E-Hentai / ExHentai Ultimate は、ギャラリーページ・トップページ
 
 ## インストール
 
-**Safari + Tampermonkey が唯一の公式サポート環境です。**
+**公式サポート環境：Safari / Chrome / Edge + Tampermonkey。**
 
-1. Safari に [Tampermonkey](https://www.tampermonkey.net/) をインストールします。
+1. Safari / Chrome / Edge に [Tampermonkey](https://www.tampermonkey.net/) をインストールします。
 2. [SleazyFork のスクリプトページ](https://sleazyfork.org/ja/scripts/613964-e-hentai-exhentai-ultimate) を開き、ページ上部のインストールボタンをクリックします。インストール URL を直接開き、拡張機能の指示に従ってインストールを確認することもできます：
 
    https://update.sleazyfork.org/scripts/613964/E-Hentai%20%20ExHentai%20Ultimate.user.js
@@ -80,9 +80,10 @@ E-Hentai / ExHentai Ultimate は、ギャラリーページ・トップページ
 - **ソースからインストール**：ソースと開発版は [GitHub リポジトリ](https://github.com/yuxic9894/e-hentai-exhentai-ultimate) にあります。raw URL `https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js` からインストールするか、リポジトリの [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js) を Tampermonkey の管理ページにドラッグする / 「ユーティリティ → ファイルをインポート」からインポートします。このチャネルは GitHub リポジトリに追従して更新されます。
 - 両チャネルは同じ `@namespace` とスクリプト名を使っているため、もう一方のチャネルから再インストールすると Tampermonkey は同じスクリプトと認識し、更新元を切り替えます。
 
-### Safari に関する注意
+### ブラウザーに関する注意
 
-- Tampermonkey の設定で `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` および Tor onion サイトへのアクセスを許可してください。アップグレード後に読み込めない場合は再許可が必要です。
+- Tampermonkey に `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` および Tor onion サイトへのアクセスを許可してください。アップグレード後に読み込めない場合は再許可が必要です。
+- Chrome / Edge では、Tampermonkey 5.3+ で拡張機能の詳細ページの「Allow User Scripts（ユーザースクリプトを許可）」を有効にする必要があります（このトグルは Chrome 138 以降で利用可能。それ以前の Chrome では開発者モードを有効にします）。
 - Tampermonkey の legacy `GM_*` API（`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`、`@grant` はこの 4 つのみ）のみを使用し、`unsafeWindow` には依存しません。
 - `@connect` は上記の特定ドメインのみに限定され、任意のドメインへのクロスオリジンアクセスは要求しません。
 - 旧リポジトリ名・旧スクリプト名でインストール済みの環境は自動更新されません。上記のインストール先から一度再インストールしてください。

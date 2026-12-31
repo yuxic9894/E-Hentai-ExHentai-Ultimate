@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.75] - 2026-12-31
+
+- **兼容性文案改为 Safari / Chrome / Edge + Tampermonkey (用户 12-31 07:54 确认)**：四份 README 安装节「唯一正式支持环境 Safari + Tampermonkey」改为「正式支持环境：Safari / Chrome / Edge + Tampermonkey」，安装第 1 步改为在 Safari / Chrome / Edge 中安装 Tampermonkey；「Safari 说明」改为「浏览器说明」，域名授权条不再限定在 Tampermonkey 设置中，并新增 Chrome / Edge 上 Tampermonkey 5.3+ 需在扩展详情页开启「允许用户脚本 (Allow User Scripts)」(该开关自 Chrome 138+ 提供；旧版 Chrome 可开启开发者模式) 的说明；Zip 打包条的 File System Access API 措辞改为「Chrome / Edge 支持该 API，Safari 回退为 Blob」，删除「正式支持环境仍为 Safari + Tampermonkey」的旧限定；保留 store-in-fs 与真实浏览器特性检测，不为其它脚本管理器增加适配层/回退。
+- **元数据与校验**：`src/meta.js` 新增 `@compatible chrome` 与 `@compatible edge` (与 `@compatible safari` 并列)；`scripts/check-userscript.mjs` 改为要求源码与产物均且仅包含 `safari` / `chrome` / `edge` 三项 `@compatible`，并在通过日志中输出 `@compatible` 列表。
+- **版本与测试**：版本 2.0.75 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；重建 `e-hentai-exhentai-ultimate.user.js`；`npm run lint` 0 errors；Vitest 59 文件 / 1316 测试全部通过。
+- 版本 2.0.74 → 2.0.75。
+
 ## [2.0.74] - 2026-12-31
 
 - **补全本地化元数据 (EHEN-84)**：`src/meta.js` 在 `@name:zh-CN` / `@description:zh-CN` 之后新增 `@name:ja` / `@description:ja`、`@name:ko` / `@description:ko`（文案取自 `README.ja.md` / `README.ko.md` 简介句，未改写）与 `@name:en` / `@description:en`（en 名称与简介文案与默认 `@name` / `@description` 一致），解决 SleazyFork 本地化附加信息（ja / ko / en）提示缺少 `@name:xx` 的问题；无运行时行为变化。
