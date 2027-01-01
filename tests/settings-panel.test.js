@@ -65,7 +65,7 @@ describe('v2 settings schema', () => {
     expect(getSchemaEntry('viewer-image').default).toBe('resample');
     expect(getSchemaEntry('viewer-image').options.map((option) => option[0])).toEqual(['resample', 'full']);
     expect(getSchemaEntry('viewer-reading').default).toBe('single');
-    expect(getSchemaEntry('viewer-zoom').default).toBe(false);
+    expect(getSchemaEntry('viewer-zoom').default).toBe(true);
     expect(getSchemaEntry('gallery-title').default).toBe('default');
     expect(getSchemaEntry('gallery-title').action).toBe('set-gallery-title');
     expect(getSchemaEntry('gallery-title').options.map((option) => option[0])).toEqual(['default', 'japanese']);
@@ -153,7 +153,7 @@ describe('renderSettingsTab', () => {
     expect(zoomRow.textContent).toContain('双击');
     expect(zoomRow.textContent).toContain('滚轮');
     expect(zoomRow.textContent).not.toContain('缩放按钮');
-    expect(control(panel, 'viewer-zoom').checked).toBe(false);
+    expect(control(panel, 'viewer-zoom').checked).toBe(true);
     const readingRow = panel.querySelector('[data-action="set-viewer-reading"]').closest('.ehD-setting-row');
     expect(readingRow.textContent).toContain('阅读模式');
     expect(readingRow.querySelector('[data-value="single"]').textContent).toBe('单页模式');
@@ -609,7 +609,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     control(viewerPanel, 'viewer-batch').value = '0';
     const viewerRaw = readSettingsPanel(viewerPanel);
     expect(viewerRaw['viewer-batch']).toBe(1);
-    expect(viewerRaw['viewer-zoom']).toBe(false);
+    expect(viewerRaw['viewer-zoom']).toBe(true);
     const normalized = normalizeSetting(Object.assign({}, raw, viewerRaw));
     expect(normalized['timeout']).toBe(300);
     expect(normalized['number-separator']).toBe('');

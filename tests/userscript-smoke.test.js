@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.78');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.79');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -575,7 +575,7 @@ describe('built userscript smoke test', () => {
       expect(secondStrip.querySelector('.ehD-viewer-strip-cover .ehD-sprite-inner').getAttribute('style')).toContain('sprite.webp');
       const switchToasts = shadow.querySelectorAll('.ehD-toast');
       expect(switchToasts[switchToasts.length - 1].textContent).toBe('下一个画廊：Second Gallery Title');
-      expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭');
+      expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭 · 滚轮缩放 · 双击切换');
       shadow.querySelector('.ehD-viewer').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
       await waitFor(() => {
         const sr = getShadow(w);

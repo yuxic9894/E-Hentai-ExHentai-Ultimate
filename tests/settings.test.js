@@ -69,7 +69,7 @@ describe('normalizeSetting', () => {
     expect(d['gallery-title']).toBe('default');
     expect(d['viewer-image']).toBe('resample');
     expect(d['viewer-batch']).toBe(5);
-    expect(d['viewer-zoom']).toBe(false);
+    expect(d['viewer-zoom']).toBe(true);
     expect(d['viewer-reading']).toBe('single');
     expect(d['download-image']).toBe('original');
     expect(d['convert-image']).toBe('none');
@@ -124,13 +124,13 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({})['viewer-reading']).toBe('single');
   });
 
-  it('normalizes viewer-zoom to a boolean with a false default', () => {
+  it('normalizes viewer-zoom to a boolean with a true default', () => {
     expect(normalizeSetting({ 'viewer-zoom': false })['viewer-zoom']).toBe(false);
     expect(normalizeSetting({ 'viewer-zoom': true })['viewer-zoom']).toBe(true);
-    expect(normalizeSetting({ 'viewer-zoom': 'false' })['viewer-zoom']).toBe(false);
-    expect(normalizeSetting({ 'viewer-zoom': 0 })['viewer-zoom']).toBe(false);
-    expect(normalizeSetting({ 'viewer-zoom': null })['viewer-zoom']).toBe(false);
-    expect(normalizeSetting({})['viewer-zoom']).toBe(false);
+    expect(normalizeSetting({ 'viewer-zoom': 'false' })['viewer-zoom']).toBe(true);
+    expect(normalizeSetting({ 'viewer-zoom': 0 })['viewer-zoom']).toBe(true);
+    expect(normalizeSetting({ 'viewer-zoom': null })['viewer-zoom']).toBe(true);
+    expect(normalizeSetting({})['viewer-zoom']).toBe(true);
   });
 
   it('normalizes panel-dock to tl, tr, bl or br with a br default', () => {

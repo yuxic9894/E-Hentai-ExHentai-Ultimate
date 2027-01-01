@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.78');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.79');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1123,10 +1123,10 @@ describe('settings tab', () => {
     batch.dispatchEvent(new Event('change', { bubbles: true }));
     expect(savedSettings[savedSettings.length - 1]['viewer-batch']).toBe(10);
     const zoom = shadow.querySelector('[data-setting="viewer-zoom"]');
-    expect(zoom.checked).toBe(false);
-    zoom.checked = true;
+    expect(zoom.checked).toBe(true);
+    zoom.checked = false;
     zoom.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(savedSettings[savedSettings.length - 1]['viewer-zoom']).toBe(true);
+    expect(savedSettings[savedSettings.length - 1]['viewer-zoom']).toBe(false);
   });
 
   it('renders the viewer image source segment and saves full-resolution mode', () => {
@@ -1150,7 +1150,7 @@ describe('settings tab', () => {
     expect(batch.value).toBe('5');
     expect(shadow.querySelector('[data-action="set-viewer-reading"][data-value="single"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('false');
-    expect(shadow.querySelector('[data-setting="viewer-zoom"]').checked).toBe(false);
+    expect(shadow.querySelector('[data-setting="viewer-zoom"]').checked).toBe(true);
     click(shadow, '[data-action="set-viewer-image"][data-value="full"]');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="full"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
@@ -1723,7 +1723,7 @@ describe('page image viewer', () => {
     expect(shadow.querySelector('.ehD-viewer-nav--next').disabled).toBe(false);
     expect(shadow.querySelector('.ehD-viewer-step[data-action="viewer-prev"]').textContent).toContain('上一页');
     expect(shadow.querySelector('.ehD-viewer-step[data-action="viewer-next"]').textContent).toContain('下一页');
-    expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭');
+    expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭 · 滚轮缩放 · 双击切换');
     click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
     expect(ui.viewer.page).toBe(2);
     expect(shadow.querySelector('.ehD-viewer-page').textContent).toBe('第 2 / 15 页');
@@ -4073,7 +4073,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.78');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.79');
     widget.destroy();
   });
 
@@ -5359,30 +5359,30 @@ describe('viewer zoom via double-click', () => {
     return harness;
   }
 
-  it('has no zoom buttons and ignores double-click and pinch by default on a fresh install', () => {
+  it('enables zoom by default on a fresh install and still has no zoom buttons', () => {
     const harness = createHarness({
       queue,
       pagesByKey: { [queue[0].id]: pages },
       splitTotal: 3,
     });
     harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
-    expect(harness.ui.settingsSaved['viewer-zoom']).toBe(false);
+    expect(harness.ui.settingsSaved['viewer-zoom']).toBe(true);
     expect(harness.shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
     expect(harness.shadow.querySelector('[data-action="viewer-zoom-toggle"]')).toBeNull();
     expect(harness.shadow.querySelector('[data-action="viewer-zoom-reset"]')).toBeNull();
     expect(harness.shadow.querySelector('.ehD-viewer-zoom-value')).toBeNull();
-    expect(harness.shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭');
+    expect(harness.shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭 · 滚轮缩放 · 双击切换');
     const stage = harness.shadow.querySelector('.ehD-viewer-stage');
     const dbl = dblclickEvent();
     stage.dispatchEvent(dbl);
-    expect(dbl.defaultPrevented).toBe(false);
-    expect(harness.ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
-    expect(harness.shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
+    expect(dbl.defaultPrevented).toBe(true);
+    expect(harness.ui.viewerZoom).toEqual({ scale: 1.5, tx: 0, ty: 0 });
+    expect(harness.shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('scale(1.5)');
     const move = touchEvent('touchmove', [[50, 100], [250, 100]]);
     stage.dispatchEvent(touchEvent('touchstart', [[100, 100], [200, 100]]));
     stage.dispatchEvent(move);
-    expect(move.defaultPrevented).toBe(false);
-    expect(harness.ui.viewerZoom.scale).toBe(1);
+    expect(move.defaultPrevented).toBe(true);
+    expect(harness.ui.viewerZoom.scale).toBeCloseTo(3, 4);
   });
 
   it('renders the zoom layer at 100% without zoom controls and hints wheel and double-click zoom', () => {

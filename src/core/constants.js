@@ -18,7 +18,7 @@ var DEFAULT_SETTINGS = {
 	'gallery-title': 'default',
 	'viewer-image': 'resample',
 	'viewer-batch': 5,
-	'viewer-zoom': false,
+	'viewer-zoom': true,
 	'viewer-reading': 'single',
 	'download-image': 'original',
 	'convert-image': 'none',

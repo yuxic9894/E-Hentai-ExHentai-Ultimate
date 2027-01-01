@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.79] - 2027-01-01
+
+- **「图片缩放」设置默认改为开启 (用户 2027-01-01 03:21「「图片缩放」可以改成默认打开」)**：`src/core/constants.js` 的 `DEFAULT_SETTINGS['viewer-zoom']` 由 `false` 改为 `true`，`src/ui/panel-settings.js` 设置项 schema 的 `default` 同步改为 `true`；`normalizeSetting` 逻辑不变 (非布尔值仍回退默认，现在回退为开启；显式保存 `false` 的用户仍保持关闭)。新安装与未保存过该设置的用户默认启用滚轮 / 双指捏合 / 双击缩放，可在「设置 → 浏览」中关闭。
+- **文案与文档**：四份 README 的「图片缩放」描述由「默认关闭，可在设置 → 浏览中开启」改为「默认开启，可在设置 → 浏览中关闭」(en / ja / ko 同步)；i18n `s.viewer-zoom` 文案未写默认值，保持不变。
+- **测试与工程**：`tests/settings.test.js`、`tests/settings-panel.test.js`、`tests/widget.test.js` 中默认值断言与依赖默认关闭的用例同步改为默认开启 (显式 `'viewer-zoom': false` 的关闭用例保持不变)；`tests/userscript-smoke.test.js` 与 `tests/widget.test.js` 的查看器提示文案断言同步为默认开启后的提示；版本 2.0.79 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；`npm run lint` 0 errors；Vitest 59 文件 / 1339 测试全部通过；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.78 → 2.0.79。
+
 ## [2.0.78] - 2027-01-01
 
 - **面板最小化按钮提示文案改为中性表述**：v2.0.77 加入四角停靠后，面板头部最小化按钮 (`data-action="minimize"`) 的 `title` / `aria-label` 文案「缩小到右下角」/「Minimize to corner」/「右下に最小化」/「오른쪽 아래로 최소화」在停靠左上 / 右上 / 左下时不准确；四语言同步改为中性文案：zh-CN `最小化`、en `Minimize`、ja `最小化`、ko `최소화`。仅改 `panel.minimize` 一个 i18n key，其它文案、逻辑与 UI 不变。

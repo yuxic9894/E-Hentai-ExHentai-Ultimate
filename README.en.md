@@ -4,7 +4,7 @@
 
 An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.78
+- **Version:** 2.0.79
 - **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork:** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/en/scripts/613964-e-hentai-exhentai-ultimate)
@@ -25,7 +25,7 @@ Read directly on the gallery page, listing pages and download list without openi
 
 - **In-page browsing overlay**: a non-blocking overlay (90vw wide, 16px top/bottom inset, transparent background; the page stays clickable; Esc or clicking outside closes it), opened from page thumbnails (current gallery, listing detail or download-list detail) or the eye button on listing pages.
 - **Page navigation**: ←/→ keys, side and footer buttons, page counter, and click-to-jump from the bottom filmstrip.
-- **Image zoom**: zoom around the mouse pointer with the wheel (plain wheel in Single Page mode; Ctrl / ⌘ + wheel in Continuous mode), up to the original image resolution (1:1 pixels, capped at 5×); two-finger pinch zoom; double-click the image to toggle between 100% and 150% (below 150% zooms to 150% centered, otherwise returns to 100% and resets pan; when the limit is below 150% it zooms to the limit, and does nothing when the limit is 100%); drag to pan when zoomed, reset to 100% on page change in Single Page mode, and off by default; enable it in Settings → Browse.
+- **Image zoom**: zoom around the mouse pointer with the wheel (plain wheel in Single Page mode; Ctrl / ⌘ + wheel in Continuous mode), up to the original image resolution (1:1 pixels, capped at 5×); two-finger pinch zoom; double-click the image to toggle between 100% and 150% (below 150% zooms to 150% centered, otherwise returns to 100% and resets pan; when the limit is below 150% it zooms to the limit, and does nothing when the limit is 100%); drag to pan when zoomed, reset to 100% on page change in Single Page mode, and on by default; disable it in Settings → Browse.
 - **Continuous mode**: Single Page by default; switch to Continuous in Settings → Browse to read pages vertically. Only pages near the viewport are loaded (reusing the browsing image loader and the 40-entry / 100 MB LRU cache) with aspect-ratio placeholders for stable scrolling; the page counter and filmstrip follow the scroll position, and ←/→ keys or filmstrip clicks jump to the previous/next page.
 - **Two image modes**: 1280x resample by default — switch between 1280x resample and original image with one button; originals fall back to 1280x when quota is exhausted; loaded resample/original images use a 40-entry / 100 MB LRU cache.
 - **Preloading**: 1–10 pages before and after the current page (default 5, adjustable in Settings → Browse) in resample and original modes.
