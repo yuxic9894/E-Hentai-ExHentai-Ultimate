@@ -20,7 +20,7 @@ var DEFAULT_SETTINGS = {
 	'viewer-batch': 5,
 	'viewer-zoom': true,
 	'viewer-reading': 'single',
-	'download-image': 'original',
+	'download-image': 'resample',
 	'convert-image': 'none',
 	'panel-dock': 'br'
 };
@@ -52,6 +52,7 @@ var VIEWER_READING_MODES = ['single', 'continuous'];
 var VIEWER_ZOOM_MIN = 1;
 var VIEWER_ZOOM_MAX = 5;
 var VIEWER_ZOOM_TOGGLE = 1.5;
+var VIEWER_ZOOM_MIN_REACH = 2.5;
 var VIEWER_ZOOM_WHEEL_K = 0.0015;
 var VIEWER_SWIPE_THRESHOLD = 48;
 var VIEWER_SWIPE_SLOP = 8;
@@ -122,6 +123,7 @@ export {
 	VIEWER_ZOOM_MIN,
 	VIEWER_ZOOM_MAX,
 	VIEWER_ZOOM_TOGGLE,
+	VIEWER_ZOOM_MIN_REACH,
 	VIEWER_ZOOM_WHEEL_K,
 	VIEWER_SWIPE_THRESHOLD,
 	VIEWER_SWIPE_SLOP,

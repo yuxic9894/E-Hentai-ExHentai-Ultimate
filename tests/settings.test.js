@@ -71,7 +71,7 @@ describe('normalizeSetting', () => {
     expect(d['viewer-batch']).toBe(5);
     expect(d['viewer-zoom']).toBe(true);
     expect(d['viewer-reading']).toBe('single');
-    expect(d['download-image']).toBe('original');
+    expect(d['download-image']).toBe('resample');
     expect(d['convert-image']).toBe('none');
     expect(d['panel-dock']).toBe('br');
   });
@@ -144,11 +144,12 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({})['panel-dock']).toBe('br');
   });
 
-  it('normalizes download-image to original or resample', () => {
+  it('normalizes download-image to original or resample with a resample default', () => {
     expect(normalizeSetting({ 'download-image': 'original' })['download-image']).toBe('original');
     expect(normalizeSetting({ 'download-image': 'resample' })['download-image']).toBe('resample');
-    expect(normalizeSetting({ 'download-image': 'bad' })['download-image']).toBe('original');
-    expect(normalizeSetting({ 'download-image': null })['download-image']).toBe('original');
+    expect(normalizeSetting({ 'download-image': 'bad' })['download-image']).toBe('resample');
+    expect(normalizeSetting({ 'download-image': null })['download-image']).toBe('resample');
+    expect(normalizeSetting({})['download-image']).toBe('resample');
   });
 
   it('normalizes convert-image to none, jpeg or png with a none default', () => {

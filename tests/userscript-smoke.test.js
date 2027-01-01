@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.81');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.82');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -1606,13 +1606,13 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       const shadow = getShadow(w);
       shadow.querySelector('[data-action="tab"][data-tab="settings"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       stored['ehD-setting'] = JSON.stringify({ 'thread-count': 8, 'viewer-image': 'full', 'file-name': 'Other' });
-      shadow.querySelector('[data-action="set-download-image"][data-value="resample"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      await waitFor(() => JSON.parse(stored['ehD-setting'])['download-image'] === 'resample');
+      shadow.querySelector('[data-action="set-download-image"][data-value="original"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-setting'])['download-image'] === 'original');
       const saved = JSON.parse(stored['ehD-setting']);
       expect(saved['thread-count']).toBe(8);
       expect(saved['viewer-image']).toBe('full');
       expect(saved['file-name']).toBe('Other');
-      expect(saved['download-image']).toBe('resample');
+      expect(saved['download-image']).toBe('original');
       expect(errors).toEqual([]);
     } finally {
       w.close();
@@ -1634,8 +1634,8 @@ describe('built userscript viewer image modes and persistence smoke test', () =>
       expect(JSON.parse(stored['ehD-setting'])['thread-count']).toBe(5);
       input.dispatchEvent(new w.Event('change', { bubbles: true }));
       await waitFor(() => JSON.parse(stored['ehD-setting'])['thread-count'] === 7);
-      shadow.querySelector('[data-action="set-download-image"][data-value="resample"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-      await waitFor(() => JSON.parse(stored['ehD-setting'])['download-image'] === 'resample');
+      shadow.querySelector('[data-action="set-download-image"][data-value="original"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => JSON.parse(stored['ehD-setting'])['download-image'] === 'original');
       expect(shadow.querySelector('[data-action="settings-save"]')).toBeNull();
       expect(shadow.querySelector('.ehD-dirty-dot')).toBeNull();
       expect(errors).toEqual([]);
@@ -3040,10 +3040,10 @@ describe('built userscript selected page range cost smoke test', () => {
       }
       return { abort() {} };
     };
-    const fullCost = estimateCost({ pages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
-    const rangeCost = estimateCost({ pages: pageCount, selectedPages: pageCount - 8, totalPages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
-    expect(fullCost).toBe(1468);
-    expect(rangeCost).toBe(1242);
+    const fullCost = estimateCost({ pages: pageCount, resolutionSetting: { resolution: 0 }, forceResized: true }).cost;
+    const rangeCost = estimateCost({ pages: pageCount, selectedPages: pageCount - 8, totalPages: pageCount, resolutionSetting: { resolution: 0 }, forceResized: true }).cost;
+    expect(fullCost).toBe(52);
+    expect(rangeCost).toBe(44);
     try {
       w.eval(script);
       await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('.ehD-panel'));
@@ -3116,8 +3116,8 @@ describe('built userscript queue selected page count smoke test', () => {
       }
       return { abort() {} };
     };
-    const rangeCost = estimateCost({ pages: pageCount, selectedPages: 14, totalPages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
-    const fullCost = estimateCost({ pages: pageCount, resolutionSetting: { resolution: 0 } }).cost;
+    const rangeCost = estimateCost({ pages: pageCount, selectedPages: 14, totalPages: pageCount, resolutionSetting: { resolution: 0 }, forceResized: true }).cost;
+    const fullCost = estimateCost({ pages: pageCount, resolutionSetting: { resolution: 0 }, forceResized: true }).cost;
     expect(rangeCost).not.toBe(fullCost);
     try {
       w.eval(script);

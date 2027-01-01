@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.81');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.82');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -402,6 +402,48 @@ describe('widget shell', () => {
     }
     expect(wheelRemoved.some((call) => call.target === shadow)).toBe(false);
     expect(wheelRemoved.filter((call) => call.target === layer)).toHaveLength(2);
+  });
+
+  it('attaches touch listeners to the shadow layer instead of the shadow root so iOS Safari delivers them', () => {
+    const touchTypes = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
+    const touchAdded = [];
+    const touchRemoved = [];
+    const originalAdd = EventTarget.prototype.addEventListener;
+    const originalRemove = EventTarget.prototype.removeEventListener;
+    const addSpy = vi.spyOn(EventTarget.prototype, 'addEventListener').mockImplementation(function (type, listener, options) {
+      if (touchTypes.includes(type)) touchAdded.push({ type, target: this, listener, options });
+      return originalAdd.call(this, type, listener, options);
+    });
+    let harness;
+    try {
+      harness = createHarness();
+    } finally {
+      addSpy.mockRestore();
+    }
+    const shadow = harness.widget.getShadow();
+    const layer = shadow.querySelector('.ehD-layer');
+    expect(layer).not.toBeNull();
+    expect(touchAdded.some((call) => call.target === shadow)).toBe(false);
+    const layerAdded = touchAdded.filter((call) => call.target === layer);
+    expect(layerAdded).toHaveLength(5);
+    expect(layerAdded.filter((call) => call.type === 'touchstart')).toHaveLength(1);
+    expect(layerAdded.filter((call) => call.type === 'touchend')).toHaveLength(1);
+    expect(layerAdded.filter((call) => call.type === 'touchcancel')).toHaveLength(1);
+    const touchMoves = layerAdded.filter((call) => call.type === 'touchmove');
+    expect(touchMoves).toHaveLength(2);
+    expect(touchMoves.filter((call) => call.options && call.options.passive === false)).toHaveLength(1);
+    expect(touchMoves.filter((call) => call.options && call.options.passive === true)).toHaveLength(1);
+    const removeSpy = vi.spyOn(EventTarget.prototype, 'removeEventListener').mockImplementation(function (type, listener, options) {
+      if (touchTypes.includes(type)) touchRemoved.push({ type, target: this, listener, options });
+      return originalRemove.call(this, type, listener, options);
+    });
+    try {
+      harness.widget.destroy();
+    } finally {
+      removeSpy.mockRestore();
+    }
+    expect(touchRemoved.some((call) => call.target === shadow)).toBe(false);
+    expect(touchRemoved.filter((call) => call.target === layer)).toHaveLength(5);
   });
 
   it('renders the account status strip in flow under the tabs with quota, IP status, updated time and refresh', () => {
@@ -1195,12 +1237,12 @@ describe('settings tab', () => {
     const downloadRow = shadow.querySelector('[data-action="set-download-image"]').closest('.ehD-setting-row');
     expect(downloadRow.textContent).toContain('下载图片');
     expect(Array.from(downloadRow.querySelectorAll('[data-action="set-download-image"]')).map((el) => el.dataset.value)).toEqual(['resample', 'original']);
-    expect(shadow.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('true');
-    expect(shadow.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
-    click(shadow, '[data-action="set-download-image"][data-value="resample"]');
     expect(shadow.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(shadow.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('false');
-    expect(savedSettings[savedSettings.length - 1]['download-image']).toBe('resample');
+    click(shadow, '[data-action="set-download-image"][data-value="original"]');
+    expect(shadow.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
+    expect(savedSettings[savedSettings.length - 1]['download-image']).toBe('original');
     expect(shadow.querySelector('.ehD-dirty-dot')).toBeNull();
     const convertRow = shadow.querySelector('[data-action="set-convert-image"]').closest('.ehD-setting-row');
     expect(convertRow).toBe(downloadRow);
@@ -4164,7 +4206,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.81');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.82');
     widget.destroy();
   });
 
@@ -5589,68 +5631,92 @@ describe('viewer zoom via double-click', () => {
     expect(ui.viewerZoom.ty).toBeCloseTo(0, 6);
   });
 
-  it('caps wheel zoom at the original image resolution and resets pan at 100%', () => {
+  it('caps wheel zoom at the 250% floor when the image resolution ratio is lower and resets pan at 100%', () => {
     const { shadow, ui } = openSingleWithImage({ loading: false, error: '', src: 'blob:viewer-1', resolution: { width: 1600, height: 1000 } });
     const { stage } = stubSingleGeometry(shadow, { left: 0, top: 0, width: 800, height: 500 });
     const wheelIn = wheelEvent(-5000, { clientX: 600, clientY: 250 });
     stage.dispatchEvent(wheelIn);
     expect(wheelIn.defaultPrevented).toBe(true);
-    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
-    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-zoom')).toBe('2');
-    expect(ui.viewerZoom.tx).toBeCloseTo(-200, 6);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-zoom')).toBe('2.5');
+    expect(ui.viewerZoom.tx).toBeCloseTo(-300, 6);
     expect(ui.viewerZoom.ty).toBeCloseTo(0, 6);
     const wheelAgain = wheelEvent(-100, { clientX: 600, clientY: 250 });
     stage.dispatchEvent(wheelAgain);
     expect(wheelAgain.defaultPrevented).toBe(true);
-    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
-    expect(ui.viewerZoom.tx).toBeCloseTo(-200, 6);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
+    expect(ui.viewerZoom.tx).toBeCloseTo(-300, 6);
     const wheelOut = wheelEvent(10000, { clientX: 600, clientY: 250 });
     stage.dispatchEvent(wheelOut);
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
     expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
   });
 
-  it('constrains double-click and pinch zoom to the original-resolution limit below 150%', () => {
+  it('caps wheel zoom at the image resolution ratio above 250% and at 5x overall', () => {
+    const high = openSingleWithImage({ loading: false, error: '', src: 'blob:viewer-1', resolution: { width: 3000, height: 1875 } });
+    const highGeo = stubSingleGeometry(high.shadow, { left: 0, top: 0, width: 800, height: 500 });
+    highGeo.stage.dispatchEvent(wheelEvent(-5000, { clientX: 400, clientY: 250 }));
+    expect(high.ui.viewerZoom.scale).toBeCloseTo(3.75, 6);
+    high.widget.destroy();
+    const huge = openSingleWithImage({ loading: false, error: '', src: 'blob:viewer-1', resolution: { width: 8000, height: 5000 } });
+    const hugeGeo = stubSingleGeometry(huge.shadow, { left: 0, top: 0, width: 800, height: 500 });
+    hugeGeo.stage.dispatchEvent(wheelEvent(-50000, { clientX: 400, clientY: 250 }));
+    expect(huge.ui.viewerZoom.scale).toBe(5);
+    huge.widget.destroy();
+  });
+
+  it('applies the 250% zoom floor when the image resolution ratio is below 250%', () => {
     const { shadow, ui } = openSingleWithImage({ loading: false, error: '', src: 'blob:viewer-1', resolution: { width: 1000, height: 625 } });
     const { stage } = stubSingleGeometry(shadow, { left: 0, top: 0, width: 800, height: 500 });
     const dbl = dblclickEvent();
     stage.dispatchEvent(dbl);
     expect(dbl.defaultPrevented).toBe(true);
-    expect(ui.viewerZoom).toEqual({ scale: 1.25, tx: 0, ty: 0 });
+    expect(ui.viewerZoom).toEqual({ scale: 1.5, tx: 0, ty: 0 });
     stage.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
     stage.dispatchEvent(touchEvent('touchstart', [[100, 100], [200, 100]]));
-    const move = touchEvent('touchmove', [[50, 100], [250, 100]]);
+    const move = touchEvent('touchmove', [[0, 100], [400, 100]]);
     stage.dispatchEvent(move);
     expect(move.defaultPrevented).toBe(true);
-    expect(ui.viewerZoom.scale).toBeCloseTo(1.25, 6);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
+    const move2 = touchEvent('touchmove', [[-100, 100], [500, 100]]);
+    stage.dispatchEvent(move2);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
     stage.dispatchEvent(touchEvent('touchend', [], false));
+    stage.dispatchEvent(dblclickEvent());
+    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
+    const wheel = wheelEvent(-5000, { clientX: 400, clientY: 250 });
+    stage.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
   });
 
-  it('ignores double-click, pinch and wheel when the original resolution equals the displayed size', () => {
+  it('still zooms to the 250% floor when the image resolution is smaller than the displayed size', () => {
     const { shadow, ui } = openSingleWithImage({ loading: false, error: '', src: 'blob:viewer-1', resolution: { width: 400, height: 300 } });
     const { stage } = stubSingleGeometry(shadow, { left: 0, top: 0, width: 800, height: 500 });
     const dbl = dblclickEvent();
     stage.dispatchEvent(dbl);
     expect(dbl.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom).toEqual({ scale: 1.5, tx: 0, ty: 0 });
+    stage.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
     stage.dispatchEvent(touchEvent('touchstart', [[100, 100], [200, 100]]));
     stage.dispatchEvent(touchEvent('touchmove', [[0, 100], [400, 100]]));
-    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
-    const wheel = wheelEvent(-500, { clientX: 500, clientY: 250 });
+    expect(ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
+    stage.dispatchEvent(touchEvent('touchend', [], false));
+    const wheel = wheelEvent(-5000, { clientX: 500, clientY: 250 });
     stage.dispatchEvent(wheel);
     expect(wheel.defaultPrevented).toBe(true);
-    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
-    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
+    expect(ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
   });
 
   it('falls back to the image natural dimensions for the zoom limit when resolution metadata is missing', () => {
     const { shadow, ui } = openSingle();
     const { stage, img } = stubSingleGeometry(shadow, { left: 0, top: 0, width: 800, height: 500 });
-    Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 1600 });
-    Object.defineProperty(img, 'naturalHeight', { configurable: true, value: 1000 });
+    Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 3200 });
+    Object.defineProperty(img, 'naturalHeight', { configurable: true, value: 2000 });
     stage.dispatchEvent(wheelEvent(-5000, { clientX: 500, clientY: 250 }));
-    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
+    expect(ui.viewerZoom.scale).toBeCloseTo(4, 6);
   });
 
   it('ignores wheel over viewer chrome and stops handling wheel after destroy', () => {
@@ -6118,21 +6184,21 @@ describe('viewer continuous reading mode', () => {
     expect(flow.scrollLeft).toBeCloseTo(0, 4);
   });
 
-  it('caps continuous-mode wheel, double-click and pinch zoom at the original image resolution', () => {
+  it('caps continuous-mode wheel, double-click and pinch zoom at the 250% floor when the image resolution ratio is lower', () => {
     const flowImages = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { loading: false, error: '', src: 'blob:flow-' + (i + 1), mode: 'resample', fallback: false, resolution: { width: 1200, height: 2000 } }]));
     const { shadow, ui } = openFlow({ viewerFlowImages: flowImages });
     const { flow, pages } = stubFlowZoomGeometry(shadow);
     const wheelIn = wheelEvent(-10000, { clientX: 300, clientY: 300, ctrlKey: true });
     pages[0].dispatchEvent(wheelIn);
     expect(wheelIn.defaultPrevented).toBe(true);
-    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
-    expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('2');
+    expect(ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
+    expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('2.5');
     const beforeTop = flow.scrollTop;
     const beforeLeft = flow.scrollLeft;
     const wheelAgain = wheelEvent(-100, { clientX: 300, clientY: 300, ctrlKey: true });
     pages[0].dispatchEvent(wheelAgain);
     expect(wheelAgain.defaultPrevented).toBe(true);
-    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
     expect(flow.scrollTop).toBe(beforeTop);
     expect(flow.scrollLeft).toBe(beforeLeft);
     flow.dispatchEvent(dblclickEvent());
@@ -6143,18 +6209,35 @@ describe('viewer continuous reading mode', () => {
     const pinchMove = touchEvent('touchmove', [[0, 100], [300, 100]]);
     flow.dispatchEvent(pinchMove);
     expect(pinchMove.defaultPrevented).toBe(true);
-    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
     flow.dispatchEvent(touchEvent('touchend', [], false));
   });
 
-  it('constrains continuous double-click and wheel zoom when the original-resolution limit is below 150% or equals 100%', () => {
+  it('caps continuous-mode zoom at the image resolution ratio above 250% and at 5x overall', () => {
+    const highImages = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { loading: false, error: '', src: 'blob:flow-' + (i + 1), mode: 'resample', fallback: false, resolution: { width: 2400, height: 4000 } }]));
+    const high = openFlow({ viewerFlowImages: highImages });
+    const highGeometry = stubFlowZoomGeometry(high.shadow);
+    highGeometry.flow.dispatchEvent(wheelEvent(-10000, { clientX: 300, clientY: 300, ctrlKey: true }));
+    expect(high.ui.viewerZoom.scale).toBeCloseTo(4, 6);
+    high.widget.destroy();
+    const hugeImages = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { loading: false, error: '', src: 'blob:flow-' + (i + 1), mode: 'resample', fallback: false, resolution: { width: 6000, height: 10000 } }]));
+    const huge = openFlow({ viewerFlowImages: hugeImages });
+    const hugeGeometry = stubFlowZoomGeometry(huge.shadow);
+    hugeGeometry.flow.dispatchEvent(wheelEvent(-100000, { clientX: 300, clientY: 300, ctrlKey: true }));
+    expect(huge.ui.viewerZoom.scale).toBe(5);
+    huge.widget.destroy();
+  });
+
+  it('applies the 250% zoom floor in continuous mode when the image resolution ratio is lower', () => {
     const lowImages = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { loading: false, error: '', src: 'blob:flow-' + (i + 1), mode: 'resample', fallback: false, resolution: { width: 720, height: 1200 } }]));
     const low = openFlow({ viewerFlowImages: lowImages });
     const lowGeometry = stubFlowZoomGeometry(low.shadow);
     lowGeometry.flow.dispatchEvent(dblclickEvent());
-    expect(low.ui.viewerZoom.scale).toBeCloseTo(1.2, 6);
+    expect(low.ui.viewerZoom.scale).toBeCloseTo(1.5, 6);
     lowGeometry.flow.dispatchEvent(dblclickEvent());
     expect(low.ui.viewerZoom.scale).toBe(1);
+    lowGeometry.flow.dispatchEvent(wheelEvent(-10000, { clientX: 300, clientY: 300, ctrlKey: true }));
+    expect(low.ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
     low.widget.destroy();
     const sameImages = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { loading: false, error: '', src: 'blob:flow-' + (i + 1), mode: 'resample', fallback: false, resolution: { width: 300, height: 500 } }]));
     const same = openFlow({ viewerFlowImages: sameImages });
@@ -6162,11 +6245,11 @@ describe('viewer continuous reading mode', () => {
     const dbl = dblclickEvent();
     flow.dispatchEvent(dbl);
     expect(dbl.defaultPrevented).toBe(true);
-    expect(same.ui.viewerZoom.scale).toBe(1);
-    const ctrl = wheelEvent(-500, { clientX: 200, clientY: 300, ctrlKey: true });
+    expect(same.ui.viewerZoom.scale).toBeCloseTo(1.5, 6);
+    const ctrl = wheelEvent(-5000, { clientX: 200, clientY: 300, ctrlKey: true });
     flow.dispatchEvent(ctrl);
     expect(ctrl.defaultPrevented).toBe(true);
-    expect(same.ui.viewerZoom.scale).toBe(1);
+    expect(same.ui.viewerZoom.scale).toBeCloseTo(2.5, 6);
     same.widget.destroy();
   });
 

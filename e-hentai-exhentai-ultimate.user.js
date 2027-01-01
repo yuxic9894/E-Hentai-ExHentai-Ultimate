@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.81
+// @version      2.0.82
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8057,7 +8057,7 @@
     "viewer-batch": 5,
     "viewer-zoom": true,
     "viewer-reading": "single",
-    "download-image": "original",
+    "download-image": "resample",
     "convert-image": "none",
     "panel-dock": "br"
   };
@@ -8089,6 +8089,7 @@
   var VIEWER_ZOOM_MIN = 1;
   var VIEWER_ZOOM_MAX = 5;
   var VIEWER_ZOOM_TOGGLE = 1.5;
+  var VIEWER_ZOOM_MIN_REACH = 2.5;
   var VIEWER_ZOOM_WHEEL_K = 15e-4;
   var VIEWER_SWIPE_THRESHOLD = 48;
   var VIEWER_SWIPE_SLOP = 8;
@@ -11135,7 +11136,7 @@
     if (VIEWER_READING_MODES.indexOf(s["viewer-reading"]) < 0) s["viewer-reading"] = "single";
     if (typeof s["viewer-zoom"] !== "boolean") s["viewer-zoom"] = DEFAULT_SETTINGS["viewer-zoom"];
     if (typeof s["auto-favorite"] !== "boolean") s["auto-favorite"] = DEFAULT_SETTINGS["auto-favorite"];
-    if (DOWNLOAD_IMAGE_MODES.indexOf(s["download-image"]) < 0) s["download-image"] = "original";
+    if (DOWNLOAD_IMAGE_MODES.indexOf(s["download-image"]) < 0) s["download-image"] = DEFAULT_SETTINGS["download-image"];
     if (IMAGE_CONVERT_MODES.indexOf(s["convert-image"]) < 0) s["convert-image"] = DEFAULT_SETTINGS["convert-image"];
     if (PANEL_DOCK_MODES.indexOf(s["panel-dock"]) < 0) s["panel-dock"] = DEFAULT_SETTINGS["panel-dock"];
     if (typeof s["number-separator"] !== "string") s["number-separator"] = String(s["number-separator"] == null ? "" : s["number-separator"]);
@@ -17673,7 +17674,7 @@
       type: "segment",
       group: "basic",
       row: "download",
-      default: "original",
+      default: "resample",
       action: "set-download-image",
       options: [["resample", "s.download-image.resample"], ["original", "s.download-image.original"]]
     },
@@ -17969,7 +17970,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.81 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.82 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19013,7 +19014,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.81";
+  var VERSION = "2.0.82";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -20192,7 +20193,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!display) return VIEWER_ZOOM_MAX;
       var ratio = Math.min(resWidth / display.width, resHeight / display.height);
       if (!isFinite(ratio) || !(ratio > 0)) return VIEWER_ZOOM_MAX;
-      return Math.max(VIEWER_ZOOM_MIN, Math.min(VIEWER_ZOOM_MAX, ratio));
+      return Math.max(VIEWER_ZOOM_MIN, Math.min(VIEWER_ZOOM_MAX, Math.max(ratio, VIEWER_ZOOM_MIN_REACH)));
     }
     function clampViewerZoom(scale, maxScale) {
       var value = Number(scale);
@@ -22260,7 +22261,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return true;
       }
       if (action === "set-download-image") {
-        var downloadImageValue = DOWNLOAD_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : "original";
+        var downloadImageValue = DOWNLOAD_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : DEFAULT_SETTINGS["download-image"];
         saveSettingsPatch({ "download-image": downloadImageValue }, ["download-image"]);
         return true;
       }
@@ -22724,11 +22725,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     shadow.addEventListener("scroll", onDetailScroll, { capture: true, passive: true });
     layerEl.addEventListener("wheel", onListingUserScroll, { passive: true });
     layerEl.addEventListener("wheel", onViewerWheel, { passive: false });
-    shadow.addEventListener("touchstart", onViewerTouchStart, { passive: true });
-    shadow.addEventListener("touchmove", onViewerTouchMove, { passive: false });
-    shadow.addEventListener("touchend", onViewerTouchEnd, { passive: true });
-    shadow.addEventListener("touchcancel", onViewerTouchEnd, { passive: true });
-    shadow.addEventListener("touchmove", onListingUserScroll, { passive: true });
+    layerEl.addEventListener("touchstart", onViewerTouchStart, { passive: true });
+    layerEl.addEventListener("touchmove", onViewerTouchMove, { passive: false });
+    layerEl.addEventListener("touchend", onViewerTouchEnd, { passive: true });
+    layerEl.addEventListener("touchcancel", onViewerTouchEnd, { passive: true });
+    layerEl.addEventListener("touchmove", onListingUserScroll, { passive: true });
     shadow.addEventListener("pointerdown", onListingUserScroll);
     shadow.addEventListener("pointerdown", onViewerPointerDown);
     shadow.addEventListener("pointerdown", onPanelPointerDown);
@@ -22771,11 +22772,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       shadow.removeEventListener("scroll", onDetailScroll, { capture: true, passive: true });
       layerEl.removeEventListener("wheel", onListingUserScroll, { passive: true });
       layerEl.removeEventListener("wheel", onViewerWheel, { passive: false });
-      shadow.removeEventListener("touchstart", onViewerTouchStart, { passive: true });
-      shadow.removeEventListener("touchmove", onViewerTouchMove, { passive: false });
-      shadow.removeEventListener("touchend", onViewerTouchEnd, { passive: true });
-      shadow.removeEventListener("touchcancel", onViewerTouchEnd, { passive: true });
-      shadow.removeEventListener("touchmove", onListingUserScroll, { passive: true });
+      layerEl.removeEventListener("touchstart", onViewerTouchStart, { passive: true });
+      layerEl.removeEventListener("touchmove", onViewerTouchMove, { passive: false });
+      layerEl.removeEventListener("touchend", onViewerTouchEnd, { passive: true });
+      layerEl.removeEventListener("touchcancel", onViewerTouchEnd, { passive: true });
+      layerEl.removeEventListener("touchmove", onListingUserScroll, { passive: true });
       shadow.removeEventListener("pointerdown", onListingUserScroll);
       shadow.removeEventListener("pointerdown", onViewerPointerDown);
       shadow.removeEventListener("pointerdown", onPanelPointerDown);

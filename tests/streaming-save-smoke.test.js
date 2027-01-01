@@ -250,7 +250,7 @@ const largeGalleryHtml = galleryHtml.replace('12.34 MiB', '350 MiB');
 
 describe('streaming save smoke test', () => {
   it('streams the zip to the picked file handle and marks the item done', async () => {
-    const ctx = await setupGallery({ galleryHtml: largeGalleryHtml });
+    const ctx = await setupGallery({ galleryHtml: largeGalleryHtml, settings: { 'download-image': 'original' } });
     try {
       clickDownload(ctx.w);
       await waitFor(() => ctx.showSaveFilePicker.mock.calls.length > 0);
@@ -408,6 +408,7 @@ describe('streaming save smoke test', () => {
     const ctx = await setupGallery({
       galleryHtml: largeGalleryHtml,
       settings: {
+        'download-image': 'original',
         'dir-name': '../../evil',
         'file-name': '../evil',
       },
@@ -452,7 +453,7 @@ describe('streaming save smoke test', () => {
     let mock;
     const ctx = await setupGallery({
       galleryHtml: largeGalleryHtml,
-      settings: { 'convert-image': 'jpeg' },
+      settings: { 'download-image': 'original', 'convert-image': 'jpeg' },
       beforeEval: (w) => {
         mock = installMockCanvas(w);
       },
@@ -485,7 +486,7 @@ describe('streaming save smoke test', () => {
     const ctx = await setupGallery({
       galleryHtml: largeGalleryHtml,
       picker,
-      settings: { 'convert-image': 'png' },
+      settings: { 'download-image': 'original', 'convert-image': 'png' },
       beforeEval: (w) => {
         mock = installMockCanvas(w);
       },

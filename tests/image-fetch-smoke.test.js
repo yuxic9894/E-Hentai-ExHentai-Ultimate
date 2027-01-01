@@ -577,6 +577,7 @@ describe('fetchOriginalImage response branch smoke test', () => {
   it('re-fetches the page and uses the fresh image URL on network errors', async () => {
     let pageCalls = 0;
     const env = createEnv({
+      settings: { 'download-image': 'original' },
       imagePageHtml: () => {
         pageCalls++;
         return imagePageHtml.replace(
@@ -767,7 +768,7 @@ describe('fetchOriginalImage response branch smoke test', () => {
   it('keeps downloading original images regardless of the viewer-image setting', async () => {
     for (const viewerImage of ['resample', 'full', 'sprite']) {
       const env = createEnv({
-        settings: { 'viewer-image': viewerImage },
+        settings: { 'download-image': 'original', 'viewer-image': viewerImage },
         respond: ({ details, w, imageBytes }) => {
           details.onload(makeResponse(w, imageBytes));
         },

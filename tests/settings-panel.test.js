@@ -69,6 +69,7 @@ describe('v2 settings schema', () => {
     expect(getSchemaEntry('gallery-title').default).toBe('default');
     expect(getSchemaEntry('gallery-title').action).toBe('set-gallery-title');
     expect(getSchemaEntry('gallery-title').options.map((option) => option[0])).toEqual(['default', 'japanese']);
+    expect(getSchemaEntry('download-image').default).toBe('resample');
     expect(getSchemaEntry('convert-image').default).toBe('none');
     expect(getSchemaEntry('convert-image').action).toBe('set-convert-image');
     expect(getSchemaEntry('convert-image').options.map((option) => option[0])).toEqual(['none', 'jpeg', 'png']);
@@ -108,8 +109,8 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="zh-CN"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-gallery-title"]')).toBeNull();
-    expect(panel.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('true');
-    expect(panel.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
+    expect(panel.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-convert-image"][data-value="jpeg"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-convert-image"][data-value="png"]').getAttribute('aria-checked')).toBe('false');

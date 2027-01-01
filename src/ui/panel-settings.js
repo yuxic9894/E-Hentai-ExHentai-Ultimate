@@ -50,7 +50,7 @@ var SETTINGS_SCHEMA = [
 		type: 'segment',
 		group: 'basic',
 		row: 'download',
-		default: 'original',
+		default: 'resample',
 		action: 'set-download-image',
 		options: [['resample', 's.download-image.resample'], ['original', 's.download-image.original']]
 	},

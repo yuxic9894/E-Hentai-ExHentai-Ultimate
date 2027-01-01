@@ -11,11 +11,11 @@ import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from
 import { normalizeSetting, THEMES } from '../core/settings.js';
 import { getGalleryDisplayTitle } from '../core/gallery-title.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_ZOOM_WHEEL_K, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES, PANEL_DOCK_MODES, DEFAULT_SETTINGS } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_ZOOM_MIN_REACH, VIEWER_ZOOM_WHEEL_K, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES, PANEL_DOCK_MODES, DEFAULT_SETTINGS } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.81';
+var VERSION = '2.0.82';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function settingsEqual(a, b) {
@@ -1367,7 +1367,7 @@ function mountWidget(deps) {
 		if (!display) return VIEWER_ZOOM_MAX;
 		var ratio = Math.min(resWidth / display.width, resHeight / display.height);
 		if (!isFinite(ratio) || !(ratio > 0)) return VIEWER_ZOOM_MAX;
-		return Math.max(VIEWER_ZOOM_MIN, Math.min(VIEWER_ZOOM_MAX, ratio));
+		return Math.max(VIEWER_ZOOM_MIN, Math.min(VIEWER_ZOOM_MAX, Math.max(ratio, VIEWER_ZOOM_MIN_REACH)));
 	}
 
 	function clampViewerZoom(scale, maxScale) {
@@ -3612,7 +3612,7 @@ function mountWidget(deps) {
 			return true;
 		}
 		if (action === 'set-download-image') {
-			var downloadImageValue = DOWNLOAD_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : 'original';
+			var downloadImageValue = DOWNLOAD_IMAGE_MODES.indexOf(el.dataset.value) >= 0 ? el.dataset.value : DEFAULT_SETTINGS['download-image'];
 			saveSettingsPatch({ 'download-image': downloadImageValue }, ['download-image']);
 			return true;
 		}
@@ -4091,11 +4091,11 @@ function mountWidget(deps) {
 	shadow.addEventListener('scroll', onDetailScroll, { capture: true, passive: true });
 	layerEl.addEventListener('wheel', onListingUserScroll, { passive: true });
 	layerEl.addEventListener('wheel', onViewerWheel, { passive: false });
-	shadow.addEventListener('touchstart', onViewerTouchStart, { passive: true });
-	shadow.addEventListener('touchmove', onViewerTouchMove, { passive: false });
-	shadow.addEventListener('touchend', onViewerTouchEnd, { passive: true });
-	shadow.addEventListener('touchcancel', onViewerTouchEnd, { passive: true });
-	shadow.addEventListener('touchmove', onListingUserScroll, { passive: true });
+	layerEl.addEventListener('touchstart', onViewerTouchStart, { passive: true });
+	layerEl.addEventListener('touchmove', onViewerTouchMove, { passive: false });
+	layerEl.addEventListener('touchend', onViewerTouchEnd, { passive: true });
+	layerEl.addEventListener('touchcancel', onViewerTouchEnd, { passive: true });
+	layerEl.addEventListener('touchmove', onListingUserScroll, { passive: true });
 	shadow.addEventListener('pointerdown', onListingUserScroll);
 	shadow.addEventListener('pointerdown', onViewerPointerDown);
 	shadow.addEventListener('pointerdown', onPanelPointerDown);
@@ -4139,11 +4139,11 @@ function mountWidget(deps) {
 		shadow.removeEventListener('scroll', onDetailScroll, { capture: true, passive: true });
 		layerEl.removeEventListener('wheel', onListingUserScroll, { passive: true });
 		layerEl.removeEventListener('wheel', onViewerWheel, { passive: false });
-		shadow.removeEventListener('touchstart', onViewerTouchStart, { passive: true });
-		shadow.removeEventListener('touchmove', onViewerTouchMove, { passive: false });
-		shadow.removeEventListener('touchend', onViewerTouchEnd, { passive: true });
-		shadow.removeEventListener('touchcancel', onViewerTouchEnd, { passive: true });
-		shadow.removeEventListener('touchmove', onListingUserScroll, { passive: true });
+		layerEl.removeEventListener('touchstart', onViewerTouchStart, { passive: true });
+		layerEl.removeEventListener('touchmove', onViewerTouchMove, { passive: false });
+		layerEl.removeEventListener('touchend', onViewerTouchEnd, { passive: true });
+		layerEl.removeEventListener('touchcancel', onViewerTouchEnd, { passive: true });
+		layerEl.removeEventListener('touchmove', onListingUserScroll, { passive: true });
 		shadow.removeEventListener('pointerdown', onListingUserScroll);
 		shadow.removeEventListener('pointerdown', onViewerPointerDown);
 		shadow.removeEventListener('pointerdown', onPanelPointerDown);
