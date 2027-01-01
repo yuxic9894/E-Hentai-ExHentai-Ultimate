@@ -4,7 +4,7 @@
 
 面向 E-Hentai 与 ExHentai 的一站式增强套件，集漫画阅读器、图片管理与高级下载管理于一体。
 
-- **版本：** 2.0.76
+- **版本：** 2.0.77
 - **脚本文件：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **仓库：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork：** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/zh-CN/scripts/613964-e-hentai-exhentai-ultimate)
@@ -58,7 +58,7 @@ E-Hentai / ExHentai Ultimate 是一个完整的浏览器端增强套件，在画
 
 ### 体验与性能
 
-- 现代化 Shadow DOM 面板，支持浅色 / 深色 / 跟随系统主题与四种界面语言 (简体中文 / English / 日本語 / 한국어) 及「自动 (跟随浏览器)」；设置修改后即时自动保存。
+- 现代化 Shadow DOM 面板，支持浅色 / 深色 / 跟随系统主题与四种界面语言 (简体中文 / English / 日本語 / 한국어) 及「自动 (跟随浏览器)」；设置修改后即时自动保存。可拖动面板头部移动，松手自动停靠到最近的角 (左上 / 右上 / 左下 / 右下)；启动器跟随同一角，位置会被记住。
 - 图库显示名称：可在「设置 → 浏览」中选择显示默认标题或日文标题 (画廊副标题)。
 - 大画廊处理：页面缩略图按页加载并对下一页做 2 秒预读，页面列表分段显示，面板刷新合并渲染。
 - 3000 页 × 300 KB 基准测试 (约 900 MB，合成数据)：流式写入把峰值内存控制在约 63 MB (整包 JSZip 方案约 1.8 GB)，并自动拆分为两个分卷。

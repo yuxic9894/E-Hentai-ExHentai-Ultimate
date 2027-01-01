@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition } from '../src/ui/widget.js';
+import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, resolvePanelDock, clampPanelPosition } from '../src/ui/widget.js';
 import { normalizeSetting } from '../src/core/settings.js';
 import { resolveSelectedPages } from '../src/core/download-list.js';
 import { renderListTab } from '../src/ui/panel-list.js';
@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.76');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.77');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1468,6 +1468,227 @@ describe('panel expand and split nav thumbnails', () => {
     const thirdCover = items[2].querySelector('.ehD-split-item-cover');
     expect(thirdCover.children.length).toBe(0);
     expect(items[0].querySelector('.ehD-split-item-copy .ehD-split-item-title').textContent).toBe('Gallery 1');
+  });
+});
+
+describe('panel drag and corner docking', () => {
+  function dragFrom(shadow, selector, fromX, fromY, toX, toY) {
+    const target = shadow.querySelector(selector);
+    if (!target) throw new Error(`not found: ${selector}`);
+    target.dispatchEvent(pointerEvent('pointerdown', fromX, fromY));
+    target.dispatchEvent(pointerEvent('pointermove', toX, toY));
+    target.dispatchEvent(pointerEvent('pointerup', toX, toY));
+    return target;
+  }
+
+  it('drags the panel by its header title and docks to the nearest corner', () => {
+    const { shadow, ui, widget, savedSettings } = createHarness();
+    const panel = shadow.querySelector('.ehD-panel');
+    const header = shadow.querySelector('.ehD-panel-header');
+    expect(panel.getAttribute('data-dock')).toBe('br');
+    expect(header.getAttribute('title')).toBe('拖动面板头部移动，松手自动停靠到最近的角');
+    const title = shadow.querySelector('.ehD-panel-title strong');
+    title.dispatchEvent(pointerEvent('pointerdown', 600, 100));
+    expect(panel.classList.contains('ehD-panel--dragging')).toBe(true);
+    expect(panel.style.left).toBe('528px');
+    expect(panel.style.top).toBe('72px');
+    expect(panel.style.right).toBe('auto');
+    expect(panel.style.bottom).toBe('auto');
+    expect(panel.style.width).toBe('');
+    expect(panel.style.height).toBe('');
+    title.dispatchEvent(pointerEvent('pointermove', 100, 108));
+    expect(panel.style.left).toBe('28px');
+    expect(panel.style.top).toBe('80px');
+    title.dispatchEvent(pointerEvent('pointerup', 100, 108));
+    expect(panel.classList.contains('ehD-panel--dragging')).toBe(false);
+    expect(panel.style.left).toBe('');
+    expect(panel.style.top).toBe('');
+    expect(panel.getAttribute('data-dock')).toBe('bl');
+    expect(ui.settingsSaved['panel-dock']).toBe('bl');
+    expect(ui.settingsDraft['panel-dock']).toBe('bl');
+    expect(savedSettings.length).toBe(1);
+    expect(savedSettings[0]['panel-dock']).toBe('bl');
+    expect(ui.open).toBe(true);
+    widget.destroy();
+  });
+
+  it('clamps a dragged panel inside the viewport with an 8px margin', () => {
+    const { shadow, widget } = createHarness();
+    const panel = shadow.querySelector('.ehD-panel');
+    const header = shadow.querySelector('.ehD-panel-header');
+    header.dispatchEvent(pointerEvent('pointerdown', 600, 400));
+    header.dispatchEvent(pointerEvent('pointermove', 99999, 99999));
+    expect(panel.style.left).toBe('536px');
+    expect(panel.style.top).toBe('80px');
+    header.dispatchEvent(pointerEvent('pointermove', -99999, -99999));
+    expect(panel.style.left).toBe('8px');
+    expect(panel.style.top).toBe('8px');
+    header.dispatchEvent(pointerEvent('pointerup', -99999, -99999));
+    expect(panel.getAttribute('data-dock')).toBe('tl');
+    widget.destroy();
+  });
+
+  it('ignores drags starting on header buttons and keeps header clicks working', () => {
+    const { shadow, ui, widget, savedSettings } = createHarness();
+    const expandBtn = shadow.querySelector('[data-action="toggle-expand"]');
+    expandBtn.dispatchEvent(pointerEvent('pointerdown', 900, 100));
+    expandBtn.dispatchEvent(pointerEvent('pointermove', 100, 100));
+    expandBtn.dispatchEvent(pointerEvent('pointerup', 100, 100));
+    const panel = shadow.querySelector('.ehD-panel');
+    expect(panel.classList.contains('ehD-panel--dragging')).toBe(false);
+    expect(panel.style.left).toBe('');
+    expect(panel.getAttribute('data-dock')).toBe('br');
+    expect(savedSettings.length).toBe(0);
+    expect(ui.panelExpanded).toBe(false);
+    expandBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(ui.panelExpanded).toBe(true);
+
+    const minimizeBtn = shadow.querySelector('[data-action="minimize"]');
+    minimizeBtn.dispatchEvent(pointerEvent('pointerdown', 950, 100));
+    minimizeBtn.dispatchEvent(pointerEvent('pointermove', 100, 100));
+    minimizeBtn.dispatchEvent(pointerEvent('pointerup', 100, 100));
+    expect(panel.classList.contains('ehD-panel--dragging')).toBe(false);
+    expect(savedSettings.length).toBe(0);
+    minimizeBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    vi.advanceTimersByTime(200);
+    expect(ui.open).toBe(false);
+    expect(shadow.querySelector('.ehD-launcher').getAttribute('data-dock')).toBe('br');
+    widget.destroy();
+  });
+
+  it('docks to each quadrant based on the panel center', () => {
+    const cases = [
+      { dock: 'tl', dx: -500, dy: -64 },
+      { dock: 'tr', dx: 8, dy: -64 },
+      { dock: 'bl', dx: -500, dy: 8 },
+      { dock: 'br', dx: 8, dy: 8 },
+    ];
+    for (const item of cases) {
+      const { shadow, ui, widget } = createHarness();
+      const header = shadow.querySelector('.ehD-panel-header');
+      header.dispatchEvent(pointerEvent('pointerdown', 600, 400));
+      header.dispatchEvent(pointerEvent('pointermove', 600 + item.dx, 400 + item.dy));
+      header.dispatchEvent(pointerEvent('pointerup', 600 + item.dx, 400 + item.dy));
+      const panel = shadow.querySelector('.ehD-panel');
+      expect(panel.getAttribute('data-dock'), item.dock).toBe(item.dock);
+      expect(ui.settingsSaved['panel-dock'], item.dock).toBe(item.dock);
+      expect(panel.classList.contains('ehD-panel--dragging')).toBe(false);
+      widget.destroy();
+    }
+  });
+
+  it('persists panel-dock and restores it across mounts while the launcher follows the same corner', () => {
+    const first = createHarness();
+    dragFrom(first.shadow, '.ehD-panel-header', 600, 400, 100, 8);
+    expect(first.ui.settingsSaved['panel-dock']).toBe('tl');
+    const persisted = first.savedSettings[first.savedSettings.length - 1];
+    expect(persisted['panel-dock']).toBe('tl');
+    first.widget.destroy();
+
+    const second = createHarness({ settings: persisted });
+    expect(second.shadow.querySelector('.ehD-panel').getAttribute('data-dock')).toBe('tl');
+    click(second.shadow, '[data-action="minimize"]');
+    vi.advanceTimersByTime(200);
+    const launcher = second.shadow.querySelector('.ehD-launcher');
+    expect(launcher).not.toBeNull();
+    expect(launcher.getAttribute('data-dock')).toBe('tl');
+    click(second.shadow, '[data-action="open-panel"]');
+    expect(second.shadow.querySelector('.ehD-panel').getAttribute('data-dock')).toBe('tl');
+    second.widget.destroy();
+  });
+
+  it('renders the collapsed launcher in the persisted corner', () => {
+    window.localStorage.setItem('ehd-panel-open', '0');
+    const { shadow, widget } = createHarness({ settings: { 'panel-dock': 'tr' } });
+    expect(shadow.querySelector('.ehD-panel')).toBeNull();
+    expect(shadow.querySelector('.ehD-launcher').getAttribute('data-dock')).toBe('tr');
+    widget.destroy();
+  });
+
+  it('falls back to the bottom-right dock for invalid stored values', () => {
+    expect(normalizeSetting({ 'panel-dock': 'tl' })['panel-dock']).toBe('tl');
+    expect(normalizeSetting({ 'panel-dock': 'tr' })['panel-dock']).toBe('tr');
+    expect(normalizeSetting({ 'panel-dock': 'bl' })['panel-dock']).toBe('bl');
+    expect(normalizeSetting({ 'panel-dock': 'br' })['panel-dock']).toBe('br');
+    expect(normalizeSetting({ 'panel-dock': 'center' })['panel-dock']).toBe('br');
+    expect(normalizeSetting({ 'panel-dock': '' })['panel-dock']).toBe('br');
+    expect(normalizeSetting({ 'panel-dock': null })['panel-dock']).toBe('br');
+    expect(normalizeSetting({})['panel-dock']).toBe('br');
+    const { shadow, widget } = createHarness({ settings: { 'panel-dock': 'nope' } });
+    expect(shadow.querySelector('.ehD-panel').getAttribute('data-dock')).toBe('br');
+    widget.destroy();
+  });
+
+  it('does not start dragging while the page viewer is open', () => {
+    const queue = [makeItem(1, { totalPages: 2, pages: 2 })];
+    const pagesByKey = {
+      [queue[0].id]: { loading: false, error: '', pages: [{ index: 1, name: 'a.jpg', thumb: '' }, { index: 2, name: 'b.jpg', thumb: '' }] },
+    };
+    const { shadow, ui, widget, savedSettings } = createHarness({ queue, pagesByKey, splitTotal: 2 });
+    widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    expect(ui.viewer).not.toBeNull();
+    const panel = shadow.querySelector('.ehD-panel');
+    const header = shadow.querySelector('.ehD-panel-header');
+    header.dispatchEvent(pointerEvent('pointerdown', 600, 100));
+    header.dispatchEvent(pointerEvent('pointermove', 100, 100));
+    header.dispatchEvent(pointerEvent('pointerup', 100, 100));
+    expect(panel.classList.contains('ehD-panel--dragging')).toBe(false);
+    expect(panel.style.left).toBe('');
+    expect(panel.getAttribute('data-dock')).toBe('br');
+    expect(ui.settingsSaved['panel-dock']).toBe('br');
+    expect(savedSettings.length).toBe(0);
+    widget.destroy();
+  });
+
+  it('re-clamps an active drag on window resize and keeps docked/expanded panels anchored', () => {
+    const origW = window.innerWidth;
+    const origH = window.innerHeight;
+    const setViewport = (width, height) => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+      window.dispatchEvent(new Event('resize'));
+    };
+    try {
+      const first = createHarness();
+      const panel = first.shadow.querySelector('.ehD-panel');
+      const header = first.shadow.querySelector('.ehD-panel-header');
+      header.dispatchEvent(pointerEvent('pointerdown', 600, 400));
+      header.dispatchEvent(pointerEvent('pointermove', 99999, 99999));
+      expect(panel.style.left).toBe('536px');
+      expect(panel.style.top).toBe('80px');
+      setViewport(600, 500);
+      expect(panel.style.left).toBe('112px');
+      expect(panel.style.top).toBe('24px');
+      header.dispatchEvent(pointerEvent('pointerup', 99999, 99999));
+      expect(panel.getAttribute('data-dock')).toBe('br');
+      first.widget.destroy();
+
+      const second = createHarness({ settings: { 'panel-dock': 'tr' } });
+      click(second.shadow, '[data-action="toggle-expand"]');
+      expect(second.shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(true);
+      setViewport(800, 600);
+      const expanded = second.shadow.querySelector('.ehD-panel');
+      expect(expanded.getAttribute('data-dock')).toBe('tr');
+      expect(expanded.classList.contains('ehD-panel--expanded')).toBe(true);
+      expect(expanded.style.left).toBe('');
+      expect(expanded.style.top).toBe('');
+      second.widget.destroy();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: origW });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: origH });
+    }
+  });
+
+  it('computes nearest-corner docks and clamps drag positions with pure helpers', () => {
+    const viewport = { width: 1024, height: 768 };
+    expect(resolvePanelDock(10, 10, 480, 680, viewport)).toBe('tl');
+    expect(resolvePanelDock(534, 10, 480, 680, viewport)).toBe('tr');
+    expect(resolvePanelDock(10, 78, 480, 680, viewport)).toBe('bl');
+    expect(resolvePanelDock(534, 78, 480, 680, viewport)).toBe('br');
+    expect(resolvePanelDock(0, 0, 100, 100, { width: 0, height: 0 })).toBe('br');
+    expect(clampPanelPosition(-100, -100, 480, 680, viewport)).toEqual({ left: 8, top: 8 });
+    expect(clampPanelPosition(5000, 5000, 480, 680, viewport)).toEqual({ left: 536, top: 80 });
+    expect(clampPanelPosition(300, 300, 800, 600, { width: 600, height: 500 })).toEqual({ left: 8, top: 8 });
   });
 });
 
@@ -3852,7 +4073,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.76');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.77');
     widget.destroy();
   });
 

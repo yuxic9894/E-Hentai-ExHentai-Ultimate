@@ -11,11 +11,11 @@ import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from
 import { normalizeSetting, THEMES } from '../core/settings.js';
 import { getGalleryDisplayTitle } from '../core/gallery-title.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_ZOOM_WHEEL_K, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES, DEFAULT_SETTINGS } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_ZOOM_WHEEL_K, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES, PANEL_DOCK_MODES, DEFAULT_SETTINGS } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.76';
+var VERSION = '2.0.77';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function settingsEqual(a, b) {
@@ -126,6 +126,37 @@ function computeRangeDialogPosition(anchor, size, viewport, options) {
 	return { left: Math.round(left), top: Math.round(top), placement: placement };
 }
 
+var PANEL_DOCK_MARGIN = 16;
+var PANEL_DRAG_MARGIN = 8;
+
+function normalizePanelDock(value) {
+	return PANEL_DOCK_MODES.indexOf(value) >= 0 ? value : DEFAULT_SETTINGS['panel-dock'];
+}
+
+function resolvePanelDock(left, top, width, height, viewport) {
+	var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+	var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+	var cx = (Number(left) || 0) + (Number(width) || 0) / 2;
+	var cy = (Number(top) || 0) + (Number(height) || 0) / 2;
+	var right = vw > 0 ? cx >= vw / 2 : true;
+	var bottom = vh > 0 ? cy >= vh / 2 : true;
+	return (bottom ? 'b' : 't') + (right ? 'r' : 'l');
+}
+
+function clampPanelPosition(left, top, width, height, viewport) {
+	var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+	var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+	var w = Math.max(0, Number(width) || 0);
+	var h = Math.max(0, Number(height) || 0);
+	var margin = PANEL_DRAG_MARGIN;
+	var x = Number(left) || 0;
+	var y = Number(top) || 0;
+	if (vw > 0) x = Math.min(Math.max(x, margin), Math.max(margin, vw - w - margin));
+	else if (x < margin) x = margin;
+	if (vh > 0) y = Math.min(Math.max(y, margin), Math.max(margin, vh - h - margin));
+	else if (y < margin) y = margin;
+	return { left: x, top: y };
+}
 
 function scrollIntoViewMinimal(container, target, options) {
 	if (!container || !target) return false;
@@ -362,6 +393,7 @@ function mountWidget(deps) {
 	var detailScrollNodes = new WeakSet();
 	var pointerDownOrigin = null;
 	var clickPointerOrigin = null;
+	var panelDrag = null;
 
 	var host = doc.createElement('div');
 	host.id = 'ehd-root';
@@ -620,6 +652,8 @@ function mountWidget(deps) {
 		ctx.listingSplitSelectedGid = ui.listingSplitSelectedGid;
 		ctx.expandedListingGid = ui.expandedListingGid;
 		ctx.panelExpanded = ui.panelExpanded;
+		ctx.panelDock = panelDock();
+		ctx.panelDrag = panelDrag ? { left: panelDrag.left, top: panelDrag.top } : null;
 		ctx.accountStripOpen = ui.accountStripOpen;
 		ctx.splitRangeDraft = ui.splitRangeDraft !== '' ? ui.splitRangeDraft : ((ctx.splitItem && ctx.splitItem.options && ctx.splitItem.options.range) || '');
 		ctx.splitRangeError = ui.splitRangeError;
@@ -890,7 +924,8 @@ function mountWidget(deps) {
 	function renderLauncherHtml(anim, ctx) {
 		var info = ctx.launcher || { text: '', tone: '' };
 		var aria = info.text ? t('launcher.aria', { meta: info.text }) : t('launcher.open');
-		return '<button class="ehD-launcher' + (anim === 'enter' ? ' ehD-launcher--enter' : '') + '" id="ehd-launcher" type="button" data-action="open-panel" aria-label="' + esc(aria) + '" title="' + esc(t('launcher.open')) + '">' +
+		var dock = normalizePanelDock(ctx.panelDock);
+		return '<button class="ehD-launcher' + (anim === 'enter' ? ' ehD-launcher--enter' : '') + '" id="ehd-launcher" type="button" data-action="open-panel" data-dock="' + dock + '" aria-label="' + esc(aria) + '" title="' + esc(t('launcher.open')) + '">' +
 			'<span class="ehD-brand-mark" aria-hidden="true">' + icon('download') + '</span>' +
 			'<span class="ehD-launcher-label">' + esc(t('launcher.label')) + '</span>' +
 			'<span class="ehD-launcher-meta"' + (info.tone ? ' data-tone="' + info.tone + '"' : '') + '>' + esc(info.text) + '</span>' +
@@ -1004,8 +1039,11 @@ function mountWidget(deps) {
 		var expandLabel = ctx.panelExpanded ? t('panel.restore') : t('panel.expand');
 		var accountHtml = renderAccountStripHtml(ctx);
 		var accountToggleHtml = renderAccountToggleHtml(ctx);
-		return '<section class="ehD-panel' + (ctx.panelExpanded ? ' ehD-panel--expanded' : '') + (anim === 'enter' ? ' ehD-panel--enter' : (anim === 'closing' ? ' ehD-panel--closing' : '')) + '" id="ehd-panel" role="dialog" aria-label="' + esc(t('panel.title')) + '">' +
-			'<header class="ehD-panel-header">' +
+		var dock = normalizePanelDock(ctx.panelDock);
+		var drag = ctx.panelDrag;
+		var dragStyle = drag ? ' style="left:' + Math.round(drag.left) + 'px;top:' + Math.round(drag.top) + 'px;right:auto;bottom:auto"' : '';
+		return '<section class="ehD-panel' + (ctx.panelExpanded ? ' ehD-panel--expanded' : '') + (drag ? ' ehD-panel--dragging' : '') + (anim === 'enter' ? ' ehD-panel--enter' : (anim === 'closing' ? ' ehD-panel--closing' : '')) + '" id="ehd-panel" role="dialog" aria-label="' + esc(t('panel.title')) + '" data-dock="' + dock + '"' + dragStyle + '>' +
+			'<header class="ehD-panel-header" title="' + esc(t('panel.drag')) + '">' +
 				'<span class="ehD-brand-mark" aria-hidden="true">' + icon('download') + '</span>' +
 				'<div class="ehD-panel-title"><strong>' + esc(t('panel.title')) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div>' +
 				'<button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? 'true' : 'false') + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? 'restore' : 'maximize') + '</button>' +
@@ -2133,6 +2171,18 @@ function mountWidget(deps) {
 	function onViewerResize() {
 		scheduleVisibleDetailPages();
 		if (ui.rangeDialog) positionRangeDialog();
+		if (panelDrag) {
+			var dragPanel = shadow.querySelector('.ehD-panel');
+			if (dragPanel) {
+				var dragSize = measurePanelBox(dragPanel);
+				panelDrag.width = dragSize.width;
+				panelDrag.height = dragSize.height;
+			}
+			var dragPos = clampPanelPosition(panelDrag.left, panelDrag.top, panelDrag.width, panelDrag.height, getRangeDialogViewport());
+			panelDrag.left = dragPos.left;
+			panelDrag.top = dragPos.top;
+			applyPanelDragPosition(dragPanel, dragPos.left, dragPos.top);
+		}
 		if (!ui.viewer) return;
 		if (viewerReadingMode() === 'continuous') {
 			if (flowEl) {
@@ -2468,6 +2518,7 @@ function mountWidget(deps) {
 
 	function render() {
 		if (destroyed) return;
+		if (ui.viewer && panelDrag) panelDrag = null;
 		var focus = captureFocus();
 		var hadViewer = !!shadow.querySelector('.ehD-viewer');
 		var prevViewerPage = ui.viewer ? ui.viewer.page : null;
@@ -2705,6 +2756,7 @@ function mountWidget(deps) {
 			}
 			ui.panelClosing = false;
 			ui.open = true;
+			panelDrag = null;
 			panelHover = false;
 			accountStripFocus = false;
 			ui.panelAnim = 'enter';
@@ -2717,6 +2769,7 @@ function mountWidget(deps) {
 		if (!ui.open || ui.panelClosing) return;
 		ui.infoOpen = null;
 		ui.panelClosing = true;
+		panelDrag = null;
 		panelHover = false;
 		accountStripFocus = false;
 		clearAccountStripTimer();
@@ -3029,6 +3082,147 @@ function mountWidget(deps) {
 		if (!width && doc && doc.documentElement) width = Number(doc.documentElement.clientWidth) || 0;
 		if (!height && doc && doc.documentElement) height = Number(doc.documentElement.clientHeight) || 0;
 		return { width: width, height: height };
+	}
+
+	function panelDock() {
+		return normalizePanelDock(ui.settingsSaved && ui.settingsSaved['panel-dock']);
+	}
+
+	function panelDefaultSize(viewport) {
+		var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+		var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+		if (vw > 0 && vw <= 520) return { width: Math.max(0, vw - 16), height: Math.max(0, vh - 16) };
+		return {
+			width: Math.min(ui.panelExpanded ? 800 : 480, Math.max(0, vw - 32)),
+			height: ui.panelExpanded ? Math.min(vh * 0.85, Math.max(0, vh - 32)) : Math.min(680, Math.max(0, vh - 32))
+		};
+	}
+
+	function measurePanelBox(panel) {
+		var viewport = getRangeDialogViewport();
+		var fallback = panelDefaultSize(viewport);
+		var rect = null;
+		try {
+			rect = panel && typeof panel.getBoundingClientRect === 'function' ? panel.getBoundingClientRect() : null;
+		}
+		catch (e) {
+			rect = null;
+		}
+		var hasRect = !!(rect && (Number(rect.width) > 0 || Number(rect.height) > 0));
+		var width = hasRect && Number(rect.width) > 0 ? Number(rect.width) : (Number(panel && panel.offsetWidth) || fallback.width);
+		var height = hasRect && Number(rect.height) > 0 ? Number(rect.height) : (Number(panel && panel.offsetHeight) || fallback.height);
+		if (hasRect) return { left: Number(rect.left) || 0, top: Number(rect.top) || 0, width: width, height: height };
+		var dock = panelDock();
+		var margin = viewport.width > 0 && viewport.width <= 520 ? 8 : PANEL_DOCK_MARGIN;
+		return {
+			left: dock === 'tl' || dock === 'bl' ? margin : Math.max(margin, viewport.width - margin - width),
+			top: dock === 'tl' || dock === 'tr' ? margin : Math.max(margin, viewport.height - margin - height),
+			width: width,
+			height: height
+		};
+	}
+
+	function applyPanelDragPosition(panel, left, top) {
+		if (!panel || !panel.style) return;
+		panel.style.left = Math.round(left) + 'px';
+		panel.style.top = Math.round(top) + 'px';
+		panel.style.right = 'auto';
+		panel.style.bottom = 'auto';
+	}
+
+	function clearPanelDrag(panel) {
+		if (!panel) return;
+		if (panel.classList) panel.classList.remove('ehD-panel--dragging');
+		if (!panel.style) return;
+		panel.style.left = '';
+		panel.style.top = '';
+		panel.style.right = '';
+		panel.style.bottom = '';
+	}
+
+	function isPanelDragHandleTarget(target) {
+		if (!target || typeof target.closest !== 'function') return false;
+		if (!target.closest('.ehD-panel-header')) return false;
+		return !target.closest('button, a, input, select, textarea, label, [data-action], [role="button"], [role="tab"], [contenteditable="true"]');
+	}
+
+	function onPanelPointerDown(event) {
+		if (panelDrag || !ui.open || ui.panelClosing || ui.viewer) return;
+		if (event.button !== undefined && event.button !== 0) return;
+		if (event.isPrimary === false) return;
+		if (!isPanelDragHandleTarget(event.target)) return;
+		var panel = shadow.querySelector('.ehD-panel');
+		if (!panel) return;
+		panel.classList.add('ehD-panel--dragging');
+		var box = measurePanelBox(panel);
+		panelDrag = {
+			pointerId: event.pointerId === undefined ? null : event.pointerId,
+			startX: Number(event.clientX) || 0,
+			startY: Number(event.clientY) || 0,
+			originLeft: box.left,
+			originTop: box.top,
+			left: box.left,
+			top: box.top,
+			width: box.width,
+			height: box.height,
+			moved: false
+		};
+		try {
+			if (panelDrag.pointerId !== null && typeof panel.setPointerCapture === 'function') panel.setPointerCapture(panelDrag.pointerId);
+		}
+		catch (e) {}
+		applyPanelDragPosition(panel, box.left, box.top);
+		if (event.cancelable) event.preventDefault();
+	}
+
+	function onPanelPointerMove(event) {
+		if (!panelDrag) return;
+		if (panelDrag.pointerId !== null && event.pointerId !== undefined && event.pointerId !== panelDrag.pointerId) return;
+		if (ui.viewer) {
+			panelDrag = null;
+			clearPanelDrag(shadow.querySelector('.ehD-panel'));
+			return;
+		}
+		var x = Number(event.clientX) || 0;
+		var y = Number(event.clientY) || 0;
+		var dx = x - panelDrag.startX;
+		var dy = y - panelDrag.startY;
+		if (!panelDrag.moved && dx === 0 && dy === 0) return;
+		var pos = clampPanelPosition(panelDrag.originLeft + dx, panelDrag.originTop + dy, panelDrag.width, panelDrag.height, getRangeDialogViewport());
+		panelDrag.left = pos.left;
+		panelDrag.top = pos.top;
+		panelDrag.moved = true;
+		var panel = shadow.querySelector('.ehD-panel');
+		if (panel) {
+			panel.classList.add('ehD-panel--dragging');
+			applyPanelDragPosition(panel, pos.left, pos.top);
+		}
+		if (event.cancelable) event.preventDefault();
+	}
+
+	function onPanelPointerUp(event) {
+		if (!panelDrag) return;
+		if (panelDrag.pointerId !== null && event.pointerId !== undefined && event.pointerId !== panelDrag.pointerId) return;
+		var drag = panelDrag;
+		panelDrag = null;
+		var panel = shadow.querySelector('.ehD-panel');
+		if (panel) {
+			try {
+				if (drag.pointerId !== null && typeof panel.releasePointerCapture === 'function') panel.releasePointerCapture(drag.pointerId);
+			}
+			catch (e) {}
+		}
+		if (!drag.moved) {
+			clearPanelDrag(panel);
+			return;
+		}
+		var dock = resolvePanelDock(drag.left, drag.top, drag.width, drag.height, getRangeDialogViewport());
+		if (dock !== panelDock()) {
+			saveSettingsPatch({ 'panel-dock': dock }, ['panel-dock']);
+		}
+		else {
+			render();
+		}
 	}
 
 	function rangeDialogEstimatedSize(dialog, viewport) {
@@ -3874,9 +4068,13 @@ function mountWidget(deps) {
 	shadow.addEventListener('touchmove', onListingUserScroll, { passive: true });
 	shadow.addEventListener('pointerdown', onListingUserScroll);
 	shadow.addEventListener('pointerdown', onViewerPointerDown);
+	shadow.addEventListener('pointerdown', onPanelPointerDown);
 	shadow.addEventListener('pointermove', onViewerPointerMove);
+	shadow.addEventListener('pointermove', onPanelPointerMove);
 	shadow.addEventListener('pointerup', onViewerPointerUp);
+	shadow.addEventListener('pointerup', onPanelPointerUp);
 	shadow.addEventListener('pointercancel', onViewerPointerUp);
+	shadow.addEventListener('pointercancel', onPanelPointerUp);
 	shadow.addEventListener('dblclick', onViewerDblClick);
 	shadow.addEventListener('keydown', onListingScrollKeydown);
 	doc.addEventListener('keydown', onDocumentKeydown);
@@ -3892,6 +4090,7 @@ function mountWidget(deps) {
 		viewerDrag = null;
 		viewerTouch = null;
 		viewerSwipeTouch = null;
+		panelDrag = null;
 		if (confirmTimer !== null) clearTimeout(confirmTimer);
 		addFlow.dispose();
 		rangeLongPress.dispose();
@@ -3917,9 +4116,13 @@ function mountWidget(deps) {
 		shadow.removeEventListener('touchmove', onListingUserScroll, { passive: true });
 		shadow.removeEventListener('pointerdown', onListingUserScroll);
 		shadow.removeEventListener('pointerdown', onViewerPointerDown);
+		shadow.removeEventListener('pointerdown', onPanelPointerDown);
 		shadow.removeEventListener('pointermove', onViewerPointerMove);
+		shadow.removeEventListener('pointermove', onPanelPointerMove);
 		shadow.removeEventListener('pointerup', onViewerPointerUp);
+		shadow.removeEventListener('pointerup', onPanelPointerUp);
 		shadow.removeEventListener('pointercancel', onViewerPointerUp);
+		shadow.removeEventListener('pointercancel', onPanelPointerUp);
 		shadow.removeEventListener('dblclick', onViewerDblClick);
 		shadow.removeEventListener('keydown', onListingScrollKeydown);
 		doc.removeEventListener('keydown', onDocumentKeydown);
@@ -3974,4 +4177,4 @@ function mountWidget(deps) {
 	};
 }
 
-export { mountWidget, VERSION, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition };
+export { mountWidget, VERSION, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, resolvePanelDock, clampPanelPosition };

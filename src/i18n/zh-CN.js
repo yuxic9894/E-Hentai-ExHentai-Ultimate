@@ -53,6 +53,7 @@ export default {
 	'panel.minimize': '缩小到右下角',
 	'panel.expand': '放大面板',
 	'panel.restore': '还原面板',
+	'panel.drag': '拖动面板头部移动，松手自动停靠到最近的角',
 	'tab.current': '当前画廊',
 	'tab.listing': '本页画廊',
 	'tab.list': '下载清单',

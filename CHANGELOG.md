@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.77] - 2027-01-01
+
+- **悬浮面板拖拽 + 四角停靠 (用户 2027-01-01 03:02「再添加面板拖拽/四角停靠」)**：按住面板头部 (`.ehD-panel-header`) 非交互区域用 Pointer Events 拖动面板 (pointerdown / pointermove / pointerup / pointercancel + `setPointerCapture`)，拖动中加 `ehD-panel--dragging` (禁用文字选中、`cursor: grabbing`、`animation: none` 避免与入场动画冲突)，位置用 left/top 绝对定位且保持原尺寸；从按钮 / 链接 / 输入 / 标签页控件按下不触发拖拽，拖拽不触发头部按钮点击或关闭面板；拖动时面板夹在视口内 (四周至少 8px，面板大于视口时保留顶部可见)；图片浏览打开时不可拖。
+- **四角停靠与启动器跟随**：松手按面板中心点所在象限停靠到最近的角 `tl` / `tr` / `bl` / `br` (贴边 16px，窄屏 520px 以下 8px)，面板与启动器通过 `data-dock` 与 left/right/top/bottom 定位并更新 `transform-origin` (展开 / 收起动画从对应角发出)；窗口 resize 时停靠态与展开态 (宽 `min(800px, calc(100% - 32px))`) 仍保持在视口内；拖动中 resize 会重新夹紧；启动器 (收起态) 出现在面板停靠的同一角；关闭 / 重开面板位置保持。
+- **持久化**：新增设置项 `panel-dock` (`'tl' | 'tr' | 'bl' | 'br'`，默认 `'br'`)，写入现有 `ehD-setting` 设置；`normalizeSetting` 校验非法值回退默认；设置面板 UI 不展示该项；刷新 / 换页后保持。
+- **文案与文档**：四语言新增 `panel.drag` 作为面板头部拖拽提示 (title)；四份 README 的面板功能描述补充「可拖动面板头部移动，松手自动停靠到最近的角」。
+- **版本与测试**：版本 2.0.77 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；新增头部拖拽、按钮不触发拖拽、四象限停靠、视口夹紧、data-dock 与样式、设置持久化与刷新恢复、非法值回退、启动器跟随、图片浏览打开时不可拖、resize 重新夹紧与停靠保持、纯函数几何测试；同步 `tests/settings.test.js` KEEP keys (24) 与 `panel-dock` 校验、`tests/settings-panel.test.js` 跳过无 UI 的 `panel-dock`、`tests/i18n.test.js`、`tests/styles.test.js`；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.76 → 2.0.77。
+
 ## [2.0.76] - 2027-01-01
 
 - **图片浏览：鼠标滚轮以指针位置为中心缩放**：单页模式下在图片舞台 (`.ehD-viewer-stage`) 上滚动滚轮即以指针位置为锚点缩放并 `preventDefault()` (不滚动页面)；连续模式下普通滚轮仍滚动 `.ehD-viewer-flow`，按住 Ctrl / ⌘ + 滚轮 (含 macOS 触控板捏合产生的 ctrlKey wheel 事件) 同样以指针位置为锚点缩放；缩放因子按 `Math.exp(-deltaY * k)` 指数变化并换算行 / 页 deltaMode；与双指捏合、双击一致，仅在设置「图片缩放」开启时生效。

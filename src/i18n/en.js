@@ -53,6 +53,7 @@ export default {
 	'panel.minimize': 'Minimize to corner',
 	'panel.expand': 'Expand panel',
 	'panel.restore': 'Restore panel',
+	'panel.drag': 'Drag the panel header to move; release to dock to the nearest corner',
 	'tab.current': 'Current gallery',
 	'tab.listing': 'This page',
 	'tab.list': 'Download list',

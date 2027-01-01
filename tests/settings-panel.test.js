@@ -74,7 +74,7 @@ describe('v2 settings schema', () => {
     expect(getSchemaEntry('convert-image').options.map((option) => option[0])).toEqual(['none', 'jpeg', 'png']);
     expect(getSchemaEntry('convert-image').row).toBe(getSchemaEntry('download-image').row);
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
-      if (key === 'theme' || key === 'language') continue;
+      if (key === 'theme' || key === 'language' || key === 'panel-dock') continue;
       if (key === 'speed-expired' || key === 'speed-min' || key === 'number-separator') continue;
       expect(getSchemaEntry(key), key).not.toBeNull();
     }

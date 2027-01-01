@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.76
+// @version      2.0.77
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8058,7 +8058,8 @@
     "viewer-zoom": false,
     "viewer-reading": "single",
     "download-image": "original",
-    "convert-image": "none"
+    "convert-image": "none",
+    "panel-dock": "br"
   };
   var SETTINGS_VERSION = 2;
   var NUMERIC_SETTING_LIMITS = {
@@ -8093,6 +8094,7 @@
   var VIEWER_SWIPE_SLOP = 8;
   var DOWNLOAD_IMAGE_MODES = ["resample", "original"];
   var IMAGE_CONVERT_MODES = ["none", "jpeg", "png"];
+  var PANEL_DOCK_MODES = ["tl", "tr", "bl", "br"];
   var IMAGE_CONVERT_JPEG_QUALITY = 0.92;
   var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
   var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
@@ -9602,6 +9604,7 @@
     "panel.minimize": "缩小到右下角",
     "panel.expand": "放大面板",
     "panel.restore": "还原面板",
+    "panel.drag": "拖动面板头部移动，松手自动停靠到最近的角",
     "tab.current": "当前画廊",
     "tab.listing": "本页画廊",
     "tab.list": "下载清单",
@@ -9965,6 +9968,7 @@
     "panel.minimize": "Minimize to corner",
     "panel.expand": "Expand panel",
     "panel.restore": "Restore panel",
+    "panel.drag": "Drag the panel header to move; release to dock to the nearest corner",
     "tab.current": "Current gallery",
     "tab.listing": "This page",
     "tab.list": "Download list",
@@ -10328,6 +10332,7 @@
     "panel.minimize": "右下に最小化",
     "panel.expand": "パネルを拡大",
     "panel.restore": "パネルを元に戻す",
+    "panel.drag": "パネルのヘッダーをドラッグして移動し、離すと最も近い角にドッキングします",
     "tab.current": "現在のギャラリー",
     "tab.listing": "このページのギャラリー",
     "tab.list": "ダウンロードリスト",
@@ -10691,6 +10696,7 @@
     "panel.minimize": "오른쪽 아래로 최소화",
     "panel.expand": "패널 확대",
     "panel.restore": "패널 복원",
+    "panel.drag": "패널 헤더를 드래그해 이동하고, 놓으면 가장 가까운 모서리에 도킹됩니다",
     "tab.current": "현재 갤러리",
     "tab.listing": "이 페이지의 갤러리",
     "tab.list": "다운로드 목록",
@@ -11131,6 +11137,7 @@
     if (typeof s["auto-favorite"] !== "boolean") s["auto-favorite"] = DEFAULT_SETTINGS["auto-favorite"];
     if (DOWNLOAD_IMAGE_MODES.indexOf(s["download-image"]) < 0) s["download-image"] = "original";
     if (IMAGE_CONVERT_MODES.indexOf(s["convert-image"]) < 0) s["convert-image"] = DEFAULT_SETTINGS["convert-image"];
+    if (PANEL_DOCK_MODES.indexOf(s["panel-dock"]) < 0) s["panel-dock"] = DEFAULT_SETTINGS["panel-dock"];
     if (typeof s["number-separator"] !== "string") s["number-separator"] = String(s["number-separator"] == null ? "" : s["number-separator"]);
     if (typeof s["dir-name"] !== "string") s["dir-name"] = String(s["dir-name"] == null ? "" : s["dir-name"]);
     if (typeof s["file-name"] !== "string") s["file-name"] = String(s["file-name"] == null ? "" : s["file-name"]);
@@ -17962,7 +17969,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.76 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.77 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -18171,18 +18178,27 @@
   box-shadow: var(--shadow-window);
   transform-origin: bottom right;
 }
+.ehD-panel[data-dock="tl"] { left: 16px; right: auto; top: 16px; bottom: auto; transform-origin: top left; }
+.ehD-panel[data-dock="tr"] { left: auto; right: 16px; top: 16px; bottom: auto; transform-origin: top right; }
+.ehD-panel[data-dock="bl"] { left: 16px; right: auto; top: auto; bottom: 16px; transform-origin: bottom left; }
+.ehD-panel[data-dock="br"] { left: auto; right: 16px; top: auto; bottom: 16px; transform-origin: bottom right; }
 .ehD-panel--expanded {
   width: min(800px, calc(100% - 32px));
   height: min(85vh, calc(100% - 32px));
 }
 .ehD-panel--enter { animation: ehD-panel-in 200ms var(--ease-out); }
 .ehD-panel--closing { opacity: 0; transform: translateY(6px) scale(.97); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); pointer-events: none; }
+.ehD-panel--dragging { animation: none; -webkit-user-select: none; user-select: none; cursor: grabbing; }
+.ehD-panel--dragging .ehD-panel-header, .ehD-panel--dragging .ehD-panel-header * { cursor: grabbing; }
 @keyframes ehD-panel-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
 
 .ehD-panel-header {
   display: flex; align-items: center; flex: none; gap: 9px;
   height: 48px; padding: 0 8px 0 14px;
   border-bottom: 1px solid var(--border-subtle);
+  cursor: grab;
+  -webkit-user-select: none; user-select: none;
+  touch-action: none;
 }
 .ehD-panel-title { display: flex; align-items: baseline; gap: 6px; flex: 1; min-width: 0; white-space: nowrap; }
 .ehD-panel-title strong { overflow: hidden; color: var(--text); font-size: 13px; font-weight: 650; letter-spacing: -0.012em; text-overflow: ellipsis; }
@@ -18313,6 +18329,10 @@
   transform-origin: bottom right;
   transition: background-color 140ms ease, transform 160ms var(--ease-out);
 }
+.ehD-launcher[data-dock="tl"] { left: 16px; right: auto; top: 16px; bottom: auto; transform-origin: top left; }
+.ehD-launcher[data-dock="tr"] { left: auto; right: 16px; top: 16px; bottom: auto; transform-origin: top right; }
+.ehD-launcher[data-dock="bl"] { left: 16px; right: auto; top: auto; bottom: 16px; transform-origin: bottom left; }
+.ehD-launcher[data-dock="br"] { left: auto; right: 16px; top: auto; bottom: 16px; transform-origin: bottom right; }
 .ehD-launcher--enter { animation: ehD-launcher-in 180ms var(--ease-out); }
 @keyframes ehD-launcher-in { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
 .ehD-launcher:hover { background: var(--bg-subtle); }
@@ -18833,8 +18853,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 
 @media (max-width: 520px) {
   .ehD-panel { right: 8px; bottom: 8px; width: calc(100% - 16px); height: calc(100% - 16px); max-height: calc(100% - 16px); }
+  .ehD-panel[data-dock="tl"] { left: 8px; right: auto; top: 8px; bottom: auto; }
+  .ehD-panel[data-dock="tr"] { left: auto; right: 8px; top: 8px; bottom: auto; }
+  .ehD-panel[data-dock="bl"] { left: 8px; right: auto; top: auto; bottom: 8px; }
+  .ehD-panel[data-dock="br"] { left: auto; right: 8px; top: auto; bottom: 8px; }
   .ehD-panel--expanded { width: calc(100% - 16px); height: calc(100% - 16px); }
   .ehD-launcher { right: 8px; bottom: 8px; }
+  .ehD-launcher[data-dock="tl"] { left: 8px; right: auto; top: 8px; bottom: auto; }
+  .ehD-launcher[data-dock="tr"] { left: auto; right: 8px; top: 8px; bottom: auto; }
+  .ehD-launcher[data-dock="bl"] { left: 8px; right: auto; top: auto; bottom: 8px; }
+  .ehD-launcher[data-dock="br"] { left: auto; right: 8px; top: auto; bottom: 8px; }
   .ehD-toasts { bottom: 58px; }
   .ehD-toasts--viewer { top: 8px; bottom: auto; }
   .ehD-split { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
@@ -18984,7 +19012,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.76";
+  var VERSION = "2.0.77";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -19083,6 +19111,34 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       top = margin;
     }
     return { left: Math.round(left), top: Math.round(top), placement };
+  }
+  var PANEL_DOCK_MARGIN = 16;
+  var PANEL_DRAG_MARGIN = 8;
+  function normalizePanelDock(value) {
+    return PANEL_DOCK_MODES.indexOf(value) >= 0 ? value : DEFAULT_SETTINGS["panel-dock"];
+  }
+  function resolvePanelDock(left, top, width, height, viewport) {
+    var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+    var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+    var cx = (Number(left) || 0) + (Number(width) || 0) / 2;
+    var cy = (Number(top) || 0) + (Number(height) || 0) / 2;
+    var right = vw > 0 ? cx >= vw / 2 : true;
+    var bottom = vh > 0 ? cy >= vh / 2 : true;
+    return (bottom ? "b" : "t") + (right ? "r" : "l");
+  }
+  function clampPanelPosition(left, top, width, height, viewport) {
+    var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+    var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+    var w = Math.max(0, Number(width) || 0);
+    var h = Math.max(0, Number(height) || 0);
+    var margin = PANEL_DRAG_MARGIN;
+    var x = Number(left) || 0;
+    var y = Number(top) || 0;
+    if (vw > 0) x = Math.min(Math.max(x, margin), Math.max(margin, vw - w - margin));
+    else if (x < margin) x = margin;
+    if (vh > 0) y = Math.min(Math.max(y, margin), Math.max(margin, vh - h - margin));
+    else if (y < margin) y = margin;
+    return { left: x, top: y };
   }
   function prefersReducedMotion(container) {
     try {
@@ -19251,6 +19307,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var detailScrollNodes = /* @__PURE__ */ new WeakSet();
     var pointerDownOrigin = null;
     var clickPointerOrigin = null;
+    var panelDrag = null;
     var host = doc.createElement("div");
     host.id = "ehd-root";
     host.setAttribute("data-theme", "light");
@@ -19492,6 +19549,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ctx.listingSplitSelectedGid = ui.listingSplitSelectedGid;
       ctx.expandedListingGid = ui.expandedListingGid;
       ctx.panelExpanded = ui.panelExpanded;
+      ctx.panelDock = panelDock();
+      ctx.panelDrag = panelDrag ? { left: panelDrag.left, top: panelDrag.top } : null;
       ctx.accountStripOpen = ui.accountStripOpen;
       ctx.splitRangeDraft = ui.splitRangeDraft !== "" ? ui.splitRangeDraft : ctx.splitItem && ctx.splitItem.options && ctx.splitItem.options.range || "";
       ctx.splitRangeError = ui.splitRangeError;
@@ -19744,7 +19803,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     function renderLauncherHtml(anim, ctx) {
       var info = ctx.launcher || { text: "", tone: "" };
       var aria = info.text ? t("launcher.aria", { meta: info.text }) : t("launcher.open");
-      return '<button class="ehD-launcher' + (anim === "enter" ? " ehD-launcher--enter" : "") + '" id="ehd-launcher" type="button" data-action="open-panel" aria-label="' + esc(aria) + '" title="' + esc(t("launcher.open")) + '"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><span class="ehD-launcher-label">' + esc(t("launcher.label")) + '</span><span class="ehD-launcher-meta"' + (info.tone ? ' data-tone="' + info.tone + '"' : "") + ">" + esc(info.text) + "</span></button>";
+      var dock = normalizePanelDock(ctx.panelDock);
+      return '<button class="ehD-launcher' + (anim === "enter" ? " ehD-launcher--enter" : "") + '" id="ehd-launcher" type="button" data-action="open-panel" data-dock="' + dock + '" aria-label="' + esc(aria) + '" title="' + esc(t("launcher.open")) + '"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><span class="ehD-launcher-label">' + esc(t("launcher.label")) + '</span><span class="ehD-launcher-meta"' + (info.tone ? ' data-tone="' + info.tone + '"' : "") + ">" + esc(info.text) + "</span></button>";
     }
     function formatBanRemaining(ms) {
       var total = Math.floor((Number(ms) || 0) / 1e3);
@@ -19837,7 +19897,10 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var expandLabel = ctx.panelExpanded ? t("panel.restore") : t("panel.expand");
       var accountHtml = renderAccountStripHtml(ctx);
       var accountToggleHtml = renderAccountToggleHtml(ctx);
-      return '<section class="ehD-panel' + (ctx.panelExpanded ? " ehD-panel--expanded" : "") + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '"><header class="ehD-panel-header"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div><button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? "restore" : "maximize") + '</button><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs-row"><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + "</div>" + accountToggleHtml + "</div>" + accountHtml + '<div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
+      var dock = normalizePanelDock(ctx.panelDock);
+      var drag = ctx.panelDrag;
+      var dragStyle = drag ? ' style="left:' + Math.round(drag.left) + "px;top:" + Math.round(drag.top) + 'px;right:auto;bottom:auto"' : "";
+      return '<section class="ehD-panel' + (ctx.panelExpanded ? " ehD-panel--expanded" : "") + (drag ? " ehD-panel--dragging" : "") + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '" data-dock="' + dock + '"' + dragStyle + '><header class="ehD-panel-header" title="' + esc(t("panel.drag")) + '"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div><button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? "restore" : "maximize") + '</button><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs-row"><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + "</div>" + accountToggleHtml + "</div>" + accountHtml + '<div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
     }
     function stripPageThumbHtml(page, index, sharedThumbs) {
       if (page && page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
@@ -20873,6 +20936,18 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     function onViewerResize() {
       scheduleVisibleDetailPages();
       if (ui.rangeDialog) positionRangeDialog();
+      if (panelDrag) {
+        var dragPanel = shadow.querySelector(".ehD-panel");
+        if (dragPanel) {
+          var dragSize = measurePanelBox(dragPanel);
+          panelDrag.width = dragSize.width;
+          panelDrag.height = dragSize.height;
+        }
+        var dragPos = clampPanelPosition(panelDrag.left, panelDrag.top, panelDrag.width, panelDrag.height, getRangeDialogViewport());
+        panelDrag.left = dragPos.left;
+        panelDrag.top = dragPos.top;
+        applyPanelDragPosition(dragPanel, dragPos.left, dragPos.top);
+      }
       if (!ui.viewer) return;
       if (viewerReadingMode() === "continuous") {
         if (flowEl) {
@@ -21141,6 +21216,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     function render() {
       if (destroyed) return;
+      if (ui.viewer && panelDrag) panelDrag = null;
       var focus = captureFocus();
       var hadViewer = !!shadow.querySelector(".ehD-viewer");
       var prevViewerPage = ui.viewer ? ui.viewer.page : null;
@@ -21380,6 +21456,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         ui.panelClosing = false;
         ui.open = true;
+        panelDrag = null;
         panelHover = false;
         accountStripFocus = false;
         ui.panelAnim = "enter";
@@ -21392,6 +21469,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!ui.open || ui.panelClosing) return;
       ui.infoOpen = null;
       ui.panelClosing = true;
+      panelDrag = null;
       panelHover = false;
       accountStripFocus = false;
       clearAccountStripTimer();
@@ -21692,6 +21770,136 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!width && doc && doc.documentElement) width = Number(doc.documentElement.clientWidth) || 0;
       if (!height && doc && doc.documentElement) height = Number(doc.documentElement.clientHeight) || 0;
       return { width, height };
+    }
+    function panelDock() {
+      return normalizePanelDock(ui.settingsSaved && ui.settingsSaved["panel-dock"]);
+    }
+    function panelDefaultSize(viewport) {
+      var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+      var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+      if (vw > 0 && vw <= 520) return { width: Math.max(0, vw - 16), height: Math.max(0, vh - 16) };
+      return {
+        width: Math.min(ui.panelExpanded ? 800 : 480, Math.max(0, vw - 32)),
+        height: ui.panelExpanded ? Math.min(vh * 0.85, Math.max(0, vh - 32)) : Math.min(680, Math.max(0, vh - 32))
+      };
+    }
+    function measurePanelBox(panel) {
+      var viewport = getRangeDialogViewport();
+      var fallback = panelDefaultSize(viewport);
+      var rect = null;
+      try {
+        rect = panel && typeof panel.getBoundingClientRect === "function" ? panel.getBoundingClientRect() : null;
+      } catch (e) {
+        rect = null;
+      }
+      var hasRect = !!(rect && (Number(rect.width) > 0 || Number(rect.height) > 0));
+      var width = hasRect && Number(rect.width) > 0 ? Number(rect.width) : Number(panel && panel.offsetWidth) || fallback.width;
+      var height = hasRect && Number(rect.height) > 0 ? Number(rect.height) : Number(panel && panel.offsetHeight) || fallback.height;
+      if (hasRect) return { left: Number(rect.left) || 0, top: Number(rect.top) || 0, width, height };
+      var dock = panelDock();
+      var margin = viewport.width > 0 && viewport.width <= 520 ? 8 : PANEL_DOCK_MARGIN;
+      return {
+        left: dock === "tl" || dock === "bl" ? margin : Math.max(margin, viewport.width - margin - width),
+        top: dock === "tl" || dock === "tr" ? margin : Math.max(margin, viewport.height - margin - height),
+        width,
+        height
+      };
+    }
+    function applyPanelDragPosition(panel, left, top) {
+      if (!panel || !panel.style) return;
+      panel.style.left = Math.round(left) + "px";
+      panel.style.top = Math.round(top) + "px";
+      panel.style.right = "auto";
+      panel.style.bottom = "auto";
+    }
+    function clearPanelDrag(panel) {
+      if (!panel) return;
+      if (panel.classList) panel.classList.remove("ehD-panel--dragging");
+      if (!panel.style) return;
+      panel.style.left = "";
+      panel.style.top = "";
+      panel.style.right = "";
+      panel.style.bottom = "";
+    }
+    function isPanelDragHandleTarget(target) {
+      if (!target || typeof target.closest !== "function") return false;
+      if (!target.closest(".ehD-panel-header")) return false;
+      return !target.closest('button, a, input, select, textarea, label, [data-action], [role="button"], [role="tab"], [contenteditable="true"]');
+    }
+    function onPanelPointerDown(event) {
+      if (panelDrag || !ui.open || ui.panelClosing || ui.viewer) return;
+      if (event.button !== void 0 && event.button !== 0) return;
+      if (event.isPrimary === false) return;
+      if (!isPanelDragHandleTarget(event.target)) return;
+      var panel = shadow.querySelector(".ehD-panel");
+      if (!panel) return;
+      panel.classList.add("ehD-panel--dragging");
+      var box = measurePanelBox(panel);
+      panelDrag = {
+        pointerId: event.pointerId === void 0 ? null : event.pointerId,
+        startX: Number(event.clientX) || 0,
+        startY: Number(event.clientY) || 0,
+        originLeft: box.left,
+        originTop: box.top,
+        left: box.left,
+        top: box.top,
+        width: box.width,
+        height: box.height,
+        moved: false
+      };
+      try {
+        if (panelDrag.pointerId !== null && typeof panel.setPointerCapture === "function") panel.setPointerCapture(panelDrag.pointerId);
+      } catch (e) {
+      }
+      applyPanelDragPosition(panel, box.left, box.top);
+      if (event.cancelable) event.preventDefault();
+    }
+    function onPanelPointerMove(event) {
+      if (!panelDrag) return;
+      if (panelDrag.pointerId !== null && event.pointerId !== void 0 && event.pointerId !== panelDrag.pointerId) return;
+      if (ui.viewer) {
+        panelDrag = null;
+        clearPanelDrag(shadow.querySelector(".ehD-panel"));
+        return;
+      }
+      var x = Number(event.clientX) || 0;
+      var y = Number(event.clientY) || 0;
+      var dx = x - panelDrag.startX;
+      var dy = y - panelDrag.startY;
+      if (!panelDrag.moved && dx === 0 && dy === 0) return;
+      var pos = clampPanelPosition(panelDrag.originLeft + dx, panelDrag.originTop + dy, panelDrag.width, panelDrag.height, getRangeDialogViewport());
+      panelDrag.left = pos.left;
+      panelDrag.top = pos.top;
+      panelDrag.moved = true;
+      var panel = shadow.querySelector(".ehD-panel");
+      if (panel) {
+        panel.classList.add("ehD-panel--dragging");
+        applyPanelDragPosition(panel, pos.left, pos.top);
+      }
+      if (event.cancelable) event.preventDefault();
+    }
+    function onPanelPointerUp(event) {
+      if (!panelDrag) return;
+      if (panelDrag.pointerId !== null && event.pointerId !== void 0 && event.pointerId !== panelDrag.pointerId) return;
+      var drag = panelDrag;
+      panelDrag = null;
+      var panel = shadow.querySelector(".ehD-panel");
+      if (panel) {
+        try {
+          if (drag.pointerId !== null && typeof panel.releasePointerCapture === "function") panel.releasePointerCapture(drag.pointerId);
+        } catch (e) {
+        }
+      }
+      if (!drag.moved) {
+        clearPanelDrag(panel);
+        return;
+      }
+      var dock = resolvePanelDock(drag.left, drag.top, drag.width, drag.height, getRangeDialogViewport());
+      if (dock !== panelDock()) {
+        saveSettingsPatch({ "panel-dock": dock }, ["panel-dock"]);
+      } else {
+        render();
+      }
     }
     function rangeDialogEstimatedSize(dialog, viewport) {
       var vw = viewport && viewport.width ? viewport.width : 0;
@@ -22494,9 +22702,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     shadow.addEventListener("touchmove", onListingUserScroll, { passive: true });
     shadow.addEventListener("pointerdown", onListingUserScroll);
     shadow.addEventListener("pointerdown", onViewerPointerDown);
+    shadow.addEventListener("pointerdown", onPanelPointerDown);
     shadow.addEventListener("pointermove", onViewerPointerMove);
+    shadow.addEventListener("pointermove", onPanelPointerMove);
     shadow.addEventListener("pointerup", onViewerPointerUp);
+    shadow.addEventListener("pointerup", onPanelPointerUp);
     shadow.addEventListener("pointercancel", onViewerPointerUp);
+    shadow.addEventListener("pointercancel", onPanelPointerUp);
     shadow.addEventListener("dblclick", onViewerDblClick);
     shadow.addEventListener("keydown", onListingScrollKeydown);
     doc.addEventListener("keydown", onDocumentKeydown);
@@ -22511,6 +22723,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       viewerDrag = null;
       viewerTouch = null;
       viewerSwipeTouch = null;
+      panelDrag = null;
       if (confirmTimer !== null) clearTimeout(confirmTimer);
       addFlow.dispose();
       rangeLongPress.dispose();
@@ -22536,9 +22749,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       shadow.removeEventListener("touchmove", onListingUserScroll, { passive: true });
       shadow.removeEventListener("pointerdown", onListingUserScroll);
       shadow.removeEventListener("pointerdown", onViewerPointerDown);
+      shadow.removeEventListener("pointerdown", onPanelPointerDown);
       shadow.removeEventListener("pointermove", onViewerPointerMove);
+      shadow.removeEventListener("pointermove", onPanelPointerMove);
       shadow.removeEventListener("pointerup", onViewerPointerUp);
+      shadow.removeEventListener("pointerup", onPanelPointerUp);
       shadow.removeEventListener("pointercancel", onViewerPointerUp);
+      shadow.removeEventListener("pointercancel", onPanelPointerUp);
       shadow.removeEventListener("dblclick", onViewerDblClick);
       shadow.removeEventListener("keydown", onListingScrollKeydown);
       doc.removeEventListener("keydown", onDocumentKeydown);

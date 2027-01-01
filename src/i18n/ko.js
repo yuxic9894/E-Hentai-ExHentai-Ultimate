@@ -53,6 +53,7 @@ export default {
 	'panel.minimize': '오른쪽 아래로 최소화',
 	'panel.expand': '패널 확대',
 	'panel.restore': '패널 복원',
+	'panel.drag': '패널 헤더를 드래그해 이동하고, 놓으면 가장 가까운 모서리에 도킹됩니다',
 	'tab.current': '현재 갤러리',
 	'tab.listing': '이 페이지의 갤러리',
 	'tab.list': '다운로드 목록',

@@ -4,7 +4,7 @@
 
 E-Hentai와 ExHentai를 위한 올인원 강화 제품군으로, 만화 리더, 이미지 관리, 고급 다운로드 관리를 하나로 통합했습니다.
 
-- **버전:** 2.0.76
+- **버전:** 2.0.77
 - **스크립트 파일:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **저장소:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork:** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/ko/scripts/613964-e-hentai-exhentai-ultimate)
@@ -58,7 +58,7 @@ E-Hentai / ExHentai Ultimate는 갤러리 페이지, 첫 페이지, 목록 페�
 
 ### 사용성과 성능
 
-- 모던 Shadow DOM 패널, 라이트 / 다크 / 시스템 테마, 4개 언어(简体中文 / English / 日本語 / 한국어) 및 "자동(브라우저 따르기)"를 지원하며 설정은 변경 즉시 자동 저장됩니다.
+- 모던 Shadow DOM 패널, 라이트 / 다크 / 시스템 테마, 4개 언어(简体中文 / English / 日本語 / 한국어) 및 "자동(브라우저 따르기)"를 지원하며 설정은 변경 즉시 자동 저장됩니다. 패널 헤더를 드래그해 이동할 수 있으며, 놓으면 가장 가까운 모서리(왼쪽 위 / 오른쪽 위 / 왼쪽 아래 / 오른쪽 아래)에 자동으로 도킹합니다. 런처도 같은 모서리를 따르며 위치가 기억됩니다.
 - 갤러리 표시 이름: 「설정 → 탐색」에서 기본 제목 또는 일본어 제목(갤러리 부제목)을 선택할 수 있습니다.
 - 대형 갤러리 처리: 페이지 썸네일은 페이지 단위로 불러오고 다음 페이지를 2초 간격으로 미리 읽으며, 페이지 목록은 구간 단위로 표시하고 패널 갱신은 합쳐서 렌더링합니다.
 - 3000페이지 × 300 KB 벤치마크(약 900 MB, 합성 데이터): 스트리밍 기록으로 피크 메모리를 약 63 MB로 유지했고(전체 복사 방식 JSZip은 약 1.8 GB), 자동으로 두 개의 분할 파일로 나뉘었습니다.

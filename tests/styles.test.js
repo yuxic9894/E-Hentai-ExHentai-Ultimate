@@ -67,6 +67,26 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain("icon(ctx.panelExpanded ? 'restore' : 'maximize')");
   });
 
+  it('supports panel dragging and four-corner docking with matching launcher corners', () => {
+    expect(css).toMatch(/\.ehD-panel\[data-dock="tl"\]\s*\{[^}]*left:\s*16px;[^}]*right:\s*auto;[^}]*top:\s*16px;[^}]*bottom:\s*auto;[^}]*transform-origin:\s*top left/);
+    expect(css).toMatch(/\.ehD-panel\[data-dock="tr"\]\s*\{[^}]*left:\s*auto;[^}]*right:\s*16px;[^}]*top:\s*16px;[^}]*bottom:\s*auto;[^}]*transform-origin:\s*top right/);
+    expect(css).toMatch(/\.ehD-panel\[data-dock="bl"\]\s*\{[^}]*left:\s*16px;[^}]*right:\s*auto;[^}]*top:\s*auto;[^}]*bottom:\s*16px;[^}]*transform-origin:\s*bottom left/);
+    expect(css).toMatch(/\.ehD-panel\[data-dock="br"\]\s*\{[^}]*left:\s*auto;[^}]*right:\s*16px;[^}]*top:\s*auto;[^}]*bottom:\s*16px;[^}]*transform-origin:\s*bottom right/);
+    for (const dock of ['tl', 'tr', 'bl', 'br']) {
+      expect(css, dock).toMatch(new RegExp('\\.ehD-launcher\\[data-dock="' + dock + '"\\]\\s*\\{[^}]*transform-origin:'));
+    }
+    expect(css).toMatch(/\.ehD-panel-header\s*\{[^}]*cursor:\s*grab;[^}]*-webkit-user-select:\s*none;\s*user-select:\s*none;[^}]*touch-action:\s*none/);
+    expect(css).toMatch(/\.ehD-panel--dragging\s*\{[^}]*animation:\s*none;[^}]*-webkit-user-select:\s*none;\s*user-select:\s*none;\s*cursor:\s*grabbing/);
+    expect(css).toMatch(/\.ehD-panel--dragging \.ehD-panel-header,\s*\.ehD-panel--dragging \.ehD-panel-header \*\s*\{\s*cursor:\s*grabbing;\s*\}/);
+    expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-panel\[data-dock="tl"\]\s*\{[^}]*left:\s*8px;[^}]*top:\s*8px/);
+    expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-launcher\[data-dock="br"\]\s*\{[^}]*right:\s*8px;[^}]*bottom:\s*8px/);
+    expect(widgetSource).toContain("data-dock=\"' + dock + '\"");
+    expect(widgetSource).toContain("t('panel.drag')");
+    expect(widgetSource).toContain("saveSettingsPatch({ 'panel-dock': dock }, ['panel-dock'])");
+    expect(widgetSource).toContain('resolvePanelDock');
+    expect(widgetSource).toContain('clampPanelPosition');
+  });
+
   it('styles split nav cover thumbnails and the page viewer overlay', () => {
     expect(css).toMatch(/\.ehD-split-item-cover\s*\{[^}]*width:\s*32px;\s*height:\s*40px/);
     expect(css).toMatch(/\.ehD-split-item\s*\{[^}]*flex-direction:\s*row/);

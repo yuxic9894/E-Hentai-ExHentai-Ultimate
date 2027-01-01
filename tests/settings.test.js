@@ -15,7 +15,7 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../src/core/constants.js';
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('v2 settings schema', () => {
-  it('keeps only the 23 KEEP keys in DEFAULT_SETTINGS', () => {
+  it('keeps only the 24 KEEP keys in DEFAULT_SETTINGS', () => {
     expect(SETTINGS_VERSION).toBe(2);
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
       'auto-favorite',
@@ -29,6 +29,7 @@ describe('v2 settings schema', () => {
       'language',
       'number-images',
       'number-separator',
+      'panel-dock',
       'retry-count',
       'speed-detect',
       'speed-expired',
@@ -72,6 +73,7 @@ describe('normalizeSetting', () => {
     expect(d['viewer-reading']).toBe('single');
     expect(d['download-image']).toBe('original');
     expect(d['convert-image']).toBe('none');
+    expect(d['panel-dock']).toBe('br');
   });
 
   it('keeps stored dir-name and file-name values including explicitly cleared ones', () => {
@@ -129,6 +131,17 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({ 'viewer-zoom': 0 })['viewer-zoom']).toBe(false);
     expect(normalizeSetting({ 'viewer-zoom': null })['viewer-zoom']).toBe(false);
     expect(normalizeSetting({})['viewer-zoom']).toBe(false);
+  });
+
+  it('normalizes panel-dock to tl, tr, bl or br with a br default', () => {
+    for (const dock of ['tl', 'tr', 'bl', 'br']) {
+      expect(normalizeSetting({ 'panel-dock': dock })['panel-dock']).toBe(dock);
+    }
+    expect(normalizeSetting({ 'panel-dock': 'center' })['panel-dock']).toBe('br');
+    expect(normalizeSetting({ 'panel-dock': 'TL' })['panel-dock']).toBe('br');
+    expect(normalizeSetting({ 'panel-dock': '' })['panel-dock']).toBe('br');
+    expect(normalizeSetting({ 'panel-dock': null })['panel-dock']).toBe('br');
+    expect(normalizeSetting({})['panel-dock']).toBe('br');
   });
 
   it('normalizes download-image to original or resample', () => {
