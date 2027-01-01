@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.75');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.76');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -3852,7 +3852,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.75');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.76');
     widget.destroy();
   });
 
@@ -5083,6 +5083,27 @@ function stubFlowGeometry(shadow, options = {}) {
   return { flow, pages };
 }
 
+function stubFlowZoomGeometry(shadow, options = {}) {
+  const flow = shadow.querySelector('.ehD-viewer-flow');
+  const pages = flowPagesOf(shadow);
+  const baseWidth = options.baseWidth || 600;
+  const baseHeight = options.baseHeight || 1000;
+  const gap = options.gap !== undefined ? options.gap : 8;
+  const viewportHeight = options.clientHeight || 600;
+  const zoomOf = () => Number(flow.style.getPropertyValue('--ehd-viewer-zoom')) || 1;
+  Object.defineProperty(flow, 'clientWidth', { configurable: true, get: () => baseWidth });
+  Object.defineProperty(flow, 'clientHeight', { configurable: true, value: viewportHeight });
+  Object.defineProperty(flow, 'scrollWidth', { configurable: true, get: () => baseWidth * zoomOf() });
+  flow.getBoundingClientRect = () => ({ left: 0, top: 0, width: baseWidth, height: viewportHeight, right: baseWidth, bottom: viewportHeight, x: 0, y: 0 });
+  pages.forEach((node, index) => {
+    Object.defineProperty(node, 'offsetWidth', { configurable: true, get: () => baseWidth * zoomOf() });
+    Object.defineProperty(node, 'offsetHeight', { configurable: true, get: () => baseHeight * zoomOf() });
+    Object.defineProperty(node, 'offsetTop', { configurable: true, get: () => index * (baseHeight * zoomOf() + gap) });
+    Object.defineProperty(node, 'offsetLeft', { configurable: true, value: 0 });
+  });
+  return { flow, pages };
+}
+
 function scrollFlow(shadow, top) {
   const flow = shadow.querySelector('.ehD-viewer-flow');
   flow.scrollTop = top;
@@ -5143,7 +5164,7 @@ describe('viewer zoom via double-click', () => {
     expect(harness.ui.viewerZoom.scale).toBe(1);
   });
 
-  it('renders the zoom layer at 100% without zoom controls and hints double-click zoom', () => {
+  it('renders the zoom layer at 100% without zoom controls and hints wheel and double-click zoom', () => {
     const { shadow, ui } = openSingle();
     const root = shadow.querySelector('.ehD-viewer');
     expect(root.getAttribute('data-reading')).toBe('single');
@@ -5155,7 +5176,7 @@ describe('viewer zoom via double-click', () => {
     expect(shadow.querySelector('[data-action="viewer-zoom-in"]')).toBeNull();
     expect(shadow.querySelector('[data-action="viewer-zoom-out"]')).toBeNull();
     expect(shadow.querySelector('.ehD-viewer-zoom-value')).toBeNull();
-    expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭 · 双击缩放');
+    expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭 · 滚轮缩放 · 双击切换');
     const layer = shadow.querySelector('.ehD-viewer-zoom-layer');
     expect(layer).not.toBeNull();
     expect(layer.querySelector('.ehD-viewer-img').getAttribute('src')).toBe('blob:viewer-1');
@@ -5193,19 +5214,151 @@ describe('viewer zoom via double-click', () => {
     expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
   });
 
-  it('does not zoom with the mouse wheel in single-page mode', () => {
-    const { shadow, ui } = openSingle();
+  function openSingleWithImage(fullImage) {
+    const harness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: pages },
+      splitTotal: 3,
+      settings: { 'viewer-zoom': true },
+      viewerFullImage: fullImage,
+    });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    return harness;
+  }
+
+  function stubSingleGeometry(shadow, rect = { left: 0, top: 0, width: 800, height: 600 }) {
     const stage = shadow.querySelector('.ehD-viewer-stage');
-    const wheelIn = wheelEvent(-100);
+    stage.getBoundingClientRect = () => ({ left: rect.left, top: rect.top, width: rect.width, height: rect.height, right: rect.left + rect.width, bottom: rect.top + rect.height, x: rect.left, y: rect.top });
+    const img = shadow.querySelector('.ehD-viewer-zoom-layer img');
+    if (img) {
+      Object.defineProperty(img, 'offsetWidth', { configurable: true, value: rect.width });
+      Object.defineProperty(img, 'offsetHeight', { configurable: true, value: rect.height });
+    }
+    return { stage, img };
+  }
+
+  it('zooms around the mouse pointer in single-page mode and keeps the pointed image point fixed', () => {
+    const { shadow, ui } = openSingle();
+    const { stage } = stubSingleGeometry(shadow, { left: 100, top: 50, width: 800, height: 600 });
+    const wheelIn = wheelEvent(-100, { clientX: 700, clientY: 350 });
     stage.dispatchEvent(wheelIn);
-    expect(wheelIn.defaultPrevented).toBe(false);
-    expect(ui.viewerZoom.scale).toBe(1);
-    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-zoom')).toBe('1');
-    const wheelOut = wheelEvent(500);
+    expect(wheelIn.defaultPrevented).toBe(true);
+    const factor = Math.exp(0.15);
+    expect(ui.viewerZoom.scale).toBeCloseTo(factor, 6);
+    expect(ui.viewerZoom.tx).toBeCloseTo(200 - 200 * factor, 6);
+    expect(ui.viewerZoom.ty).toBeCloseTo(0, 6);
+    expect((200 - ui.viewerZoom.tx) / ui.viewerZoom.scale).toBeCloseTo(200, 6);
+    expect((0 - ui.viewerZoom.ty) / ui.viewerZoom.scale).toBeCloseTo(0, 6);
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-zoom')).toBe(String(ui.viewerZoom.scale));
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toContain('scale(');
+    const beforeX = (0 - ui.viewerZoom.tx) / ui.viewerZoom.scale;
+    const beforeY = (100 - ui.viewerZoom.ty) / ui.viewerZoom.scale;
+    const wheelIn2 = wheelEvent(-100, { clientX: 500, clientY: 450 });
+    stage.dispatchEvent(wheelIn2);
+    expect(wheelIn2.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom.scale).toBeCloseTo(factor * factor, 6);
+    expect((0 - ui.viewerZoom.tx) / ui.viewerZoom.scale).toBeCloseTo(beforeX, 6);
+    expect((100 - ui.viewerZoom.ty) / ui.viewerZoom.scale).toBeCloseTo(beforeY, 6);
+    const wheelOut = wheelEvent(10000, { clientX: 700, clientY: 350 });
     stage.dispatchEvent(wheelOut);
-    expect(wheelOut.defaultPrevented).toBe(false);
-    expect(ui.viewerZoom.scale).toBe(1);
+    expect(wheelOut.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
     expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
+  });
+
+  it('normalizes line and page wheel delta modes', () => {
+    const { shadow, ui } = openSingle();
+    const { stage } = stubSingleGeometry(shadow, { left: 0, top: 0, width: 800, height: 600 });
+    stage.dispatchEvent(wheelEvent(-3, { deltaMode: 1, clientX: 400, clientY: 300 }));
+    expect(ui.viewerZoom.scale).toBeCloseTo(Math.exp(48 * 0.0015), 6);
+    stage.dispatchEvent(wheelEvent(-1, { deltaMode: 2, clientX: 400, clientY: 300 }));
+    expect(ui.viewerZoom.scale).toBeCloseTo(Math.exp((48 + 600) * 0.0015), 5);
+    expect(ui.viewerZoom.tx).toBeCloseTo(0, 6);
+    expect(ui.viewerZoom.ty).toBeCloseTo(0, 6);
+  });
+
+  it('caps wheel zoom at the original image resolution and resets pan at 100%', () => {
+    const { shadow, ui } = openSingleWithImage({ loading: false, error: '', src: 'blob:viewer-1', resolution: { width: 1600, height: 1000 } });
+    const { stage } = stubSingleGeometry(shadow, { left: 0, top: 0, width: 800, height: 500 });
+    const wheelIn = wheelEvent(-5000, { clientX: 600, clientY: 250 });
+    stage.dispatchEvent(wheelIn);
+    expect(wheelIn.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-zoom')).toBe('2');
+    expect(ui.viewerZoom.tx).toBeCloseTo(-200, 6);
+    expect(ui.viewerZoom.ty).toBeCloseTo(0, 6);
+    const wheelAgain = wheelEvent(-100, { clientX: 600, clientY: 250 });
+    stage.dispatchEvent(wheelAgain);
+    expect(wheelAgain.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
+    expect(ui.viewerZoom.tx).toBeCloseTo(-200, 6);
+    const wheelOut = wheelEvent(10000, { clientX: 600, clientY: 250 });
+    stage.dispatchEvent(wheelOut);
+    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
+  });
+
+  it('constrains double-click and pinch zoom to the original-resolution limit below 150%', () => {
+    const { shadow, ui } = openSingleWithImage({ loading: false, error: '', src: 'blob:viewer-1', resolution: { width: 1000, height: 625 } });
+    const { stage } = stubSingleGeometry(shadow, { left: 0, top: 0, width: 800, height: 500 });
+    const dbl = dblclickEvent();
+    stage.dispatchEvent(dbl);
+    expect(dbl.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom).toEqual({ scale: 1.25, tx: 0, ty: 0 });
+    stage.dispatchEvent(dblclickEvent());
+    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
+    stage.dispatchEvent(touchEvent('touchstart', [[100, 100], [200, 100]]));
+    const move = touchEvent('touchmove', [[50, 100], [250, 100]]);
+    stage.dispatchEvent(move);
+    expect(move.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom.scale).toBeCloseTo(1.25, 6);
+    stage.dispatchEvent(touchEvent('touchend', [], false));
+  });
+
+  it('ignores double-click, pinch and wheel when the original resolution equals the displayed size', () => {
+    const { shadow, ui } = openSingleWithImage({ loading: false, error: '', src: 'blob:viewer-1', resolution: { width: 400, height: 300 } });
+    const { stage } = stubSingleGeometry(shadow, { left: 0, top: 0, width: 800, height: 500 });
+    const dbl = dblclickEvent();
+    stage.dispatchEvent(dbl);
+    expect(dbl.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
+    stage.dispatchEvent(touchEvent('touchstart', [[100, 100], [200, 100]]));
+    stage.dispatchEvent(touchEvent('touchmove', [[0, 100], [400, 100]]));
+    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
+    const wheel = wheelEvent(-500, { clientX: 500, clientY: 250 });
+    stage.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
+    expect(shadow.querySelector('.ehD-viewer-zoom-layer').style.transform).toBe('');
+  });
+
+  it('falls back to the image natural dimensions for the zoom limit when resolution metadata is missing', () => {
+    const { shadow, ui } = openSingle();
+    const { stage, img } = stubSingleGeometry(shadow, { left: 0, top: 0, width: 800, height: 500 });
+    Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 1600 });
+    Object.defineProperty(img, 'naturalHeight', { configurable: true, value: 1000 });
+    stage.dispatchEvent(wheelEvent(-5000, { clientX: 500, clientY: 250 }));
+    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
+  });
+
+  it('ignores wheel over viewer chrome and stops handling wheel after destroy', () => {
+    const { shadow, ui, widget } = openSingle();
+    const { stage } = stubSingleGeometry(shadow, { left: 0, top: 0, width: 800, height: 600 });
+    for (const selector of ['.ehD-viewer-head', '.ehD-viewer-strip', '.ehD-viewer-foot', '.ehD-viewer-body', '.ehD-viewer-panel']) {
+      const target = shadow.querySelector(selector);
+      const event = wheelEvent(-100, { clientX: 400, clientY: 300 });
+      target.dispatchEvent(event);
+      expect(event.defaultPrevented, selector).toBe(false);
+    }
+    expect(ui.viewerZoom).toEqual({ scale: 1, tx: 0, ty: 0 });
+    stage.dispatchEvent(wheelEvent(-100, { clientX: 400, clientY: 300 }));
+    expect(ui.viewerZoom.scale).toBeGreaterThan(1);
+    const scaleBefore = ui.viewerZoom.scale;
+    widget.destroy();
+    const detached = wheelEvent(-100, { clientX: 400, clientY: 300 });
+    stage.dispatchEvent(detached);
+    expect(detached.defaultPrevented).toBe(false);
+    expect(ui.viewerZoom.scale).toBe(scaleBefore);
   });
 
   it('supports two-finger pinch zoom via touch events up to 5x and double-click reset', () => {
@@ -5298,12 +5451,12 @@ describe('viewer zoom via double-click', () => {
     expect(ui.viewerZoom.scale).toBe(1);
   });
 
-  it('localizes the viewer title and double-click zoom hint in English', () => {
+  it('localizes the viewer title and wheel/double-click zoom hint in English', () => {
     const { shadow, widget, ui } = openSingle();
     setLanguage('en');
     widget.refresh();
     expect(shadow.querySelector('.ehD-viewer').getAttribute('aria-label')).toBe('Image browsing');
-    expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ flip pages · ↑/↓ previous/next manga · Esc to close · double-click to zoom');
+    expect(shadow.querySelector('.ehD-viewer-hint').textContent).toBe('←/→ flip pages · ↑/↓ previous/next manga · Esc to close · wheel to zoom · double-click to toggle');
     shadow.querySelector('.ehD-viewer-stage').dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom.scale).toBe(1.5);
     expect(shadow.querySelector('.ehD-viewer-zoom')).toBeNull();
@@ -5587,7 +5740,7 @@ describe('viewer continuous reading mode', () => {
     expect(shadow.querySelector('.ehD-viewer-strip-page.is-current').dataset.page).toBe('5');
   });
 
-  it('toggles the flow between 100% and 150% on double-click and ignores wheel zoom', () => {
+  it('toggles the flow between 100% and 150% on double-click and leaves plain wheel scrolling untouched', () => {
     const { shadow, ui } = openFlow();
     const { flow } = stubFlowGeometry(shadow);
     const root = shadow.querySelector('.ehD-viewer');
@@ -5605,14 +5758,6 @@ describe('viewer continuous reading mode', () => {
     flow.dispatchEvent(plain);
     expect(plain.defaultPrevented).toBe(false);
     expect(ui.viewerZoom.scale).toBe(1.5);
-    const ctrl = wheelEvent(-100, { ctrlKey: true });
-    flow.dispatchEvent(ctrl);
-    expect(ctrl.defaultPrevented).toBe(false);
-    expect(ui.viewerZoom.scale).toBe(1.5);
-    const meta = wheelEvent(400, { metaKey: true });
-    flow.dispatchEvent(meta);
-    expect(meta.defaultPrevented).toBe(false);
-    expect(ui.viewerZoom.scale).toBe(1.5);
     flow.dispatchEvent(dblclickEvent());
     expect(ui.viewerZoom.scale).toBe(1);
     expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1');
@@ -5628,6 +5773,89 @@ describe('viewer continuous reading mode', () => {
     expect(ui.viewerZoom.scale).toBe(1);
     expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('1');
     expect(root.getAttribute('data-zoom')).toBe('1');
+  });
+
+  it('zooms the flow around the pointer with Ctrl or Meta + wheel while plain wheel still scrolls', () => {
+    const { shadow, ui } = openFlow();
+    const { flow, pages } = stubFlowZoomGeometry(shadow);
+    const plain = wheelEvent(-120, { clientX: 200, clientY: 300 });
+    pages[0].dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(false);
+    expect(ui.viewerZoom.scale).toBe(1);
+    const ctrl = wheelEvent(-100, { clientX: 200, clientY: 300, ctrlKey: true });
+    pages[0].dispatchEvent(ctrl);
+    expect(ctrl.defaultPrevented).toBe(true);
+    const factor = Math.exp(0.15);
+    expect(ui.viewerZoom.scale).toBeCloseTo(factor, 6);
+    expect(parseFloat(flow.style.getPropertyValue('--ehd-viewer-zoom'))).toBeCloseTo(factor, 6);
+    expect(flow.scrollTop).toBeCloseTo(0.3 * 1000 * factor - 300, 4);
+    expect(flow.scrollLeft).toBeCloseTo((1 / 3) * 600 * factor - 200, 4);
+    const beforeTop = flow.scrollTop;
+    const beforeLeft = flow.scrollLeft;
+    const plainZoomed = wheelEvent(-120, { clientX: 200, clientY: 300 });
+    pages[0].dispatchEvent(plainZoomed);
+    expect(plainZoomed.defaultPrevented).toBe(false);
+    expect(ui.viewerZoom.scale).toBeCloseTo(factor, 6);
+    expect(flow.scrollTop).toBe(beforeTop);
+    expect(flow.scrollLeft).toBe(beforeLeft);
+    const meta = wheelEvent(10000, { clientX: 200, clientY: 300, metaKey: true });
+    pages[0].dispatchEvent(meta);
+    expect(meta.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom.scale).toBe(1);
+    expect(flow.scrollTop).toBeCloseTo(0, 4);
+    expect(flow.scrollLeft).toBeCloseTo(0, 4);
+  });
+
+  it('caps continuous-mode wheel, double-click and pinch zoom at the original image resolution', () => {
+    const flowImages = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { loading: false, error: '', src: 'blob:flow-' + (i + 1), mode: 'resample', fallback: false, resolution: { width: 1200, height: 2000 } }]));
+    const { shadow, ui } = openFlow({ viewerFlowImages: flowImages });
+    const { flow, pages } = stubFlowZoomGeometry(shadow);
+    const wheelIn = wheelEvent(-10000, { clientX: 300, clientY: 300, ctrlKey: true });
+    pages[0].dispatchEvent(wheelIn);
+    expect(wheelIn.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
+    expect(flow.style.getPropertyValue('--ehd-viewer-zoom')).toBe('2');
+    const beforeTop = flow.scrollTop;
+    const beforeLeft = flow.scrollLeft;
+    const wheelAgain = wheelEvent(-100, { clientX: 300, clientY: 300, ctrlKey: true });
+    pages[0].dispatchEvent(wheelAgain);
+    expect(wheelAgain.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
+    expect(flow.scrollTop).toBe(beforeTop);
+    expect(flow.scrollLeft).toBe(beforeLeft);
+    flow.dispatchEvent(dblclickEvent());
+    expect(ui.viewerZoom.scale).toBe(1);
+    flow.dispatchEvent(dblclickEvent());
+    expect(ui.viewerZoom.scale).toBeCloseTo(1.5, 6);
+    flow.dispatchEvent(touchEvent('touchstart', [[100, 100], [200, 100]]));
+    const pinchMove = touchEvent('touchmove', [[0, 100], [300, 100]]);
+    flow.dispatchEvent(pinchMove);
+    expect(pinchMove.defaultPrevented).toBe(true);
+    expect(ui.viewerZoom.scale).toBeCloseTo(2, 6);
+    flow.dispatchEvent(touchEvent('touchend', [], false));
+  });
+
+  it('constrains continuous double-click and wheel zoom when the original-resolution limit is below 150% or equals 100%', () => {
+    const lowImages = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { loading: false, error: '', src: 'blob:flow-' + (i + 1), mode: 'resample', fallback: false, resolution: { width: 720, height: 1200 } }]));
+    const low = openFlow({ viewerFlowImages: lowImages });
+    const lowGeometry = stubFlowZoomGeometry(low.shadow);
+    lowGeometry.flow.dispatchEvent(dblclickEvent());
+    expect(low.ui.viewerZoom.scale).toBeCloseTo(1.2, 6);
+    lowGeometry.flow.dispatchEvent(dblclickEvent());
+    expect(low.ui.viewerZoom.scale).toBe(1);
+    low.widget.destroy();
+    const sameImages = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { loading: false, error: '', src: 'blob:flow-' + (i + 1), mode: 'resample', fallback: false, resolution: { width: 300, height: 500 } }]));
+    const same = openFlow({ viewerFlowImages: sameImages });
+    const { flow } = stubFlowZoomGeometry(same.shadow);
+    const dbl = dblclickEvent();
+    flow.dispatchEvent(dbl);
+    expect(dbl.defaultPrevented).toBe(true);
+    expect(same.ui.viewerZoom.scale).toBe(1);
+    const ctrl = wheelEvent(-500, { clientX: 200, clientY: 300, ctrlKey: true });
+    flow.dispatchEvent(ctrl);
+    expect(ctrl.defaultPrevented).toBe(true);
+    expect(same.ui.viewerZoom.scale).toBe(1);
+    same.widget.destroy();
   });
 
   it('keeps flow zoom across scroll page changes but resets it when switching galleries', () => {

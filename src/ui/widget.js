@@ -11,11 +11,11 @@ import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from
 import { normalizeSetting, THEMES } from '../core/settings.js';
 import { getGalleryDisplayTitle } from '../core/gallery-title.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES, DEFAULT_SETTINGS } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_ZOOM_WHEEL_K, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES, DEFAULT_SETTINGS } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.75';
+var VERSION = '2.0.76';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function settingsEqual(a, b) {
@@ -1238,10 +1238,96 @@ function mountWidget(deps) {
 		return !!(ui.settingsSaved && ui.settingsSaved['viewer-zoom'] === true);
 	}
 
-	function clampViewerZoom(scale) {
+	function currentViewerImageState() {
+		var viewer = lastCtx && lastCtx.viewer;
+		if (!viewer) return null;
+		if (viewerReadingMode() === 'continuous') {
+			var pagesState = viewer.pages || {};
+			var pages = pagesState.pages || [];
+			var total = Math.max(Number(viewer.total) || 0, pages.length);
+			var pageIndex = ui.viewer && ui.viewer.page === null ? (total || 1) : Math.max(1, Math.min(total || 1, Number(ui.viewer && ui.viewer.page) || 1));
+			var flowImages = viewer.flowImages || null;
+			var flowState = flowImages && flowImages[pageIndex] ? flowImages[pageIndex] : null;
+			if (!flowState && Number(viewer.pageIndex) === pageIndex) flowState = viewer.fullImage || null;
+			return flowState;
+		}
+		return viewer.fullImage || null;
+	}
+
+	function viewerZoomDisplayImage() {
+		if (viewerReadingMode() === 'continuous') {
+			var pageIndex = Math.max(1, Number(ui.viewer && ui.viewer.page) || 1);
+			var node = flowPageNodeAt(pageIndex);
+			return node ? node.querySelector('img.ehD-viewer-flow-img') : null;
+		}
+		var layer = shadow.querySelector('.ehD-viewer-zoom-layer');
+		return layer ? layer.querySelector('img') : null;
+	}
+
+	function viewerZoomDisplaySize(img) {
+		if (viewerReadingMode() === 'continuous') {
+			var pageIndex = Math.max(1, Number(ui.viewer && ui.viewer.page) || 1);
+			var node = flowPageNodeAt(pageIndex);
+			if (!node) return null;
+			var flow = flowEl || shadow.querySelector('.ehD-viewer-flow');
+			var flowWidth = flow ? Number(flow.clientWidth) || 0 : 0;
+			var nodeWidth = Number(node.offsetWidth) || 0;
+			var nodeHeight = Number(node.offsetHeight) || 0;
+			var scale = Number(ui.viewerZoom && ui.viewerZoom.scale) || 1;
+			if (flowWidth > 0) {
+				var flowHeight = 0;
+				if (nodeWidth > 0 && nodeHeight > 0) flowHeight = flowWidth * (nodeHeight / nodeWidth);
+				else if (nodeHeight > 0 && scale > 0) flowHeight = nodeHeight / scale;
+				else {
+					var ratioParts = String(node.getAttribute('data-flow-ratio') || '').split('/');
+					var ratioWidth = parseFloat(ratioParts[0]) || 0;
+					var ratioHeight = parseFloat(ratioParts[1]) || 0;
+					if (ratioWidth > 0 && ratioHeight > 0) flowHeight = flowWidth * (ratioHeight / ratioWidth);
+				}
+				if (flowHeight > 0) return { width: flowWidth, height: flowHeight };
+				return null;
+			}
+			if (nodeWidth > 0 && nodeHeight > 0) {
+				var factor = Math.max(1, scale);
+				return { width: nodeWidth / factor, height: nodeHeight / factor };
+			}
+			return null;
+		}
+		var imageWidth = img && Number(img.offsetWidth) > 0 ? Number(img.offsetWidth) : 0;
+		var imageHeight = img && Number(img.offsetHeight) > 0 ? Number(img.offsetHeight) : 0;
+		if (imageWidth > 0 && imageHeight > 0) return { width: imageWidth, height: imageHeight };
+		var stage = shadow.querySelector('.ehD-viewer-stage');
+		var stageWidth = stage ? (parseFloat(stage.style.width) || Number(stage.clientWidth) || 0) : 0;
+		var stageHeight = stage ? (parseFloat(stage.style.height) || Number(stage.clientHeight) || 0) : 0;
+		if (stageWidth > 0 && stageHeight > 0) return { width: stageWidth, height: stageHeight };
+		return null;
+	}
+
+	function viewerZoomMaxScale() {
+		var img = viewerZoomDisplayImage();
+		var state = currentViewerImageState();
+		var resolution = state && state.src ? state.resolution : null;
+		var resWidth = resolution ? Number(resolution.width) : 0;
+		var resHeight = resolution ? Number(resolution.height) : 0;
+		if (!(resWidth > 0) || !(resHeight > 0)) {
+			resWidth = img ? Number(img.naturalWidth) || 0 : 0;
+			resHeight = img ? Number(img.naturalHeight) || 0 : 0;
+		}
+		if (!(resWidth > 0) || !(resHeight > 0)) return VIEWER_ZOOM_MAX;
+		var display = viewerZoomDisplaySize(img);
+		if (!display) return VIEWER_ZOOM_MAX;
+		var ratio = Math.min(resWidth / display.width, resHeight / display.height);
+		if (!isFinite(ratio) || !(ratio > 0)) return VIEWER_ZOOM_MAX;
+		return Math.max(VIEWER_ZOOM_MIN, Math.min(VIEWER_ZOOM_MAX, ratio));
+	}
+
+	function clampViewerZoom(scale, maxScale) {
 		var value = Number(scale);
 		if (!isFinite(value)) value = VIEWER_ZOOM_MIN;
-		return Math.max(VIEWER_ZOOM_MIN, Math.min(VIEWER_ZOOM_MAX, value));
+		var upper = maxScale === undefined ? viewerZoomMaxScale() : Number(maxScale);
+		if (!isFinite(upper) || upper < VIEWER_ZOOM_MIN) upper = VIEWER_ZOOM_MIN;
+		if (upper > VIEWER_ZOOM_MAX) upper = VIEWER_ZOOM_MAX;
+		return Math.max(VIEWER_ZOOM_MIN, Math.min(upper, value));
 	}
 
 	function resetViewerZoomState() {
@@ -1373,11 +1459,28 @@ function mountWidget(deps) {
 		return Math.max(1, Math.min(total, idx + 1));
 	}
 
-	function captureFlowZoomAnchor(flow) {
+	function captureFlowZoomAnchor(flow, pointer) {
 		if (!flow || !flowPages.length) return null;
 		var clientHeight = Number(flow.clientHeight) || 0;
 		if (clientHeight <= 0) return null;
-		var lineOffset = clientHeight * 0.4;
+		var usePointer = !!(pointer && isFinite(Number(pointer.x)) && isFinite(Number(pointer.y)));
+		var viewportX = 0;
+		var viewportY = 0;
+		var lineOffset;
+		if (usePointer) {
+			var rect = typeof flow.getBoundingClientRect === 'function' ? flow.getBoundingClientRect() : null;
+			var rectLeft = rect && isFinite(Number(rect.left)) ? Number(rect.left) : 0;
+			var rectTop = rect && isFinite(Number(rect.top)) ? Number(rect.top) : 0;
+			viewportX = Number(pointer.x) - rectLeft;
+			viewportY = Number(pointer.y) - rectTop;
+			var clientWidth = Number(flow.clientWidth) || 0;
+			if (clientWidth > 0) viewportX = Math.max(0, Math.min(clientWidth, viewportX));
+			viewportY = Math.max(0, Math.min(clientHeight, viewportY));
+			lineOffset = viewportY;
+		}
+		else {
+			lineOffset = clientHeight * 0.4;
+		}
 		var line = (Number(flow.scrollTop) || 0) + lineOffset;
 		var lo = 0;
 		var hi = flowPages.length - 1;
@@ -1393,9 +1496,25 @@ function mountWidget(deps) {
 		var node = flowPages[idx];
 		var height = Math.max(1, flowNodeHeight(node));
 		var fraction = Math.max(0, Math.min(1, (line - flowNodeTop(node)) / height));
-		var maxLeft = Math.max(0, (Number(flow.scrollWidth) || 0) - (Number(flow.clientWidth) || 0));
-		var leftFraction = maxLeft > 0 ? (Number(flow.scrollLeft) || 0) / maxLeft : 0;
-		return { index: idx, fraction: fraction, leftFraction: leftFraction, lineOffset: lineOffset };
+		var leftFraction;
+		if (usePointer) {
+			var pageWidth = Math.max(1, Number(node.offsetWidth) || 0);
+			var pageLeft = Number(node.offsetLeft) || 0;
+			var contentX = (Number(flow.scrollLeft) || 0) + viewportX;
+			leftFraction = Math.max(0, Math.min(1, (contentX - pageLeft) / pageWidth));
+		}
+		else {
+			var maxLeft = Math.max(0, (Number(flow.scrollWidth) || 0) - (Number(flow.clientWidth) || 0));
+			leftFraction = maxLeft > 0 ? (Number(flow.scrollLeft) || 0) / maxLeft : 0;
+		}
+		return {
+			index: idx,
+			fraction: fraction,
+			leftFraction: leftFraction,
+			lineOffset: lineOffset,
+			pointerX: usePointer ? viewportX : null,
+			pointerY: usePointer ? viewportY : null
+		};
 	}
 
 	function restoreFlowZoomAnchor(flow, anchor) {
@@ -1405,7 +1524,15 @@ function mountWidget(deps) {
 		var top = flowNodeTop(node) + anchor.fraction * flowNodeHeight(node);
 		flow.scrollTop = Math.max(0, top - anchor.lineOffset);
 		var maxLeft = Math.max(0, (Number(flow.scrollWidth) || 0) - (Number(flow.clientWidth) || 0));
-		flow.scrollLeft = Math.max(0, Math.round(anchor.leftFraction * maxLeft));
+		if (anchor.pointerX !== null && anchor.pointerX !== undefined) {
+			var pageWidth = Math.max(0, Number(node.offsetWidth) || 0);
+			var pageLeft = Number(node.offsetLeft) || 0;
+			var contentX = pageLeft + anchor.leftFraction * pageWidth;
+			flow.scrollLeft = Math.max(0, Math.min(maxLeft, contentX - anchor.pointerX));
+		}
+		else {
+			flow.scrollLeft = Math.max(0, Math.round(anchor.leftFraction * maxLeft));
+		}
 	}
 
 	var VIEWER_STAGE_DESKTOP_CHROME = 218;
@@ -1541,13 +1668,39 @@ function mountWidget(deps) {
 		}
 	}
 
+	function setSingleViewerZoomAtPoint(scale, clientX, clientY) {
+		var stage = shadow.querySelector('.ehD-viewer-stage');
+		if (!stage) return;
+		var currentScale = Number(ui.viewerZoom.scale) || 1;
+		var tx = Number(ui.viewerZoom.tx) || 0;
+		var ty = Number(ui.viewerZoom.ty) || 0;
+		if (scale <= VIEWER_ZOOM_MIN + 0.0001) {
+			ui.viewerZoom = { scale: VIEWER_ZOOM_MIN, tx: 0, ty: 0 };
+			applyViewerZoomDom();
+			return;
+		}
+		var rect = typeof stage.getBoundingClientRect === 'function' ? stage.getBoundingClientRect() : null;
+		var width = rect && Number(rect.width) > 0 ? Number(rect.width) : (parseFloat(stage.style.width) || Number(stage.clientWidth) || 0);
+		var height = rect && Number(rect.height) > 0 ? Number(rect.height) : (parseFloat(stage.style.height) || Number(stage.clientHeight) || 0);
+		var left = rect && isFinite(Number(rect.left)) ? Number(rect.left) : 0;
+		var top = rect && isFinite(Number(rect.top)) ? Number(rect.top) : 0;
+		var px = (Number(clientX) || 0) - (left + width / 2);
+		var py = (Number(clientY) || 0) - (top + height / 2);
+		var nextTx = px - ((px - tx) / currentScale) * scale;
+		var nextTy = py - ((py - ty) / currentScale) * scale;
+		ui.viewerZoom = { scale: scale, tx: nextTx, ty: nextTy };
+		clampSingleZoomPan();
+		applyViewerZoomDom();
+	}
+
 	function setViewerZoom(nextScale, options) {
 		if (!ui.viewer || !viewerZoomEnabled()) return;
-		var scale = clampViewerZoom(nextScale);
 		options = options || {};
+		var scale = clampViewerZoom(nextScale);
 		if (viewerReadingMode() === 'continuous') {
 			var flow = flowEl || shadow.querySelector('.ehD-viewer-flow');
-			var anchor = flow && !options.reset ? captureFlowZoomAnchor(flow) : null;
+			var pointer = options.pointer && isFinite(Number(options.pointer.x)) && isFinite(Number(options.pointer.y)) ? { x: Number(options.pointer.x), y: Number(options.pointer.y) } : null;
+			var anchor = flow && !options.reset ? captureFlowZoomAnchor(flow, pointer) : null;
 			ui.viewerZoom = { scale: scale, tx: 0, ty: 0 };
 			applyViewerZoomDom();
 			if (flow && anchor) restoreFlowZoomAnchor(flow, anchor);
@@ -1555,6 +1708,9 @@ function mountWidget(deps) {
 			if (flow) {
 				if (syncViewerFlow(lastCtx)) render();
 			}
+		}
+		else if (options.pointer) {
+			setSingleViewerZoomAtPoint(scale, Number(options.pointer.x), Number(options.pointer.y));
 		}
 		else {
 			ui.viewerZoom = { scale: scale, tx: options.reset ? 0 : (Number(ui.viewerZoom.tx) || 0), ty: options.reset ? 0 : (Number(ui.viewerZoom.ty) || 0) };
@@ -1922,14 +2078,56 @@ function mountWidget(deps) {
 		}
 	}
 
+	function viewerWheelDeltaPx(event, pageSize) {
+		var delta = Number(event.deltaY) || 0;
+		var mode = Number(event.deltaMode) || 0;
+		if (mode === 1) delta *= 16;
+		else if (mode === 2) delta *= (Number(pageSize) > 0 ? Number(pageSize) : 800);
+		return delta;
+	}
+
+	function onViewerWheel(event) {
+		if (!ui.viewer || !viewerZoomEnabled()) return;
+		if (!event) return;
+		var deltaY = Number(event.deltaY) || 0;
+		if (deltaY === 0) return;
+		var target = event.target;
+		if (!target || typeof target.closest !== 'function') return;
+		var stage = target.closest('.ehD-viewer-stage');
+		var flow = stage ? null : target.closest('.ehD-viewer-flow');
+		if (!stage && !flow) return;
+		if (flow && !event.ctrlKey && !event.metaKey) return;
+		var currentScale = Number(ui.viewerZoom.scale) || 1;
+		var pageSize = 0;
+		if (stage) {
+			var rect = typeof stage.getBoundingClientRect === 'function' ? stage.getBoundingClientRect() : null;
+			pageSize = rect && Number(rect.height) > 0 ? Number(rect.height) : (parseFloat(stage.style.height) || Number(stage.clientHeight) || 0);
+		}
+		else {
+			pageSize = Number(flow.clientHeight) || 0;
+		}
+		var factor = Math.exp(-viewerWheelDeltaPx(event, pageSize) * VIEWER_ZOOM_WHEEL_K);
+		if (!isFinite(factor) || factor <= 0) return;
+		if (event.cancelable) event.preventDefault();
+		var nextScale = clampViewerZoom(currentScale * factor);
+		if (Math.abs(nextScale - currentScale) < 0.00001) return;
+		var clientX = Number(event.clientX) || 0;
+		var clientY = Number(event.clientY) || 0;
+		if (stage) setSingleViewerZoomAtPoint(nextScale, clientX, clientY);
+		else setViewerZoom(nextScale, { pointer: { x: clientX, y: clientY } });
+	}
+
 	function onViewerDblClick(event) {
 		if (!ui.viewer || !viewerZoomEnabled()) return;
 		var target = event.target;
 		if (!target || typeof target.closest !== 'function') return;
 		if (!target.closest('.ehD-viewer-stage') && !target.closest('.ehD-viewer-flow')) return;
 		if (event.cancelable) event.preventDefault();
+		var maxScale = viewerZoomMaxScale();
+		if (maxScale <= VIEWER_ZOOM_MIN + 0.0001) return;
 		var current = Number(ui.viewerZoom.scale) || 1;
-		setViewerZoom(viewerZoomToggleOut(current) ? VIEWER_ZOOM_MIN : VIEWER_ZOOM_TOGGLE, { reset: true });
+		var toggleOut = current >= maxScale - 0.0001 || viewerZoomToggleOut(current);
+		setViewerZoom(toggleOut ? VIEWER_ZOOM_MIN : Math.min(VIEWER_ZOOM_TOGGLE, maxScale), { reset: true });
 	}
 
 	function onViewerResize() {
@@ -1947,7 +2145,11 @@ function mountWidget(deps) {
 		}
 		else {
 			syncViewerStageSize();
-			if (Number(ui.viewerZoom.scale) > 1) {
+			var resizeMaxZoom = viewerZoomMaxScale();
+			var resizeScale = Number(ui.viewerZoom.scale) || 1;
+			var resizeClamped = resizeScale > resizeMaxZoom + 0.0001;
+			if (resizeClamped) ui.viewerZoom.scale = resizeMaxZoom;
+			if (resizeClamped || resizeScale > 1) {
 				clampSingleZoomPan();
 				applyViewerZoomDom();
 			}
@@ -2346,6 +2548,14 @@ function mountWidget(deps) {
 		positionRangeDialog();
 		if (ui.viewer && viewerReadingMode() !== 'continuous') {
 			syncViewerStageSize();
+			var singleMaxZoom = viewerZoomMaxScale();
+			if ((Number(ui.viewerZoom.scale) || 1) > singleMaxZoom + 0.0001) {
+				ui.viewerZoom.scale = singleMaxZoom;
+				if (ui.viewerZoom.scale <= VIEWER_ZOOM_MIN + 0.0001) {
+					ui.viewerZoom.tx = 0;
+					ui.viewerZoom.ty = 0;
+				}
+			}
 			if (Number(ui.viewerZoom.scale) > 1) clampSingleZoomPan();
 		}
 		if (deferList) patchListDom(ctx);
@@ -2470,6 +2680,14 @@ function mountWidget(deps) {
 			if (syncViewerFlow(ctx)) {
 				render();
 				return;
+			}
+			var flowMaxZoom = viewerZoomMaxScale();
+			if ((Number(ui.viewerZoom.scale) || 1) > flowMaxZoom + 0.0001) {
+				ui.viewerZoom.scale = flowMaxZoom;
+				if (ui.viewerZoom.scale <= VIEWER_ZOOM_MIN + 0.0001) {
+					ui.viewerZoom.tx = 0;
+					ui.viewerZoom.ty = 0;
+				}
 			}
 		}
 		else if (flowEl) {
@@ -3648,6 +3866,7 @@ function mountWidget(deps) {
 	shadow.addEventListener('keydown', onKeydown);
 	shadow.addEventListener('scroll', onDetailScroll, { capture: true, passive: true });
 	shadow.addEventListener('wheel', onListingUserScroll, { passive: true });
+	shadow.addEventListener('wheel', onViewerWheel, { passive: false });
 	shadow.addEventListener('touchstart', onViewerTouchStart, { passive: true });
 	shadow.addEventListener('touchmove', onViewerTouchMove, { passive: false });
 	shadow.addEventListener('touchend', onViewerTouchEnd, { passive: true });
@@ -3690,6 +3909,7 @@ function mountWidget(deps) {
 		shadow.removeEventListener('keydown', onKeydown);
 		shadow.removeEventListener('scroll', onDetailScroll, { capture: true, passive: true });
 		shadow.removeEventListener('wheel', onListingUserScroll, { passive: true });
+		shadow.removeEventListener('wheel', onViewerWheel, { passive: false });
 		shadow.removeEventListener('touchstart', onViewerTouchStart, { passive: true });
 		shadow.removeEventListener('touchmove', onViewerTouchMove, { passive: false });
 		shadow.removeEventListener('touchend', onViewerTouchEnd, { passive: true });

@@ -442,12 +442,12 @@ describe('i18n tables', () => {
     expect(ko['progress.page.retry']).toBe('다운로드 계속');
   });
 
-  it('labels browse, double-click zoom and reading mode controls in all four languages', () => {
+  it('labels browse, wheel and double-click zoom and reading mode controls in all four languages', () => {
     const expected = {
-      'zh-CN': { zoomHint: '双击缩放', tab: '浏览', reading: '阅读模式', single: '单页模式', continuous: '连续模式', browse: '图片浏览' },
-      en: { zoomHint: 'double-click to zoom', tab: 'Browse', reading: 'Reading mode', single: 'Single Page', continuous: 'Continuous', browse: 'Image browsing' },
-      ja: { zoomHint: 'ダブルクリックでズーム', tab: '閲覧', reading: '閲覧モード', single: '単ページモード', continuous: '連続モード', browse: '画像閲覧' },
-      ko: { zoomHint: '더블 클릭으로 확대/축소', tab: '탐색', reading: '읽기 모드', single: '단일 페이지 모드', continuous: '연속 모드', browse: '이미지 탐색' },
+      'zh-CN': { zoomHint: '滚轮缩放 · 双击切换', tab: '浏览', reading: '阅读模式', single: '单页模式', continuous: '连续模式', browse: '图片浏览' },
+      en: { zoomHint: 'wheel to zoom · double-click to toggle', tab: 'Browse', reading: 'Reading mode', single: 'Single Page', continuous: 'Continuous', browse: 'Image browsing' },
+      ja: { zoomHint: 'ホイールでズーム · ダブルクリックで切替', tab: '閲覧', reading: '閲覧モード', single: '単ページモード', continuous: '連続モード', browse: '画像閲覧' },
+      ko: { zoomHint: '휠로 확대/축소 · 더블 클릭으로 전환', tab: '탐색', reading: '읽기 모드', single: '단일 페이지 모드', continuous: '연속 모드', browse: '이미지 탐색' },
     };
     for (const [lang, labels] of Object.entries(expected)) {
       setLanguage(lang);
@@ -459,8 +459,8 @@ describe('i18n tables', () => {
       expect(t('s.viewer-reading.single'), lang).toBe(labels.single);
       expect(t('s.viewer-reading.continuous'), lang).toBe(labels.continuous);
       expect(t('s.viewer-zoom'), lang).toContain('100% ↔ 150%');
+      expect(t('s.viewer-zoom'), lang).toMatch(/滚轮|wheel|ホイール|휠/i);
       expect(t('s.viewer-zoom'), lang).toMatch(/双击|double-click|ダブルクリック|더블 클릭/i);
-      expect(t('s.viewer-zoom'), lang).not.toMatch(/滚轮|wheel|ホイール|휠/i);
       expect(t('s.viewer-zoom'), lang).not.toMatch(/缩放按钮|zoom button|ズームボタン|확대 버튼/i);
       for (const key of ['viewer.zoom', 'viewer.zoomIn', 'viewer.zoomOut', 'viewer.zoomReset']) {
         expect(tables[lang][key], `${lang} ${key}`).toBeUndefined();
@@ -472,11 +472,11 @@ describe('i18n tables', () => {
   it('documents viewer keyboard hints in both languages', () => {
     setLanguage('zh-CN');
     expect(t('viewer.hint')).toBe('←/→ 翻页 · ↑/↓ 上一个/下一个漫画 · Esc 关闭');
-    expect(t('viewer.zoomHint')).toBe('双击缩放');
+    expect(t('viewer.zoomHint')).toBe('滚轮缩放 · 双击切换');
     expect(t('viewer.strip')).toBe('页面缩略图');
     setLanguage('en');
     expect(t('viewer.hint')).toBe('←/→ flip pages · ↑/↓ previous/next manga · Esc to close');
-    expect(t('viewer.zoomHint')).toBe('double-click to zoom');
+    expect(t('viewer.zoomHint')).toBe('wheel to zoom · double-click to toggle');
     expect(t('viewer.strip')).toBe('Page thumbnails');
   });
 

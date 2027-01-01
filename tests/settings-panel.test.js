@@ -151,8 +151,8 @@ describe('renderSettingsTab', () => {
     expect(zoomRow.textContent).toContain('启用图片缩放');
     expect(zoomRow.textContent).toContain('100% ↔ 150%');
     expect(zoomRow.textContent).toContain('双击');
+    expect(zoomRow.textContent).toContain('滚轮');
     expect(zoomRow.textContent).not.toContain('缩放按钮');
-    expect(zoomRow.textContent).not.toContain('滚轮');
     expect(control(panel, 'viewer-zoom').checked).toBe(false);
     const readingRow = panel.querySelector('[data-action="set-viewer-reading"]').closest('.ehD-setting-row');
     expect(readingRow.textContent).toContain('阅读模式');
@@ -171,6 +171,7 @@ describe('renderSettingsTab', () => {
     expect(enPanel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').textContent).toBe('Single Page');
     expect(enPanel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').textContent).toBe('Continuous');
     expect(control(enPanel, 'viewer-zoom').closest('.ehD-setting-row').textContent).toContain('Enable image zoom');
+    expect(control(enPanel, 'viewer-zoom').closest('.ehD-setting-row').textContent).toContain('wheel');
     expect(control(enPanel, 'viewer-zoom').closest('.ehD-setting-row').textContent).toContain('double-click');
     setLanguage('zh-CN');
   });

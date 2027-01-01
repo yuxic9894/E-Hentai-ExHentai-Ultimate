@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.76] - 2027-01-01
+
+- **图片浏览：鼠标滚轮以指针位置为中心缩放**：单页模式下在图片舞台 (`.ehD-viewer-stage`) 上滚动滚轮即以指针位置为锚点缩放并 `preventDefault()` (不滚动页面)；连续模式下普通滚轮仍滚动 `.ehD-viewer-flow`，按住 Ctrl / ⌘ + 滚轮 (含 macOS 触控板捏合产生的 ctrlKey wheel 事件) 同样以指针位置为锚点缩放；缩放因子按 `Math.exp(-deltaY * k)` 指数变化并换算行 / 页 deltaMode；与双指捏合、双击一致，仅在设置「图片缩放」开启时生效。
+- **最大缩放 = 原图分辨率**：新增 `viewerZoomMaxScale()`，取当前图片原图分辨率 (`currentImageState.resolution`，缺失时退回 `img.naturalWidth/naturalHeight`) 除以 scale=1 时的显示尺寸 (单页取图片布局尺寸或舞台尺寸，连续模式按当前页显示尺寸)，取宽高比例较小者并限制在 `[1, VIEWER_ZOOM_MAX]`；滚轮、双指捏合、双击三条路径统一受该上限约束；上限低于 150% 时双击放大到上限，上限为 100% 时双击无效果；缩放回 100% 时平移归零。
+- **连续模式锚点扩展**：`captureFlowZoomAnchor` / `restoreFlowZoomAnchor` 支持指针坐标，保持指针下的页面内容不动 (纵向按页内比例、横向按页宽比例换算滚动位置)。
+- **文案与文档**：四语言 `viewer.zoomHint` 与 `s.viewer-zoom` 补充滚轮缩放说明；四份 README 的「图片缩放」描述补充滚轮以指针为中心缩放与最大到原图分辨率 (原 1×–5× 捏合范围说明同步更新)。
+- **元数据同步**：`src/meta.js` 的 `@description:zh-CN` 逐字同步产物中用户手动修改的文案 (`E-Hentai / ExHentai 一站式增强套件：漫画阅读器、图片管理与智能下载管理。！真实去感受一下，一千万以内最好的扩展👍👍👍！`)，避免重建时被覆盖回旧文案。
+- **版本与测试**：版本 2.0.76 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` / `tests/userscript-smoke.test.js`)；新增单页滚轮锚点缩放、原图分辨率上限、滚轮缩回 100% 平移归零、连续模式 Ctrl/⌘+滚轮锚点缩放、普通滚轮不 `preventDefault`、关闭时滚轮不缩放、双击 / 捏合受上限约束等测试；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.75 → 2.0.76。
+
 ## [2.0.75] - 2026-12-31
 
 - **兼容性文案改为 Safari / Chrome / Edge + Tampermonkey (用户 12-31 07:54 确认)**：四份 README 安装节「唯一正式支持环境 Safari + Tampermonkey」改为「正式支持环境：Safari / Chrome / Edge + Tampermonkey」，安装第 1 步改为在 Safari / Chrome / Edge 中安装 Tampermonkey；「Safari 说明」改为「浏览器说明」，域名授权条改为 Safari / Chrome / Edge 都需允许 Tampermonkey 访问这些域名，并新增 Chrome / Edge 上 Tampermonkey 5.3+ 需在扩展详情页开启「允许用户脚本 (Allow User Scripts)」(该开关自 Chrome 138+ 提供；旧版 Chrome 可开启开发者模式) 的说明；Zip 打包条的 File System Access API 措辞改为「Chrome / Edge 支持该 API，Safari 回退为 Blob」，删除「正式支持环境仍为 Safari + Tampermonkey」的旧限定；保留 store-in-fs 与真实浏览器特性检测，不为其它脚本管理器增加适配层/回退。
