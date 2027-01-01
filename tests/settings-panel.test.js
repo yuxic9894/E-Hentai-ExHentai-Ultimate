@@ -266,10 +266,10 @@ describe('renderSettingsTab', () => {
 
   it('renders the language segment with a localized auto label and native language names', () => {
     const expected = {
-      'zh-CN': ['自动', '简体中文', 'English', '日本語', '한국어'],
-      en: ['Auto', '简体中文', 'English', '日本語', '한국어'],
-      ja: ['自動', '简体中文', 'English', '日本語', '한국어'],
-      ko: ['자동', '简体中文', 'English', '日本語', '한국어'],
+      'zh-CN': ['自动', '简中', 'English', '日本語', '한국어'],
+      en: ['Auto', '简中', 'English', '日本語', '한국어'],
+      ja: ['自動', '简中', 'English', '日本語', '한국어'],
+      ko: ['자동', '简中', 'English', '日本語', '한국어'],
     };
     for (const [lang, labels] of Object.entries(expected)) {
       setLanguage(lang);

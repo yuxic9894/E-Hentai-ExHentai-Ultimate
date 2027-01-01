@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.85] - 2027-01-02
+
+- **设置界面语言「简体中文」改叫「简中」 (用户需求「把设置的节目语言里的简体中文改叫简中」（界面语言）)**：`src/ui/panel-settings.js` 的 `LANGUAGE_OPTIONS` 中 `['zh-CN', '简体中文']` 改为 `['zh-CN', '简中']`（其余 `English` / `日本語` / `한국어` 与「自动」文案不变，仅改显示名，存储值 `'zh-CN'` 与归一化逻辑不变）；`tests/settings-panel.test.js` 语言分段用例在 zh-CN / en / ja / ko 四种界面下的期望数组同步为 `'简中'`；四份 README 的界面语言列表改为 `简中 / English / 日本語 / 한국어`（顶部文档语言切换链接 `[简体中文](./README.md)` 保持「简体中文」不变）。
+- **测试与工程**：版本 2.0.85 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；`npm run lint` 0 errors；Vitest 60 文件 / 1357 测试全部通过；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.84 → 2.0.85。
+
 ## [2.0.84] - 2027-01-01
 
 - **放大面板缩放系数改为 1.25 并做成设置项 (用户反馈「放大面板改为内容等比例放大1.25吧」，随后追加「把放大比例做成设置项，用户以后直接在设置里换档」并更正「175%太夸张了不要这么大」)**：`src/core/constants.js` 新增 `PANEL_EXPAND_ZOOMS = ['1.25', '1.5']` 与 `DEFAULT_SETTINGS['panel-expand-zoom'] = '1.25'`；`src/core/settings.js` 的 `normalizeSetting` 校验 `panel-expand-zoom` 为 `'1.25'` 或 `'1.5'`，其余值回退默认 `'1.25'`；`src/ui/panel-settings.js` 在「设置 → 基础」新增 segment `panel-expand-zoom`（紧跟在界面主题 / 界面语言下方，选项 `1.25×` / `1.5×`，action `set-panel-expand-zoom`）；`src/ui/widget.js` 的 `panelExpandZoom(viewport, zoomSetting)` 以设置值为基准系数并保留视口夹紧（vw ≤ 520 → 1；窄视口 `min(基准, max(1, (vw - 32) / 480))`），`syncPanelZoom()` 与 `panelDefaultSize()` 读取 `settingsSaved['panel-expand-zoom']`，新增 `set-panel-expand-zoom` action 通过 `saveSettingsPatch` 即时保存并重新渲染（展开态立即切换缩放）；`panelDefaultSize()` 放大态宽度改为 `min(480 × zoom, vw - 32)`（不再是固定 800）。

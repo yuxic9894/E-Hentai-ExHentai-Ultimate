@@ -170,7 +170,7 @@ var SETTINGS_SCHEMA = [
 var THEME_OPTIONS = ['auto', 'light', 'dark'];
 var LANGUAGE_OPTIONS = [
 	['auto', 'settings.language.auto'],
-	['zh-CN', '简体中文'],
+	['zh-CN', '简中'],
 	['en', 'English'],
 	['ja', '日本語'],
 	['ko', '한국어']
