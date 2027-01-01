@@ -46,6 +46,14 @@ var SETTINGS_SCHEMA = [
 		inputWidth: '46px'
 	},
 	{
+		key: 'panel-expand-zoom',
+		type: 'segment',
+		group: 'basic',
+		default: '1.25',
+		action: 'set-panel-expand-zoom',
+		options: [['1.25', 's.panel-expand-zoom.1.25'], ['1.5', 's.panel-expand-zoom.1.5']]
+	},
+	{
 		key: 'download-image',
 		type: 'segment',
 		group: 'basic',

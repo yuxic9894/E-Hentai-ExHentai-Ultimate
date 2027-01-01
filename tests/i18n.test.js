@@ -228,6 +228,22 @@ describe('i18n tables', () => {
     setLanguage('zh-CN');
   });
 
+  it('labels the panel expand zoom setting in all four languages', () => {
+    const expected = {
+      'zh-CN': ['放大面板缩放比例', '1.25×', '1.5×'],
+      en: ['Expanded panel zoom', '1.25×', '1.5×'],
+      ja: ['拡大パネルの拡大率', '1.25×', '1.5×'],
+      ko: ['확대 패널 배율', '1.25×', '1.5×'],
+    };
+    for (const [lang, labels] of Object.entries(expected)) {
+      setLanguage(lang);
+      expect(t('s.panel-expand-zoom'), lang).toBe(labels[0]);
+      expect(t('s.panel-expand-zoom.1.25'), lang).toBe(labels[1]);
+      expect(t('s.panel-expand-zoom.1.5'), lang).toBe(labels[2]);
+    }
+    setLanguage('zh-CN');
+  });
+
   it('defines the remove-confirmation label in all four languages', () => {
     expect(zhCN['listing.confirmRemove']).toBe('确认移除？');
     expect(en['listing.confirmRemove']).toBe('Confirm remove?');
@@ -284,7 +300,7 @@ describe('i18n tables', () => {
       'panel.title', 'panel.minimize', 'panel.expand', 'panel.restore', 'panel.drag', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
       'account.toggle', 'account.quotaLabel', 'account.quotaValue', 'account.quota.ip', 'account.quota.loading', 'account.quota.empty', 'account.ip', 'account.ip.normal', 'account.ip.banned', 'account.ip.bannedRemaining', 'account.ip.restricted', 'account.ip.suspended', 'account.ip.loading', 'account.ip.unknown', 'account.ip.fetchFailed', 'account.fetchFailed', 'account.fetchFailedCache', 'account.updated', 'account.updated.never', 'account.refresh', 'account.duration.hm', 'account.duration.h', 'account.duration.m', 'account.duration.s',
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.imageMode', 'viewer.imageModeShort.resample', 'viewer.imageModeShort.full', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
-      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoomHint', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample', 's.convert-image', 's.convert-image.none', 's.convert-image.jpeg', 's.convert-image.png', 's.gallery-title', 's.gallery-title.default', 's.gallery-title.japanese',
+      'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoomHint', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample', 's.convert-image', 's.convert-image.none', 's.convert-image.jpeg', 's.convert-image.png', 's.gallery-title', 's.gallery-title.default', 's.gallery-title.japanese', 's.panel-expand-zoom', 's.panel-expand-zoom.1.25', 's.panel-expand-zoom.1.5',
       'log.title', 'log.empty', 'log.clear', 'log.gallery.start', 'log.gallery.pause', 'log.gallery.resume', 'log.gallery.done', 'log.gallery.failed', 'log.page.start', 'log.page.done', 'log.page.failed', 'log.page.retry', 'log.quota', 'log.network',
       'settings.tab.log', 'log.viewer.open', 'log.list.add', 'log.list.addRange', 'log.list.remove', 'log.list.clear', 'log.list.clearDone',
       'launcher.label', 'launcher.open', 'launcher.aria', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',

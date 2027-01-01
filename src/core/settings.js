@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, SETTINGS_VERSION, NUMERIC_SETTING_LIMITS, GALLERY_TITLE_MODES, VIEWER_IMAGE_MODES, VIEWER_READING_MODES, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES, PANEL_DOCK_MODES } from './constants.js';
+import { DEFAULT_SETTINGS, SETTINGS_VERSION, NUMERIC_SETTING_LIMITS, GALLERY_TITLE_MODES, VIEWER_IMAGE_MODES, VIEWER_READING_MODES, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES, PANEL_DOCK_MODES, PANEL_EXPAND_ZOOMS } from './constants.js';
 import { setLanguage, LANGUAGES, AUTO_LANGUAGE } from '../i18n/index.js';
 
 var SETTING_KEY = 'ehD-setting';
@@ -96,6 +96,7 @@ function normalizeSetting(raw) {
 	if (DOWNLOAD_IMAGE_MODES.indexOf(s['download-image']) < 0) s['download-image'] = DEFAULT_SETTINGS['download-image'];
 	if (IMAGE_CONVERT_MODES.indexOf(s['convert-image']) < 0) s['convert-image'] = DEFAULT_SETTINGS['convert-image'];
 	if (PANEL_DOCK_MODES.indexOf(s['panel-dock']) < 0) s['panel-dock'] = DEFAULT_SETTINGS['panel-dock'];
+	if (PANEL_EXPAND_ZOOMS.indexOf(s['panel-expand-zoom']) < 0) s['panel-expand-zoom'] = DEFAULT_SETTINGS['panel-expand-zoom'];
 	if (typeof s['number-separator'] !== 'string') s['number-separator'] = String(s['number-separator'] == null ? '' : s['number-separator']);
 	if (typeof s['dir-name'] !== 'string') s['dir-name'] = String(s['dir-name'] == null ? '' : s['dir-name']);
 	if (typeof s['file-name'] !== 'string') s['file-name'] = String(s['file-name'] == null ? '' : s['file-name']);

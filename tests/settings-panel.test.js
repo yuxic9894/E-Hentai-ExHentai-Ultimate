@@ -39,6 +39,7 @@ describe('v2 settings schema', () => {
       'viewer-reading',
       'viewer-zoom',
       'viewer-batch',
+      'panel-expand-zoom',
       'download-image',
       'convert-image',
       'thread-count',
@@ -54,7 +55,7 @@ describe('v2 settings schema', () => {
       'store-in-fs',
     ]);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'viewer').map((entry) => entry.key)).toEqual(['gallery-title', 'viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']);
-    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['download-image', 'convert-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['panel-expand-zoom', 'download-image', 'convert-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
     expect(getSchemaEntry('auto-favorite').type).toBe('checkbox');
     expect(getSchemaEntry('auto-favorite').default).toBe(false);
@@ -69,6 +70,10 @@ describe('v2 settings schema', () => {
     expect(getSchemaEntry('gallery-title').default).toBe('default');
     expect(getSchemaEntry('gallery-title').action).toBe('set-gallery-title');
     expect(getSchemaEntry('gallery-title').options.map((option) => option[0])).toEqual(['default', 'japanese']);
+    expect(getSchemaEntry('panel-expand-zoom').type).toBe('segment');
+    expect(getSchemaEntry('panel-expand-zoom').default).toBe('1.25');
+    expect(getSchemaEntry('panel-expand-zoom').action).toBe('set-panel-expand-zoom');
+    expect(getSchemaEntry('panel-expand-zoom').options.map((option) => option[0])).toEqual(['1.25', '1.5']);
     expect(getSchemaEntry('download-image').default).toBe('resample');
     expect(getSchemaEntry('convert-image').default).toBe('none');
     expect(getSchemaEntry('convert-image').action).toBe('set-convert-image');
@@ -109,6 +114,8 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="zh-CN"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-gallery-title"]')).toBeNull();
+    expect(panel.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.25"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.5"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('true');
@@ -123,6 +130,7 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('[data-action="set-viewer-image"]')).toBeNull();
     expect(panel.querySelector('[data-action="set-gallery-title"]')).toBeNull();
     expect(panel.querySelector('[data-action="set-viewer-reading"]')).toBeNull();
+    expect(panel.querySelector('[data-action="set-panel-expand-zoom"]')).not.toBeNull();
     expect(control(panel, 'thread-count').getAttribute('min')).toBe('1');
     expect(control(panel, 'thread-count').value).toBe('5');
     expect(control(panel, 'dir-name').value).toBe('{subtitle} ');
@@ -165,6 +173,7 @@ describe('renderSettingsTab', () => {
     expect(control(panel, 'thread-count')).toBeNull();
     expect(control(panel, 'dir-name')).toBeNull();
     expect(panel.querySelector('[data-action="set-theme"]')).toBeNull();
+    expect(panel.querySelector('[data-action="set-panel-expand-zoom"]')).toBeNull();
     setLanguage('en');
     const enPanel = renderTab({ settingsTab: 'viewer' });
     expect(Array.from(enPanel.querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['Basic', 'Browse', 'Advanced', 'Log']);
@@ -227,7 +236,10 @@ describe('renderSettingsTab', () => {
       ['jpeg', 'JPEG'],
       ['png', 'PNG'],
     ]);
-    expect(rows.indexOf(themeRow) + 1).toBe(rows.indexOf(downloadRow));
+    const expandRow = panel.querySelector('[data-action="set-panel-expand-zoom"]').closest('.ehD-setting-row');
+    expect(rows.indexOf(themeRow) + 1).toBe(rows.indexOf(expandRow));
+    expect(rows.indexOf(expandRow) + 1).toBe(rows.indexOf(downloadRow));
+    expect(expandRow.classList.contains('ehD-setting-row--stack')).toBe(true);
     const threadRow = control(panel, 'thread-count').closest('.ehD-setting-row');
     expect(threadRow.classList.contains('ehD-setting-row--pair')).toBe(false);
     expect(panel.querySelectorAll('.ehD-setting-row--pair').length).toBe(2);
@@ -530,6 +542,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     'viewer-reading': 'continuous',
     'viewer-zoom': false,
     'viewer-batch': 8,
+    'panel-expand-zoom': '1.5',
     'download-image': 'resample',
     'convert-image': 'png',
   });
@@ -550,6 +563,8 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(panel.querySelector('[data-action="set-theme"][data-value="dark"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="en"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-gallery-title"]')).toBeNull();
+    expect(panel.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.5"]').getAttribute('aria-checked')).toBe('true');
+    expect(panel.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.25"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-download-image"][data-value="original"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-convert-image"][data-value="png"]').getAttribute('aria-checked')).toBe('true');
@@ -566,6 +581,35 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(viewerPanel.querySelector('[data-action="set-viewer-image"][data-value="resample"]').getAttribute('aria-checked')).toBe('false');
     expect(viewerPanel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('true');
     expect(viewerPanel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').getAttribute('aria-checked')).toBe('false');
+    expect(viewerPanel.querySelector('[data-action="set-panel-expand-zoom"]')).toBeNull();
+  });
+
+  it('renders the panel-expand-zoom segment with 1.25 and 1.5 options in the basic tab in all four languages', () => {
+    const expected = {
+      'zh-CN': { label: '放大面板缩放比例', options: ['1.25×', '1.5×'] },
+      en: { label: 'Expanded panel zoom', options: ['1.25×', '1.5×'] },
+      ja: { label: '拡大パネルの拡大率', options: ['1.25×', '1.5×'] },
+      ko: { label: '확대 패널 배율', options: ['1.25×', '1.5×'] },
+    };
+    for (const [lang, labels] of Object.entries(expected)) {
+      setLanguage(lang);
+      const panel = renderTab();
+      const row = panel.querySelector('[data-action="set-panel-expand-zoom"]').closest('.ehD-setting-row');
+      expect(row.textContent, lang).toContain(labels.label);
+      const buttons = Array.from(panel.querySelectorAll('[data-action="set-panel-expand-zoom"]'));
+      expect(buttons.map((el) => el.dataset.value), lang).toEqual(['1.25', '1.5']);
+      expect(buttons.map((el) => el.textContent), lang).toEqual(labels.options);
+      expect(buttons[0].getAttribute('aria-checked'), lang).toBe('true');
+      expect(buttons[1].getAttribute('aria-checked'), lang).toBe('false');
+      const viewerPanel = renderTab({ settingsTab: 'viewer' });
+      expect(viewerPanel.querySelector('[data-action="set-panel-expand-zoom"]'), lang).toBeNull();
+    }
+    setLanguage('zh-CN');
+    const selected = renderTab({ settingsDraft: normalizeSetting({ 'panel-expand-zoom': '1.5' }) });
+    expect(selected.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.5"]').getAttribute('aria-checked')).toBe('true');
+    expect(selected.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.25"]').getAttribute('aria-checked')).toBe('false');
+    const fallback = renderTab({ settingsDraft: normalizeSetting({ 'panel-expand-zoom': 'bogus' }) });
+    expect(fallback.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.25"]').getAttribute('aria-checked')).toBe('true');
   });
 
   it('reads back the same normalized setting', () => {

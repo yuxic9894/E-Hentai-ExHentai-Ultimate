@@ -59,8 +59,8 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
   });
 
   it('scales expanded panel contents proportionally instead of widening the layout', () => {
-    expect(css).toMatch(/\.ehD-panel--expanded\s*\{[^}]*width:\s*min\(800px,\s*calc\(100% - 32px\)\);[^}]*height:\s*min\(calc\(680px \* var\(--ehd-panel-zoom,\s*1\.6666667\)\),\s*85vh,\s*calc\(100% - 32px\)\);[^}]*border-radius:\s*20px/);
-    expect(css).toMatch(/\.ehD-panel--expanded > \*\s*\{\s*zoom:\s*var\(--ehd-panel-zoom,\s*1\.6666667\);\s*\}/);
+    expect(css).toMatch(/\.ehD-panel--expanded\s*\{[^}]*width:\s*min\(calc\(480px \* var\(--ehd-panel-zoom,\s*1\.25\)\),\s*calc\(100% - 32px\)\);[^}]*height:\s*min\(calc\(680px \* var\(--ehd-panel-zoom,\s*1\.25\)\),\s*85vh,\s*calc\(100% - 32px\)\);[^}]*border-radius:\s*calc\(12px \* var\(--ehd-panel-zoom,\s*1\.25\)\)/);
+    expect(css).toMatch(/\.ehD-panel--expanded > \*\s*\{\s*zoom:\s*var\(--ehd-panel-zoom,\s*1\.25\);\s*\}/);
     expect(css).not.toContain('.ehD-panel--expanded .ehD-split');
     expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-panel--expanded\s*\{[^}]*width:\s*calc\(100% - 16px\);[^}]*height:\s*calc\(100% - 16px\);[^}]*border-radius:\s*12px/);
     expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-panel--expanded > \*\s*\{\s*zoom:\s*1;\s*\}/);
@@ -68,6 +68,11 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain("icon(ctx.panelExpanded ? 'restore' : 'maximize')");
     expect(widgetSource).toContain('--ehd-panel-zoom');
     expect(widgetSource).toContain('panelExpandZoom');
+    expect(widgetSource).toContain("PANEL_EXPAND_ZOOMS.indexOf(el.dataset.value) >= 0 ? el.dataset.value : DEFAULT_SETTINGS['panel-expand-zoom']");
+    expect(widgetSource).toContain("saveSettingsPatch({ 'panel-expand-zoom': expandZoomValue }, ['panel-expand-zoom'])");
+    expect(panelSettingsSource).toContain("key: 'panel-expand-zoom'");
+    expect(panelSettingsSource).toContain("action: 'set-panel-expand-zoom'");
+    expect(panelSettingsSource).toContain("options: [['1.25', 's.panel-expand-zoom.1.25'], ['1.5', 's.panel-expand-zoom.1.5']]");
   });
 
   it('supports panel dragging and four-corner docking with matching launcher corners', () => {

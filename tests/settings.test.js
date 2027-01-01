@@ -15,7 +15,7 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../src/core/constants.js';
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('v2 settings schema', () => {
-  it('keeps only the 24 KEEP keys in DEFAULT_SETTINGS', () => {
+  it('keeps only the 25 KEEP keys in DEFAULT_SETTINGS', () => {
     expect(SETTINGS_VERSION).toBe(2);
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
       'auto-favorite',
@@ -30,6 +30,7 @@ describe('v2 settings schema', () => {
       'number-images',
       'number-separator',
       'panel-dock',
+      'panel-expand-zoom',
       'retry-count',
       'speed-detect',
       'speed-expired',
@@ -74,6 +75,7 @@ describe('normalizeSetting', () => {
     expect(d['download-image']).toBe('resample');
     expect(d['convert-image']).toBe('none');
     expect(d['panel-dock']).toBe('br');
+    expect(d['panel-expand-zoom']).toBe('1.25');
   });
 
   it('keeps stored dir-name and file-name values including explicitly cleared ones', () => {
@@ -142,6 +144,17 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({ 'panel-dock': '' })['panel-dock']).toBe('br');
     expect(normalizeSetting({ 'panel-dock': null })['panel-dock']).toBe('br');
     expect(normalizeSetting({})['panel-dock']).toBe('br');
+  });
+
+  it('normalizes panel-expand-zoom to 1.25 or 1.5 with a 1.25 default', () => {
+    expect(normalizeSetting({ 'panel-expand-zoom': '1.25' })['panel-expand-zoom']).toBe('1.25');
+    expect(normalizeSetting({ 'panel-expand-zoom': '1.5' })['panel-expand-zoom']).toBe('1.5');
+    expect(normalizeSetting({ 'panel-expand-zoom': '1.75' })['panel-expand-zoom']).toBe('1.25');
+    expect(normalizeSetting({ 'panel-expand-zoom': '2' })['panel-expand-zoom']).toBe('1.25');
+    expect(normalizeSetting({ 'panel-expand-zoom': 1.5 })['panel-expand-zoom']).toBe('1.25');
+    expect(normalizeSetting({ 'panel-expand-zoom': '' })['panel-expand-zoom']).toBe('1.25');
+    expect(normalizeSetting({ 'panel-expand-zoom': null })['panel-expand-zoom']).toBe('1.25');
+    expect(normalizeSetting({})['panel-expand-zoom']).toBe('1.25');
   });
 
   it('normalizes download-image to original or resample with a resample default', () => {

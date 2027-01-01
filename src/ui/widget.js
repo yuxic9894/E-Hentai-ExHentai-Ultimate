@@ -11,11 +11,11 @@ import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from
 import { normalizeSetting, THEMES } from '../core/settings.js';
 import { getGalleryDisplayTitle } from '../core/gallery-title.js';
 import { applyRangeSelection, togglePageSelection } from '../core/download-list.js';
-import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_ZOOM_MIN_REACH, VIEWER_ZOOM_WHEEL_K, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES, PANEL_DOCK_MODES, DEFAULT_SETTINGS } from '../core/constants.js';
+import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_STRIP_LAZY_NEIGHBORS, ACCOUNT_STRIP_AUTO_HIDE_MS, VIEWER_IMAGE_MODES, VIEWER_ZOOM_MIN, VIEWER_ZOOM_MAX, VIEWER_ZOOM_TOGGLE, VIEWER_ZOOM_MIN_REACH, VIEWER_ZOOM_WHEEL_K, VIEWER_SWIPE_THRESHOLD, VIEWER_SWIPE_SLOP, DOWNLOAD_IMAGE_MODES, IMAGE_CONVERT_MODES, PANEL_DOCK_MODES, PANEL_EXPAND_ZOOMS, DEFAULT_SETTINGS } from '../core/constants.js';
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.83';
+var VERSION = '2.0.84';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function settingsEqual(a, b) {
@@ -128,7 +128,7 @@ function computeRangeDialogPosition(anchor, size, viewport, options) {
 
 var PANEL_DOCK_MARGIN = 16;
 var PANEL_DRAG_MARGIN = 8;
-var PANEL_EXPAND_ZOOM = 5 / 3;
+var PANEL_EXPAND_ZOOM = 1.25;
 var PANEL_EXPAND_BASE_WIDTH = 480;
 var PANEL_COMPACT_MAX_WIDTH = 520;
 
@@ -136,11 +136,16 @@ function normalizePanelDock(value) {
 	return PANEL_DOCK_MODES.indexOf(value) >= 0 ? value : DEFAULT_SETTINGS['panel-dock'];
 }
 
-function panelExpandZoom(viewport) {
+function normalizePanelExpandZoom(value) {
+	return PANEL_EXPAND_ZOOMS.indexOf(String(value)) >= 0 ? Number(value) : PANEL_EXPAND_ZOOM;
+}
+
+function panelExpandZoom(viewport, zoomSetting) {
 	var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+	var base = normalizePanelExpandZoom(zoomSetting);
 	if (vw > 0 && vw <= PANEL_COMPACT_MAX_WIDTH) return 1;
-	if (vw <= 0) return PANEL_EXPAND_ZOOM;
-	return Math.min(PANEL_EXPAND_ZOOM, Math.max(1, (vw - 32) / PANEL_EXPAND_BASE_WIDTH));
+	if (vw <= 0) return base;
+	return Math.min(base, Math.max(1, (vw - 32) / PANEL_EXPAND_BASE_WIDTH));
 }
 
 function resolvePanelDock(left, top, width, height, viewport) {
@@ -3099,6 +3104,10 @@ function mountWidget(deps) {
 		return normalizePanelDock(ui.settingsSaved && ui.settingsSaved['panel-dock']);
 	}
 
+	function panelExpandZoomSetting() {
+		return ui.settingsSaved && ui.settingsSaved['panel-expand-zoom'];
+	}
+
 	function syncPanelZoom() {
 		var panel = shadow.querySelector('.ehD-panel');
 		if (!panel || !panel.style) return;
@@ -3106,7 +3115,7 @@ function mountWidget(deps) {
 			panel.style.removeProperty('--ehd-panel-zoom');
 			return;
 		}
-		panel.style.setProperty('--ehd-panel-zoom', String(panelExpandZoom(getRangeDialogViewport())));
+		panel.style.setProperty('--ehd-panel-zoom', String(panelExpandZoom(getRangeDialogViewport(), panelExpandZoomSetting())));
 	}
 
 	function panelDefaultSize(viewport) {
@@ -3114,9 +3123,9 @@ function mountWidget(deps) {
 		var vh = Math.max(0, Number(viewport && viewport.height) || 0);
 		if (vw > 0 && vw <= PANEL_COMPACT_MAX_WIDTH) return { width: Math.max(0, vw - 16), height: Math.max(0, vh - 16) };
 		if (ui.panelExpanded) {
-			var zoom = panelExpandZoom(viewport);
+			var zoom = panelExpandZoom(viewport, panelExpandZoomSetting());
 			return {
-				width: Math.min(800, Math.max(0, vw - 32)),
+				width: Math.min(PANEL_EXPAND_BASE_WIDTH * zoom, Math.max(0, vw - 32)),
 				height: Math.min(680 * zoom, vh * 0.85, Math.max(0, vh - 32))
 			};
 		}
@@ -3579,6 +3588,11 @@ function mountWidget(deps) {
 		if (action === 'set-gallery-title') {
 			var galleryTitleValue = el.dataset.value === 'japanese' ? 'japanese' : 'default';
 			saveSettingsPatch({ 'gallery-title': galleryTitleValue }, ['gallery-title']);
+			return true;
+		}
+		if (action === 'set-panel-expand-zoom') {
+			var expandZoomValue = PANEL_EXPAND_ZOOMS.indexOf(el.dataset.value) >= 0 ? el.dataset.value : DEFAULT_SETTINGS['panel-expand-zoom'];
+			saveSettingsPatch({ 'panel-expand-zoom': expandZoomValue }, ['panel-expand-zoom']);
 			return true;
 		}
 		if (action === 'toggle-viewer-image') {

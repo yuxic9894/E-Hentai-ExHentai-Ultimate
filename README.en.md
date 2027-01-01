@@ -4,7 +4,7 @@
 
 An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.83
+- **Version:** 2.0.84
 - **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork:** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/en/scripts/613964-e-hentai-exhentai-ultimate)
@@ -59,6 +59,7 @@ Single-gallery and multi-gallery batch downloads with a persistent queue, precis
 ### Experience & Performance
 
 - Modern Shadow DOM panel with light / dark / follow-system themes and four UI languages (简体中文 / English / 日本語 / 한국어) plus Auto (follow browser); settings save automatically on change. Drag the panel header to move it; release to dock to the nearest corner (top-left / top-right / bottom-left / bottom-right). The launcher follows the same corner and the position is remembered.
+- Expanded panel: the header's expand button scales the panel content proportionally (text, icons, buttons, spacing and corners, keeping the 480px content layout width) at the zoom chosen in Settings → Basic — 1.25× by default or 1.5×. The expanded frame is 480 × zoom wide and min(680 × zoom, 85vh, viewport - 32px) tall; narrow viewports shrink it to fit and ≤520px keeps the full-screen layout.
 - Gallery display title: choose the default title or the Japanese title (gallery subtitle) in Settings → Browse.
 - Large-gallery handling: page thumbnails load page by page and keep loading every remaining thumbnail page at a 2-second interval until the whole gallery is loaded; page lists are windowed, and panel refreshes are coalesced.
 - 3000-page × 300 KB benchmark (~900 MB of synthetic data): streaming Zip writing kept peak memory around 63 MB (vs ~1.8 GB for a full-archive JSZip copy) and split the output into two parts automatically.

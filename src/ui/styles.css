@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.83 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.84 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -212,11 +212,11 @@
 .ehD-panel[data-dock="bl"] { left: 16px; right: auto; top: auto; bottom: 16px; transform-origin: bottom left; }
 .ehD-panel[data-dock="br"] { left: auto; right: 16px; top: auto; bottom: 16px; transform-origin: bottom right; }
 .ehD-panel--expanded {
-  width: min(800px, calc(100% - 32px));
-  height: min(calc(680px * var(--ehd-panel-zoom, 1.6666667)), 85vh, calc(100% - 32px));
-  border-radius: 20px;
+  width: min(calc(480px * var(--ehd-panel-zoom, 1.25)), calc(100% - 32px));
+  height: min(calc(680px * var(--ehd-panel-zoom, 1.25)), 85vh, calc(100% - 32px));
+  border-radius: calc(12px * var(--ehd-panel-zoom, 1.25));
 }
-.ehD-panel--expanded > * { zoom: var(--ehd-panel-zoom, 1.6666667); }
+.ehD-panel--expanded > * { zoom: var(--ehd-panel-zoom, 1.25); }
 .ehD-panel--enter { animation: ehD-panel-in 200ms var(--ease-out); }
 .ehD-panel--closing { opacity: 0; transform: translateY(6px) scale(.97); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); pointer-events: none; }
 .ehD-panel--dragging { animation: none; -webkit-user-select: none; user-select: none; cursor: grabbing; }

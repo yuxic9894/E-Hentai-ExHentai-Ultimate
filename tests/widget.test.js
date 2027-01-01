@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.83');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.84');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1527,7 +1527,7 @@ describe('panel expand and split nav thumbnails', () => {
     click(shadow, '[data-action="toggle-expand"]');
     expect(ui.panelExpanded).toBe(true);
     expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(true);
-    expect(parseFloat(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(5 / 3, 5);
+    expect(parseFloat(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
     expect(shadow.querySelector('[data-action="toggle-expand"]').getAttribute('aria-pressed')).toBe('true');
     expect(shadow.querySelector('[data-action="toggle-expand"]').getAttribute('aria-label')).toBe('还原面板');
     click(shadow, '[data-action="toggle-expand"]');
@@ -1537,15 +1537,60 @@ describe('panel expand and split nav thumbnails', () => {
   });
 
   it('computes the expanded panel zoom from the viewport so the layout stays 480px wide', () => {
-    expect(panelExpandZoom({ width: 1200, height: 900 })).toBeCloseTo(5 / 3, 6);
-    expect(panelExpandZoom({ width: 832, height: 900 })).toBeCloseTo(5 / 3, 6);
-    expect(panelExpandZoom({ width: 831, height: 900 })).toBeCloseTo(799 / 480, 6);
-    expect(panelExpandZoom({ width: 700, height: 600 })).toBeCloseTo(668 / 480, 6);
+    expect(panelExpandZoom({ width: 1200, height: 900 })).toBeCloseTo(1.25, 6);
+    expect(panelExpandZoom({ width: 632, height: 900 })).toBeCloseTo(1.25, 6);
+    expect(panelExpandZoom({ width: 631, height: 900 })).toBeCloseTo(599 / 480, 6);
+    expect(panelExpandZoom({ width: 700, height: 600 })).toBeCloseTo(1.25, 6);
+    expect(panelExpandZoom({ width: 600, height: 700 })).toBeCloseTo(568 / 480, 6);
     expect(panelExpandZoom({ width: 521, height: 700 })).toBeCloseTo(489 / 480, 6);
     expect(panelExpandZoom({ width: 520, height: 700 })).toBe(1);
     expect(panelExpandZoom({ width: 390, height: 800 })).toBe(1);
-    expect(panelExpandZoom({ width: 0, height: 0 })).toBeCloseTo(5 / 3, 6);
-    expect(panelExpandZoom(null)).toBeCloseTo(5 / 3, 6);
+    expect(panelExpandZoom({ width: 0, height: 0 })).toBeCloseTo(1.25, 6);
+    expect(panelExpandZoom(null)).toBeCloseTo(1.25, 6);
+  });
+
+  it('uses the panel-expand-zoom setting as the base zoom and still clamps it to the viewport', () => {
+    expect(panelExpandZoom({ width: 1200, height: 900 }, '1.25')).toBeCloseTo(1.25, 6);
+    expect(panelExpandZoom({ width: 1200, height: 900 }, '1.5')).toBeCloseTo(1.5, 6);
+    expect(panelExpandZoom({ width: 1200, height: 900 }, '1.75')).toBeCloseTo(1.25, 6);
+    expect(panelExpandZoom({ width: 1200, height: 900 }, 1.5)).toBeCloseTo(1.5, 6);
+    expect(panelExpandZoom({ width: 1200, height: 900 }, '')).toBeCloseTo(1.25, 6);
+    expect(panelExpandZoom({ width: 800, height: 600 }, '1.5')).toBeCloseTo(1.5, 6);
+    expect(panelExpandZoom({ width: 752, height: 600 }, '1.5')).toBeCloseTo(1.5, 6);
+    expect(panelExpandZoom({ width: 751, height: 600 }, '1.5')).toBeCloseTo(719 / 480, 6);
+    expect(panelExpandZoom({ width: 700, height: 600 }, '1.5')).toBeCloseTo(668 / 480, 6);
+    expect(panelExpandZoom({ width: 700, height: 600 }, '1.25')).toBeCloseTo(1.25, 6);
+    expect(panelExpandZoom({ width: 631, height: 900 }, '1.5')).toBeCloseTo(599 / 480, 6);
+    expect(panelExpandZoom({ width: 521, height: 700 }, '1.5')).toBeCloseTo(489 / 480, 6);
+    expect(panelExpandZoom({ width: 520, height: 700 }, '1.5')).toBe(1);
+    expect(panelExpandZoom({ width: 0, height: 0 }, '1.5')).toBeCloseTo(1.5, 6);
+    expect(panelExpandZoom(null, '1.5')).toBeCloseTo(1.5, 6);
+  });
+
+  it('applies the panel-expand-zoom setting from the basic settings tab while expanded', () => {
+    const { shadow, ui, savedSettings, widget } = createHarness();
+    click(shadow, '[data-action="toggle-expand"]');
+    const panel = shadow.querySelector('.ehD-panel');
+    expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    const zoomRow = shadow.querySelector('[data-action="set-panel-expand-zoom"]').closest('.ehD-setting-row');
+    expect(zoomRow).not.toBeNull();
+    expect(zoomRow.textContent).toContain('放大面板缩放比例');
+    expect(Array.from(zoomRow.querySelectorAll('[data-action="set-panel-expand-zoom"]')).map((el) => el.dataset.value)).toEqual(['1.25', '1.5']);
+    expect(shadow.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.25"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.5"]').getAttribute('aria-checked')).toBe('false');
+    click(shadow, '[data-action="set-panel-expand-zoom"][data-value="1.5"]');
+    expect(ui.settingsSaved['panel-expand-zoom']).toBe('1.5');
+    expect(ui.settingsDraft['panel-expand-zoom']).toBe('1.5');
+    expect(savedSettings[savedSettings.length - 1]['panel-expand-zoom']).toBe('1.5');
+    expect(shadow.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.5"]').getAttribute('aria-checked')).toBe('true');
+    expect(shadow.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.25"]').getAttribute('aria-checked')).toBe('false');
+    const expandedPanel = shadow.querySelector('.ehD-panel');
+    expect(parseFloat(expandedPanel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.5, 5);
+    click(shadow, '[data-action="set-panel-expand-zoom"][data-value="1.25"]');
+    expect(ui.settingsSaved['panel-expand-zoom']).toBe('1.25');
+    expect(parseFloat(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
+    widget.destroy();
   });
 
   it('keeps the expanded zoom in sync on window resize and clamps expanded drags with the scaled size', () => {
@@ -1560,19 +1605,21 @@ describe('panel expand and split nav thumbnails', () => {
       const { shadow, widget } = createHarness();
       click(shadow, '[data-action="toggle-expand"]');
       const panel = shadow.querySelector('.ehD-panel');
-      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(5 / 3, 5);
+      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
       setViewport(700, 600);
-      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(668 / 480, 5);
+      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
+      setViewport(600, 600);
+      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(568 / 480, 5);
       setViewport(500, 700);
       expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBe(1);
       setViewport(1024, 768);
-      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(5 / 3, 5);
+      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
       const header = shadow.querySelector('.ehD-panel-header');
       header.dispatchEvent(pointerEvent('pointerdown', 600, 400));
-      expect(panel.style.left).toBe('208px');
+      expect(panel.style.left).toBe('408px');
       expect(panel.style.top).toBe('99px');
       header.dispatchEvent(pointerEvent('pointermove', 99999, 99999));
-      expect(panel.style.left).toBe('216px');
+      expect(panel.style.left).toBe('416px');
       expect(panel.style.top).toBe('107px');
       header.dispatchEvent(pointerEvent('pointermove', -99999, -99999));
       expect(panel.style.left).toBe('8px');
@@ -1580,7 +1627,7 @@ describe('panel expand and split nav thumbnails', () => {
       header.dispatchEvent(pointerEvent('pointerup', -99999, -99999));
       expect(panel.getAttribute('data-dock')).toBe('tl');
       expect(panel.classList.contains('ehD-panel--expanded')).toBe(true);
-      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(5 / 3, 5);
+      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
       widget.destroy();
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: origW });
@@ -4212,7 +4259,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.83');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.84');
     widget.destroy();
   });
 

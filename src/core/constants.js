@@ -22,7 +22,8 @@ var DEFAULT_SETTINGS = {
 	'viewer-reading': 'single',
 	'download-image': 'resample',
 	'convert-image': 'none',
-	'panel-dock': 'br'
+	'panel-dock': 'br',
+	'panel-expand-zoom': '1.25'
 };
 var SETTINGS_VERSION = 2;
 var NUMERIC_SETTING_LIMITS = {
@@ -59,6 +60,7 @@ var VIEWER_SWIPE_SLOP = 8;
 var DOWNLOAD_IMAGE_MODES = ['resample', 'original'];
 var IMAGE_CONVERT_MODES = ['none', 'jpeg', 'png'];
 var PANEL_DOCK_MODES = ['tl', 'tr', 'bl', 'br'];
+var PANEL_EXPAND_ZOOMS = ['1.25', '1.5'];
 var IMAGE_CONVERT_JPEG_QUALITY = 0.92;
 var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
 var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
@@ -130,6 +132,7 @@ export {
 	DOWNLOAD_IMAGE_MODES,
 	IMAGE_CONVERT_MODES,
 	PANEL_DOCK_MODES,
+	PANEL_EXPAND_ZOOMS,
 	IMAGE_CONVERT_JPEG_QUALITY,
 	VIEWER_IMAGE_CACHE_MAX_ENTRIES,
 	VIEWER_IMAGE_CACHE_MAX_BYTES,

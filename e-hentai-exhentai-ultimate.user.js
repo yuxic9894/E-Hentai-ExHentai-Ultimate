@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.83
+// @version      2.0.84
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8059,7 +8059,8 @@
     "viewer-reading": "single",
     "download-image": "resample",
     "convert-image": "none",
-    "panel-dock": "br"
+    "panel-dock": "br",
+    "panel-expand-zoom": "1.25"
   };
   var SETTINGS_VERSION = 2;
   var NUMERIC_SETTING_LIMITS = {
@@ -8096,6 +8097,7 @@
   var DOWNLOAD_IMAGE_MODES = ["resample", "original"];
   var IMAGE_CONVERT_MODES = ["none", "jpeg", "png"];
   var PANEL_DOCK_MODES = ["tl", "tr", "bl", "br"];
+  var PANEL_EXPAND_ZOOMS = ["1.25", "1.5"];
   var IMAGE_CONVERT_JPEG_QUALITY = 0.92;
   var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
   var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
@@ -9907,6 +9909,9 @@
     "s.gallery-title": "图库显示名称",
     "s.gallery-title.default": "默认标题",
     "s.gallery-title.japanese": "日文标题",
+    "s.panel-expand-zoom": "放大面板缩放比例",
+    "s.panel-expand-zoom.1.25": "1.25×",
+    "s.panel-expand-zoom.1.5": "1.5×",
     "s.thread-count": "同时下载 {input} 张图片 (建议不超过 5)",
     "s.timeout": "当前图片下载超过 {input} 秒后中止 (0 表示永不中止)",
     "s.speed-detect": "若速度连续 {expired} 秒低于 {min} KB/s，则中止当前图片",
@@ -10278,6 +10283,9 @@
     "s.gallery-title": "Gallery display name",
     "s.gallery-title.default": "Default title",
     "s.gallery-title.japanese": "Japanese title",
+    "s.panel-expand-zoom": "Expanded panel zoom",
+    "s.panel-expand-zoom.1.25": "1.25×",
+    "s.panel-expand-zoom.1.5": "1.5×",
     "s.thread-count": "Download {input} images at the same time (≤ 5 is recommended)",
     "s.timeout": "Abort downloading current image after {input} second(s) (0 is never abort)",
     "s.speed-detect": "Abort downloading current image if speed is less than {min} KB/s in {expired} second(s)",
@@ -10649,6 +10657,9 @@
     "s.gallery-title": "ギャラリー表示名",
     "s.gallery-title.default": "デフォルトタイトル",
     "s.gallery-title.japanese": "日本語タイトル",
+    "s.panel-expand-zoom": "拡大パネルの拡大率",
+    "s.panel-expand-zoom.1.25": "1.25×",
+    "s.panel-expand-zoom.1.5": "1.5×",
     "s.thread-count": "同時に {input} 枚の画像をダウンロード（5 枚以下を推奨）",
     "s.timeout": "現在の画像のダウンロードが {input} 秒を超えたら中止（0 は中止しない）",
     "s.speed-detect": "速度が {expired} 秒間 {min} KB/s を下回ったら現在の画像を中止",
@@ -11020,6 +11031,9 @@
     "s.gallery-title": "갤러리 표시 이름",
     "s.gallery-title.default": "기본 제목",
     "s.gallery-title.japanese": "일본어 제목",
+    "s.panel-expand-zoom": "확대 패널 배율",
+    "s.panel-expand-zoom.1.25": "1.25×",
+    "s.panel-expand-zoom.1.5": "1.5×",
     "s.thread-count": "동시에 이미지 {input}장 다운로드 (5장 이하 권장)",
     "s.timeout": "현재 이미지 다운로드가 {input}초를 초과하면 중단 (0은 중단 안 함)",
     "s.speed-detect": "속도가 {expired}초 동안 {min} KB/s 미만이면 현재 이미지 중단",
@@ -11167,6 +11181,7 @@
     if (DOWNLOAD_IMAGE_MODES.indexOf(s["download-image"]) < 0) s["download-image"] = DEFAULT_SETTINGS["download-image"];
     if (IMAGE_CONVERT_MODES.indexOf(s["convert-image"]) < 0) s["convert-image"] = DEFAULT_SETTINGS["convert-image"];
     if (PANEL_DOCK_MODES.indexOf(s["panel-dock"]) < 0) s["panel-dock"] = DEFAULT_SETTINGS["panel-dock"];
+    if (PANEL_EXPAND_ZOOMS.indexOf(s["panel-expand-zoom"]) < 0) s["panel-expand-zoom"] = DEFAULT_SETTINGS["panel-expand-zoom"];
     if (typeof s["number-separator"] !== "string") s["number-separator"] = String(s["number-separator"] == null ? "" : s["number-separator"]);
     if (typeof s["dir-name"] !== "string") s["dir-name"] = String(s["dir-name"] == null ? "" : s["dir-name"]);
     if (typeof s["file-name"] !== "string") s["file-name"] = String(s["file-name"] == null ? "" : s["file-name"]);
@@ -17708,6 +17723,14 @@
       inputWidth: "46px"
     },
     {
+      key: "panel-expand-zoom",
+      type: "segment",
+      group: "basic",
+      default: "1.25",
+      action: "set-panel-expand-zoom",
+      options: [["1.25", "s.panel-expand-zoom.1.25"], ["1.5", "s.panel-expand-zoom.1.5"]]
+    },
+    {
       key: "download-image",
       type: "segment",
       group: "basic",
@@ -18009,7 +18032,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.83 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.84 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -18223,11 +18246,11 @@
 .ehD-panel[data-dock="bl"] { left: 16px; right: auto; top: auto; bottom: 16px; transform-origin: bottom left; }
 .ehD-panel[data-dock="br"] { left: auto; right: 16px; top: auto; bottom: 16px; transform-origin: bottom right; }
 .ehD-panel--expanded {
-  width: min(800px, calc(100% - 32px));
-  height: min(calc(680px * var(--ehd-panel-zoom, 1.6666667)), 85vh, calc(100% - 32px));
-  border-radius: 20px;
+  width: min(calc(480px * var(--ehd-panel-zoom, 1.25)), calc(100% - 32px));
+  height: min(calc(680px * var(--ehd-panel-zoom, 1.25)), 85vh, calc(100% - 32px));
+  border-radius: calc(12px * var(--ehd-panel-zoom, 1.25));
 }
-.ehD-panel--expanded > * { zoom: var(--ehd-panel-zoom, 1.6666667); }
+.ehD-panel--expanded > * { zoom: var(--ehd-panel-zoom, 1.25); }
 .ehD-panel--enter { animation: ehD-panel-in 200ms var(--ease-out); }
 .ehD-panel--closing { opacity: 0; transform: translateY(6px) scale(.97); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); pointer-events: none; }
 .ehD-panel--dragging { animation: none; -webkit-user-select: none; user-select: none; cursor: grabbing; }
@@ -19056,7 +19079,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.83";
+  var VERSION = "2.0.84";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -19158,17 +19181,21 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   var PANEL_DOCK_MARGIN = 16;
   var PANEL_DRAG_MARGIN = 8;
-  var PANEL_EXPAND_ZOOM = 5 / 3;
+  var PANEL_EXPAND_ZOOM = 1.25;
   var PANEL_EXPAND_BASE_WIDTH = 480;
   var PANEL_COMPACT_MAX_WIDTH = 520;
   function normalizePanelDock(value) {
     return PANEL_DOCK_MODES.indexOf(value) >= 0 ? value : DEFAULT_SETTINGS["panel-dock"];
   }
-  function panelExpandZoom(viewport) {
+  function normalizePanelExpandZoom(value) {
+    return PANEL_EXPAND_ZOOMS.indexOf(String(value)) >= 0 ? Number(value) : PANEL_EXPAND_ZOOM;
+  }
+  function panelExpandZoom(viewport, zoomSetting) {
     var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+    var base = normalizePanelExpandZoom(zoomSetting);
     if (vw > 0 && vw <= PANEL_COMPACT_MAX_WIDTH) return 1;
-    if (vw <= 0) return PANEL_EXPAND_ZOOM;
-    return Math.min(PANEL_EXPAND_ZOOM, Math.max(1, (vw - 32) / PANEL_EXPAND_BASE_WIDTH));
+    if (vw <= 0) return base;
+    return Math.min(base, Math.max(1, (vw - 32) / PANEL_EXPAND_BASE_WIDTH));
   }
   function resolvePanelDock(left, top, width, height, viewport) {
     var vw = Math.max(0, Number(viewport && viewport.width) || 0);
@@ -21828,6 +21855,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     function panelDock() {
       return normalizePanelDock(ui.settingsSaved && ui.settingsSaved["panel-dock"]);
     }
+    function panelExpandZoomSetting() {
+      return ui.settingsSaved && ui.settingsSaved["panel-expand-zoom"];
+    }
     function syncPanelZoom() {
       var panel = shadow.querySelector(".ehD-panel");
       if (!panel || !panel.style) return;
@@ -21835,16 +21865,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         panel.style.removeProperty("--ehd-panel-zoom");
         return;
       }
-      panel.style.setProperty("--ehd-panel-zoom", String(panelExpandZoom(getRangeDialogViewport())));
+      panel.style.setProperty("--ehd-panel-zoom", String(panelExpandZoom(getRangeDialogViewport(), panelExpandZoomSetting())));
     }
     function panelDefaultSize(viewport) {
       var vw = Math.max(0, Number(viewport && viewport.width) || 0);
       var vh = Math.max(0, Number(viewport && viewport.height) || 0);
       if (vw > 0 && vw <= PANEL_COMPACT_MAX_WIDTH) return { width: Math.max(0, vw - 16), height: Math.max(0, vh - 16) };
       if (ui.panelExpanded) {
-        var zoom = panelExpandZoom(viewport);
+        var zoom = panelExpandZoom(viewport, panelExpandZoomSetting());
         return {
-          width: Math.min(800, Math.max(0, vw - 32)),
+          width: Math.min(PANEL_EXPAND_BASE_WIDTH * zoom, Math.max(0, vw - 32)),
           height: Math.min(680 * zoom, vh * 0.85, Math.max(0, vh - 32))
         };
       }
@@ -22270,6 +22300,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "set-gallery-title") {
         var galleryTitleValue = el.dataset.value === "japanese" ? "japanese" : "default";
         saveSettingsPatch({ "gallery-title": galleryTitleValue }, ["gallery-title"]);
+        return true;
+      }
+      if (action === "set-panel-expand-zoom") {
+        var expandZoomValue = PANEL_EXPAND_ZOOMS.indexOf(el.dataset.value) >= 0 ? el.dataset.value : DEFAULT_SETTINGS["panel-expand-zoom"];
+        saveSettingsPatch({ "panel-expand-zoom": expandZoomValue }, ["panel-expand-zoom"]);
         return true;
       }
       if (action === "toggle-viewer-image") {
