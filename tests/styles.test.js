@@ -227,8 +227,10 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain('VIEWER_ZOOM_WHEEL_K');
     expect(constantsSource).toContain('VIEWER_ZOOM_WHEEL_K');
     expect(widgetSource).toContain('onViewerWheel');
-    expect(widgetSource).toContain("shadow.addEventListener('wheel', onViewerWheel, { passive: false })");
-    expect(widgetSource).toContain("shadow.removeEventListener('wheel', onViewerWheel, { passive: false })");
+    expect(widgetSource).toContain("layerEl.addEventListener('wheel', onViewerWheel, { passive: false })");
+    expect(widgetSource).toContain("layerEl.removeEventListener('wheel', onViewerWheel, { passive: false })");
+    expect(widgetSource).not.toContain("shadow.addEventListener('wheel'");
+    expect(widgetSource).not.toContain("shadow.removeEventListener('wheel'");
     expect(widgetSource).toContain('viewerZoomMaxScale');
     expect(widgetSource).toContain('onViewerTouchStart');
     expect(widgetSource).toContain('onViewerPointerDown');

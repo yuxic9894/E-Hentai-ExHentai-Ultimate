@@ -15,7 +15,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.79';
+var VERSION = '2.0.80';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function settingsEqual(a, b) {
@@ -404,6 +404,7 @@ function mountWidget(deps) {
 	(doc.documentElement || doc.body).appendChild(host);
 	var widgetEl = shadow.getElementById('ehd-widget');
 	var toastsEl = shadow.getElementById('ehd-toasts');
+	var layerEl = shadow.querySelector('.ehD-layer');
 	doc.addEventListener('click', onDocumentClickCapture, true);
 	var rangeLongPress = createLongPress({
 		document: doc,
@@ -4059,8 +4060,8 @@ function mountWidget(deps) {
 	shadow.addEventListener('change', onChange);
 	shadow.addEventListener('keydown', onKeydown);
 	shadow.addEventListener('scroll', onDetailScroll, { capture: true, passive: true });
-	shadow.addEventListener('wheel', onListingUserScroll, { passive: true });
-	shadow.addEventListener('wheel', onViewerWheel, { passive: false });
+	layerEl.addEventListener('wheel', onListingUserScroll, { passive: true });
+	layerEl.addEventListener('wheel', onViewerWheel, { passive: false });
 	shadow.addEventListener('touchstart', onViewerTouchStart, { passive: true });
 	shadow.addEventListener('touchmove', onViewerTouchMove, { passive: false });
 	shadow.addEventListener('touchend', onViewerTouchEnd, { passive: true });
@@ -4107,8 +4108,8 @@ function mountWidget(deps) {
 		shadow.removeEventListener('change', onChange);
 		shadow.removeEventListener('keydown', onKeydown);
 		shadow.removeEventListener('scroll', onDetailScroll, { capture: true, passive: true });
-		shadow.removeEventListener('wheel', onListingUserScroll, { passive: true });
-		shadow.removeEventListener('wheel', onViewerWheel, { passive: false });
+		layerEl.removeEventListener('wheel', onListingUserScroll, { passive: true });
+		layerEl.removeEventListener('wheel', onViewerWheel, { passive: false });
 		shadow.removeEventListener('touchstart', onViewerTouchStart, { passive: true });
 		shadow.removeEventListener('touchmove', onViewerTouchMove, { passive: false });
 		shadow.removeEventListener('touchend', onViewerTouchEnd, { passive: true });

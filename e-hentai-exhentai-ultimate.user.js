@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.79
+// @version      2.0.80
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -17969,7 +17969,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.79 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.80 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19012,7 +19012,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.79";
+  var VERSION = "2.0.80";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -19317,6 +19317,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     (doc.documentElement || doc.body).appendChild(host);
     var widgetEl = shadow.getElementById("ehd-widget");
     var toastsEl = shadow.getElementById("ehd-toasts");
+    var layerEl = shadow.querySelector(".ehD-layer");
     doc.addEventListener("click", onDocumentClickCapture, true);
     var rangeLongPress = createLongPress({
       document: doc,
@@ -22693,8 +22694,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     shadow.addEventListener("change", onChange);
     shadow.addEventListener("keydown", onKeydown);
     shadow.addEventListener("scroll", onDetailScroll, { capture: true, passive: true });
-    shadow.addEventListener("wheel", onListingUserScroll, { passive: true });
-    shadow.addEventListener("wheel", onViewerWheel, { passive: false });
+    layerEl.addEventListener("wheel", onListingUserScroll, { passive: true });
+    layerEl.addEventListener("wheel", onViewerWheel, { passive: false });
     shadow.addEventListener("touchstart", onViewerTouchStart, { passive: true });
     shadow.addEventListener("touchmove", onViewerTouchMove, { passive: false });
     shadow.addEventListener("touchend", onViewerTouchEnd, { passive: true });
@@ -22740,8 +22741,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       shadow.removeEventListener("change", onChange);
       shadow.removeEventListener("keydown", onKeydown);
       shadow.removeEventListener("scroll", onDetailScroll, { capture: true, passive: true });
-      shadow.removeEventListener("wheel", onListingUserScroll, { passive: true });
-      shadow.removeEventListener("wheel", onViewerWheel, { passive: false });
+      layerEl.removeEventListener("wheel", onListingUserScroll, { passive: true });
+      layerEl.removeEventListener("wheel", onViewerWheel, { passive: false });
       shadow.removeEventListener("touchstart", onViewerTouchStart, { passive: true });
       shadow.removeEventListener("touchmove", onViewerTouchMove, { passive: false });
       shadow.removeEventListener("touchend", onViewerTouchEnd, { passive: true });

@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.80] - 2027-01-01
+
+- **修复 Safari / WebKit 图片浏览滚轮缩放无效 (用户反馈 v2.0.78 / v2.0.79 在 Safari 中滚轮缩放无效、滚轮滚动的是页面)**：WebKit 中仅挂在 ShadowRoot 上的 `wheel` 监听器收不到事件，滚轮直接滚动页面；将 `onViewerWheel` (`passive: false`) 与 `onListingUserScroll` (`passive: true`) 两个 wheel 监听从 `shadow` 移到 shadow 内常驻的 `.ehD-layer` 元素 (`src/ui/widget.js`，初始化时用 `shadow.querySelector('.ehD-layer')` 获取，`destroy()` 同步从该元素移除)，`onViewerWheel` 内 `event.target.closest('.ehD-viewer-stage')` 逻辑不变。Playwright WebKit 实测：监听在 `.ehD-layer` 上时 wheel 事件正常送达 (`target=img`、`cancelable=true`)，`preventDefault()` 可阻止页面滚动 (scrollY 0 vs 300)；其它事件 (`pointerdown` / `pointermove` / `pointerup` / `click` / `dblclick` / `touchstart` / `touchmove` / `touchend`) 在 WebKit 实测仍能到达 ShadowRoot，保持原挂载点不变。
+- **测试与工程**：`tests/widget.test.js` 新增回归用例，断言两个 wheel 监听挂在 `.ehD-layer` 而非 ShadowRoot，且 `destroy()` 从 `.ehD-layer` 移除；版本 2.0.80 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；`npm run lint` 0 errors；Vitest 59 文件 / 1340 测试全部通过；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.79 → 2.0.80。
+
 ## [2.0.79] - 2027-01-01
 
 - **「图片缩放」设置默认改为开启 (用户 2027-01-01 03:21「「图片缩放」可以改成默认打开」)**：`src/core/constants.js` 的 `DEFAULT_SETTINGS['viewer-zoom']` 由 `false` 改为 `true`，`src/ui/panel-settings.js` 设置项 schema 的 `default` 同步改为 `true`；`normalizeSetting` 逻辑不变 (非布尔值仍回退默认，现在回退为开启；显式保存 `false` 的用户仍保持关闭)。新安装与未保存过该设置的用户默认启用滚轮 / 双指捏合 / 双击缩放，可在「设置 → 浏览」中关闭。

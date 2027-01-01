@@ -360,12 +360,48 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.79');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.80');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
     widget.destroy();
     expect(document.getElementById('ehd-root')).toBeNull();
+  });
+
+  it('attaches wheel listeners to the shadow layer instead of the shadow root so WebKit delivers them', () => {
+    const wheelAdded = [];
+    const wheelRemoved = [];
+    const originalAdd = EventTarget.prototype.addEventListener;
+    const originalRemove = EventTarget.prototype.removeEventListener;
+    const addSpy = vi.spyOn(EventTarget.prototype, 'addEventListener').mockImplementation(function (type, listener, options) {
+      if (type === 'wheel') wheelAdded.push({ target: this, listener, options });
+      return originalAdd.call(this, type, listener, options);
+    });
+    let harness;
+    try {
+      harness = createHarness();
+    } finally {
+      addSpy.mockRestore();
+    }
+    const shadow = harness.widget.getShadow();
+    const layer = shadow.querySelector('.ehD-layer');
+    expect(layer).not.toBeNull();
+    expect(wheelAdded.some((call) => call.target === shadow)).toBe(false);
+    const layerAdded = wheelAdded.filter((call) => call.target === layer);
+    expect(layerAdded).toHaveLength(2);
+    expect(layerAdded.filter((call) => call.options && call.options.passive === true)).toHaveLength(1);
+    expect(layerAdded.filter((call) => call.options && call.options.passive === false)).toHaveLength(1);
+    const removeSpy = vi.spyOn(EventTarget.prototype, 'removeEventListener').mockImplementation(function (type, listener, options) {
+      if (type === 'wheel') wheelRemoved.push({ target: this, listener, options });
+      return originalRemove.call(this, type, listener, options);
+    });
+    try {
+      harness.widget.destroy();
+    } finally {
+      removeSpy.mockRestore();
+    }
+    expect(wheelRemoved.some((call) => call.target === shadow)).toBe(false);
+    expect(wheelRemoved.filter((call) => call.target === layer)).toHaveLength(2);
   });
 
   it('renders the account status strip in flow under the tabs with quota, IP status, updated time and refresh', () => {
@@ -4073,7 +4109,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.79');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.80');
     widget.destroy();
   });
 
