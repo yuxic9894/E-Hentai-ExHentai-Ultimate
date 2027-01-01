@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, resolvePanelDock, clampPanelPosition } from '../src/ui/widget.js';
+import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, resolvePanelDock, clampPanelPosition, panelExpandZoom } from '../src/ui/widget.js';
 import { normalizeSetting } from '../src/core/settings.js';
 import { resolveSelectedPages } from '../src/core/download-list.js';
 import { renderListTab } from '../src/ui/panel-list.js';
@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.80');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.81');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1475,14 +1475,69 @@ describe('panel expand and split nav thumbnails', () => {
     const btn = shadow.querySelector('[data-action="toggle-expand"]');
     expect(btn.getAttribute('aria-pressed')).toBe('false');
     expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(false);
+    expect(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom')).toBe('');
     click(shadow, '[data-action="toggle-expand"]');
     expect(ui.panelExpanded).toBe(true);
     expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(true);
+    expect(parseFloat(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(5 / 3, 5);
     expect(shadow.querySelector('[data-action="toggle-expand"]').getAttribute('aria-pressed')).toBe('true');
     expect(shadow.querySelector('[data-action="toggle-expand"]').getAttribute('aria-label')).toBe('还原面板');
     click(shadow, '[data-action="toggle-expand"]');
     expect(ui.panelExpanded).toBe(false);
     expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(false);
+    expect(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom')).toBe('');
+  });
+
+  it('computes the expanded panel zoom from the viewport so the layout stays 480px wide', () => {
+    expect(panelExpandZoom({ width: 1200, height: 900 })).toBeCloseTo(5 / 3, 6);
+    expect(panelExpandZoom({ width: 832, height: 900 })).toBeCloseTo(5 / 3, 6);
+    expect(panelExpandZoom({ width: 831, height: 900 })).toBeCloseTo(799 / 480, 6);
+    expect(panelExpandZoom({ width: 700, height: 600 })).toBeCloseTo(668 / 480, 6);
+    expect(panelExpandZoom({ width: 521, height: 700 })).toBeCloseTo(489 / 480, 6);
+    expect(panelExpandZoom({ width: 520, height: 700 })).toBe(1);
+    expect(panelExpandZoom({ width: 390, height: 800 })).toBe(1);
+    expect(panelExpandZoom({ width: 0, height: 0 })).toBeCloseTo(5 / 3, 6);
+    expect(panelExpandZoom(null)).toBeCloseTo(5 / 3, 6);
+  });
+
+  it('keeps the expanded zoom in sync on window resize and clamps expanded drags with the scaled size', () => {
+    const origW = window.innerWidth;
+    const origH = window.innerHeight;
+    const setViewport = (width, height) => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+      window.dispatchEvent(new Event('resize'));
+    };
+    try {
+      const { shadow, widget } = createHarness();
+      click(shadow, '[data-action="toggle-expand"]');
+      const panel = shadow.querySelector('.ehD-panel');
+      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(5 / 3, 5);
+      setViewport(700, 600);
+      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(668 / 480, 5);
+      setViewport(500, 700);
+      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBe(1);
+      setViewport(1024, 768);
+      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(5 / 3, 5);
+      const header = shadow.querySelector('.ehD-panel-header');
+      header.dispatchEvent(pointerEvent('pointerdown', 600, 400));
+      expect(panel.style.left).toBe('208px');
+      expect(panel.style.top).toBe('99px');
+      header.dispatchEvent(pointerEvent('pointermove', 99999, 99999));
+      expect(panel.style.left).toBe('216px');
+      expect(panel.style.top).toBe('107px');
+      header.dispatchEvent(pointerEvent('pointermove', -99999, -99999));
+      expect(panel.style.left).toBe('8px');
+      expect(panel.style.top).toBe('8px');
+      header.dispatchEvent(pointerEvent('pointerup', -99999, -99999));
+      expect(panel.getAttribute('data-dock')).toBe('tl');
+      expect(panel.classList.contains('ehD-panel--expanded')).toBe(true);
+      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(5 / 3, 5);
+      widget.destroy();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: origW });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: origH });
+    }
   });
 
   it('renders cover thumbnails in split nav items for sprite, image and empty covers', () => {
@@ -4109,7 +4164,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.80');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.81');
     widget.destroy();
   });
 

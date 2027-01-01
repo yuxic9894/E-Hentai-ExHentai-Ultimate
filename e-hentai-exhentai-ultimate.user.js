@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.80
+// @version      2.0.81
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -17969,7 +17969,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.80 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.81 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -18184,8 +18184,10 @@
 .ehD-panel[data-dock="br"] { left: auto; right: 16px; top: auto; bottom: 16px; transform-origin: bottom right; }
 .ehD-panel--expanded {
   width: min(800px, calc(100% - 32px));
-  height: min(85vh, calc(100% - 32px));
+  height: min(calc(680px * var(--ehd-panel-zoom, 1.6666667)), 85vh, calc(100% - 32px));
+  border-radius: 20px;
 }
+.ehD-panel--expanded > * { zoom: var(--ehd-panel-zoom, 1.6666667); }
 .ehD-panel--enter { animation: ehD-panel-in 200ms var(--ease-out); }
 .ehD-panel--closing { opacity: 0; transform: translateY(6px) scale(.97); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); pointer-events: none; }
 .ehD-panel--dragging { animation: none; -webkit-user-select: none; user-select: none; cursor: grabbing; }
@@ -18620,7 +18622,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 
 /* Download list split view (分栏模式) */
 .ehD-split { display: grid; grid-template-columns: 132px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; margin-top: 8px; align-items: stretch; flex: 1 1 auto; min-height: 0; }
-.ehD-panel--expanded .ehD-split { grid-template-columns: 180px minmax(0, 1fr); }
 .ehD-split-list { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 0; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .ehD-split-item {
   display: flex; flex-direction: row; align-items: center; gap: 6px; width: 100%; padding: 6px 7px;
@@ -18857,7 +18858,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-panel[data-dock="tr"] { left: auto; right: 8px; top: 8px; bottom: auto; }
   .ehD-panel[data-dock="bl"] { left: 8px; right: auto; top: auto; bottom: 8px; }
   .ehD-panel[data-dock="br"] { left: auto; right: 8px; top: auto; bottom: 8px; }
-  .ehD-panel--expanded { width: calc(100% - 16px); height: calc(100% - 16px); }
+  .ehD-panel--expanded { width: calc(100% - 16px); height: calc(100% - 16px); border-radius: 12px; }
+  .ehD-panel--expanded > * { zoom: 1; }
   .ehD-launcher { right: 8px; bottom: 8px; }
   .ehD-launcher[data-dock="tl"] { left: 8px; right: auto; top: 8px; bottom: auto; }
   .ehD-launcher[data-dock="tr"] { left: auto; right: 8px; top: 8px; bottom: auto; }
@@ -18866,7 +18868,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-toasts { bottom: 58px; }
   .ehD-toasts--viewer { top: 8px; bottom: auto; }
   .ehD-split { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
-  .ehD-panel--expanded .ehD-split { grid-template-columns: 1fr; }
   .ehD-split-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; padding-right: 0; }
   .ehD-split-item { flex: 0 0 132px; }
   .ehD-viewer-hint { display: none; }
@@ -19012,7 +19013,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.80";
+  var VERSION = "2.0.81";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -19114,8 +19115,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
   var PANEL_DOCK_MARGIN = 16;
   var PANEL_DRAG_MARGIN = 8;
+  var PANEL_EXPAND_ZOOM = 5 / 3;
+  var PANEL_EXPAND_BASE_WIDTH = 480;
+  var PANEL_COMPACT_MAX_WIDTH = 520;
   function normalizePanelDock(value) {
     return PANEL_DOCK_MODES.indexOf(value) >= 0 ? value : DEFAULT_SETTINGS["panel-dock"];
+  }
+  function panelExpandZoom(viewport) {
+    var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+    if (vw > 0 && vw <= PANEL_COMPACT_MAX_WIDTH) return 1;
+    if (vw <= 0) return PANEL_EXPAND_ZOOM;
+    return Math.min(PANEL_EXPAND_ZOOM, Math.max(1, (vw - 32) / PANEL_EXPAND_BASE_WIDTH));
   }
   function resolvePanelDock(left, top, width, height, viewport) {
     var vw = Math.max(0, Number(viewport && viewport.width) || 0);
@@ -20936,6 +20946,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     function onViewerResize() {
       scheduleVisibleDetailPages();
+      syncPanelZoom();
       if (ui.rangeDialog) positionRangeDialog();
       if (panelDrag) {
         var dragPanel = shadow.querySelector(".ehD-panel");
@@ -21294,6 +21305,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (deferList) skipSelectors.push(ctx.splitMode ? ".ehD-split-list" : ".ehD-queue-list");
       if (ui.viewer && viewerReadingMode() === "continuous") skipSelectors.push(".ehD-viewer-flow");
       patchWidgetHtml(html, skipSelectors.length ? skipSelectors.join(", ") : null);
+      syncPanelZoom();
       positionRangeDialog();
       if (ui.viewer && viewerReadingMode() !== "continuous") {
         syncViewerStageSize();
@@ -21775,13 +21787,29 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     function panelDock() {
       return normalizePanelDock(ui.settingsSaved && ui.settingsSaved["panel-dock"]);
     }
+    function syncPanelZoom() {
+      var panel = shadow.querySelector(".ehD-panel");
+      if (!panel || !panel.style) return;
+      if (!ui.panelExpanded) {
+        panel.style.removeProperty("--ehd-panel-zoom");
+        return;
+      }
+      panel.style.setProperty("--ehd-panel-zoom", String(panelExpandZoom(getRangeDialogViewport())));
+    }
     function panelDefaultSize(viewport) {
       var vw = Math.max(0, Number(viewport && viewport.width) || 0);
       var vh = Math.max(0, Number(viewport && viewport.height) || 0);
-      if (vw > 0 && vw <= 520) return { width: Math.max(0, vw - 16), height: Math.max(0, vh - 16) };
+      if (vw > 0 && vw <= PANEL_COMPACT_MAX_WIDTH) return { width: Math.max(0, vw - 16), height: Math.max(0, vh - 16) };
+      if (ui.panelExpanded) {
+        var zoom = panelExpandZoom(viewport);
+        return {
+          width: Math.min(800, Math.max(0, vw - 32)),
+          height: Math.min(680 * zoom, vh * 0.85, Math.max(0, vh - 32))
+        };
+      }
       return {
-        width: Math.min(ui.panelExpanded ? 800 : 480, Math.max(0, vw - 32)),
-        height: ui.panelExpanded ? Math.min(vh * 0.85, Math.max(0, vh - 32)) : Math.min(680, Math.max(0, vh - 32))
+        width: Math.min(480, Math.max(0, vw - 32)),
+        height: Math.min(680, Math.max(0, vh - 32))
       };
     }
     function measurePanelBox(panel) {

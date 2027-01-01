@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.80 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.81 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -213,8 +213,10 @@
 .ehD-panel[data-dock="br"] { left: auto; right: 16px; top: auto; bottom: 16px; transform-origin: bottom right; }
 .ehD-panel--expanded {
   width: min(800px, calc(100% - 32px));
-  height: min(85vh, calc(100% - 32px));
+  height: min(calc(680px * var(--ehd-panel-zoom, 1.6666667)), 85vh, calc(100% - 32px));
+  border-radius: 20px;
 }
+.ehD-panel--expanded > * { zoom: var(--ehd-panel-zoom, 1.6666667); }
 .ehD-panel--enter { animation: ehD-panel-in 200ms var(--ease-out); }
 .ehD-panel--closing { opacity: 0; transform: translateY(6px) scale(.97); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); pointer-events: none; }
 .ehD-panel--dragging { animation: none; -webkit-user-select: none; user-select: none; cursor: grabbing; }
@@ -649,7 +651,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 
 /* Download list split view (分栏模式) */
 .ehD-split { display: grid; grid-template-columns: 132px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; margin-top: 8px; align-items: stretch; flex: 1 1 auto; min-height: 0; }
-.ehD-panel--expanded .ehD-split { grid-template-columns: 180px minmax(0, 1fr); }
 .ehD-split-list { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 0; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .ehD-split-item {
   display: flex; flex-direction: row; align-items: center; gap: 6px; width: 100%; padding: 6px 7px;
@@ -886,7 +887,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-panel[data-dock="tr"] { left: auto; right: 8px; top: 8px; bottom: auto; }
   .ehD-panel[data-dock="bl"] { left: 8px; right: auto; top: auto; bottom: 8px; }
   .ehD-panel[data-dock="br"] { left: auto; right: 8px; top: auto; bottom: 8px; }
-  .ehD-panel--expanded { width: calc(100% - 16px); height: calc(100% - 16px); }
+  .ehD-panel--expanded { width: calc(100% - 16px); height: calc(100% - 16px); border-radius: 12px; }
+  .ehD-panel--expanded > * { zoom: 1; }
   .ehD-launcher { right: 8px; bottom: 8px; }
   .ehD-launcher[data-dock="tl"] { left: 8px; right: auto; top: 8px; bottom: auto; }
   .ehD-launcher[data-dock="tr"] { left: auto; right: 8px; top: 8px; bottom: auto; }
@@ -895,7 +897,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   .ehD-toasts { bottom: 58px; }
   .ehD-toasts--viewer { top: 8px; bottom: auto; }
   .ehD-split { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
-  .ehD-panel--expanded .ehD-split { grid-template-columns: 1fr; }
   .ehD-split-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; padding-right: 0; }
   .ehD-split-item { flex: 0 0 132px; }
   .ehD-viewer-hint { display: none; }

@@ -15,7 +15,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.80';
+var VERSION = '2.0.81';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function settingsEqual(a, b) {
@@ -128,9 +128,19 @@ function computeRangeDialogPosition(anchor, size, viewport, options) {
 
 var PANEL_DOCK_MARGIN = 16;
 var PANEL_DRAG_MARGIN = 8;
+var PANEL_EXPAND_ZOOM = 5 / 3;
+var PANEL_EXPAND_BASE_WIDTH = 480;
+var PANEL_COMPACT_MAX_WIDTH = 520;
 
 function normalizePanelDock(value) {
 	return PANEL_DOCK_MODES.indexOf(value) >= 0 ? value : DEFAULT_SETTINGS['panel-dock'];
+}
+
+function panelExpandZoom(viewport) {
+	var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+	if (vw > 0 && vw <= PANEL_COMPACT_MAX_WIDTH) return 1;
+	if (vw <= 0) return PANEL_EXPAND_ZOOM;
+	return Math.min(PANEL_EXPAND_ZOOM, Math.max(1, (vw - 32) / PANEL_EXPAND_BASE_WIDTH));
 }
 
 function resolvePanelDock(left, top, width, height, viewport) {
@@ -2171,6 +2181,7 @@ function mountWidget(deps) {
 
 	function onViewerResize() {
 		scheduleVisibleDetailPages();
+		syncPanelZoom();
 		if (ui.rangeDialog) positionRangeDialog();
 		if (panelDrag) {
 			var dragPanel = shadow.querySelector('.ehD-panel');
@@ -2597,6 +2608,7 @@ function mountWidget(deps) {
 		if (deferList) skipSelectors.push(ctx.splitMode ? '.ehD-split-list' : '.ehD-queue-list');
 		if (ui.viewer && viewerReadingMode() === 'continuous') skipSelectors.push('.ehD-viewer-flow');
 		patchWidgetHtml(html, skipSelectors.length ? skipSelectors.join(', ') : null);
+		syncPanelZoom();
 		positionRangeDialog();
 		if (ui.viewer && viewerReadingMode() !== 'continuous') {
 			syncViewerStageSize();
@@ -3089,13 +3101,30 @@ function mountWidget(deps) {
 		return normalizePanelDock(ui.settingsSaved && ui.settingsSaved['panel-dock']);
 	}
 
+	function syncPanelZoom() {
+		var panel = shadow.querySelector('.ehD-panel');
+		if (!panel || !panel.style) return;
+		if (!ui.panelExpanded) {
+			panel.style.removeProperty('--ehd-panel-zoom');
+			return;
+		}
+		panel.style.setProperty('--ehd-panel-zoom', String(panelExpandZoom(getRangeDialogViewport())));
+	}
+
 	function panelDefaultSize(viewport) {
 		var vw = Math.max(0, Number(viewport && viewport.width) || 0);
 		var vh = Math.max(0, Number(viewport && viewport.height) || 0);
-		if (vw > 0 && vw <= 520) return { width: Math.max(0, vw - 16), height: Math.max(0, vh - 16) };
+		if (vw > 0 && vw <= PANEL_COMPACT_MAX_WIDTH) return { width: Math.max(0, vw - 16), height: Math.max(0, vh - 16) };
+		if (ui.panelExpanded) {
+			var zoom = panelExpandZoom(viewport);
+			return {
+				width: Math.min(800, Math.max(0, vw - 32)),
+				height: Math.min(680 * zoom, vh * 0.85, Math.max(0, vh - 32))
+			};
+		}
 		return {
-			width: Math.min(ui.panelExpanded ? 800 : 480, Math.max(0, vw - 32)),
-			height: ui.panelExpanded ? Math.min(vh * 0.85, Math.max(0, vh - 32)) : Math.min(680, Math.max(0, vh - 32))
+			width: Math.min(480, Math.max(0, vw - 32)),
+			height: Math.min(680, Math.max(0, vh - 32))
 		};
 	}
 
@@ -4178,4 +4207,4 @@ function mountWidget(deps) {
 	};
 }
 
-export { mountWidget, VERSION, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, resolvePanelDock, clampPanelPosition };
+export { mountWidget, VERSION, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, resolvePanelDock, clampPanelPosition, panelExpandZoom };

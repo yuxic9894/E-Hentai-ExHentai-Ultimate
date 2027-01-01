@@ -58,13 +58,16 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain("'<div class=\"' + scrollClass + '\" id=\"ehd-tabpanel\"");
   });
 
-  it('supports an expanded panel toggle with larger geometry and mobile full-size fallback', () => {
-    expect(css).toMatch(/\.ehD-panel--expanded\s*\{[^}]*width:\s*min\(800px,\s*calc\(100% - 32px\)\);[^}]*height:\s*min\(85vh,\s*calc\(100% - 32px\)\)/);
-    expect(css).toMatch(/\.ehD-panel--expanded \.ehD-split\s*\{[^}]*grid-template-columns:\s*180px minmax\(0,\s*1fr\)/);
-    expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-panel--expanded\s*\{[^}]*width:\s*calc\(100% - 16px\);[^}]*height:\s*calc\(100% - 16px\)/);
-    expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-panel--expanded \.ehD-split\s*\{[^}]*grid-template-columns:\s*1fr/);
+  it('scales expanded panel contents proportionally instead of widening the layout', () => {
+    expect(css).toMatch(/\.ehD-panel--expanded\s*\{[^}]*width:\s*min\(800px,\s*calc\(100% - 32px\)\);[^}]*height:\s*min\(calc\(680px \* var\(--ehd-panel-zoom,\s*1\.6666667\)\),\s*85vh,\s*calc\(100% - 32px\)\);[^}]*border-radius:\s*20px/);
+    expect(css).toMatch(/\.ehD-panel--expanded > \*\s*\{\s*zoom:\s*var\(--ehd-panel-zoom,\s*1\.6666667\);\s*\}/);
+    expect(css).not.toContain('.ehD-panel--expanded .ehD-split');
+    expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-panel--expanded\s*\{[^}]*width:\s*calc\(100% - 16px\);[^}]*height:\s*calc\(100% - 16px\);[^}]*border-radius:\s*12px/);
+    expect(css).toMatch(/@media \(max-width: 520px\)\s*\{[\s\S]*?\.ehD-panel--expanded > \*\s*\{\s*zoom:\s*1;\s*\}/);
     expect(widgetSource).toContain("data-action=\"toggle-expand\"");
     expect(widgetSource).toContain("icon(ctx.panelExpanded ? 'restore' : 'maximize')");
+    expect(widgetSource).toContain('--ehd-panel-zoom');
+    expect(widgetSource).toContain('panelExpandZoom');
   });
 
   it('supports panel dragging and four-corner docking with matching launcher corners', () => {
