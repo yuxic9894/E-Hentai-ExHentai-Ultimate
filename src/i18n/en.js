@@ -50,7 +50,7 @@ export default {
 	'dialog.beforeUnload': 'E-Hentai Downloader is still running, please don\'t close this tab until it finished downloading.',
 
 	'panel.title': 'E-Hentai / ExHentai Ultimate',
-	'panel.minimize': 'Minimize to corner',
+	'panel.minimize': 'Minimize',
 	'panel.expand': 'Expand panel',
 	'panel.restore': 'Restore panel',
 	'panel.drag': 'Drag the panel header to move; release to dock to the nearest corner',

@@ -50,7 +50,7 @@ export default {
 	'dialog.beforeUnload': 'E-Hentai 下载器仍在运行，请等下载完成后再关闭此标签页。',
 
 	'panel.title': 'E-Hentai / ExHentai Ultimate',
-	'panel.minimize': '缩小到右下角',
+	'panel.minimize': '最小化',
 	'panel.expand': '放大面板',
 	'panel.restore': '还原面板',
 	'panel.drag': '拖动面板头部移动，松手自动停靠到最近的角',

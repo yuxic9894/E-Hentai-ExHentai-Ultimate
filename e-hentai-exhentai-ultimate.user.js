@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.77
+// @version      2.0.78
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -9601,7 +9601,7 @@
     "dialog.fetchingPages": "\n正在获取画廊页面链接 ({current}/{total}) ... ",
     "dialog.beforeUnload": "E-Hentai 下载器仍在运行，请等下载完成后再关闭此标签页。",
     "panel.title": "E-Hentai / ExHentai Ultimate",
-    "panel.minimize": "缩小到右下角",
+    "panel.minimize": "最小化",
     "panel.expand": "放大面板",
     "panel.restore": "还原面板",
     "panel.drag": "拖动面板头部移动，松手自动停靠到最近的角",
@@ -9965,7 +9965,7 @@
     "dialog.fetchingPages": "\nFetching Gallery Pages URL ({current}/{total}) ... ",
     "dialog.beforeUnload": "E-Hentai Downloader is still running, please don't close this tab until it finished downloading.",
     "panel.title": "E-Hentai / ExHentai Ultimate",
-    "panel.minimize": "Minimize to corner",
+    "panel.minimize": "Minimize",
     "panel.expand": "Expand panel",
     "panel.restore": "Restore panel",
     "panel.drag": "Drag the panel header to move; release to dock to the nearest corner",
@@ -10329,7 +10329,7 @@
     "dialog.fetchingPages": "\nギャラリーページのリンクを取得中 ({current}/{total}) ... ",
     "dialog.beforeUnload": "E-Hentai ダウンローダーがまだ実行中です。ダウンロードが完了するまでこのタブを閉じないでください。",
     "panel.title": "E-Hentai / ExHentai Ultimate",
-    "panel.minimize": "右下に最小化",
+    "panel.minimize": "最小化",
     "panel.expand": "パネルを拡大",
     "panel.restore": "パネルを元に戻す",
     "panel.drag": "パネルのヘッダーをドラッグして移動し、離すと最も近い角にドッキングします",
@@ -10693,7 +10693,7 @@
     "dialog.fetchingPages": "\n갤러리 페이지 링크 가져오는 중 ({current}/{total}) ... ",
     "dialog.beforeUnload": "E-Hentai 다운로더가 아직 실행 중입니다. 다운로드가 완료될 때까지 이 탭을 닫지 마세요.",
     "panel.title": "E-Hentai / ExHentai Ultimate",
-    "panel.minimize": "오른쪽 아래로 최소화",
+    "panel.minimize": "최소화",
     "panel.expand": "패널 확대",
     "panel.restore": "패널 복원",
     "panel.drag": "패널 헤더를 드래그해 이동하고, 놓으면 가장 가까운 모서리에 도킹됩니다",
@@ -17969,7 +17969,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.77 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.78 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19012,7 +19012,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.77";
+  var VERSION = "2.0.78";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);

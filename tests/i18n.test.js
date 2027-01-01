@@ -208,6 +208,13 @@ describe('i18n tables', () => {
     expect(ko['panel.drag']).toBe('패널 헤더를 드래그해 이동하고, 놓으면 가장 가까운 모서리에 도킹됩니다');
   });
 
+  it('labels the panel minimize button with neutral copy in all four languages', () => {
+    expect(zhCN['panel.minimize']).toBe('最小化');
+    expect(en['panel.minimize']).toBe('Minimize');
+    expect(ja['panel.minimize']).toBe('最小化');
+    expect(ko['panel.minimize']).toBe('최소화');
+  });
+
   it('defines the auto language option in all four languages', () => {
     expect(AUTO_LANGUAGE).toBe('auto');
     expect(zhCN['settings.language.auto']).toBe('自动');
@@ -218,7 +225,7 @@ describe('i18n tables', () => {
 
   it('includes the v2 product keys and drops removed settings keys', () => {
     for (const key of [
-      'panel.title', 'panel.expand', 'panel.restore', 'panel.drag', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
+      'panel.title', 'panel.minimize', 'panel.expand', 'panel.restore', 'panel.drag', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',
       'account.toggle', 'account.quotaLabel', 'account.quotaValue', 'account.quota.ip', 'account.quota.loading', 'account.quota.empty', 'account.ip', 'account.ip.normal', 'account.ip.banned', 'account.ip.bannedRemaining', 'account.ip.restricted', 'account.ip.suspended', 'account.ip.loading', 'account.ip.unknown', 'account.ip.fetchFailed', 'account.fetchFailed', 'account.fetchFailedCache', 'account.updated', 'account.updated.never', 'account.refresh', 'account.duration.hm', 'account.duration.h', 'account.duration.m', 'account.duration.s',
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.imageMode', 'viewer.imageModeShort.resample', 'viewer.imageModeShort.full', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
       'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoomHint', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample', 's.convert-image', 's.convert-image.none', 's.convert-image.jpeg', 's.convert-image.png', 's.gallery-title', 's.gallery-title.default', 's.gallery-title.japanese',

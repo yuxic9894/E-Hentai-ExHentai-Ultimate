@@ -50,7 +50,7 @@ export default {
 	'dialog.beforeUnload': 'E-Hentai ダウンローダーがまだ実行中です。ダウンロードが完了するまでこのタブを閉じないでください。',
 
 	'panel.title': 'E-Hentai / ExHentai Ultimate',
-	'panel.minimize': '右下に最小化',
+	'panel.minimize': '最小化',
 	'panel.expand': 'パネルを拡大',
 	'panel.restore': 'パネルを元に戻す',
 	'panel.drag': 'パネルのヘッダーをドラッグして移動し、離すと最も近い角にドッキングします',

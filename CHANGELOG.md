@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.78] - 2027-01-01
+
+- **面板最小化按钮提示文案改为中性表述**：v2.0.77 加入四角停靠后，面板头部最小化按钮 (`data-action="minimize"`) 的 `title` / `aria-label` 文案「缩小到右下角」/「Minimize to corner」/「右下に最小化」/「오른쪽 아래로 최소화」在停靠左上 / 右上 / 左下时不准确；四语言同步改为中性文案：zh-CN `最小化`、en `Minimize`、ja `最小化`、ko `최소화`。仅改 `panel.minimize` 一个 i18n key，其它文案、逻辑与 UI 不变。
+- **测试与工程**：`tests/i18n.test.js` 新增四语言 `panel.minimize` 文案断言并加入 v2 产品 key 列表；版本 2.0.78 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；`npm run lint` 0 errors；Vitest 59 文件 / 1339 测试全部通过；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.77 → 2.0.78。
+
 ## [2.0.77] - 2027-01-01
 
 - **悬浮面板拖拽 + 四角停靠 (用户 2027-01-01 03:02「再添加面板拖拽/四角停靠」)**：按住面板头部 (`.ehD-panel-header`) 非交互区域用 Pointer Events 拖动面板 (pointerdown / pointermove / pointerup / pointercancel + `setPointerCapture`)，拖动中加 `ehD-panel--dragging` (禁用文字选中、`cursor: grabbing`、`animation: none` 避免与入场动画冲突)，位置用 left/top 绝对定位且保持原尺寸；从按钮 / 链接 / 输入 / 标签页控件按下不触发拖拽，拖拽不触发头部按钮点击或关闭面板；拖动时面板夹在视口内 (四周至少 8px，面板大于视口时保留顶部可见)；图片浏览打开时不可拖。
