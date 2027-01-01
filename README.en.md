@@ -4,7 +4,7 @@
 
 An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.82
+- **Version:** 2.0.83
 - **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork:** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/en/scripts/613964-e-hentai-exhentai-ultimate)
@@ -49,7 +49,7 @@ Browse the galleries on the current page and the pages of each gallery, choose p
 Single-gallery and multi-gallery batch downloads with a persistent queue, precise page selection, retries and streaming Zip output.
 
 - **Queue & persistence**: start a gallery directly or add galleries from gallery and listing pages (up to 200 items, processed in order); the list survives reloads, page changes and tabs through userscript storage.
-- **Progress & control**: active task panel with percentage, speed, downloaded size, success / failed / pending counts and a per-page list; queue item statuses; the launcher shows current progress, queue size and failures; pause (in-flight images finish, no new images start) and resume, cancel (saves already-downloaded pages as a partial archive when present), force save downloaded images, retry failed pages, per-page abort, and a log in Settings → Advanced.
+- **Progress & control**: active task panel with percentage, speed, downloaded size, success / failed / pending counts and a per-page list; queue item statuses; the launcher shows current progress, queue size and failures; pause (in-flight images finish, no new images start) and resume, cancel (saves already-downloaded pages as a partial archive when present), force save downloaded images, retry failed pages, per-page abort, and an operation log in Settings → Log (viewer opens, download-list additions / removals, list clears and more).
 - **Reliability**: configurable concurrency (default 5), timeout, slow-speed abort and retry count (default 3); one automatic retry round for failed pages plus manual "retry failed pages"; page/node re-fetch on network errors; built-in SHA-1 checksum verification; quota, IP-ban and suspended-account prompts.
 - **Zip packaging**: pages are streamed into a STORE Zip as they arrive (peak memory ≈ 1×, no full-archive JSZip copy); compression level 0–9 (0 = store, > 0 uses per-part JSZip DEFLATE); Blob download, plus File System Access streaming save where the browser supports it (Chrome / Edge provide this API; Safari falls back to Blob); output file and folder templates `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}` (default `{subtitle} `); optional image numbering with separator; downloads 1280x resample images by default, switchable to original in Settings → Basic.
 - **Very large galleries**: when the estimated size exceeds the per-archive budget (768 MB by default; 384 MB on ≤2 GB devices, 512 MB on ≤4 GB, 1024 MB on ≥8 GB; Safari reports no device memory information and uses the default 768 MB), the archive splits automatically into `name.part1.zip`, `name.part2.zip`…; each part is saved and released before the next, file names stay unique across parts, and the output preview shows the part range.
@@ -60,7 +60,7 @@ Single-gallery and multi-gallery batch downloads with a persistent queue, precis
 
 - Modern Shadow DOM panel with light / dark / follow-system themes and four UI languages (简体中文 / English / 日本語 / 한국어) plus Auto (follow browser); settings save automatically on change. Drag the panel header to move it; release to dock to the nearest corner (top-left / top-right / bottom-left / bottom-right). The launcher follows the same corner and the position is remembered.
 - Gallery display title: choose the default title or the Japanese title (gallery subtitle) in Settings → Browse.
-- Large-gallery handling: page thumbnails load page by page with a 2-second lookahead, page lists are windowed, and panel refreshes are coalesced.
+- Large-gallery handling: page thumbnails load page by page and keep loading every remaining thumbnail page at a 2-second interval until the whole gallery is loaded; page lists are windowed, and panel refreshes are coalesced.
 - 3000-page × 300 KB benchmark (~900 MB of synthetic data): streaming Zip writing kept peak memory around 63 MB (vs ~1.8 GB for a full-archive JSZip copy) and split the output into two parts automatically.
 
 ## Installation

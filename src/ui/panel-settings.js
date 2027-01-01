@@ -313,7 +313,7 @@ function renderSchemaSegmentGroup(entries, ctx) {
 
 function renderSettingsTab(ctx) {
 	var setting = ctx.settingsDraft || {};
-	var subtabs = [['basic', 'settings.tab.basic'], ['viewer', 'settings.tab.viewer'], ['advanced', 'settings.tab.advanced']];
+	var subtabs = [['basic', 'settings.tab.basic'], ['viewer', 'settings.tab.viewer'], ['advanced', 'settings.tab.advanced'], ['log', 'settings.tab.log']];
 	var html = '<div class="ehD-subtabs" role="tablist" aria-label="' + esc(t('tab.settings')) + '">' +
 		subtabs.map(function (tab) {
 			return '<button class="ehD-subtab" type="button" role="tab" data-action="settings-tab" data-subtab="' + tab[0] + '" aria-selected="' + (ctx.settingsTab === tab[0] ? 'true' : 'false') + '">' + esc(t(tab[1])) + '</button>';
@@ -337,8 +337,10 @@ function renderSettingsTab(ctx) {
 				'<p>' + esc(t('n.storeInFs')) + '</p>' +
 			'</div>' +
 		'</div>';
-		html += renderLogSection(ctx);
 		html += '<div class="ehD-settings-feedback"><button class="ehD-btn ehD-btn--text ehD-btn--sm" type="button" data-action="feedback">' + icon('external') + '<span>' + esc(t('settings.feedback')) + '</span></button></div>';
+	}
+	else if (ctx.settingsTab === 'log') {
+		html += renderLogSection(ctx, { expanded: true });
 	}
 	else {
 		html += renderSegmentPair([

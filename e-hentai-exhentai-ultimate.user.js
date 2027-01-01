@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.82
+// @version      2.0.83
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -9777,6 +9777,12 @@
     "log.favorite.skipped": "已跳过加入收藏夹(未登录或无法读取收藏夹分类)：{title}",
     "log.favorite.notLoggedIn": "未登录，无法加入收藏夹：{title}",
     "log.favorite.failed": "加入收藏夹失败：{title} ({reason})",
+    "log.viewer.open": "打开图片浏览：{title}",
+    "log.list.add": "加入下载清单：{title}",
+    "log.list.addRange": "加入下载清单：{title}（页码范围：{range}）",
+    "log.list.remove": "从下载清单移除：{title}",
+    "log.list.clear": "清空下载清单（{count} 项）",
+    "log.list.clearDone": "清除已完成的下载（{count} 项）",
     "favorite.reason.network": "网络错误",
     "favorite.reason.site": "站点返回错误",
     "viewer.title": "图片浏览",
@@ -9858,6 +9864,7 @@
     "settings.tab.basic": "基础",
     "settings.tab.viewer": "浏览",
     "settings.tab.advanced": "高级",
+    "settings.tab.log": "日志",
     "settings.notes": "说明",
     "settings.feedback": "反馈",
     "settings.cancel": "取消",
@@ -10141,6 +10148,12 @@
     "log.favorite.skipped": "Skipped adding to favorites (not logged in or categories unavailable): {title}",
     "log.favorite.notLoggedIn": "Not logged in; cannot add to favorites: {title}",
     "log.favorite.failed": "Failed to add to favorites: {title} ({reason})",
+    "log.viewer.open": "Opened image browsing: {title}",
+    "log.list.add": "Added to download list: {title}",
+    "log.list.addRange": "Added to download list: {title} (pages: {range})",
+    "log.list.remove": "Removed from download list: {title}",
+    "log.list.clear": "Cleared download list ({count} items)",
+    "log.list.clearDone": "Cleared completed downloads ({count} items)",
     "favorite.reason.network": "Network error",
     "favorite.reason.site": "Site returned an error",
     "viewer.title": "Image browsing",
@@ -10222,6 +10235,7 @@
     "settings.tab.basic": "Basic",
     "settings.tab.viewer": "Browse",
     "settings.tab.advanced": "Advanced",
+    "settings.tab.log": "Log",
     "settings.notes": "Notes",
     "settings.feedback": "Feedback",
     "settings.cancel": "Cancel",
@@ -10505,6 +10519,12 @@
     "log.favorite.skipped": "お気に入りへの追加をスキップ（未ログインまたはカテゴリ取得不可）：{title}",
     "log.favorite.notLoggedIn": "未ログインのためお気に入りに追加できません：{title}",
     "log.favorite.failed": "お気に入りへの追加に失敗：{title}（{reason}）",
+    "log.viewer.open": "画像閲覧を開きました：{title}",
+    "log.list.add": "ダウンロードリストに追加：{title}",
+    "log.list.addRange": "ダウンロードリストに追加：{title}（ページ範囲：{range}）",
+    "log.list.remove": "ダウンロードリストから削除：{title}",
+    "log.list.clear": "ダウンロードリストをクリア（{count} 件）",
+    "log.list.clearDone": "完了済みのダウンロードをクリア（{count} 件）",
     "favorite.reason.network": "ネットワークエラー",
     "favorite.reason.site": "サイトがエラーを返しました",
     "viewer.title": "画像閲覧",
@@ -10586,6 +10606,7 @@
     "settings.tab.basic": "基本",
     "settings.tab.viewer": "閲覧",
     "settings.tab.advanced": "詳細",
+    "settings.tab.log": "ログ",
     "settings.notes": "説明",
     "settings.feedback": "フィードバック",
     "settings.cancel": "キャンセル",
@@ -10869,6 +10890,12 @@
     "log.favorite.skipped": "즐겨찾기 추가 건너뜀(로그인하지 않았거나 카테고리를 불러올 수 없음): {title}",
     "log.favorite.notLoggedIn": "로그인하지 않아 즐겨찾기에 추가할 수 없음: {title}",
     "log.favorite.failed": "즐겨찾기 추가 실패: {title} ({reason})",
+    "log.viewer.open": "이미지 탐색 열기: {title}",
+    "log.list.add": "다운로드 목록에 추가: {title}",
+    "log.list.addRange": "다운로드 목록에 추가: {title} (페이지 범위: {range})",
+    "log.list.remove": "다운로드 목록에서 제거: {title}",
+    "log.list.clear": "다운로드 목록 비우기 ({count}개)",
+    "log.list.clearDone": "완료된 다운로드 지우기 ({count}개)",
     "favorite.reason.network": "네트워크 오류",
     "favorite.reason.site": "사이트 오류",
     "viewer.title": "이미지 탐색",
@@ -10950,6 +10977,7 @@
     "settings.tab.basic": "기본",
     "settings.tab.viewer": "탐색",
     "settings.tab.advanced": "고급",
+    "settings.tab.log": "로그",
     "settings.notes": "설명",
     "settings.feedback": "피드백",
     "settings.cancel": "취소",
@@ -15010,8 +15038,13 @@
         if (thumb === active || !isValidThumb(thumb) || !isThumbPending(thumb)) continue;
         return thumb;
       }
-      var next = active + 1;
-      if (isValidThumb(next) && isThumbPending(next)) return next;
+      var count = state2.pageCount;
+      for (var forward = active + 1; forward < count; forward++) {
+        if (isThumbPending(forward)) return forward;
+      }
+      for (var back = 0; back < active && back < count; back++) {
+        if (isThumbPending(back)) return back;
+      }
       return null;
     }
     function pageStart(thumb, list) {
@@ -17606,9 +17639,10 @@
   }
 
   // src/ui/panel-log.js
-  function renderLogSection(ctx) {
+  function renderLogSection(ctx, options) {
     var logs = Array.isArray(ctx.logs) ? ctx.logs : [];
-    var open = !!ctx.logOpen;
+    var expanded = !!(options && options.expanded);
+    var open = expanded || !!ctx.logOpen;
     var rows = "";
     if (open) {
       if (!logs.length) {
@@ -17625,7 +17659,11 @@
         }).join("");
       }
     }
-    return '<section class="ehD-log' + (open ? " is-open" : "") + '" aria-label="' + esc(t("log.title")) + '"><div class="ehD-log-head"><button class="ehD-log-toggle" type="button" data-action="toggle-log" aria-expanded="' + (open ? "true" : "false") + '"><span class="ehD-log-count">' + fmtNum(logs.length) + "</span><span>" + esc(t("log.title")) + "</span>" + icon("chevronDown", "ehD-log-chevron") + '</button><button class="ehD-btn ehD-btn--ghost ehD-btn--sm ehD-log-clear" type="button" data-action="clear-logs"' + (logs.length ? "" : " disabled") + ">" + icon("trash") + "<span>" + esc(t("log.clear")) + "</span></button></div>" + (open ? '<div class="ehD-log-body" id="ehd-log-body" role="log" aria-live="polite">' + rows + "</div>" : "") + "</section>";
+    var clearButton = '<button class="ehD-btn ehD-btn--ghost ehD-btn--sm ehD-log-clear" type="button" data-action="clear-logs"' + (logs.length ? "" : " disabled") + ">" + icon("trash") + "<span>" + esc(t("log.clear")) + "</span></button>";
+    if (expanded) {
+      return '<section class="ehD-log ehD-log--tab is-open" aria-label="' + esc(t("log.title")) + '"><div class="ehD-log-head"><span class="ehD-log-title"><span class="ehD-log-count">' + fmtNum(logs.length) + "</span><span>" + esc(t("log.title")) + "</span></span>" + clearButton + '</div><div class="ehD-log-body" id="ehd-log-body" role="log" aria-live="polite">' + rows + "</div></section>";
+    }
+    return '<section class="ehD-log' + (open ? " is-open" : "") + '" aria-label="' + esc(t("log.title")) + '"><div class="ehD-log-head"><button class="ehD-log-toggle" type="button" data-action="toggle-log" aria-expanded="' + (open ? "true" : "false") + '"><span class="ehD-log-count">' + fmtNum(logs.length) + "</span><span>" + esc(t("log.title")) + "</span>" + icon("chevronDown", "ehD-log-chevron") + "</button>" + clearButton + "</div>" + (open ? '<div class="ehD-log-body" id="ehd-log-body" role="log" aria-live="polite">' + rows + "</div>" : "") + "</section>";
   }
 
   // src/ui/panel-settings.js
@@ -17920,7 +17958,7 @@
   }
   function renderSettingsTab(ctx) {
     var setting2 = ctx.settingsDraft || {};
-    var subtabs = [["basic", "settings.tab.basic"], ["viewer", "settings.tab.viewer"], ["advanced", "settings.tab.advanced"]];
+    var subtabs = [["basic", "settings.tab.basic"], ["viewer", "settings.tab.viewer"], ["advanced", "settings.tab.advanced"], ["log", "settings.tab.log"]];
     var html = '<div class="ehD-subtabs" role="tablist" aria-label="' + esc(t("tab.settings")) + '">' + subtabs.map(function(tab) {
       return '<button class="ehD-subtab" type="button" role="tab" data-action="settings-tab" data-subtab="' + tab[0] + '" aria-selected="' + (ctx.settingsTab === tab[0] ? "true" : "false") + '">' + esc(t(tab[1])) + "</button>";
     }).join("") + "</div>";
@@ -17939,8 +17977,9 @@
       });
       html += '<div class="ehD-inline-note" style="margin-top:10px;align-items:flex-start">' + icon("info") + "<span><strong>" + esc(t("settings.builtin.title")) + "</strong><br>" + esc(t("settings.builtin.list")) + "</span></div>";
       html += '<div class="ehD-disclosure ehD-notes"><button class="ehD-disclosure-trigger" type="button" data-action="toggle-notes" aria-expanded="' + (ctx.notesOpen ? "true" : "false") + '">' + icon("info") + '<span class="ehD-disclosure-label">' + esc(t("settings.notes")) + "</span>" + icon("chevronDown", "ehD-disclosure-chevron") + '</button><div class="ehD-notes-body"' + (ctx.notesOpen ? "" : " hidden") + "><p>" + esc(t("n.compression")) + "</p><p>" + esc(t("n.storeInFs")) + "</p></div></div>";
-      html += renderLogSection(ctx);
       html += '<div class="ehD-settings-feedback"><button class="ehD-btn ehD-btn--text ehD-btn--sm" type="button" data-action="feedback">' + icon("external") + "<span>" + esc(t("settings.feedback")) + "</span></button></div>";
+    } else if (ctx.settingsTab === "log") {
+      html += renderLogSection(ctx, { expanded: true });
     } else {
       html += renderSegmentPair([
         renderSegmentField(t("settings.theme"), "set-theme", THEME_OPTIONS.map(function(value) {
@@ -17970,7 +18009,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.82 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.83 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -18598,7 +18637,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-progress { margin-top: 6px; }
 .ehD-split-progress .ehD-page-list--queue { max-height: 150px; }
 .ehD-log { margin-top: 8px; }
+.ehD-log--tab { margin-top: 0; }
 .ehD-log-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ehD-log-title { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); font-size: 11px; font-weight: 550; }
 .ehD-log-toggle { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; border-radius: 6px; background: transparent; color: var(--text-2); font-size: 11px; font-weight: 550; }
 .ehD-log-toggle:hover { background: var(--bg-hover); color: var(--text); }
 .ehD-log-chevron { width: 13px; height: 13px; transition: transform 150ms ease; }
@@ -18607,6 +18648,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-log-clear { height: 24px; padding: 0 6px; font-size: 10.5px; }
 .ehD-log-clear .ehD-icon { width: 12px; height: 12px; }
 .ehD-log-body { max-height: 160px; overflow-y: auto; margin-top: 5px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); font-family: var(--font-mono); font-size: 10px; line-height: 15px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+.ehD-log--tab .ehD-log-body { max-height: none; }
 .ehD-log-row { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; }
 .ehD-log-time { flex: none; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .ehD-log-text { min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
@@ -19014,7 +19056,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.82";
+  var VERSION = "2.0.83";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -21399,17 +21441,15 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       toastsEl.classList.toggle("ehD-toasts--raised", !ui.open);
       toastsEl.classList.toggle("ehD-toasts--viewer", !!ui.viewer);
       restoreFocus(focus);
-      if (ui.logOpen) {
-        var logBody = shadow.getElementById("ehd-log-body");
-        if (logBody) {
-          var logEntries = ctx.logs || [];
-          var newestLogId = logEntries.length ? logEntries[logEntries.length - 1].id : null;
-          if (newestLogId !== lastLogId || !logOpenLast) logBody.scrollTop = logBody.scrollHeight;
-        }
+      var logBody = shadow.getElementById("ehd-log-body");
+      if (logBody) {
+        var logEntries = ctx.logs || [];
+        var newestLogId = logEntries.length ? logEntries[logEntries.length - 1].id : null;
+        if (newestLogId !== lastLogId || !logOpenLast) logBody.scrollTop = logBody.scrollHeight;
       }
       var currentLogEntries = ctx.logs || [];
       lastLogId = currentLogEntries.length ? currentLogEntries[currentLogEntries.length - 1].id : null;
-      logOpenLast = ui.logOpen;
+      logOpenLast = !!logBody;
       if (ui.viewer) {
         if (viewerKeyChanged) disconnectStripObserver();
         if (viewerKeyChanged || !hadViewerStripCurrent) centerViewerStrip();
@@ -22199,7 +22239,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (action === "settings-tab") {
         var settingsSubtab = el.dataset.subtab;
-        ui.settingsTab = settingsSubtab === "advanced" ? "advanced" : settingsSubtab === "viewer" ? "viewer" : "basic";
+        ui.settingsTab = ["basic", "viewer", "advanced", "log"].indexOf(settingsSubtab) >= 0 ? settingsSubtab : "basic";
         render();
         return true;
       }
@@ -23239,6 +23279,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   var viewerPrefetchTimer = null;
   var viewerPrefetchKey = null;
   var lastViewerContext = null;
+  var lastLoggedViewerKey = "";
   var refreshTimer = null;
   var limitsTimer = null;
   var mq = null;
@@ -25019,10 +25060,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       toast(t("progress.cancelToast", { title: displayTitle }));
     } else if (event.type === "item:removed") {
       toast(t("list.removedToast", { title: displayTitle }));
+      if (item) logEvent("log.list.remove", { title: item.title || item.gid || "", subtitle: item.subtitle || "" }, "info");
     } else if (event.type === "queue:cleared-done") {
       toast(tp("list.clearedDoneToast", event.removed, { n: fmtNum(event.removed) }));
+      if (event.removed > 0) logEvent("log.list.clearDone", { count: fmtNum(event.removed) }, "info");
     } else if (event.type === "queue:cleared") {
       toast(t("list.clearedAllToast"));
+      if (event.removed > 0) logEvent("log.list.clear", { count: fmtNum(event.removed) }, "info");
     } else if (event.type === "item:done") {
       autoFavoriteAfterDone(item);
     }
@@ -25056,6 +25100,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       pageListCache.set(result.item.id, pageListCache.get(listingKey));
     }
     if (draft) delete listingDraftOptions[ref.gid];
+    var addedItem = result.item;
+    var range = addedItem && addedItem.options && typeof addedItem.options.range === "string" ? addedItem.options.range.trim() : "";
+    var addLogParams = { title: addedItem.title || addedItem.gid || "", subtitle: addedItem.subtitle || "" };
+    if (range) logEvent("log.list.addRange", { title: addLogParams.title, subtitle: addLogParams.subtitle, range }, "info");
+    else logEvent("log.list.add", addLogParams, "info");
     return result.item;
   }
   function toggleGallery(gid) {
@@ -26101,6 +26150,16 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           };
         }
       }
+    }
+    if (viewer) {
+      var viewerLogKey = (viewer.source || "") + ":" + viewerGalleryKey(viewer);
+      if (viewerLogKey !== lastLoggedViewerKey) {
+        lastLoggedViewerKey = viewerLogKey;
+        var viewerLogGallery = viewer.gallery || {};
+        logEvent("log.viewer.open", { title: viewerLogGallery.title || viewer.id || "", subtitle: viewerLogGallery.subtitle || "" }, "info");
+      }
+    } else if (lastLoggedViewerKey) {
+      lastLoggedViewerKey = "";
     }
     var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting["viewer-image"]) >= 0 ? setting["viewer-image"] : "resample";
     var nextViewerGalleryKey = viewer ? viewerGalleryKey(viewer) : viewerImageGalleryKey;

@@ -231,11 +231,8 @@ function openAdvancedSettings(w) {
 }
 
 function logEntries(w) {
-	openAdvancedSettings(w);
-	const toggle = getShadow(w).querySelector('[data-action="toggle-log"]');
-	if (toggle && toggle.getAttribute('aria-expanded') === 'false') {
-		toggle.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
-	}
+	clickShadow(w, '[data-action="tab"][data-tab="settings"]');
+	clickShadow(w, '[data-action="settings-tab"][data-subtab="log"]');
 	return Array.from(getShadow(w).querySelectorAll('.ehD-log-row')).map((row) => ({
 		level: (row.className.match(/ehD-log-row--(\w+)/) || [])[1] || '',
 		text: row.querySelector('.ehD-log-text').textContent

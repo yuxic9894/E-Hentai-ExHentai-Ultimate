@@ -983,6 +983,27 @@ describe('panel-list', () => {
     expect(empty.querySelector('[data-action="clear-logs"]').disabled).toBe(true);
   });
 
+  it('renders an always-open log section without a collapse toggle for the dedicated log tab', () => {
+    const logs = [
+      { id: 1, timestamp: new Date(2026, 11, 28, 9, 5, 7).getTime(), key: 'log.list.add', params: { title: 'Sample' }, level: 'info' },
+      { id: 2, timestamp: new Date(2026, 11, 28, 9, 5, 8).getTime(), key: 'log.viewer.open', params: { title: 'Other' }, level: 'info' },
+    ];
+    const dom = toDom(renderLogSection(baseCtx({ logs, logOpen: false }), { expanded: true }));
+    expect(dom.querySelector('.ehD-log--tab')).not.toBeNull();
+    expect(dom.querySelector('[data-action="toggle-log"]')).toBeNull();
+    expect(dom.querySelector('.ehD-log-toggle')).toBeNull();
+    expect(dom.querySelector('.ehD-log-title').textContent).toContain('日志');
+    expect(dom.querySelector('.ehD-log-count').textContent).toBe('2');
+    const rows = Array.from(dom.querySelectorAll('.ehD-log-body .ehD-log-row'));
+    expect(rows.length).toBe(2);
+    expect(rows[0].querySelector('.ehD-log-text').textContent).toBe('加入下载清单：Sample');
+    expect(rows[1].querySelector('.ehD-log-text').textContent).toBe('打开图片浏览：Other');
+    expect(dom.querySelector('[data-action="clear-logs"]').disabled).toBe(false);
+    const empty = toDom(renderLogSection(baseCtx({ logs: [] }), { expanded: true }));
+    expect(empty.querySelector('.ehD-log-empty').textContent).toBe('暂无日志');
+    expect(empty.querySelector('[data-action="clear-logs"]').disabled).toBe(true);
+  });
+
   it('does not include the log section in the list tab empty state or with queue items', () => {
     const logs = [{ id: 1, timestamp: 1000, key: 'log.gallery.start', params: { title: 'Sample' }, level: 'info' }];
     const empty = toDom(renderListTab(baseCtx({ scenario: 'gallery', logs })));

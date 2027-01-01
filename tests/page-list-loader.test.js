@@ -45,7 +45,7 @@ async function flush() {
 }
 
 describe('createPageListLoader', () => {
-  it('loads the base page and one lookahead page, then waits for the viewer to enter the next page', async () => {
+  it('loads the base page and keeps loading every remaining thumbnail page every 2s until complete', async () => {
     vi.useFakeTimers();
     try {
       const fetchPage = makeFetch(5, 100);
@@ -81,25 +81,62 @@ describe('createPageListLoader', () => {
       expect(state.pages[20].name).toBe('img_21.jpg');
       expect(state.pages[20].sprite).toEqual({ x: 0, y: 0, w: 200, h: 267 });
 
-      await vi.advanceTimersByTimeAsync(10000);
-      expect(fetchPage).toHaveBeenCalledTimes(2);
-      expect(loader.getState().loadedThumbs).toEqual({ 0: true, 1: true });
-
-      loader.ensure(21);
-      expect(fetchPage).toHaveBeenCalledTimes(3);
-      expect(fetchPage.mock.calls[2][0]).toBe(ref.url + '?p=2');
-      await flush();
+      for (let thumb = 2; thumb < 5; thumb++) {
+        const before = fetchPage.mock.calls.length;
+        await vi.advanceTimersByTimeAsync(1999);
+        expect(fetchPage).toHaveBeenCalledTimes(before);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(fetchPage).toHaveBeenCalledTimes(before + 1);
+        expect(fetchPage.mock.calls[before][0]).toBe(ref.url + '?p=' + thumb);
+        await flush();
+      }
       state = loader.getState();
-      expect(state.pages.length).toBe(60);
-      expect(state.pages[40].index).toBe(41);
-
-      loader.ensure(41);
-      await vi.advanceTimersByTimeAsync(1999);
-      expect(fetchPage).toHaveBeenCalledTimes(3);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(fetchPage).toHaveBeenCalledTimes(4);
-      expect(fetchPage.mock.calls[3][0]).toBe(ref.url + '?p=3');
+      expect(state.loadedThumbs).toEqual({ 0: true, 1: true, 2: true, 3: true, 4: true });
+      expect(state.pages.map((page) => page.index)).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
+      expect(state.complete).toBe(true);
+      expect(state.loading).toBe(false);
       expect(updates.length).toBeGreaterThan(0);
+
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(fetchPage).toHaveBeenCalledTimes(5);
+      loader.ensure(21);
+      loader.ensure(81);
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(fetchPage).toHaveBeenCalledTimes(5);
+      loader.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('loads the requested thumbnail page immediately, then wraps around to earlier unloaded chunks', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchPage = makeFetch(5, 100);
+      const loader = createPageListLoader(ref, { fetchPage, doc: null, location: null });
+      loader.ensure(61);
+      const started = loader.start();
+      await flush();
+      await started;
+      await flush();
+      expect(fetchPage.mock.calls.map((call) => call[0])).toEqual([ref.url, ref.url + '?p=3']);
+      expect(loader.getState().loadedThumbs).toEqual({ 0: true, 3: true });
+
+      for (const thumb of [4, 1, 2]) {
+        const before = fetchPage.mock.calls.length;
+        await vi.advanceTimersByTimeAsync(1999);
+        expect(fetchPage).toHaveBeenCalledTimes(before);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(fetchPage).toHaveBeenCalledTimes(before + 1);
+        expect(fetchPage.mock.calls[before][0]).toBe(ref.url + '?p=' + thumb);
+        await flush();
+      }
+      const state = loader.getState();
+      expect(state.loadedThumbs).toEqual({ 0: true, 1: true, 2: true, 3: true, 4: true });
+      expect(state.complete).toBe(true);
+      expect(state.loading).toBe(false);
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(fetchPage).toHaveBeenCalledTimes(5);
       loader.stop();
     } finally {
       vi.useRealTimers();
@@ -190,7 +227,7 @@ describe('createPageListLoader', () => {
     }
   });
 
-  it('keeps loaded pages when a lookahead page fails and retries after entering that page', async () => {
+  it('keeps loading other thumbnail pages when a lookahead page fails and retries the failed one after entering that page', async () => {
     vi.useFakeTimers();
     try {
       let failPage1 = true;
@@ -210,19 +247,47 @@ describe('createPageListLoader', () => {
       await flush();
       let state = loader.getState();
       expect(fetchPage).toHaveBeenCalledTimes(2);
+      expect(fetchPage.mock.calls[1][0]).toBe(ref.url + '?p=1');
       expect(state.error).toBe('');
       expect(state.pages.length).toBe(20);
-      expect(state.loading).toBe(false);
-      await vi.advanceTimersByTimeAsync(10000);
+      expect(state.loadedThumbs).toEqual({ 0: true });
+
+      await vi.advanceTimersByTimeAsync(1999);
       expect(fetchPage).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage.mock.calls[2][0]).toBe(ref.url + '?p=2');
+      await flush();
+
+      await vi.advanceTimersByTimeAsync(4000);
+      await flush();
+      expect(fetchPage).toHaveBeenCalledTimes(5);
+      expect(fetchPage.mock.calls.map((call) => call[0])).toEqual([
+        ref.url,
+        ref.url + '?p=1',
+        ref.url + '?p=2',
+        ref.url + '?p=3',
+        ref.url + '?p=4',
+      ]);
+      state = loader.getState();
+      expect(state.error).toBe('');
+      expect(state.complete).toBe(false);
+      expect(state.loading).toBe(false);
+      expect(state.loadedThumbs).toEqual({ 0: true, 2: true, 3: true, 4: true });
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(fetchPage).toHaveBeenCalledTimes(5);
 
       failPage1 = false;
       loader.ensure(21);
-      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage).toHaveBeenCalledTimes(6);
+      expect(fetchPage.mock.calls[5][0]).toBe(ref.url + '?p=1');
       await flush();
       state = loader.getState();
-      expect(state.pages.length).toBe(40);
       expect(state.error).toBe('');
+      expect(state.complete).toBe(true);
+      expect(state.loading).toBe(false);
+      expect(state.pages.length).toBe(100);
+      expect(state.pages[20].index).toBe(21);
       loader.stop();
     } finally {
       vi.useRealTimers();
@@ -561,16 +626,41 @@ describe('createPageListLoader', () => {
       loader.setVisiblePages([82]);
       loader.ensure(1);
       await vi.advanceTimersByTimeAsync(10000);
-      expect(fetchPage).toHaveBeenCalledTimes(3);
+      expect(fetchPage).toHaveBeenCalledTimes(10);
+      expect(fetchPage.mock.calls.map((call) => call[0])).toEqual([
+        ref.url,
+        ref.url + '?p=4',
+        ref.url + '?p=1',
+        ref.url + '?p=2',
+        ref.url + '?p=3',
+        ref.url + '?p=5',
+        ref.url + '?p=6',
+        ref.url + '?p=7',
+        ref.url + '?p=8',
+        ref.url + '?p=9',
+      ]);
+      state = loader.getState();
+      expect(fetchPage.mock.calls.filter((call) => call[0] === ref.url + '?p=4').length).toBe(1);
+      expect(state.error).toBe('');
+      expect(onError).not.toHaveBeenCalled();
+      expect(state.pages.length).toBe(180);
+      expect(state.loadedThumbs).toEqual({ 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true, 8: true, 9: true });
+      expect(state.complete).toBe(false);
+      expect(state.loading).toBe(false);
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(fetchPage).toHaveBeenCalledTimes(10);
 
       loader.setVisiblePages([1]);
       failPage4 = false;
       loader.setVisiblePages([81]);
-      expect(fetchPage).toHaveBeenCalledTimes(4);
-      expect(fetchPage.mock.calls[3][0]).toBe(ref.url + '?p=4');
+      expect(fetchPage).toHaveBeenCalledTimes(11);
+      expect(fetchPage.mock.calls[10][0]).toBe(ref.url + '?p=4');
       await flush();
       state = loader.getState();
       expect(state.pages.some((page) => page.index === 81)).toBe(true);
+      expect(state.pages.length).toBe(200);
+      expect(state.complete).toBe(true);
+      expect(state.loading).toBe(false);
       expect(state.error).toBe('');
       expect(onError).not.toHaveBeenCalled();
       loader.stop();

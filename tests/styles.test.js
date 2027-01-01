@@ -362,9 +362,10 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
   });
 
   it('styles per-image progress bars, failed marks and the download log section', () => {
-    for (const selector of ['.ehD-queue-pages', '.ehD-page-list--queue', '.ehD-split-progress', '.ehD-split-page-progress', '.ehD-page-fail-mark', '.ehD-log', '.ehD-log-head', '.ehD-log-toggle', '.ehD-log-count', '.ehD-log-clear', '.ehD-log-body', '.ehD-log-row', '.ehD-log-time', '.ehD-log-text', '.ehD-log-empty']) {
+    for (const selector of ['.ehD-queue-pages', '.ehD-page-list--queue', '.ehD-split-progress', '.ehD-split-page-progress', '.ehD-page-fail-mark', '.ehD-log', '.ehD-log--tab', '.ehD-log-head', '.ehD-log-title', '.ehD-log-toggle', '.ehD-log-count', '.ehD-log-clear', '.ehD-log-body', '.ehD-log-row', '.ehD-log-time', '.ehD-log-text', '.ehD-log-empty']) {
       expect(css, selector).toContain(selector);
     }
+    expect(css).toMatch(/\.ehD-log--tab \.ehD-log-body\s*\{[^}]*max-height:\s*none/);
     expect(css).toMatch(/\.ehD-page-track i\s*\{[^}]*background:\s*var\(--success\)/);
     expect(css).toMatch(/\.ehD-page-row--done \.ehD-page-track i\s*\{[^}]*background:\s*var\(--success\)/);
     expect(css).toMatch(/\.ehD-page-row--retrying \.ehD-page-track i\s*\{[^}]*background:\s*var\(--warning\)/);
@@ -384,7 +385,8 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(panelLogSource).toContain('data-action="clear-logs"');
     expect(panelLogSource).toContain('ehd-log-body');
     expect(panelListSource).not.toContain('renderLogSection');
-    expect(panelSettingsSource).toContain('renderLogSection(ctx)');
+    expect(panelSettingsSource).toContain('renderLogSection(ctx, { expanded: true })');
+    expect(panelSettingsSource).toContain("['log', 'settings.tab.log']");
     expect(panelSettingsSource).toContain('data-action="feedback"');
     expect(panelSettingsSource).not.toContain('settings-save');
     expect(panelSettingsSource).not.toContain('settings-cancel');
@@ -524,6 +526,12 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(mainSource).toContain("logEvent('log.favorite.already'");
     expect(mainSource).toContain("logEvent('log.favorite.skipped'");
     expect(mainSource).toContain("logEvent('log.favorite.failed'");
+    expect(mainSource).toContain("logEvent('log.viewer.open'");
+    expect(mainSource).toContain("logEvent('log.list.add'");
+    expect(mainSource).toContain("logEvent('log.list.addRange'");
+    expect(mainSource).toContain("logEvent('log.list.remove'");
+    expect(mainSource).toContain("logEvent('log.list.clear'");
+    expect(mainSource).toContain("logEvent('log.list.clearDone'");
   });
 
   it('scopes listing-page styles to .ehD-page-scope in a separate stylesheet', () => {

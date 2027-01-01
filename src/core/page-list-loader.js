@@ -112,8 +112,13 @@ function createPageListLoader(ref, deps) {
 			if (thumb === active || !isValidThumb(thumb) || !isThumbPending(thumb)) continue;
 			return thumb;
 		}
-		var next = active + 1;
-		if (isValidThumb(next) && isThumbPending(next)) return next;
+		var count = state.pageCount;
+		for (var forward = active + 1; forward < count; forward++) {
+			if (isThumbPending(forward)) return forward;
+		}
+		for (var back = 0; back < active && back < count; back++) {
+			if (isThumbPending(back)) return back;
+		}
 		return null;
 	}
 

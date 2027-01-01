@@ -156,6 +156,62 @@ describe('i18n tables', () => {
     expect(zhCN['log.favorite.failed']).not.toContain('（');
   });
 
+  it('labels the log subtab and gallery operation logs in all four languages', () => {
+    const expected = {
+      'zh-CN': {
+        tab: '日志',
+        viewerOpen: '打开图片浏览：{title}',
+        listAdd: '加入下载清单：{title}',
+        listAddRange: '加入下载清单：{title}（页码范围：{range}）',
+        listRemove: '从下载清单移除：{title}',
+        listClear: '清空下载清单（{count} 项）',
+        listClearDone: '清除已完成的下载（{count} 项）',
+      },
+      en: {
+        tab: 'Log',
+        viewerOpen: 'Opened image browsing: {title}',
+        listAdd: 'Added to download list: {title}',
+        listAddRange: 'Added to download list: {title} (pages: {range})',
+        listRemove: 'Removed from download list: {title}',
+        listClear: 'Cleared download list ({count} items)',
+        listClearDone: 'Cleared completed downloads ({count} items)',
+      },
+      ja: {
+        tab: 'ログ',
+        viewerOpen: '画像閲覧を開きました：{title}',
+        listAdd: 'ダウンロードリストに追加：{title}',
+        listAddRange: 'ダウンロードリストに追加：{title}（ページ範囲：{range}）',
+        listRemove: 'ダウンロードリストから削除：{title}',
+        listClear: 'ダウンロードリストをクリア（{count} 件）',
+        listClearDone: '完了済みのダウンロードをクリア（{count} 件）',
+      },
+      ko: {
+        tab: '로그',
+        viewerOpen: '이미지 탐색 열기: {title}',
+        listAdd: '다운로드 목록에 추가: {title}',
+        listAddRange: '다운로드 목록에 추가: {title} (페이지 범위: {range})',
+        listRemove: '다운로드 목록에서 제거: {title}',
+        listClear: '다운로드 목록 비우기 ({count}개)',
+        listClearDone: '완료된 다운로드 지우기 ({count}개)',
+      },
+    };
+    for (const [lang, labels] of Object.entries(expected)) {
+      const table = tables[lang];
+      expect(table['settings.tab.log'], `${lang} settings.tab.log`).toBe(labels.tab);
+      expect(table['log.viewer.open'], `${lang} log.viewer.open`).toBe(labels.viewerOpen);
+      expect(table['log.list.add'], `${lang} log.list.add`).toBe(labels.listAdd);
+      expect(table['log.list.addRange'], `${lang} log.list.addRange`).toBe(labels.listAddRange);
+      expect(table['log.list.remove'], `${lang} log.list.remove`).toBe(labels.listRemove);
+      expect(table['log.list.clear'], `${lang} log.list.clear`).toBe(labels.listClear);
+      expect(table['log.list.clearDone'], `${lang} log.list.clearDone`).toBe(labels.listClearDone);
+    }
+    setLanguage('zh-CN');
+    expect(t('log.list.add', { title: 'Sample' })).toBe('加入下载清单：Sample');
+    expect(t('log.list.addRange', { title: 'Sample', range: '2-3' })).toBe('加入下载清单：Sample（页码范围：2-3）');
+    expect(t('log.list.clear', { count: 2 })).toBe('清空下载清单（2 项）');
+    expect(t('log.viewer.open', { title: 'Sample' })).toBe('打开图片浏览：Sample');
+  });
+
   it('labels the gallery display name setting in all four languages', () => {
     const expected = {
       'zh-CN': ['图库显示名称', '默认标题', '日文标题'],
@@ -230,6 +286,7 @@ describe('i18n tables', () => {
       'viewer.title', 'viewer.page', 'viewer.prev', 'viewer.next', 'viewer.close', 'viewer.imageMode', 'viewer.imageModeShort.resample', 'viewer.imageModeShort.full', 'viewer.hint', 'viewer.strip', 'viewer.empty', 'viewer.open',
       'viewer.nextGallery', 'viewer.prevGallery', 'viewer.nextGalleryLabel', 'viewer.prevGalleryLabel', 'viewer.loadingSwitch', 'viewer.zoomHint', 'viewer.full.loading', 'viewer.resample.loading', 'viewer.full.error', 'viewer.resample.error', 'viewer.full.fallback', 'viewer.full.error.network', 'viewer.full.error.timeout', 'viewer.full.error.quota', 'viewer.full.error.forbidden', 'viewer.full.error.parse', 'viewer.full.error.mime', 'viewer.full.error.http', 'viewer.full.error.unknown', 's.viewer-image', 's.viewer-image.resample', 's.viewer-image.full', 's.viewer-batch', 's.viewer-zoom', 's.viewer-reading', 's.viewer-reading.single', 's.viewer-reading.continuous', 'settings.tab.viewer', 's.download-image', 's.download-image.original', 's.download-image.resample', 's.convert-image', 's.convert-image.none', 's.convert-image.jpeg', 's.convert-image.png', 's.gallery-title', 's.gallery-title.default', 's.gallery-title.japanese',
       'log.title', 'log.empty', 'log.clear', 'log.gallery.start', 'log.gallery.pause', 'log.gallery.resume', 'log.gallery.done', 'log.gallery.failed', 'log.page.start', 'log.page.done', 'log.page.failed', 'log.page.retry', 'log.quota', 'log.network',
+      'settings.tab.log', 'log.viewer.open', 'log.list.add', 'log.list.addRange', 'log.list.remove', 'log.list.clear', 'log.list.clearDone',
       'launcher.label', 'launcher.open', 'launcher.aria', 'launcher.active', 'launcher.paused', 'launcher.queued', 'launcher.failed',
       'gallery.cost', 'gallery.quotaShort', 'gallery.large.note', 'gallery.large.batchNote',
       'cost.gp', 'cost.gp.title',

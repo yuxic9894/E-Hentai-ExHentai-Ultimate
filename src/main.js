@@ -129,6 +129,7 @@ var viewerImageModeState = 'resample';
 var viewerPrefetchTimer = null;
 var viewerPrefetchKey = null;
 var lastViewerContext = null;
+var lastLoggedViewerKey = '';
 var refreshTimer = null;
 var limitsTimer = null;
 var mq = null;
@@ -1988,12 +1989,15 @@ function handleRunnerEvent(event) {
 	}
 	else if (event.type === 'item:removed') {
 		toast(t('list.removedToast', { title: displayTitle }));
+		if (item) logEvent('log.list.remove', { title: item.title || item.gid || '', subtitle: item.subtitle || '' }, 'info');
 	}
 	else if (event.type === 'queue:cleared-done') {
 		toast(tp('list.clearedDoneToast', event.removed, { n: fmtNum(event.removed) }));
+		if (event.removed > 0) logEvent('log.list.clearDone', { count: fmtNum(event.removed) }, 'info');
 	}
 	else if (event.type === 'queue:cleared') {
 		toast(t('list.clearedAllToast'));
+		if (event.removed > 0) logEvent('log.list.clear', { count: fmtNum(event.removed) }, 'info');
 	}
 	else if (event.type === 'item:done') {
 		autoFavoriteAfterDone(item);
@@ -2029,6 +2033,11 @@ function addGalleryFromRef(ref, options) {
 		pageListCache.set(result.item.id, pageListCache.get(listingKey));
 	}
 	if (draft) delete listingDraftOptions[ref.gid];
+	var addedItem = result.item;
+	var range = addedItem && addedItem.options && typeof addedItem.options.range === 'string' ? addedItem.options.range.trim() : '';
+	var addLogParams = { title: addedItem.title || addedItem.gid || '', subtitle: addedItem.subtitle || '' };
+	if (range) logEvent('log.list.addRange', { title: addLogParams.title, subtitle: addLogParams.subtitle, range: range }, 'info');
+	else logEvent('log.list.add', addLogParams, 'info');
 	return result.item;
 }
 
@@ -3117,6 +3126,17 @@ function getViewModel(ui) {
 				};
 			}
 		}
+	}
+	if (viewer) {
+		var viewerLogKey = (viewer.source || '') + ':' + viewerGalleryKey(viewer);
+		if (viewerLogKey !== lastLoggedViewerKey) {
+			lastLoggedViewerKey = viewerLogKey;
+			var viewerLogGallery = viewer.gallery || {};
+			logEvent('log.viewer.open', { title: viewerLogGallery.title || viewer.id || '', subtitle: viewerLogGallery.subtitle || '' }, 'info');
+		}
+	}
+	else if (lastLoggedViewerKey) {
+		lastLoggedViewerKey = '';
 	}
 	var viewerImageMode = VIEWER_IMAGE_MODES.indexOf(setting['viewer-image']) >= 0 ? setting['viewer-image'] : 'resample';
 	var nextViewerGalleryKey = viewer ? viewerGalleryKey(viewer) : viewerImageGalleryKey;

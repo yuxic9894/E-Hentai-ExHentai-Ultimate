@@ -15,7 +15,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.82';
+var VERSION = '2.0.83';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function settingsEqual(a, b) {
@@ -2702,17 +2702,15 @@ function mountWidget(deps) {
 		toastsEl.classList.toggle('ehD-toasts--raised', !ui.open);
 		toastsEl.classList.toggle('ehD-toasts--viewer', !!ui.viewer);
 		restoreFocus(focus);
-		if (ui.logOpen) {
-			var logBody = shadow.getElementById('ehd-log-body');
-			if (logBody) {
-				var logEntries = ctx.logs || [];
-				var newestLogId = logEntries.length ? logEntries[logEntries.length - 1].id : null;
-				if (newestLogId !== lastLogId || !logOpenLast) logBody.scrollTop = logBody.scrollHeight;
-			}
+		var logBody = shadow.getElementById('ehd-log-body');
+		if (logBody) {
+			var logEntries = ctx.logs || [];
+			var newestLogId = logEntries.length ? logEntries[logEntries.length - 1].id : null;
+			if (newestLogId !== lastLogId || !logOpenLast) logBody.scrollTop = logBody.scrollHeight;
 		}
 		var currentLogEntries = ctx.logs || [];
 		lastLogId = currentLogEntries.length ? currentLogEntries[currentLogEntries.length - 1].id : null;
-		logOpenLast = ui.logOpen;
+		logOpenLast = !!logBody;
 		if (ui.viewer) {
 			if (viewerKeyChanged) disconnectStripObserver();
 			if (viewerKeyChanged || !hadViewerStripCurrent) centerViewerStrip();
@@ -3550,7 +3548,7 @@ function mountWidget(deps) {
 		}
 		if (action === 'settings-tab') {
 			var settingsSubtab = el.dataset.subtab;
-			ui.settingsTab = settingsSubtab === 'advanced' ? 'advanced' : (settingsSubtab === 'viewer' ? 'viewer' : 'basic');
+			ui.settingsTab = ['basic', 'viewer', 'advanced', 'log'].indexOf(settingsSubtab) >= 0 ? settingsSubtab : 'basic';
 			render();
 			return true;
 		}

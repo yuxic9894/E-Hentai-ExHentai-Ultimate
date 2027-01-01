@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.82');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.83');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -3308,6 +3308,17 @@ describe('built userscript split range sync smoke test', () => {
       expect(JSON.parse(stored['ehD-download-list']).items[0].options.range).toBe('!1');
       expect(checkedCount(w)).toBe(14);
       expect(getShadow(w).querySelector('[data-split-range]').value).toBe('99-');
+
+      const clickEl = (selector) => {
+        const el = getShadow(w).querySelector(selector);
+        if (!el) throw new Error('missing ' + selector);
+        el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      };
+      clickEl('[data-action="tab"][data-tab="settings"]');
+      clickEl('[data-action="settings-tab"][data-subtab="log"]');
+      const logTexts = Array.from(getShadow(w).querySelectorAll('.ehD-log-body .ehD-log-text')).map((el) => el.textContent);
+      expect(logTexts).toContain('加入下载清单：First Gallery Title（页码范围：2-）');
+      expect(logTexts.filter((text) => text.startsWith('加入下载清单：First Gallery Title'))).toHaveLength(1);
       expect(errors).toEqual([]);
     } finally {
       w.close();

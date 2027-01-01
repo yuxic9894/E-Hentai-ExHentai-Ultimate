@@ -99,12 +99,12 @@ describe('v2 settings schema', () => {
 });
 
 describe('renderSettingsTab', () => {
-  it('renders theme and language segments plus basic rows, with 基础 / 浏览 / 高级 subtabs', () => {
+  it('renders theme and language segments plus basic rows, with 基础 / 浏览 / 高级 / 日志 subtabs', () => {
     const panel = renderTab();
     const subtabs = Array.from(panel.querySelectorAll('.ehD-subtab'));
-    expect(subtabs.map((el) => el.dataset.subtab)).toEqual(['basic', 'viewer', 'advanced']);
-    expect(subtabs.map((el) => el.textContent)).toEqual(['基础', '浏览', '高级']);
-    expect(subtabs.map((el) => el.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+    expect(subtabs.map((el) => el.dataset.subtab)).toEqual(['basic', 'viewer', 'advanced', 'log']);
+    expect(subtabs.map((el) => el.textContent)).toEqual(['基础', '浏览', '高级', '日志']);
+    expect(subtabs.map((el) => el.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false']);
     expect(panel.querySelector('[data-action="set-theme"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="auto"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="zh-CN"]').getAttribute('aria-checked')).toBe('false');
@@ -133,7 +133,7 @@ describe('renderSettingsTab', () => {
   it('renders the 浏览 subtab with the moved and new viewer settings', () => {
     setLanguage('zh-CN');
     const panel = renderTab({ settingsTab: 'viewer' });
-    expect(Array.from(panel.querySelectorAll('.ehD-subtab')).map((el) => el.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
+    expect(Array.from(panel.querySelectorAll('.ehD-subtab')).map((el) => el.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false', 'false']);
     const viewerKeys = Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row')).map((row) => {
       const first = row.querySelector('.ehD-setting-label, [data-setting]');
       return first ? first.textContent.trim() : '';
@@ -167,7 +167,7 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('[data-action="set-theme"]')).toBeNull();
     setLanguage('en');
     const enPanel = renderTab({ settingsTab: 'viewer' });
-    expect(Array.from(enPanel.querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['Basic', 'Browse', 'Advanced']);
+    expect(Array.from(enPanel.querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['Basic', 'Browse', 'Advanced', 'Log']);
     expect(enPanel.querySelector('[data-action="set-viewer-reading"]').closest('.ehD-setting-row').textContent).toContain('Reading mode');
     expect(enPanel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').textContent).toBe('Single Page');
     expect(enPanel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').textContent).toBe('Continuous');
@@ -380,9 +380,8 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('.ehD-notes-body').hasAttribute('hidden')).toBe(false);
     expect(panel.textContent).toContain(t('n.compression'));
     expect(panel.textContent).toContain(t('n.storeInFs'));
-    expect(panel.querySelector('.ehD-log')).not.toBeNull();
-    expect(panel.querySelector('[data-action="toggle-log"]')).not.toBeNull();
-    expect(panel.querySelector('[data-action="clear-logs"]')).not.toBeNull();
+    expect(panel.querySelector('.ehD-log')).toBeNull();
+    expect(panel.querySelector('[data-action="toggle-log"]')).toBeNull();
     const feedback = panel.querySelector('[data-action="feedback"]');
     expect(feedback).not.toBeNull();
     expect(feedback.textContent).toContain(t('settings.feedback'));
@@ -631,25 +630,50 @@ describe('settings auto-save layout', () => {
     expect(basic.querySelector('.ehD-dirty-dot')).toBeNull();
     expect(basic.querySelector('[data-action="feedback"]')).toBeNull();
     expect(basic.querySelector('.ehD-log')).toBeNull();
+    const logPanel = renderTab({ settingsTab: 'log' });
+    expect(logPanel.querySelector('[data-action="settings-save"]')).toBeNull();
+    expect(logPanel.querySelector('.ehD-dirty-dot')).toBeNull();
+    expect(logPanel.querySelector('.ehD-log')).not.toBeNull();
   });
 
-  it('renders the log section and feedback button in the advanced tab', () => {
+  it('renders the log list directly in the dedicated log tab and keeps feedback in the advanced tab', () => {
     const logs = [{ id: 1, timestamp: new Date(2026, 11, 28, 9, 5, 7).getTime(), key: 'log.gallery.start', params: { title: 'Sample' }, level: 'info' }];
     const advanced = renderTab({ settingsTab: 'advanced', logs, logOpen: false });
-    expect(advanced.querySelector('.ehD-log')).not.toBeNull();
-    expect(advanced.querySelector('.ehD-log-count').textContent).toBe('1');
-    const toggle = advanced.querySelector('[data-action="toggle-log"]');
-    expect(toggle).not.toBeNull();
-    const toggleChildren = Array.from(toggle.children);
-    expect(toggleChildren.length).toBe(3);
-    expect(toggleChildren[0].className).toBe('ehD-log-count');
-    expect(toggleChildren[1].textContent).toBe('日志');
-    expect(toggleChildren[2].classList.contains('ehD-log-chevron')).toBe(true);
-    expect(advanced.querySelector('[data-action="clear-logs"]')).not.toBeNull();
+    expect(advanced.querySelector('.ehD-log')).toBeNull();
+    expect(advanced.querySelector('[data-action="toggle-log"]')).toBeNull();
     const feedback = advanced.querySelector('[data-action="feedback"]');
     expect(feedback).not.toBeNull();
     expect(feedback.textContent).toContain(t('settings.feedback'));
     expect(feedback.querySelector('svg')).not.toBeNull();
     expect(advanced.lastElementChild.contains(feedback)).toBe(true);
+
+    const logPanel = renderTab({ settingsTab: 'log', logs, logOpen: false });
+    const subtabs = Array.from(logPanel.querySelectorAll('.ehD-subtab'));
+    expect(subtabs.map((el) => el.dataset.subtab)).toEqual(['basic', 'viewer', 'advanced', 'log']);
+    expect(subtabs.map((el) => el.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false', 'true']);
+    expect(logPanel.querySelector('.ehD-log--tab')).not.toBeNull();
+    expect(logPanel.querySelector('.ehD-log-title').textContent).toContain('日志');
+    expect(logPanel.querySelector('.ehD-log-count').textContent).toBe('1');
+    expect(logPanel.querySelector('[data-action="toggle-log"]')).toBeNull();
+    const body = logPanel.querySelector('.ehD-log-body');
+    expect(body).not.toBeNull();
+    expect(body.querySelectorAll('.ehD-log-row').length).toBe(1);
+    expect(body.querySelector('.ehD-log-text').textContent).toBe('开始下载：Sample');
+    expect(logPanel.querySelector('[data-action="clear-logs"]')).not.toBeNull();
+    expect(logPanel.querySelector('[data-action="feedback"]')).toBeNull();
+
+    const empty = renderTab({ settingsTab: 'log', logs: [] });
+    expect(empty.querySelector('.ehD-log-empty').textContent).toBe('暂无日志');
+    expect(empty.querySelector('[data-action="clear-logs"]').disabled).toBe(true);
+
+    setLanguage('en');
+    const enPanel = renderTab({ settingsTab: 'log', logs });
+    expect(Array.from(enPanel.querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['Basic', 'Browse', 'Advanced', 'Log']);
+    expect(enPanel.querySelector('.ehD-log-title').textContent).toContain('Log');
+    setLanguage('ja');
+    expect(Array.from(renderTab({ settingsTab: 'log', logs }).querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['基本', '閲覧', '詳細', 'ログ']);
+    setLanguage('ko');
+    expect(Array.from(renderTab({ settingsTab: 'log', logs }).querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['기본', '탐색', '고급', '로그']);
+    setLanguage('zh-CN');
   });
 });

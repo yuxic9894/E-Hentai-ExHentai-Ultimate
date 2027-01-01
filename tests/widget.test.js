@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.82');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.83');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1054,7 +1054,7 @@ describe('stable DOM across download progress updates', () => {
     expect(splitDetail.scrollTop).toBe(80);
   });
 
-  it('toggles the log section, renders localized entries, and forwards clear-logs', () => {
+  it('renders localized log entries in the dedicated log tab and forwards clear-logs', () => {
     const logs = [
       { id: 1, timestamp: new Date(2026, 11, 28, 9, 5, 7).getTime(), key: 'log.gallery.start', params: { title: 'Sample' }, level: 'info' },
       { id: 2, timestamp: new Date(2026, 11, 28, 9, 5, 8).getTime(), key: 'log.page.failed', params: { page: 2, reason: '网络错误' }, level: 'error' },
@@ -1063,11 +1063,11 @@ describe('stable DOM across download progress updates', () => {
     click(shadow, '[data-action="tab"][data-tab="list"]');
     expect(shadow.querySelector('.ehD-log')).toBeNull();
     click(shadow, '[data-action="tab"][data-tab="settings"]');
-    click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
-    expect(shadow.querySelector('.ehD-log-body')).toBeNull();
+    expect(shadow.querySelector('.ehD-log')).toBeNull();
+    click(shadow, '[data-action="settings-tab"][data-subtab="log"]');
+    expect(widget.getUi().settingsTab).toBe('log');
+    expect(shadow.querySelector('[data-action="toggle-log"]')).toBeNull();
     expect(shadow.querySelector('.ehD-log-count').textContent).toBe('2');
-    click(shadow, '[data-action="toggle-log"]');
-    expect(widget.getUi().logOpen).toBe(true);
     const body = shadow.getElementById('ehd-log-body');
     expect(body).not.toBeNull();
     expect(Array.from(body.querySelectorAll('.ehD-log-row')).length).toBe(2);
@@ -1079,17 +1079,16 @@ describe('stable DOM across download progress updates', () => {
     widget.refresh();
     expect(shadow.querySelector('.ehD-log-empty').textContent).toBe('暂无日志');
     expect(shadow.querySelector('[data-action="clear-logs"]').disabled).toBe(true);
-    click(shadow, '[data-action="toggle-log"]');
-    expect(widget.getUi().logOpen).toBe(false);
-    expect(shadow.querySelector('.ehD-log-body')).toBeNull();
+    click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
+    expect(shadow.querySelector('.ehD-log')).toBeNull();
+    expect(shadow.querySelector('[data-action="feedback"]')).not.toBeNull();
   });
 
-  it('auto-scrolls the open log body to the newest entry', () => {
+  it('auto-scrolls the log body in the dedicated log tab to the newest entry', () => {
     const logs = [{ id: 1, timestamp: 1000, key: 'log.gallery.start', params: { title: 'Sample' }, level: 'info' }];
     const { widget, shadow, state } = createHarness({ logs });
     click(shadow, '[data-action="tab"][data-tab="settings"]');
-    click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
-    click(shadow, '[data-action="toggle-log"]');
+    click(shadow, '[data-action="settings-tab"][data-subtab="log"]');
     const body = shadow.getElementById('ehd-log-body');
     Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 480 });
     body.scrollTop = 0;
@@ -1274,13 +1273,13 @@ describe('settings tab', () => {
     expect(shadow.querySelector('[data-setting="number-separator"]').value).toBe('');
   });
 
-  it('switches between basic, viewer and advanced subtabs and toggles notes', () => {
-    const { shadow } = createHarness();
+  it('switches between basic, viewer, advanced and log subtabs and toggles notes', () => {
+    const { shadow, ui } = createHarness();
     click(shadow, '[data-action="tab"][data-tab="settings"]');
     expect(shadow.querySelector('[data-setting="thread-count"]')).not.toBeNull();
     expect(shadow.querySelector('[data-setting="viewer-batch"]')).toBeNull();
     expect(shadow.querySelector('.ehD-log')).toBeNull();
-    expect(Array.from(shadow.querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['基础', '浏览', '高级']);
+    expect(Array.from(shadow.querySelectorAll('.ehD-subtab')).map((el) => el.textContent)).toEqual(['基础', '浏览', '高级', '日志']);
     click(shadow, '[data-action="settings-tab"][data-subtab="viewer"]');
     expect(shadow.querySelector('[data-action="set-viewer-image"]')).not.toBeNull();
     expect(shadow.querySelector('[data-action="set-viewer-reading"]')).not.toBeNull();
@@ -1289,12 +1288,19 @@ describe('settings tab', () => {
     expect(shadow.querySelector('[data-setting="thread-count"]')).toBeNull();
     click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
     expect(shadow.querySelector('[data-setting="compression-level"]')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-log')).not.toBeNull();
-    expect(shadow.querySelector('[data-action="toggle-log"]')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-log')).toBeNull();
     expect(shadow.querySelector('[data-action="feedback"]')).not.toBeNull();
     expect(shadow.querySelector('.ehD-notes-body').hasAttribute('hidden')).toBe(true);
     click(shadow, '[data-action="toggle-notes"]');
     expect(shadow.querySelector('.ehD-notes-body').hasAttribute('hidden')).toBe(false);
+    click(shadow, '[data-action="settings-tab"][data-subtab="log"]');
+    expect(ui.settingsTab).toBe('log');
+    expect(shadow.querySelector('.ehD-log')).not.toBeNull();
+    expect(shadow.querySelector('.ehD-log-body')).not.toBeNull();
+    expect(shadow.querySelector('[data-action="toggle-log"]')).toBeNull();
+    expect(shadow.querySelector('[data-action="feedback"]')).toBeNull();
+    expect(shadow.querySelector('[data-setting="compression-level"]')).toBeNull();
+    expect(Array.from(shadow.querySelectorAll('.ehD-subtab')).map((el) => el.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false', 'true']);
   });
 
   it('renders auto-favorite and favorite-category above compression-level and saves changes immediately', () => {
@@ -4206,7 +4212,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.82');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.83');
     widget.destroy();
   });
 
@@ -6903,8 +6909,7 @@ describe('gallery display name setting', () => {
     ];
     const { shadow } = createHarness({ logs, settings: { 'gallery-title': 'japanese' } });
     click(shadow, '[data-action="tab"][data-tab="settings"]');
-    click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
-    click(shadow, '[data-action="toggle-log"]');
+    click(shadow, '[data-action="settings-tab"][data-subtab="log"]');
     const texts = Array.from(shadow.querySelectorAll('.ehD-log-text')).map((el) => el.textContent);
     expect(texts).toEqual(['开始下载：ログ日本語', '下载完成：Fallback Log Title']);
   });

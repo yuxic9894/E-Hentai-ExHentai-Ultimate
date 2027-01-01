@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.82 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.83 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -626,7 +626,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-split-progress { margin-top: 6px; }
 .ehD-split-progress .ehD-page-list--queue { max-height: 150px; }
 .ehD-log { margin-top: 8px; }
+.ehD-log--tab { margin-top: 0; }
 .ehD-log-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ehD-log-title { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); font-size: 11px; font-weight: 550; }
 .ehD-log-toggle { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; border-radius: 6px; background: transparent; color: var(--text-2); font-size: 11px; font-weight: 550; }
 .ehD-log-toggle:hover { background: var(--bg-hover); color: var(--text); }
 .ehD-log-chevron { width: 13px; height: 13px; transition: transform 150ms ease; }
@@ -635,6 +637,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-log-clear { height: 24px; padding: 0 6px; font-size: 10.5px; }
 .ehD-log-clear .ehD-icon { width: 12px; height: 12px; }
 .ehD-log-body { max-height: 160px; overflow-y: auto; margin-top: 5px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); font-family: var(--font-mono); font-size: 10px; line-height: 15px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+.ehD-log--tab .ehD-log-body { max-height: none; }
 .ehD-log-row { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; }
 .ehD-log-time { flex: none; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .ehD-log-text { min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
