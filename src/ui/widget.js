@@ -1529,7 +1529,13 @@ function mountWidget(deps) {
 			return node ? node.querySelector('img.ehD-viewer-flow-img') : null;
 		}
 		var layer = shadow.querySelector('.ehD-viewer-zoom-layer');
-		return layer ? layer.querySelector('img') : null;
+		if (!layer) return null;
+		var imgs = layer.querySelectorAll('img');
+		for (var i = 0; i < imgs.length; i++) {
+			if (imgs[i].closest && imgs[i].closest('.ehD-viewer-thumb-ph')) continue;
+			return imgs[i];
+		}
+		return null;
 	}
 
 	function viewerZoomDisplaySize(img) {

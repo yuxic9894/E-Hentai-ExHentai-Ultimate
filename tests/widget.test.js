@@ -7701,6 +7701,23 @@ describe('viewer thumbnail placeholder while loading', () => {
     widget.destroy();
   });
 
+  it('does not treat the thumbnail placeholder image as the zoom display image', () => {
+    const { shadow, ui, widget } = openSingle({ loading: true, error: '', src: '' });
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    const placeholder = shadow.querySelector('.ehD-viewer-stage .ehD-viewer-thumb-ph-bg img');
+    expect(placeholder).not.toBeNull();
+    Object.defineProperty(placeholder, 'naturalWidth', { configurable: true, value: 200 });
+    Object.defineProperty(placeholder, 'naturalHeight', { configurable: true, value: 280 });
+    Object.defineProperty(placeholder, 'offsetWidth', { configurable: true, value: 800 });
+    Object.defineProperty(placeholder, 'offsetHeight', { configurable: true, value: 500 });
+    const stage = shadow.querySelector('.ehD-viewer-stage');
+    stage.dispatchEvent(wheelEvent(-5000, { clientX: 600, clientY: 250 }));
+    expect(ui.viewerZoom.scale).toBeGreaterThan(2.5);
+    expect(shadow.querySelector('.ehD-viewer').getAttribute('data-zoom')).toBe(String(ui.viewerZoom.scale));
+    expect(shadow.querySelector('.ehD-viewer-stage .ehD-viewer-thumb-ph')).not.toBeNull();
+    widget.destroy();
+  });
+
   it('keeps the thumbnail placeholder behind error and unavailable overlays and drops it once the image is loaded', () => {
     const errored = openSingle({ loading: false, error: '网络错误', src: '' });
     expect(errored.shadow.querySelector('.ehD-viewer-full-status--error')).not.toBeNull();
