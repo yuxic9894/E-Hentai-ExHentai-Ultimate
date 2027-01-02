@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.93
+// @version      2.0.94
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8102,7 +8102,7 @@
   var PANEL_DOCK_MODES = ["tl", "tr", "bl", "br"];
   var PANEL_EXPAND_ZOOMS = ["1.25", "1.5"];
   var IMAGE_CONVERT_JPEG_QUALITY = 0.92;
-  var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 80;
+  var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 300;
   var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
   var VIEWER_IMAGE_CONCURRENCY = 3;
   var VIEWER_IMAGE_MAX_AUTO_RETRIES = 2;
@@ -18379,7 +18379,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.93 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.94 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19463,7 +19463,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.93";
+  var VERSION = "2.0.94";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);

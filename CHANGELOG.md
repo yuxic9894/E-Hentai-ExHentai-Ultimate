@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.94] - 2027-01-02
+
+- **图片浏览图片缓存上限提高到 300 张 (用户需求「80张有点太少了200张吧，没有问题吧」→ 随后调整为 300 张)**：`src/core/constants.js` 的 `VIEWER_IMAGE_CACHE_MAX_ENTRIES` 由 80 提高到 300，`VIEWER_IMAGE_CACHE_MAX_BYTES` 保持 100 MB，继续按整池 LRU 淘汰并回收 object URL；跨漫画 / 跨模式保留、刷新页面才清、原图与 1280x 各占一条的行为不变。
+- **测试与工程**：`tests/viewer-image.test.js` 默认预算断言改为 300 张 / 100 MB，新增「evicts the least recently used entry after 300 cached images by default」用例（写满 300 张后第 301 张淘汰最久未用的第 2 张并 revoke）；`tests/styles.test.js` 常量断言改为 `VIEWER_IMAGE_CACHE_MAX_ENTRIES = 300`；同步版本断言（`tests/widget.test.js` ×2、`tests/userscript-smoke.test.js`、`tests/streaming-save-smoke.test.js`、`tests/scheduler-behavior.test.js` ×2）与四份 README 版本行及阅读器缓存说明（300 项 / 100 MB 共享 LRU、按张与模式各占一条、跨画廊 / 跨模式保留）；版本 2.0.94（`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README）；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.93 → 2.0.94。
+
 ## [2.0.93] - 2027-01-02
 
 - **图片浏览图片缓存跨漫画保留 (按张共享 LRU 池，80 张 / 100 MB)**：`src/main.js` 的 `viewerFullImageKey(galleryKey, page, mode)` 改为 `gid:index:url:mode`（新增 `normalizeViewerImageMode`，原图与 1280x 缩放图各占一条缓存），`getViewerFullImageState` / `retryViewerFullImage` / `isCurrentViewerPageKey` / `scheduleViewerPrefetch` 全部按当前模式生成与匹配 key；`resetViewerImageState()` 不再调用 `viewerImageCache.clear()`，切换画廊或切换 1280x↔原图时仅取消 in-flight 请求、清空 `viewerImagePending` / 队列 / `viewerImageErrors` / `viewerImageAutoRetries` / `viewerImageVisibleKeys`，已加载的图片缓存继续保留在同一个按张共享的 LRU 池中，切换回来直接命中不再重新请求；`src/core/constants.js` 的 `VIEWER_IMAGE_CACHE_MAX_ENTRIES` 由 40 提高到 80，`VIEWER_IMAGE_CACHE_MAX_BYTES` 保持 100 MB，超出上限时按最久未用跨画廊 / 跨模式淘汰并回收 object URL。

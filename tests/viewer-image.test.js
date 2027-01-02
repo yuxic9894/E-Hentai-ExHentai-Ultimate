@@ -52,9 +52,9 @@ describe('createViewerImageCache', () => {
     expect(() => revokeViewerImageEntry({ src: 'x' })).not.toThrow();
   });
 
-  it('uses a 80-entry / 100 MB default budget and evicts by bytes while revoking object URLs', () => {
+  it('uses a 300-entry / 100 MB default budget and evicts by bytes while revoking object URLs', () => {
     const defaults = createViewerImageCache();
-    expect(defaults.maxEntries).toBe(80);
+    expect(defaults.maxEntries).toBe(300);
     expect(defaults.maxBytes).toBe(100 * 1024 * 1024);
     const revoke = vi.fn();
     const cache = createViewerImageCache(10, 100);
@@ -93,6 +93,21 @@ describe('createViewerImageCache', () => {
     expect(cache.has('small')).toBe(true);
     expect(cache.bytes()).toBe(10);
     expect(revoke).toHaveBeenCalledWith('blob:big');
+  });
+
+  it('evicts the least recently used entry after 300 cached images by default', () => {
+    const revoke = vi.fn();
+    const cache = createViewerImageCache();
+    const entry = (name) => ({ src: `blob:${name}`, objectUrl: `blob:${name}`, revokeObjectURL: revoke });
+    for (let i = 0; i < 300; i++) cache.set(`k${i}`, entry(`p${i}`));
+    expect(cache.size()).toBe(300);
+    expect(cache.get('k0')).toMatchObject({ src: 'blob:p0' });
+    cache.set('k300', entry('p300'));
+    expect(cache.size()).toBe(300);
+    expect(cache.has('k0')).toBe(true);
+    expect(cache.has('k1')).toBe(false);
+    expect(revoke).toHaveBeenCalledWith('blob:p1');
+    expect(cache.has('k300')).toBe(true);
   });
 
   it('shares one LRU pool across galleries and image modes', () => {

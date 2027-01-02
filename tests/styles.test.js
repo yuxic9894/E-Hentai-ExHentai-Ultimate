@@ -150,7 +150,7 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(mainSource).toContain('loadViewerFullImage');
     expect(mainSource).toContain('onViewerFullImageRetry');
     expect(mainSource).toContain('viewerImageCache');
-    expect(constantsSource).toContain('VIEWER_IMAGE_CACHE_MAX_ENTRIES = 80');
+    expect(constantsSource).toContain('VIEWER_IMAGE_CACHE_MAX_ENTRIES = 300');
     expect(constantsSource).toContain('VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024');
     expect(mainSource).not.toContain('viewerImageCache.clear');
     expect(css).toMatch(/\.ehD-viewer-body\s*\{[^}]*justify-content:\s*space-between/);
