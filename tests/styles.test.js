@@ -7,6 +7,7 @@ const listingCss = readFileSync(resolve(process.cwd(), 'src/ui/listing-style.css
 const widgetSource = readFileSync(resolve(process.cwd(), 'src/ui/widget.js'), 'utf8');
 const constantsSource = readFileSync(resolve(process.cwd(), 'src/core/constants.js'), 'utf8');
 const mainSource = readFileSync(resolve(process.cwd(), 'src/main.js'), 'utf8');
+const limitsViewSource = readFileSync(resolve(process.cwd(), 'src/core/limits-view.js'), 'utf8');
 const listingButtonsSource = readFileSync(resolve(process.cwd(), 'src/ui/listing-buttons.js'), 'utf8');
 const panelSettingsSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-settings.js'), 'utf8');
 const panelListSource = readFileSync(resolve(process.cwd(), 'src/ui/panel-list.js'), 'utf8');
@@ -322,7 +323,11 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(widgetSource).toContain("icon('user')");
     expect(mainSource).toContain('ipBanExpiresAt');
     expect(mainSource).toContain('onRefreshLimits');
-    expect(mainSource).toContain("mode: 'ip'");
+    expect(mainSource).toContain('parseExHentaiStatus');
+    expect(mainSource).toContain('createLimitsView');
+    expect(mainSource).toContain('exhentai.org');
+    expect(limitsViewSource).toContain("mode: 'ip'");
+    expect(limitsViewSource).toContain('restricted');
     expect(mainSource).toContain('restricted');
     expect(mainSource).toContain('lastFetchOk');
     expect(mainSource).toContain('markLimitsFailure');

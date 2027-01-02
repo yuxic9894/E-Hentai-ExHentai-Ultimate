@@ -39,6 +39,47 @@ function parseDonatorPower(text) {
 	return match && match.length >= 2 ? +match[1] : null;
 }
 
+function detectIpBan(text) {
+	var raw = String(text || '');
+	var plain = raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+	var ipBanned = raw.indexOf('Your IP address has been temporarily banned') >= 0 ||
+		raw.indexOf('This IP address has been temporarily banned') >= 0 ||
+		/IP\s*(?:address|地址)?[^<]{0,30}(?:temporarily\s+)?(?:banned|封禁|禁用|禁止)/i.test(plain);
+	if (!ipBanned) return null;
+	return { ipBanExpiresIn: parseBanExpirySeconds(raw) };
+}
+
+function isLoginPage(text) {
+	return /requires you to log on/i.test(text) || /ipb_login_form/i.test(text);
+}
+
+function extractImageLimitsBlock(html) {
+	var text = String(html || '');
+	var boxRe = /<div\b[^>]*\bclass\s*=\s*["'][^"']*\bhomebox\b[^"']*["'][^>]*>/gi;
+	var match;
+	while ((match = boxRe.exec(text))) {
+		var start = match.index;
+		var tagRe = /<\/?div\b[^>]*>/gi;
+		tagRe.lastIndex = start;
+		var depth = 0;
+		var end = -1;
+		var tag;
+		while ((tag = tagRe.exec(text))) {
+			if (tag[0].charAt(1) === '/') depth--;
+			else depth++;
+			if (depth === 0) {
+				end = tag.index + tag[0].length;
+				break;
+			}
+		}
+		if (end < 0) end = text.length;
+		var block = text.slice(start, end);
+		if (/<h2\b[^>]*>\s*Image Limits\s*<\/h2>/i.test(block)) return block;
+		boxRe.lastIndex = end;
+	}
+	return null;
+}
+
 function parseImageLimits(html) {
 	var text = String(html || '');
 	var plain = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
@@ -47,10 +88,9 @@ function parseImageLimits(html) {
 	if (suspended) {
 		return { suspended: true, ipBanned: false, cur: null, total: null, donatorPower: null, complete: true, ipBanExpiresIn: null, mode: null, restricted: false };
 	}
-	var ipBanned = text.indexOf('Your IP address has been temporarily banned') >= 0 ||
-		/IP\s*(?:address|地址)?[^<]{0,30}(?:temporarily\s+)?(?:banned|封禁|禁用|禁止)/i.test(plain);
-	if (ipBanned) {
-		return { suspended: false, ipBanned: true, cur: null, total: null, donatorPower: null, complete: true, ipBanExpiresIn: parseBanExpirySeconds(text), mode: null, restricted: false };
+	var ban = detectIpBan(text);
+	if (ban) {
+		return { suspended: false, ipBanned: true, cur: null, total: null, donatorPower: null, complete: true, ipBanExpiresIn: ban.ipBanExpiresIn, mode: null, restricted: false };
 	}
 	var data = text.match(ehDownloadRegex.imageLimits);
 	if (!data) {
@@ -78,6 +118,53 @@ function parseImageLimits(html) {
 	return null;
 }
 
+function parseExHentaiStatus(html) {
+	var text = String(html || '');
+	if (!text.trim()) return { ok: false, reason: 'empty' };
+	if (isLoginPage(text)) return { ok: false, reason: 'login' };
+	var ban = detectIpBan(text);
+	if (ban) {
+		return {
+			ok: true,
+			ipBanned: true,
+			ipBanExpiresIn: ban.ipBanExpiresIn,
+			mode: null,
+			restricted: false,
+			cur: null,
+			total: null,
+			donatorPower: null
+		};
+	}
+	var block = extractImageLimitsBlock(text);
+	if (block) {
+		var parsed = parseImageLimits(block);
+		if (parsed && (parsed.suspended || parsed.ipBanned)) return { ok: false, reason: 'parse' };
+		if (parsed) {
+			if (parsed.mode === 'account' && !parsed.complete) return { ok: false, reason: 'parse' };
+			return {
+				ok: true,
+				ipBanned: false,
+				ipBanExpiresIn: null,
+				mode: parsed.mode,
+				restricted: !!parsed.restricted,
+				cur: parsed.cur,
+				total: parsed.total,
+				donatorPower: parsed.donatorPower
+			};
+		}
+	}
+	return {
+		ok: true,
+		ipBanned: false,
+		ipBanExpiresIn: null,
+		mode: null,
+		restricted: false,
+		cur: null,
+		total: null,
+		donatorPower: null
+	};
+}
+
 function parseResolutionSetting(html) {
 	var responseText = String(html || '');
 	return {
@@ -88,4 +175,4 @@ function parseResolutionSetting(html) {
 	};
 }
 
-export { parseImageLimits, parseResolutionSetting };
+export { parseImageLimits, parseExHentaiStatus, parseResolutionSetting };

@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.94');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.95');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -1149,6 +1149,141 @@ describe('built userscript account status strip smoke test', () => {
       expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('ok');
       expect(strip.querySelector('.ehD-account-updated').textContent).not.toContain('未更新');
       expect(homeRequests.length).toBe(3);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+  it('requests exhentai.org for IP status while keeping the e-hentai.org quota separate', async () => {
+    const { w, errors } = createWindow(galleryHtml, 'https://exhentai.org/g/12345/abcdef0123/');
+    const requests = [];
+    let homeResponse = 'This IP address has been temporarily banned due to an excessive request rate. The ban expires in 23 hours and 45 minutes.';
+    let exResponse = '<!DOCTYPE html><html><body><div id="frontpage"><h1>ExHentai</h1><a href="/g/1/x/">1280x restricted gallery</a></div></body></html>';
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
+    w.GM_getValue = () => JSON.stringify({ 'thread-count': 3 });
+    w.GM_setValue = () => {};
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url === 'https://e-hentai.org/home.php' || url === 'https://exhentai.org/') {
+        requests.push(url);
+        const responseText = url === 'https://e-hentai.org/home.php' ? homeResponse : exResponse;
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText }), 0);
+        return { abort() {} };
+      }
+      return { abort() {} };
+    };
+
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        const strip = shadow && shadow.getElementById('ehd-account-strip');
+        return !!(strip && strip.textContent.includes('—') && strip.querySelector('.ehD-account-ip').textContent.includes('正常'));
+      });
+      let shadow = getShadow(w);
+      let strip = shadow.getElementById('ehd-account-strip');
+      expect(requests.filter((url) => url === 'https://e-hentai.org/home.php').length).toBe(1);
+      expect(requests.filter((url) => url === 'https://exhentai.org/').length).toBe(1);
+      expect(requests).not.toContain('https://exhentai.org/home.php');
+      expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('ok');
+      expect(strip.textContent).not.toContain('受限');
+      expect(shadow.querySelector('.ehD-account-fetch-error')).toBeNull();
+      const quota = JSON.parse(w.localStorage.getItem('ehd-image-limits-e-hentai.org'));
+      expect(quota).toMatchObject({ ipBanned: true, ipBanExpiresIn: 85500 });
+      const status = JSON.parse(w.localStorage.getItem('ehd-image-limits-exhentai.org'));
+      expect(status).toMatchObject({ ipBanned: false, restricted: false, lastFetchOk: true });
+
+      exResponse = 'This IP address has been temporarily banned due to an excessive request rate. The ban expires in 59 minutes and 59 seconds.';
+      shadow.querySelector('[data-action="refresh-limits"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const ip = sr && sr.querySelector('.ehD-account-ip');
+        return !!(ip && ip.textContent.includes('受限 · 剩余 59 分钟'));
+      });
+      shadow = getShadow(w);
+      strip = shadow.getElementById('ehd-account-strip');
+      expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
+      expect(strip.textContent).toContain('—');
+      expect(requests.filter((url) => url === 'https://e-hentai.org/home.php').length).toBe(2);
+      expect(requests.filter((url) => url === 'https://exhentai.org/').length).toBe(2);
+
+      exResponse = '<div class="homebox"><h2>Image Limits</h2><p>Due to widespread usage of bulk downloaders, high-resolution images can be limited. You are currently using IP-based limits. Due to a high request rate, your IP is currently restricted to lower-resolution images.</p></div>';
+      shadow.querySelector('[data-action="refresh-limits"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const stripNow = sr && sr.getElementById('ehd-account-strip');
+        return !!(stripNow && stripNow.querySelector('.ehD-account-ip').textContent.includes('受限 (1280x)') && stripNow.textContent.includes('按 IP 计算 (不显示具体数值)'));
+      });
+      shadow = getShadow(w);
+      strip = shadow.getElementById('ehd-account-strip');
+      expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
+      expect(requests.filter((url) => url === 'https://e-hentai.org/home.php').length).toBe(3);
+      expect(requests.filter((url) => url === 'https://exhentai.org/').length).toBe(3);
+      expect(errors).toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+  it('treats exhentai.org login pages and empty responses as fetch failures', async () => {
+    const { w, errors } = createWindow(galleryHtml, 'https://exhentai.org/g/12345/abcdef0123/');
+    const requests = [];
+    let exResponse = '<html><body><form id="ipb_login_form"><input name="username"></form></body></html>';
+    w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.23' } };
+    w.GM_getValue = () => JSON.stringify({ 'thread-count': 3 });
+    w.GM_setValue = () => {};
+    w.GM_xmlhttpRequest = (details) => {
+      const url = details && details.url ? String(details.url) : '';
+      if (url === 'https://e-hentai.org/home.php' || url === 'https://exhentai.org/') {
+        requests.push(url);
+        const responseText = url === 'https://e-hentai.org/home.php'
+          ? '<div>You are currently at <strong>1,234</strong> towards your limit of <strong>5,000</strong>.<table><tr><td>Donations</td><td>12.5</td></tr></table></div>'
+          : exResponse;
+        setTimeout(() => details.onload && details.onload({ status: 200, responseText }), 0);
+        return { abort() {} };
+      }
+      return { abort() {} };
+    };
+
+    try {
+      w.eval(script);
+      await waitFor(() => {
+        const shadow = getShadow(w);
+        const strip = shadow && shadow.getElementById('ehd-account-strip');
+        return !!(strip && strip.textContent.includes('1,234/5,000') && strip.querySelector('.ehD-account-ip').textContent.includes('获取失败'));
+      });
+      let shadow = getShadow(w);
+      let strip = shadow.getElementById('ehd-account-strip');
+      expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('warn');
+      expect(strip.textContent).not.toContain('受限');
+      expect(strip.querySelector('.ehD-account-fetch-error').textContent).toContain('获取失败');
+      expect(JSON.parse(w.localStorage.getItem('ehd-image-limits-exhentai.org')).lastError).toBe('login');
+
+      exResponse = '';
+      shadow.querySelector('[data-action="refresh-limits"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const status = JSON.parse(w.localStorage.getItem('ehd-image-limits-exhentai.org'));
+        return status.lastError === 'empty';
+      });
+      shadow = getShadow(w);
+      strip = shadow.getElementById('ehd-account-strip');
+      expect(strip.querySelector('.ehD-account-ip').textContent).toContain('获取失败');
+      expect(strip.textContent).not.toContain('受限');
+      expect(requests.filter((url) => url === 'https://exhentai.org/').length).toBe(2);
+
+      exResponse = '<!DOCTYPE html><html><body><div id="frontpage"><h1>ExHentai</h1></div></body></html>';
+      shadow.querySelector('[data-action="refresh-limits"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const ip = sr && sr.querySelector('.ehD-account-ip');
+        return !!(ip && ip.textContent.includes('正常'));
+      });
+      shadow = getShadow(w);
+      strip = shadow.getElementById('ehd-account-strip');
+      expect(strip.querySelector('.ehD-account-ip').dataset.tone).toBe('ok');
+      expect(strip.textContent).toContain('1,234/5,000');
+      expect(shadow.querySelector('.ehD-account-fetch-error')).toBeNull();
+      expect(requests.filter((url) => url === 'https://e-hentai.org/home.php').length).toBe(3);
+      expect(requests.filter((url) => url === 'https://exhentai.org/').length).toBe(3);
       expect(errors).toEqual([]);
     } finally {
       w.close();

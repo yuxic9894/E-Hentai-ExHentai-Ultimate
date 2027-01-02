@@ -15,7 +15,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.94';
+var VERSION = '2.0.95';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function settingsEqual(a, b) {
@@ -1045,6 +1045,14 @@ function mountWidget(deps) {
 			var remaining = formatBanRemaining(limits.ipBanRemainingMs);
 			if (remaining) return { tone: 'warn', text: t('account.ip.bannedRemaining', { time: remaining }) };
 			return { tone: 'warn', text: t('account.ip.banned') };
+		}
+		if (limits.ipState) {
+			if (limits.ipState === 'restricted') return { tone: 'warn', text: t('account.ip.restricted') };
+			if (limits.ipState === 'normal') return { tone: 'ok', text: t('account.ip.normal') };
+			if (limits.ipState === 'loading') return { tone: 'muted', text: t('account.ip.loading') };
+			if (limits.ipState === 'failed') return { tone: 'warn', text: t('account.ip.fetchFailed') };
+			if (limits.ipState === 'stale') return { tone: 'warn', text: t('account.ip.unknown') };
+			return { tone: 'muted', text: t('account.ip.unknown') };
 		}
 		if (limits.mode === 'ip') {
 			if (limits.restricted) return { tone: 'warn', text: t('account.ip.restricted') };

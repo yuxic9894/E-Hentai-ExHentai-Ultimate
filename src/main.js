@@ -10,7 +10,8 @@ import { parsePagesRange } from './core/parse/pages-range.js';
 import { parseImagePage } from './core/parse/image-page.js';
 import { classifyImageResponse } from './core/parse/response.js';
 import { parseMpvResponse } from './core/parse/mpv.js';
-import { parseImageLimits, parseResolutionSetting } from './core/parse/limits.js';
+import { parseImageLimits, parseExHentaiStatus, parseResolutionSetting } from './core/parse/limits.js';
+import { createLimitsView } from './core/limits-view.js';
 import { SETTING_KEY, normalizeSetting, migrateSetting, applyTheme, loadSetting, saveSetting, flushSetting } from './core/settings.js';
 import { getGalleryDisplayTitle, normalizeGalleryTitleMode } from './core/gallery-title.js';
 import { readGalleryMeta, isRecentGallery, isAncientGallery, invalidateDonatorCache } from './core/gallery-meta.js';
@@ -227,30 +228,21 @@ function toast(text) {
 	if (widget) widget.toast(text);
 }
 
-function getImageLimits() {
-	var host = location.hostname;
-	if (host === 'exhentai.org') host = 'e-hentai.org';
+function getImageLimits(host) {
+	host = host || location.hostname;
 	return readJson('ehd-image-limits-' + host, { timestamp: 0 });
 }
 
 function getLimitsView() {
-	var data = getImageLimits();
-	var loading = !!state.limitsLoading;
-	var timestamp = Number(data.timestamp) || 0;
-	var ipBanExpiresAt = Number(data.ipBanExpiresAt) || 0;
-	var ipBanRemainingMs = ipBanExpiresAt > 0 ? Math.max(0, ipBanExpiresAt - Date.now()) : 0;
-	var mode = data.mode === 'account' || data.mode === 'ip' ? data.mode : null;
-	var restricted = !!data.restricted;
-	var lastFetchOk = data.lastFetchOk === undefined ? timestamp > 0 : !!data.lastFetchOk;
-	var lastError = typeof data.lastError === 'string' ? data.lastError : '';
-	var base = { loading: loading, timestamp: timestamp, lastFetchOk: lastFetchOk, lastError: lastError };
-	if (data.suspended) return Object.assign({ suspended: true, ipBanned: false, cur: null, total: null, available: null, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: null, restricted: false }, base);
-	if (data.ipBanned) return Object.assign({ suspended: false, ipBanned: true, cur: null, total: null, available: null, ipBanExpiresAt: ipBanExpiresAt, ipBanRemainingMs: ipBanRemainingMs, mode: null, restricted: false }, base);
-	if (mode === 'ip') return Object.assign({ suspended: false, ipBanned: false, cur: null, total: null, available: null, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: 'ip', restricted: restricted }, base);
-	if (data.cur == null || data.total == null) return Object.assign({ suspended: false, ipBanned: false, cur: null, total: null, available: null, ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: mode, restricted: false }, base);
-	var cur = Number(data.cur) || 0;
-	var total = Number(data.total) || 0;
-	return Object.assign({ suspended: false, ipBanned: false, cur: cur, total: total, available: Math.max(0, total - cur), ipBanExpiresAt: 0, ipBanRemainingMs: 0, mode: mode || 'account', restricted: false }, base);
+	var host = location.hostname;
+	var isExHentai = host === 'exhentai.org';
+	return createLimitsView({
+		host: host,
+		eData: isExHentai ? getImageLimits('e-hentai.org') : getImageLimits(host),
+		exData: isExHentai ? getImageLimits('exhentai.org') : null,
+		loading: !!state.limitsLoading,
+		now: Date.now()
+	});
 }
 
 function saveImageLimits(host, data) {
@@ -270,7 +262,7 @@ function limitsErrorReason(error) {
 }
 
 function markLimitsFailure(host, reason) {
-	var latest = getImageLimits();
+	var latest = getImageLimits(host);
 	latest.lastFetchOk = false;
 	latest.lastError = reason || 'network';
 	saveImageLimits(host, latest);
@@ -283,92 +275,20 @@ function startLimitsPolling() {
 	limitsTimer = setInterval(loadImageLimits, 60000);
 }
 
-function loadImageLimits(forced, host) {
-	if (!state.visibleState) return;
-	if (state.limitsLoading) return;
-	host = host || location.hostname;
-	if (host === 'exhentai.org') host = 'e-hentai.org';
-	var url = 'https://' + host + '/home.php';
-	var preData = getImageLimits();
-	if (!forced && new Date() - preData.timestamp < LIMITS_CACHE_TTL) return;
-	console.log('[EHD] Request Image Limits From ' + host);
-	state.limitsLoading = true;
+function requestLimitsUrl(url, handlers) {
 	var attempt = 0;
 	var request = function () {
 		var handle = gmRequest({ method: 'GET', url: url, timeout: 300000 });
 		state.limitsRequestHandle = handle;
 		handle.promise.then(function (res) {
 			state.limitsRequestHandle = null;
-			state.limitsLoading = false;
-			var responseText = res && res.responseText;
-			if (!responseText) {
-				markLimitsFailure(host, 'empty');
-				return;
-			}
-			preData.timestamp = new Date().getTime();
-			var parsedLimits = parseImageLimits(responseText);
-			if (!parsedLimits) {
-				markLimitsFailure(host, 'parse');
-				return;
-			}
-			if (parsedLimits.suspended) {
-				preData.suspended = true;
-				delete preData.ipBanned;
-				delete preData.ipBanExpiresIn;
-				delete preData.ipBanExpiresAt;
-				delete preData.mode;
-				delete preData.restricted;
-			}
-			else if (parsedLimits.ipBanned) {
-				preData.ipBanned = true;
-				delete preData.suspended;
-				delete preData.mode;
-				delete preData.restricted;
-				if (parsedLimits.ipBanExpiresIn != null) {
-					preData.ipBanExpiresIn = parsedLimits.ipBanExpiresIn;
-					preData.ipBanExpiresAt = preData.timestamp + parsedLimits.ipBanExpiresIn * 1000;
-				}
-				else {
-					delete preData.ipBanExpiresIn;
-					delete preData.ipBanExpiresAt;
-				}
-			}
-			else if (parsedLimits.mode === 'ip') {
-				preData.mode = 'ip';
-				preData.restricted = !!parsedLimits.restricted;
-				delete preData.cur;
-				delete preData.total;
-				preData.donatorPower = parsedLimits.donatorPower;
-				delete preData.suspended;
-				delete preData.ipBanned;
-				delete preData.ipBanExpiresIn;
-				delete preData.ipBanExpiresAt;
-			}
-			else {
-				preData.cur = parsedLimits.cur;
-				preData.total = parsedLimits.total;
-				if (!parsedLimits.complete) {
-					markLimitsFailure(host, 'parse');
-					return;
-				}
-				preData.mode = 'account';
-				preData.restricted = false;
-				preData.donatorPower = parsedLimits.donatorPower;
-				delete preData.suspended;
-				delete preData.ipBanned;
-				delete preData.ipBanExpiresIn;
-				delete preData.ipBanExpiresAt;
-			}
-			preData.lastFetchOk = true;
-			delete preData.lastError;
-			console.log('[EHD] Image Limits >', JSON.stringify(preData));
-			saveImageLimits(host, preData);
-			invalidateDonatorCache();
-			refreshAll();
+			if (handlers.onResponse) handlers.onResponse(res && res.responseText);
+			if (handlers.onSettled) handlers.onSettled();
 		}, function (error) {
 			state.limitsRequestHandle = null;
 			if (isAbortError(error)) {
-				state.limitsLoading = false;
+				if (handlers.onAbort) handlers.onAbort();
+				if (handlers.onSettled) handlers.onSettled();
 				return;
 			}
 			var res = error && error.response;
@@ -382,8 +302,8 @@ function loadImageLimits(forced, host) {
 				console.warn('[EHD] Failed to load image limits.', res || error);
 			}
 			if (error && error.retryable === false) {
-				state.limitsLoading = false;
-				markLimitsFailure(host, limitsErrorReason(error));
+				if (handlers.onFailure) handlers.onFailure(limitsErrorReason(error));
+				if (handlers.onSettled) handlers.onSettled();
 				return;
 			}
 			if (attempt < LIMITS_MAX_RETRIES) {
@@ -391,11 +311,200 @@ function loadImageLimits(forced, host) {
 				request();
 				return;
 			}
-			state.limitsLoading = false;
-			markLimitsFailure(host, limitsErrorReason(error));
+			if (handlers.onFailure) handlers.onFailure(limitsErrorReason(error));
+			if (handlers.onSettled) handlers.onSettled();
 		});
 	};
 	request();
+}
+
+function applyQuotaLimitsResponse(host, responseText) {
+	if (!responseText) {
+		markLimitsFailure(host, 'empty');
+		return;
+	}
+	var preData = getImageLimits(host);
+	preData.timestamp = new Date().getTime();
+	var parsedLimits = parseImageLimits(responseText);
+	if (!parsedLimits) {
+		markLimitsFailure(host, 'parse');
+		return;
+	}
+	if (parsedLimits.suspended) {
+		preData.suspended = true;
+		delete preData.ipBanned;
+		delete preData.ipBanExpiresIn;
+		delete preData.ipBanExpiresAt;
+		delete preData.mode;
+		delete preData.restricted;
+	}
+	else if (parsedLimits.ipBanned) {
+		preData.ipBanned = true;
+		delete preData.suspended;
+		delete preData.mode;
+		delete preData.restricted;
+		if (parsedLimits.ipBanExpiresIn != null) {
+			preData.ipBanExpiresIn = parsedLimits.ipBanExpiresIn;
+			preData.ipBanExpiresAt = preData.timestamp + parsedLimits.ipBanExpiresIn * 1000;
+		}
+		else {
+			delete preData.ipBanExpiresIn;
+			delete preData.ipBanExpiresAt;
+		}
+	}
+	else if (parsedLimits.mode === 'ip') {
+		preData.mode = 'ip';
+		preData.restricted = !!parsedLimits.restricted;
+		delete preData.cur;
+		delete preData.total;
+		preData.donatorPower = parsedLimits.donatorPower;
+		delete preData.suspended;
+		delete preData.ipBanned;
+		delete preData.ipBanExpiresIn;
+		delete preData.ipBanExpiresAt;
+	}
+	else {
+		preData.cur = parsedLimits.cur;
+		preData.total = parsedLimits.total;
+		if (!parsedLimits.complete) {
+			markLimitsFailure(host, 'parse');
+			return;
+		}
+		preData.mode = 'account';
+		preData.restricted = false;
+		preData.donatorPower = parsedLimits.donatorPower;
+		delete preData.suspended;
+		delete preData.ipBanned;
+		delete preData.ipBanExpiresIn;
+		delete preData.ipBanExpiresAt;
+	}
+	preData.lastFetchOk = true;
+	delete preData.lastError;
+	console.log('[EHD] Image Limits >', JSON.stringify(preData));
+	saveImageLimits(host, preData);
+	invalidateDonatorCache();
+	refreshAll();
+}
+
+function applyExHentaiStatusResponse(responseText) {
+	var parsed = parseExHentaiStatus(responseText);
+	if (!parsed || !parsed.ok) {
+		markLimitsFailure('exhentai.org', parsed && parsed.reason ? parsed.reason : 'parse');
+		return;
+	}
+	var data = getImageLimits('exhentai.org');
+	data.timestamp = new Date().getTime();
+	data.ipBanned = !!parsed.ipBanned;
+	delete data.suspended;
+	if (parsed.ipBanned) {
+		data.restricted = false;
+		delete data.mode;
+		delete data.cur;
+		delete data.total;
+		if (parsed.ipBanExpiresIn != null) {
+			data.ipBanExpiresIn = parsed.ipBanExpiresIn;
+			data.ipBanExpiresAt = data.timestamp + parsed.ipBanExpiresIn * 1000;
+		}
+		else {
+			delete data.ipBanExpiresIn;
+			delete data.ipBanExpiresAt;
+		}
+	}
+	else {
+		delete data.ipBanExpiresIn;
+		delete data.ipBanExpiresAt;
+		if (parsed.mode === 'ip') {
+			data.mode = 'ip';
+			data.restricted = !!parsed.restricted;
+			data.donatorPower = parsed.donatorPower;
+			delete data.cur;
+			delete data.total;
+		}
+		else if (parsed.mode === 'account' && parsed.cur != null && parsed.total != null) {
+			data.mode = 'account';
+			data.restricted = false;
+			data.cur = parsed.cur;
+			data.total = parsed.total;
+			data.donatorPower = parsed.donatorPower;
+		}
+		else {
+			delete data.mode;
+			data.restricted = false;
+			delete data.cur;
+			delete data.total;
+			delete data.donatorPower;
+		}
+	}
+	data.lastFetchOk = true;
+	delete data.lastError;
+	console.log('[EHD] ExHentai IP Status >', JSON.stringify(data));
+	saveImageLimits('exhentai.org', data);
+	invalidateDonatorCache();
+	refreshAll();
+}
+
+function loadExHentaiLimits(forced) {
+	var now = new Date().getTime();
+	var quotaData = getImageLimits('e-hentai.org');
+	var statusData = getImageLimits('exhentai.org');
+	var quotaFresh = now - (Number(quotaData.timestamp) || 0) < LIMITS_CACHE_TTL;
+	var statusFresh = now - (Number(statusData.timestamp) || 0) < LIMITS_CACHE_TTL;
+	if (!forced && quotaFresh && statusFresh) return;
+	console.log('[EHD] Request Image Limits From e-hentai.org and exhentai.org');
+	state.limitsLoading = true;
+	var pending = 2;
+	var settle = function () {
+		pending--;
+		if (pending > 0) return;
+		state.limitsLoading = false;
+		refreshAll();
+	};
+	requestLimitsUrl('https://e-hentai.org/home.php', {
+		onResponse: function (responseText) {
+			applyQuotaLimitsResponse('e-hentai.org', responseText);
+		},
+		onFailure: function (reason) {
+			markLimitsFailure('e-hentai.org', reason);
+		},
+		onSettled: settle
+	});
+	requestLimitsUrl('https://exhentai.org/', {
+		onResponse: function (responseText) {
+			applyExHentaiStatusResponse(responseText);
+		},
+		onFailure: function (reason) {
+			markLimitsFailure('exhentai.org', reason);
+		},
+		onSettled: settle
+	});
+}
+
+function loadImageLimits(forced, host) {
+	if (!state.visibleState) return;
+	if (state.limitsLoading) return;
+	host = host || location.hostname;
+	if (host === 'exhentai.org') {
+		loadExHentaiLimits(forced);
+		return;
+	}
+	var url = 'https://' + host + '/home.php';
+	var cached = getImageLimits(host);
+	if (!forced && new Date() - cached.timestamp < LIMITS_CACHE_TTL) return;
+	console.log('[EHD] Request Image Limits From ' + host);
+	state.limitsLoading = true;
+	requestLimitsUrl(url, {
+		onResponse: function (responseText) {
+			state.limitsLoading = false;
+			applyQuotaLimitsResponse(host, responseText);
+		},
+		onFailure: function (reason) {
+			state.limitsLoading = false;
+			markLimitsFailure(host, reason);
+		},
+		onAbort: function () {
+			state.limitsLoading = false;
+		}
+	});
 }
 
 function readResolutionSetting() {
