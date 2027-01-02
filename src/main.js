@@ -2645,8 +2645,12 @@ function viewerGalleryKey(viewer) {
 	return gid;
 }
 
-function viewerFullImageKey(galleryKey, page) {
-	return String(galleryKey || '') + ':' + String(page && page.index || 0) + ':' + String(page && page.url || '');
+function normalizeViewerImageMode(mode) {
+	return mode === 'resample' ? 'resample' : 'full';
+}
+
+function viewerFullImageKey(galleryKey, page, mode) {
+	return String(galleryKey || '') + ':' + String(page && page.index || 0) + ':' + String(page && page.url || '') + ':' + normalizeViewerImageMode(mode);
 }
 
 function stopViewerPrefetchTimer() {
@@ -2679,7 +2683,6 @@ function resetViewerImageState() {
 	viewerImageErrors.clear();
 	viewerImageAutoRetries.clear();
 	viewerImageVisibleKeys = new Set();
-	viewerImageCache.clear();
 }
 
 function viewerFullImageErrorReason(error) {
@@ -2751,7 +2754,7 @@ function startViewerImageTask(task) {
 		if (viewerImagePending.get(task.key) === pending) viewerImagePending.delete(task.key);
 		if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
 		viewerImageErrors.set(task.key, viewerFullImageErrorReason(error));
-		if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+		if (!task.prefetch || isCurrentViewerPageKey(task.key, task.mode)) refreshWidget();
 		pumpViewerImageQueue();
 		if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
 		return;
@@ -2768,7 +2771,7 @@ function startViewerImageTask(task) {
 		viewerImageErrors.delete(task.key);
 		viewerImageAutoRetries.delete(task.key);
 		viewerImageCache.set(task.key, entry);
-		if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+		if (!task.prefetch || isCurrentViewerPageKey(task.key, task.mode)) refreshWidget();
 		pumpViewerImageQueue();
 		if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
 	}, function (error) {
@@ -2778,7 +2781,7 @@ function startViewerImageTask(task) {
 		if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
 		if (!isAbortError(error)) {
 			viewerImageErrors.set(task.key, viewerFullImageErrorReason(error));
-			if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+			if (!task.prefetch || isCurrentViewerPageKey(task.key, task.mode)) refreshWidget();
 		}
 		pumpViewerImageQueue();
 		if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
@@ -2813,9 +2816,9 @@ function scheduleViewerFullImageLoad(viewer, page, key, mode) {
 }
 
 function getViewerFullImageState(viewer, page, mode) {
-	mode = mode === 'resample' ? 'resample' : 'full';
+	mode = normalizeViewerImageMode(mode);
 	if (!page || !page.url) return { loading: false, error: '', src: '', unavailable: true, mode: mode, fallback: false };
-	var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
+	var key = viewerFullImageKey(viewerGalleryKey(viewer), page, mode);
 	var wasVisible = viewerImageVisibleKeys.has(key);
 	if (viewerImageVisibleNow) viewerImageVisibleNow.add(key);
 	else viewerImageVisibleKeys.add(key);
@@ -2842,8 +2845,8 @@ function retryViewerFullImage(pageIndex) {
 	var index = Number(pageIndex) || 1;
 	var page = findViewerPage(viewer, index);
 	if (!page || !page.url) return;
-	var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
-	var mode = viewer.imageMode === 'resample' ? 'resample' : 'full';
+	var mode = normalizeViewerImageMode(viewer.imageMode);
+	var key = viewerFullImageKey(viewerGalleryKey(viewer), page, mode);
 	viewerImageErrors.delete(key);
 	viewerImageAutoRetries.delete(key);
 	if (viewerImagePending.has(key)) return;
@@ -2895,11 +2898,11 @@ function viewerPrefetchCandidates(viewer) {
 	return pages;
 }
 
-function isCurrentViewerPageKey(key) {
+function isCurrentViewerPageKey(key, mode) {
 	if (!lastViewerContext) return false;
 	var page = findViewerPage(lastViewerContext, lastViewerContext.pageIndex || 1);
 	if (!page) return false;
-	return viewerFullImageKey(viewerGalleryKey(lastViewerContext), page) === key;
+	return viewerFullImageKey(viewerGalleryKey(lastViewerContext), page, mode) === key;
 }
 
 function scheduleViewerPrefetch(viewer, mode) {
@@ -2912,7 +2915,7 @@ function scheduleViewerPrefetch(viewer, mode) {
 	for (var i = 0; i < candidates.length; i++) {
 		var page = findViewerPage(viewer, candidates[i]);
 		if (!page || !page.url) continue;
-		var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
+		var key = viewerFullImageKey(viewerGalleryKey(viewer), page, mode);
 		if (viewerImageCache.has(key) || viewerImagePending.has(key) || viewerImageErrors.has(key)) continue;
 		nextPage = page;
 		nextKey = key;

@@ -52,9 +52,9 @@ describe('createViewerImageCache', () => {
     expect(() => revokeViewerImageEntry({ src: 'x' })).not.toThrow();
   });
 
-  it('uses a 40-entry / 100 MB default budget and evicts by bytes while revoking object URLs', () => {
+  it('uses a 80-entry / 100 MB default budget and evicts by bytes while revoking object URLs', () => {
     const defaults = createViewerImageCache();
-    expect(defaults.maxEntries).toBe(40);
+    expect(defaults.maxEntries).toBe(80);
     expect(defaults.maxBytes).toBe(100 * 1024 * 1024);
     const revoke = vi.fn();
     const cache = createViewerImageCache(10, 100);
@@ -93,6 +93,23 @@ describe('createViewerImageCache', () => {
     expect(cache.has('small')).toBe(true);
     expect(cache.bytes()).toBe(10);
     expect(revoke).toHaveBeenCalledWith('blob:big');
+  });
+
+  it('shares one LRU pool across galleries and image modes', () => {
+    const revoke = vi.fn();
+    const cache = createViewerImageCache(3);
+    const entry = (name) => ({ src: `blob:${name}`, objectUrl: `blob:${name}`, revokeObjectURL: revoke });
+    cache.set('4435713:1:https://e-hentai.org/s/a/4435713-1:resample', entry('g1-p1-resample'));
+    cache.set('4435713:1:https://e-hentai.org/s/a/4435713-1:full', entry('g1-p1-full'));
+    cache.set('4435725:1:https://e-hentai.org/s/a/4435725-1:resample', entry('g2-p1-resample'));
+    expect(cache.get('4435713:1:https://e-hentai.org/s/a/4435713-1:resample')).toMatchObject({ src: 'blob:g1-p1-resample' });
+    cache.set('4435725:1:https://e-hentai.org/s/a/4435725-1:full', entry('g2-p1-full'));
+    expect(cache.size()).toBe(3);
+    expect(cache.has('4435713:1:https://e-hentai.org/s/a/4435713-1:full')).toBe(false);
+    expect(revoke).toHaveBeenCalledWith('blob:g1-p1-full');
+    expect(cache.has('4435713:1:https://e-hentai.org/s/a/4435713-1:resample')).toBe(true);
+    expect(cache.has('4435725:1:https://e-hentai.org/s/a/4435725-1:resample')).toBe(true);
+    expect(cache.has('4435725:1:https://e-hentai.org/s/a/4435725-1:full')).toBe(true);
   });
 });
 

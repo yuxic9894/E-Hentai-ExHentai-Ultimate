@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.92');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.93');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -2093,7 +2093,7 @@ describe('built userscript viewer prefetch smoke test', () => {
     }
   });
 
-  it('clears the previous gallery cache when a different gallery loads and reloads it when returning', async () => {
+  it('keeps the previous gallery cache when switching galleries and reuses it when returning', async () => {
     function persistGalleryHtml(title, gid, pageCount) {
       let anchors = '';
       for (let i = 1; i <= pageCount; i++) {
@@ -2190,9 +2190,9 @@ describe('built userscript viewer prefetch smoke test', () => {
         const sr = getShadow(w);
         const gallery = sr && sr.querySelector('.ehD-viewer-gallery');
         const img = sr && sr.querySelector('.ehD-viewer-full-img');
-        return !!(gallery && gallery.textContent === 'Second Gallery Title' && img && img.getAttribute('src').startsWith('blob:persist-'));
+        return !!(gallery && gallery.textContent === 'Second Gallery Title' && img && img.getAttribute('src').startsWith('blob:persist-') && img.getAttribute('src') !== 'blob:persist-1');
       });
-      expect(revoked).toContain('blob:persist-1');
+      expect(revoked).not.toContain('blob:persist-1');
       expect(imageRequests.filter((url) => url.includes('resample-4435725-1.jpg')).length).toBe(1);
 
       pressViewerKey(w, 'ArrowUp');
@@ -2200,17 +2200,18 @@ describe('built userscript viewer prefetch smoke test', () => {
         const sr = getShadow(w);
         const gallery = sr && sr.querySelector('.ehD-viewer-gallery');
         const img = sr && sr.querySelector('.ehD-viewer-full-img');
-        return !!(gallery && gallery.textContent === 'First Gallery Title' && img && img.getAttribute('src').startsWith('blob:persist-') && img.getAttribute('src') !== 'blob:persist-1');
+        return !!(gallery && gallery.textContent === 'First Gallery Title' && img && img.getAttribute('src') === 'blob:persist-1');
       });
-      expect(pageRequests.filter((url) => url.includes('4435713-1')).length).toBe(2);
-      expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(2);
+      expect(revoked).not.toContain('blob:persist-1');
+      expect(pageRequests.filter((url) => url.includes('4435713-1')).length).toBe(1);
+      expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(1);
       expect(errors).toEqual([]);
     } finally {
       w.close();
     }
   });
 
-  it('clears cached images when the viewer image mode changes while the viewer is closed', async () => {
+  it('keeps cached images per mode when the viewer image mode changes while the viewer is closed', async () => {
     const { w, errors, stored, pageRequests, imageRequests, revoked } = setupPrefetchEnv(
       { 'viewer-image': 'resample', 'viewer-batch': 1 },
       { pageCount: 3, fullImages: true }
@@ -2231,7 +2232,8 @@ describe('built userscript viewer prefetch smoke test', () => {
       expect(getShadow(w).querySelector('[data-action="set-viewer-image"][data-value="sprite"]')).toBeNull();
       getShadow(w).querySelector('[data-action="set-viewer-image"][data-value="full"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await waitFor(() => JSON.parse(stored['ehD-setting'])['viewer-image'] === 'full');
-      await waitFor(() => revoked.includes('blob:prefetch-1'));
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 40));
+      expect(revoked).not.toContain('blob:prefetch-1');
       expect(pageRequests.filter((url) => /-1$/.test(url)).length).toBe(1);
 
       getShadow(w).querySelector('[data-action="tab"][data-tab="current"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -2239,8 +2241,10 @@ describe('built userscript viewer prefetch smoke test', () => {
       await waitFor(() => {
         const sr = getShadow(w);
         const img = sr && sr.querySelector('.ehD-viewer-full-img');
-        return !!(img && img.getAttribute('src').startsWith('blob:'));
+        const button = sr && sr.querySelector('.ehD-viewer-mode');
+        return !!(button && button.getAttribute('data-mode') === 'full' && img && img.getAttribute('src').startsWith('blob:') && img.getAttribute('src') !== 'blob:prefetch-1');
       });
+      const fullSrc = getShadow(w).querySelector('.ehD-viewer-full-img').getAttribute('src');
       expect(getShadow(w).querySelector('.ehD-viewer-mode').getAttribute('data-mode')).toBe('full');
       expect(getShadow(w).querySelector('.ehD-viewer-sprite')).toBeNull();
       expect(imageRequests.filter((url) => url.includes('/full/1.jpg')).length).toBe(2);
@@ -2250,9 +2254,18 @@ describe('built userscript viewer prefetch smoke test', () => {
         const sr = getShadow(w);
         const button = sr && sr.querySelector('.ehD-viewer-mode');
         const img = sr && sr.querySelector('.ehD-viewer-full-img');
-        return !!(button && button.getAttribute('data-mode') === 'resample' && img && img.getAttribute('src').startsWith('blob:'));
+        return !!(button && button.getAttribute('data-mode') === 'resample' && img && img.getAttribute('src') === 'blob:prefetch-1');
       });
-      expect(imageRequests.filter((url) => url.includes('/full/1.jpg')).length).toBe(3);
+      expect(imageRequests.filter((url) => url.includes('/full/1.jpg')).length).toBe(2);
+
+      getShadow(w).querySelector('.ehD-viewer-mode').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const button = sr && sr.querySelector('.ehD-viewer-mode');
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(button && button.getAttribute('data-mode') === 'full' && img && img.getAttribute('src') === fullSrc);
+      });
+      expect(imageRequests.filter((url) => url.includes('/full/1.jpg')).length).toBe(2);
       expect(errors).toEqual([]);
     } finally {
       w.close();
@@ -2623,7 +2636,7 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
     }
   });
 
-  it('reuses the cached viewer image across listing and queue sources and resets for a different gallery', async () => {
+  it('reuses the cached viewer image across listing and queue sources and galleries', async () => {
     const list = {
       version: 1,
       activeId: null,
@@ -2686,7 +2699,7 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
         const img = sr && sr.querySelector('.ehD-viewer-full-img');
         return !!(gallery && gallery.textContent === 'Second Gallery Title' && img && img.getAttribute('src').startsWith('blob:cache-') && img.getAttribute('src') !== 'blob:cache-1');
       });
-      expect(revoked).toContain('blob:cache-1');
+      expect(revoked).not.toContain('blob:cache-1');
       expect(imageRequests.filter((url) => url.includes('resample-4435725-1.jpg')).length).toBe(1);
 
       pressKey(w, 'ArrowUp');
@@ -2694,9 +2707,11 @@ describe('built userscript viewer cache stability and retry smoke test', () => {
         const sr = getShadow(w);
         const gallery = sr && sr.querySelector('.ehD-viewer-gallery');
         const img = sr && sr.querySelector('.ehD-viewer-full-img');
-        return !!(gallery && gallery.textContent === 'First Gallery Title' && img && img.getAttribute('src').startsWith('blob:cache-') && img.getAttribute('src') !== 'blob:cache-1');
+        return !!(gallery && gallery.textContent === 'First Gallery Title' && img && img.getAttribute('src') === 'blob:cache-1');
       });
-      expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(2);
+      expect(revoked).not.toContain('blob:cache-1');
+      expect(pageRequests.filter((url) => url.includes('4435713-1')).length).toBe(1);
+      expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(1);
       expect(errors).toEqual([]);
     } finally {
       w.close();

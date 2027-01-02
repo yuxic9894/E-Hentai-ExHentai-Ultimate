@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.92
+// @version      2.0.93
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8102,7 +8102,7 @@
   var PANEL_DOCK_MODES = ["tl", "tr", "bl", "br"];
   var PANEL_EXPAND_ZOOMS = ["1.25", "1.5"];
   var IMAGE_CONVERT_JPEG_QUALITY = 0.92;
-  var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 40;
+  var VIEWER_IMAGE_CACHE_MAX_ENTRIES = 80;
   var VIEWER_IMAGE_CACHE_MAX_BYTES = 100 * 1024 * 1024;
   var VIEWER_IMAGE_CONCURRENCY = 3;
   var VIEWER_IMAGE_MAX_AUTO_RETRIES = 2;
@@ -18379,7 +18379,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.92 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.93 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19463,7 +19463,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.92";
+  var VERSION = "2.0.93";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -26479,8 +26479,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (!gid && viewer.id !== void 0 && viewer.id !== null) gid = String(viewer.id);
     return gid;
   }
-  function viewerFullImageKey(galleryKey, page) {
-    return String(galleryKey || "") + ":" + String(page && page.index || 0) + ":" + String(page && page.url || "");
+  function normalizeViewerImageMode(mode) {
+    return mode === "resample" ? "resample" : "full";
+  }
+  function viewerFullImageKey(galleryKey, page, mode) {
+    return String(galleryKey || "") + ":" + String(page && page.index || 0) + ":" + String(page && page.url || "") + ":" + normalizeViewerImageMode(mode);
   }
   function stopViewerPrefetchTimer() {
     if (viewerPrefetchTimer !== null) {
@@ -26513,7 +26516,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     viewerImageErrors.clear();
     viewerImageAutoRetries.clear();
     viewerImageVisibleKeys = /* @__PURE__ */ new Set();
-    viewerImageCache.clear();
   }
   function viewerFullImageErrorReason(error) {
     var kind = error && error.kind;
@@ -26580,7 +26582,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (viewerImagePending.get(task.key) === pending) viewerImagePending.delete(task.key);
       if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
       viewerImageErrors.set(task.key, viewerFullImageErrorReason(error));
-      if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+      if (!task.prefetch || isCurrentViewerPageKey(task.key, task.mode)) refreshWidget();
       pumpViewerImageQueue();
       if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
       return;
@@ -26597,7 +26599,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       viewerImageErrors.delete(task.key);
       viewerImageAutoRetries.delete(task.key);
       viewerImageCache.set(task.key, entry);
-      if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+      if (!task.prefetch || isCurrentViewerPageKey(task.key, task.mode)) refreshWidget();
       pumpViewerImageQueue();
       if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
     }, function(error) {
@@ -26607,7 +26609,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (task.prefetch && viewerPrefetchKey === task.key) viewerPrefetchKey = null;
       if (!isAbortError(error)) {
         viewerImageErrors.set(task.key, viewerFullImageErrorReason(error));
-        if (!task.prefetch || isCurrentViewerPageKey(task.key)) refreshWidget();
+        if (!task.prefetch || isCurrentViewerPageKey(task.key, task.mode)) refreshWidget();
       }
       pumpViewerImageQueue();
       if (task.prefetch) scheduleViewerPrefetch(lastViewerContext, lastViewerContext ? lastViewerContext.imageMode : task.mode);
@@ -26638,9 +26640,9 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     enqueueViewerImageLoad(viewer, page, key, mode, false);
   }
   function getViewerFullImageState(viewer, page, mode) {
-    mode = mode === "resample" ? "resample" : "full";
+    mode = normalizeViewerImageMode(mode);
     if (!page || !page.url) return { loading: false, error: "", src: "", unavailable: true, mode, fallback: false };
-    var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
+    var key = viewerFullImageKey(viewerGalleryKey(viewer), page, mode);
     var wasVisible = viewerImageVisibleKeys.has(key);
     if (viewerImageVisibleNow) viewerImageVisibleNow.add(key);
     else viewerImageVisibleKeys.add(key);
@@ -26666,8 +26668,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     var index = Number(pageIndex) || 1;
     var page = findViewerPage(viewer, index);
     if (!page || !page.url) return;
-    var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
-    var mode = viewer.imageMode === "resample" ? "resample" : "full";
+    var mode = normalizeViewerImageMode(viewer.imageMode);
+    var key = viewerFullImageKey(viewerGalleryKey(viewer), page, mode);
     viewerImageErrors.delete(key);
     viewerImageAutoRetries.delete(key);
     if (viewerImagePending.has(key)) return;
@@ -26715,11 +26717,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     }
     return pages;
   }
-  function isCurrentViewerPageKey(key) {
+  function isCurrentViewerPageKey(key, mode) {
     if (!lastViewerContext) return false;
     var page = findViewerPage(lastViewerContext, lastViewerContext.pageIndex || 1);
     if (!page) return false;
-    return viewerFullImageKey(viewerGalleryKey(lastViewerContext), page) === key;
+    return viewerFullImageKey(viewerGalleryKey(lastViewerContext), page, mode) === key;
   }
   function scheduleViewerPrefetch(viewer, mode) {
     if (!viewer) return;
@@ -26731,7 +26733,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     for (var i = 0; i < candidates.length; i++) {
       var page = findViewerPage(viewer, candidates[i]);
       if (!page || !page.url) continue;
-      var key = viewerFullImageKey(viewerGalleryKey(viewer), page);
+      var key = viewerFullImageKey(viewerGalleryKey(viewer), page, mode);
       if (viewerImageCache.has(key) || viewerImagePending.has(key) || viewerImageErrors.has(key)) continue;
       nextPage = page;
       nextKey = key;
