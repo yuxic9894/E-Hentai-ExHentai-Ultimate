@@ -257,17 +257,16 @@ describe('createQrScanner', () => {
         return [];
       },
       parsePageCount: (doc) => (doc === 'chunk1' ? 2 : 1),
-      thumbConcurrency: 2,
       chunkDelayMs: 0,
       ...overrides.deps,
     };
     return { deps, state };
   }
 
-  it('scans cached pages, honors the range, and caches per-page results', async () => {
+  it('scans cached pages from the last selected page backwards, honors the range, and caches per-page results', async () => {
     const pages = makePages(5);
     const { deps, state } = makeDeps({
-      isQr: (page) => page.index === 2 || page.index === 4,
+      isQr: (page) => page.index >= 3,
       deps: {
         getCachedPages: (ref) => (ref.gid === '100' ? { pages, totalPages: 5, perPage: 5, pageCount: 1, complete: true } : null),
       },
@@ -275,54 +274,63 @@ describe('createQrScanner', () => {
     const scanner = createQrScanner(deps);
     const ref = { gid: '100', url: 'https://e-hentai.org/g/100/tok/' };
 
-    const first = await scanner.scanGallery(ref, { range: '2-4', excludedPages: [] }, {});
+    const first = await scanner.scanGallery(ref, { range: '4-5', excludedPages: [] }, {});
     expect(first.cancelled).toBe(false);
-    expect(first.qr).toEqual([2, 4]);
-    expect(first.scanned).toBe(3);
+    expect(first.qr).toEqual([4, 5]);
+    expect(first.scanned).toBe(2);
     expect(first.failed).toBe(0);
     expect(first.totalPages).toBe(5);
-    expect(state.detectCalls.slice().sort()).toEqual([2, 3, 4]);
+    expect(state.detectCalls).toEqual([5, 4]);
 
     const fetchCountAfterFirst = state.fetchImageCalls.length;
     const second = await scanner.scanGallery(ref, { range: '', excludedPages: [] }, {});
-    expect(second.qr).toEqual([2, 4]);
+    expect(second.qr).toEqual([3, 4, 5]);
     expect(second.scanned).toBe(2);
+    expect(state.detectCalls).toEqual([5, 4, 3, 2]);
     expect(state.fetchImageCalls.length).toBe(fetchCountAfterFirst + 1);
-    expect(state.fetchImageCalls[fetchCountAfterFirst].url).toBe('https://hath.network/c2/sheet-2.webp');
+    expect(state.fetchImageCalls[fetchCountAfterFirst].url).toBe('https://hath.network/c2/sheet-0.webp');
 
-    expect(scanner.getQrPages('100')).toEqual([2, 4]);
-    expect(scanner.getResult('100', 2)).toBe(true);
-    expect(scanner.getResult('100', 3)).toBe(false);
+    const fetchCountAfterSecond = state.fetchImageCalls.length;
+    const detectCountAfterSecond = state.detectCalls.length;
+    const third = await scanner.scanGallery(ref, { range: '', excludedPages: [] }, {});
+    expect(third.qr).toEqual([3, 4, 5]);
+    expect(third.scanned).toBe(0);
+    expect(state.fetchImageCalls.length).toBe(fetchCountAfterSecond);
+    expect(state.detectCalls.length).toBe(detectCountAfterSecond);
+
+    expect(scanner.getQrPages('100')).toEqual([3, 4, 5]);
+    expect(scanner.getResult('100', 2)).toBe(false);
+    expect(scanner.getResult('100', 3)).toBe(true);
     expect(scanner.getResult('100', 99)).toBeUndefined();
     scanner.setResult('100', 1, true);
-    expect(scanner.getQrPages('100')).toEqual([1, 2, 4]);
+    expect(scanner.getQrPages('100')).toEqual([1, 3, 4, 5]);
     scanner.setResult('100', 1, 'bad');
     expect(scanner.getResult('100', 1)).toBe(true);
   });
 
   it('skips pages already excluded and shares cached sprite sheet bytes', async () => {
-    const pages = makePages(3);
+    const pages = makePages(4);
     const { deps, state } = makeDeps({
-      isQr: (page) => page.index === 2,
+      isQr: (page) => page.index === 3 || page.index === 4,
       deps: {
-        getCachedPages: () => ({ pages, totalPages: 3, perPage: 3, pageCount: 1 }),
+        getCachedPages: () => ({ pages, totalPages: 4, perPage: 4, pageCount: 1 }),
       },
     });
     const scanner = createQrScanner(deps);
     const result = await scanner.scanGallery({ gid: '101', url: 'https://e-hentai.org/g/101/tok/' }, { range: '', excludedPages: [2] }, {});
-    expect(result.qr).toEqual([]);
-    expect(state.detectCalls.slice().sort()).toEqual([1, 3]);
+    expect(result.qr).toEqual([3, 4]);
+    expect(state.detectCalls).toEqual([4, 3, 1]);
     expect(state.fetchImageCalls.length).toBe(2);
     expect(new Set(state.fetchImageCalls.map((call) => call.url)).size).toBe(2);
   });
 
-  it('fetches missing gallery chunks and reports QR pages incrementally', async () => {
+  it('fetches missing gallery chunks from the last page and reports QR pages incrementally', async () => {
     const cachedPages = [
       { index: 1, name: 'p1', thumb: 't1' },
       { index: 2, name: 'p2', thumb: 't2' },
     ];
     const { deps, state } = makeDeps({
-      isQr: (page) => page.index === 3,
+      isQr: (page) => page.index === 3 || page.index === 4,
       deps: {
         getCachedPages: () => ({ pages: cachedPages, totalPages: 4, perPage: 2, pageCount: 2 }),
         fetchPage: (url) => {
@@ -337,22 +345,23 @@ describe('createQrScanner', () => {
       onQrPages: (list) => reports.push(list.slice()),
     });
     expect(state.fetchPageCalls).toEqual(['https://e-hentai.org/g/200/tok/?p=1']);
-    expect(result.qr).toEqual([3]);
-    expect(result.scanned).toBe(4);
-    expect(reports[reports.length - 1]).toEqual([3]);
-    expect(state.detectCalls.slice().sort()).toEqual([1, 2, 3, 4]);
+    expect(result.qr).toEqual([3, 4]);
+    expect(result.scanned).toBe(3);
+    expect(reports).toEqual([[4], [3, 4]]);
+    expect(state.detectCalls).toEqual([4, 3, 2]);
 
     const fetchBefore = state.fetchPageCalls.length;
     const detectBefore = state.detectCalls.length;
     const again = await scanner.scanGallery({ gid: '200', url: 'https://e-hentai.org/g/200/tok/' }, { range: '', excludedPages: [] }, {});
-    expect(again.qr).toEqual([3]);
+    expect(again.qr).toEqual([3, 4]);
+    expect(again.scanned).toBe(0);
     expect(state.fetchPageCalls.length).toBe(fetchBefore);
     expect(state.detectCalls.length).toBe(detectBefore);
   });
 
   it('loads the base gallery chunk when total pages are unknown', async () => {
     const { deps, state } = makeDeps({
-      isQr: (page) => page.index === 2,
+      isQr: (page) => page.index === 3,
       deps: {
         getCachedPages: () => null,
         fetchPage: (url) => {
@@ -374,25 +383,107 @@ describe('createQrScanner', () => {
     const result = await scanner.scanGallery({ gid: '201', url: 'https://e-hentai.org/g/201/tok/' }, { range: '', excludedPages: [] }, {});
     expect(state.fetchPageCalls).toEqual(['https://e-hentai.org/g/201/tok/?p=0']);
     expect(result.totalPages).toBe(3);
-    expect(result.qr).toEqual([2]);
-    expect(result.scanned).toBe(3);
+    expect(result.qr).toEqual([3]);
+    expect(result.scanned).toBe(2);
+    expect(state.detectCalls).toEqual([3, 2]);
   });
 
-  it('limits thumbnail detection concurrency', async () => {
+  it('scans thumbnails one at a time in reverse page order', async () => {
     const pages = makePages(6);
     const { deps, state } = makeDeps({
-      detectDelayMs: 8,
-      isQr: (page) => page.index === 6,
+      detectDelayMs: 4,
+      isQr: (page) => page.index >= 4,
       deps: {
         getCachedPages: () => ({ pages, totalPages: 6, perPage: 6, pageCount: 1 }),
       },
     });
     const scanner = createQrScanner(deps);
     const result = await scanner.scanGallery({ gid: '300', url: 'https://e-hentai.org/g/300/tok/' }, { range: '', excludedPages: [] }, {});
-    expect(result.qr).toEqual([6]);
+    expect(result.qr).toEqual([4, 5, 6]);
+    expect(result.scanned).toBe(4);
+    expect(state.detectCalls).toEqual([6, 5, 4, 3]);
+    expect(state.maxActiveDetects).toBe(1);
+  });
+
+  it('stops at the first clean page from the end without fetching extra chunks', async () => {
+    const { deps, state } = makeDeps({
+      isQr: (page) => page.index >= 26,
+      deps: {
+        getCachedPages: () => ({ pages: [], totalPages: 30, perPage: 5, pageCount: 6 }),
+        parsePages: (doc) => {
+          const chunk = Number(String(doc).replace('chunk-', ''));
+          const list = [];
+          for (let i = 0; i < 5; i++) list.push({ name: `p${chunk * 5 + i + 1}`, thumb: `t${chunk * 5 + i + 1}` });
+          return list;
+        },
+        parsePageCount: () => 6,
+        fetchPage: (url) => {
+          state.fetchPageCalls.push(url);
+          const chunk = /[?&]p=(\d+)/.exec(url)[1];
+          return { promise: Promise.resolve({ responseText: `chunk-${chunk}` }), abort: vi.fn() };
+        },
+      },
+    });
+    const scanner = createQrScanner(deps);
+    const result = await scanner.scanGallery({ gid: '310', url: 'https://e-hentai.org/g/310/tok/' }, { range: '', excludedPages: [] }, {});
+    expect(state.fetchPageCalls).toEqual([
+      'https://e-hentai.org/g/310/tok/?p=5',
+      'https://e-hentai.org/g/310/tok/?p=4',
+    ]);
+    expect(state.detectCalls).toEqual([30, 29, 28, 27, 26, 25]);
+    expect(result.qr).toEqual([26, 27, 28, 29, 30]);
     expect(result.scanned).toBe(6);
-    expect(state.maxActiveDetects).toBeLessThanOrEqual(2);
-    expect(state.maxActiveDetects).toBe(2);
+    expect(result.failed).toBe(0);
+  });
+
+  it('scans to the first page when every page contains a QR code', async () => {
+    const { deps, state } = makeDeps({
+      isQr: () => true,
+      deps: {
+        getCachedPages: () => ({ pages: [], totalPages: 6, perPage: 2, pageCount: 3 }),
+        parsePages: (doc) => {
+          const chunk = Number(String(doc).replace('chunk-', ''));
+          return [
+            { name: `p${chunk * 2 + 1}`, thumb: `t${chunk * 2 + 1}` },
+            { name: `p${chunk * 2 + 2}`, thumb: `t${chunk * 2 + 2}` },
+          ];
+        },
+        parsePageCount: () => 3,
+        fetchPage: (url) => {
+          state.fetchPageCalls.push(url);
+          const chunk = /[?&]p=(\d+)/.exec(url)[1];
+          return { promise: Promise.resolve({ responseText: `chunk-${chunk}` }), abort: vi.fn() };
+        },
+      },
+    });
+    const scanner = createQrScanner(deps);
+    const result = await scanner.scanGallery({ gid: '311', url: 'https://e-hentai.org/g/311/tok/' }, { range: '', excludedPages: [] }, {});
+    expect(state.fetchPageCalls).toEqual([
+      'https://e-hentai.org/g/311/tok/?p=2',
+      'https://e-hentai.org/g/311/tok/?p=1',
+      'https://e-hentai.org/g/311/tok/?p=0',
+    ]);
+    expect(state.detectCalls).toEqual([6, 5, 4, 3, 2, 1]);
+    expect(result.qr).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(result.scanned).toBe(6);
+    expect(result.failed).toBe(0);
+  });
+
+  it('scans only the last page when it has no QR code', async () => {
+    const pages = makePages(6);
+    const { deps, state } = makeDeps({
+      isQr: () => false,
+      deps: {
+        getCachedPages: () => ({ pages, totalPages: 6, perPage: 6, pageCount: 1 }),
+      },
+    });
+    const scanner = createQrScanner(deps);
+    const result = await scanner.scanGallery({ gid: '312', url: 'https://e-hentai.org/g/312/tok/' }, { range: '', excludedPages: [] }, {});
+    expect(result.qr).toEqual([]);
+    expect(result.scanned).toBe(1);
+    expect(result.failed).toBe(0);
+    expect(state.detectCalls).toEqual([6]);
+    expect(state.fetchImageCalls.length).toBe(1);
   });
 
   it('does not cache fetch failures but caches decode failures', async () => {
@@ -425,7 +516,7 @@ describe('createQrScanner', () => {
     const second = await scanner.scanGallery(ref, { range: '', excludedPages: [] }, {});
     expect(second.qr).toEqual([2]);
     expect(second.failed).toBe(1);
-    expect(state.detectCalls.slice().sort()).toEqual([1, 2]);
+    expect(state.detectCalls).toEqual([2, 1]);
 
     failDecode = false;
     const detectBefore = state.detectCalls.filter((index) => index === 1).length;

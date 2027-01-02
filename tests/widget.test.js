@@ -363,7 +363,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.89');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.90');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1318,8 +1318,8 @@ describe('settings tab', () => {
       const field = row.querySelector('[data-setting]');
       return field ? field.dataset.setting : null;
     }).filter(Boolean);
-    expect(keys.slice(0, 3)).toEqual(['auto-favorite', 'compression-level', 'store-in-fs']);
-    expect(Array.from(shadow.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting).slice(0, 4)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
+    expect(keys.slice(0, 4)).toEqual(['auto-favorite', 'qr-filter', 'compression-level', 'store-in-fs']);
+    expect(Array.from(shadow.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting).slice(0, 5)).toEqual(['auto-favorite', 'favorite-category', 'qr-filter', 'compression-level', 'store-in-fs']);
     const checkbox = shadow.querySelector('[data-setting="auto-favorite"]');
     const select = shadow.querySelector('[data-setting="favorite-category"]');
     const favoriteRow = checkbox.closest('.ehD-setting-row');
@@ -4276,7 +4276,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.89');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.90');
     widget.destroy();
   });
 

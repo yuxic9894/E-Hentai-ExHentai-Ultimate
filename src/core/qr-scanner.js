@@ -28,7 +28,6 @@ function createQrScanner(deps) {
 	var createContext = typeof deps.createContext === 'function' ? deps.createContext : null;
 	var detectThumb = typeof deps.detectThumb === 'function' ? deps.detectThumb : function () { return Promise.resolve(null); };
 	var detectImage = typeof deps.detectImage === 'function' ? deps.detectImage : function () { return Promise.resolve(null); };
-	var thumbConcurrency = Math.max(1, Number(deps.thumbConcurrency) || 3);
 	var chunkDelayMs = deps.chunkDelayMs === undefined ? 120 : Math.max(0, Number(deps.chunkDelayMs) || 0);
 
 	var pageResults = new Map();
@@ -172,34 +171,6 @@ function createQrScanner(deps) {
 		}
 	}
 
-	async function scanPageBatch(ref, gid, pages, token, alive, summary, qrSet) {
-		var queue = pages.slice();
-		if (!queue.length) return;
-		var workerCount = Math.min(thumbConcurrency, queue.length);
-		var runWorker = async function () {
-			while (queue.length && alive()) {
-				var page = queue.shift();
-				if (!page) continue;
-				var value = await detectPageThumb(ref, gid, page, token, alive);
-				if (!alive()) return;
-				if (value === true) {
-					qrSet.add(page.index);
-					summary.scanned++;
-				}
-				else if (value === false) {
-					summary.scanned++;
-				}
-				else {
-					summary.failed++;
-				}
-				await yieldToMain();
-			}
-		};
-		var workers = [];
-		for (var i = 0; i < workerCount; i++) workers.push(runWorker());
-		await Promise.all(workers);
-	}
-
 	async function scanGallery(ref, options, opts) {
 		opts = opts || {};
 		options = options || {};
@@ -304,76 +275,89 @@ function createQrScanner(deps) {
 			};
 			var results = resultMap(gid);
 			var pending = new Set();
-			for (var p = 1; p <= totalPages; p++) {
+			var stopped = false;
+			for (var p = totalPages; p >= 1; p--) {
 				if (!inSelection(p)) continue;
 				if (results.has(p)) {
-					if (results.get(p) === true) qrSet.add(p);
-					continue;
+					if (results.get(p) === true) {
+						qrSet.add(p);
+						continue;
+					}
+					break;
 				}
 				if (existingExcluded.has(p)) continue;
 				pending.add(p);
 			}
 			report();
-			var processAvailable = async function () {
-				var ready = [];
+			await Promise.resolve();
+			var highestPending = function () {
+				var best = 0;
 				pending.forEach(function (index) {
-					if (pagesByIndex.has(index)) ready.push(index);
-				});
-				if (!ready.length) return;
-				ready.sort(function (a, b) { return a - b; });
-				var pages = [];
-				for (var r = 0; r < ready.length; r++) {
-					pending.delete(ready[r]);
-					pages.push(pagesByIndex.get(ready[r]));
-				}
-				await scanPageBatch(ref, gid, pages, token, alive, summary, qrSet);
-				report();
-			};
-			var nextMissingChunk = function () {
-				var best = null;
-				pending.forEach(function (index) {
-					if (pagesByIndex.has(index)) return;
-					var chunk = Math.floor((index - 1) / perPage);
-					if (loadedChunks.has(chunk)) return;
-					if (best === null || chunk < best) best = chunk;
+					if (index > best) best = index;
 				});
 				return best;
 			};
-			await processAvailable();
 			var fetchedChunks = 0;
-			while (alive() && pending.size > 0) {
-				var nextChunk = nextMissingChunk();
-				if (nextChunk === null) break;
-				if (fetchedChunks > 0 && chunkDelayMs > 0) await waitDelay(chunkDelayMs);
-				if (!alive()) break;
-				var chunkData = await loadChunk(ref, nextChunk, token, alive);
-				loadedChunks.add(nextChunk);
-				fetchedChunks++;
-				if (!alive()) break;
-				if (chunkData) {
-					if (chunkData.pageCount) pageCount = Math.max(pageCount, chunkData.pageCount);
-					var list = chunkData.pages || [];
-					var start = nextChunk === 0 ? 0 : nextChunk * perPage;
-					if (nextChunk > 0 && totalPages > 0 && pageCount > 0 && nextChunk === pageCount - 1 && list.length > 0 && list.length < perPage) {
-						start = Math.max(0, totalPages - list.length);
+			while (alive() && !stopped && pending.size > 0) {
+				var index = highestPending();
+				if (!index) break;
+				if (!pagesByIndex.has(index)) {
+					var chunk = Math.floor((index - 1) / perPage);
+					if (!loadedChunks.has(chunk)) {
+						if (fetchedChunks > 0 && chunkDelayMs > 0) await waitDelay(chunkDelayMs);
+						if (!alive()) break;
+						var chunkData = await loadChunk(ref, chunk, token, alive);
+						loadedChunks.add(chunk);
+						fetchedChunks++;
+						if (!alive()) break;
+						if (chunkData) {
+							if (chunkData.pageCount) pageCount = Math.max(pageCount, chunkData.pageCount);
+							var list = chunkData.pages || [];
+							var start = chunk === 0 ? 0 : chunk * perPage;
+							if (chunk > 0 && totalPages > 0 && pageCount > 0 && chunk === pageCount - 1 && list.length > 0 && list.length < perPage) {
+								start = Math.max(0, totalPages - list.length);
+							}
+							for (var ci = 0; ci < list.length; ci++) {
+								var pageIndex = start + ci + 1;
+								if (!pagesByIndex.has(pageIndex)) pagesByIndex.set(pageIndex, Object.assign({}, list[ci], { index: pageIndex }));
+							}
+						}
+						else {
+							var failedInChunk = [];
+							pending.forEach(function (pendingIndex) {
+								if (Math.floor((pendingIndex - 1) / perPage) === chunk) failedInChunk.push(pendingIndex);
+							});
+							failedInChunk.forEach(function (failedIndex) {
+								pending.delete(failedIndex);
+								summary.failed++;
+							});
+							if (!failedInChunk.length) break;
+							continue;
+						}
 					}
-					for (var ci = 0; ci < list.length; ci++) {
-						var pageIndex = start + ci + 1;
-						if (!pagesByIndex.has(pageIndex)) pagesByIndex.set(pageIndex, Object.assign({}, list[ci], { index: pageIndex }));
-					}
-				}
-				else {
-					var failedInChunk = [];
-					pending.forEach(function (index) {
-						if (Math.floor((index - 1) / perPage) === nextChunk) failedInChunk.push(index);
-					});
-					failedInChunk.forEach(function (index) {
+					if (!pagesByIndex.has(index)) {
 						pending.delete(index);
 						summary.failed++;
-					});
-					if (!failedInChunk.length) break;
+						continue;
+					}
 				}
-				await processAvailable();
+				pending.delete(index);
+				var value = await detectPageThumb(ref, gid, pagesByIndex.get(index), token, alive);
+				if (!alive()) break;
+				if (value === true) {
+					qrSet.add(index);
+					summary.scanned++;
+					report();
+				}
+				else if (value === false) {
+					summary.scanned++;
+					stopped = true;
+					pending.clear();
+				}
+				else {
+					summary.failed++;
+				}
+				await yieldToMain();
 			}
 			if (pending.size > 0) {
 				if (alive()) summary.failed += pending.size;

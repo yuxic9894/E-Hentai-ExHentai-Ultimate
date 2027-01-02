@@ -728,7 +728,7 @@ describe('QR code image filtering labels', () => {
   it('labels the qr-filter setting and notices in all four languages', () => {
     const expected = {
       'zh-CN': {
-        setting: '二维码图片过滤',
+        setting: '下载过滤二维码图片 (广告图片)',
         sep: '、',
         pages: '第 3、7 页',
         pagesMore: '第 1、2 等共 25 页',
@@ -739,7 +739,7 @@ describe('QR code image filtering labels', () => {
         logSkipped: '第 3 页含二维码，已跳过',
       },
       en: {
-        setting: 'QR Code Image Filtering',
+        setting: 'Filter QR code images on download (ad images)',
         sep: ', ',
         pages: 'page 3, 7',
         pagesMore: 'page 1, 2 (25 pages in total)',
@@ -750,7 +750,7 @@ describe('QR code image filtering labels', () => {
         logSkipped: 'Page 3 contains a QR code and was skipped',
       },
       ja: {
-        setting: 'QR コード画像フィルター',
+        setting: 'ダウンロード時に QR コード画像をフィルター (広告画像)',
         sep: '、',
         pages: '3、7 ページ',
         pagesMore: '1、2 など計 25 ページ',
@@ -761,7 +761,7 @@ describe('QR code image filtering labels', () => {
         logSkipped: '3 ページに QR コードが含まれるためスキップしました',
       },
       ko: {
-        setting: 'QR 코드 이미지 필터링',
+        setting: '다운로드 시 QR 코드 이미지 필터링 (광고 이미지)',
         sep: ', ',
         pages: '3, 7 페이지',
         pagesMore: '1, 2 등 총 25 페이지',

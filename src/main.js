@@ -32,7 +32,7 @@ import { detectQrInBytes, guessImageMime, parseContentTypeHeader } from './core/
 import { createQrScanner } from './core/qr-scanner.js';
 import { state, resetDownloadState, isPageDone } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
-import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES, VIEWER_IMAGE_CONCURRENCY, VIEWER_IMAGE_MAX_AUTO_RETRIES, VIEWER_IMAGE_RETRY_DELAY_MS, QR_FILTER_MAX_DIMENSION, QR_FILTER_THUMB_CONCURRENCY, QR_FILTER_CHUNK_DELAY_MS } from './core/constants.js';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES, VIEWER_IMAGE_CONCURRENCY, VIEWER_IMAGE_MAX_AUTO_RETRIES, VIEWER_IMAGE_RETRY_DELAY_MS, QR_FILTER_MAX_DIMENSION, QR_FILTER_CHUNK_DELAY_MS } from './core/constants.js';
 import { createPageListCache } from './core/page-list-cache.js';
 import { createPageListLoader } from './core/page-list-loader.js';
 import { createViewerImageCache, loadViewerFullImage, revokeViewerImageEntry } from './core/viewer-image.js';
@@ -662,7 +662,6 @@ var qrScanner = createQrScanner({
 	createContext: createGalleryContext,
 	detectThumb: detectQrThumbBytes,
 	detectImage: detectQrFullImageBytes,
-	thumbConcurrency: QR_FILTER_THUMB_CONCURRENCY,
 	chunkDelayMs: QR_FILTER_CHUNK_DELAY_MS
 });
 

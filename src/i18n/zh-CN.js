@@ -369,7 +369,7 @@ export default {
 	's.convert-image.none': '不转换',
 	's.convert-image.jpeg': 'JPEG',
 	's.convert-image.png': 'PNG',
-	's.qr-filter': '二维码图片过滤',
+	's.qr-filter': '下载过滤二维码图片 (广告图片)',
 	's.gallery-title': '图库显示名称',
 	's.gallery-title.default': '默认标题',
 	's.gallery-title.japanese': '日文标题',

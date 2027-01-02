@@ -42,7 +42,6 @@ describe('v2 settings schema', () => {
       'panel-expand-zoom',
       'download-image',
       'convert-image',
-      'qr-filter',
       'thread-count',
       'timeout',
       'speed-detect',
@@ -52,12 +51,13 @@ describe('v2 settings schema', () => {
       'file-name',
       'auto-favorite',
       'favorite-category',
+      'qr-filter',
       'compression-level',
       'store-in-fs',
     ]);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'viewer').map((entry) => entry.key)).toEqual(['gallery-title', 'viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']);
-    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['panel-expand-zoom', 'download-image', 'convert-image', 'qr-filter', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
-    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['panel-expand-zoom', 'download-image', 'convert-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['auto-favorite', 'favorite-category', 'qr-filter', 'compression-level', 'store-in-fs']);
     expect(getSchemaEntry('auto-favorite').type).toBe('checkbox');
     expect(getSchemaEntry('auto-favorite').default).toBe(false);
     expect(getSchemaEntry('auto-favorite').disabledTitleKey).toBe('s.auto-favorite.unavailable');
@@ -82,7 +82,7 @@ describe('v2 settings schema', () => {
     expect(getSchemaEntry('convert-image').row).toBe(getSchemaEntry('download-image').row);
     expect(getSchemaEntry('qr-filter').type).toBe('checkbox');
     expect(getSchemaEntry('qr-filter').default).toBe(false);
-    expect(getSchemaEntry('qr-filter').group).toBe('basic');
+    expect(getSchemaEntry('qr-filter').group).toBe('advanced');
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
       if (key === 'theme' || key === 'language' || key === 'panel-dock') continue;
       if (key === 'speed-expired' || key === 'speed-min' || key === 'number-separator') continue;
@@ -125,7 +125,7 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-convert-image"][data-value="jpeg"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-convert-image"][data-value="png"]').getAttribute('aria-checked')).toBe('false');
-    for (const key of ['qr-filter', 'thread-count', 'timeout', 'speed-detect', 'speed-expired', 'speed-min', 'retry-count', 'number-images', 'number-separator', 'dir-name', 'file-name']) {
+    for (const key of ['thread-count', 'timeout', 'speed-detect', 'speed-expired', 'speed-min', 'retry-count', 'number-images', 'number-separator', 'dir-name', 'file-name']) {
       expect(control(panel, key), key).not.toBeNull();
     }
     for (const key of ['viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']) {
@@ -140,6 +140,7 @@ describe('renderSettingsTab', () => {
     expect(control(panel, 'dir-name').value).toBe('{subtitle} ');
     expect(control(panel, 'file-name').value).toBe('{subtitle} ');
     expect(control(panel, 'compression-level')).toBeNull();
+    expect(control(panel, 'qr-filter')).toBeNull();
   });
 
   it('renders the 浏览 subtab with the moved and new viewer settings', () => {
@@ -383,14 +384,15 @@ describe('renderSettingsTab', () => {
     const panel = renderTab({ settingsTab: 'advanced', notesOpen: true });
     expect(control(panel, 'auto-favorite')).not.toBeNull();
     expect(control(panel, 'favorite-category')).not.toBeNull();
+    expect(control(panel, 'qr-filter')).not.toBeNull();
     expect(control(panel, 'compression-level')).not.toBeNull();
     expect(control(panel, 'compression-level').getAttribute('max')).toBe('9');
     expect(control(panel, 'store-in-fs')).not.toBeNull();
     expect(Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row')).map((row) => {
       const field = row.querySelector('[data-setting]');
       return field ? field.dataset.setting : null;
-    }).slice(0, 3)).toEqual(['auto-favorite', 'compression-level', 'store-in-fs']);
-    expect(Array.from(panel.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting).slice(0, 4)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
+    }).slice(0, 4)).toEqual(['auto-favorite', 'qr-filter', 'compression-level', 'store-in-fs']);
+    expect(Array.from(panel.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting).slice(0, 5)).toEqual(['auto-favorite', 'favorite-category', 'qr-filter', 'compression-level', 'store-in-fs']);
     expect(panel.textContent).toContain(t('settings.builtin.title'));
     expect(panel.textContent).toContain(t('settings.builtin.list'));
     expect(panel.querySelector('.ehD-notes-body').hasAttribute('hidden')).toBe(false);
@@ -449,8 +451,8 @@ describe('renderSettingsTab', () => {
       const field = row.querySelector('[data-setting]');
       return field ? field.dataset.setting : null;
     }).filter(Boolean);
-    expect(keys.slice(0, 3)).toEqual(['auto-favorite', 'compression-level', 'store-in-fs']);
-    expect(Array.from(panel.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting).slice(0, 4)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
+    expect(keys.slice(0, 4)).toEqual(['auto-favorite', 'qr-filter', 'compression-level', 'store-in-fs']);
+    expect(Array.from(panel.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting).slice(0, 5)).toEqual(['auto-favorite', 'favorite-category', 'qr-filter', 'compression-level', 'store-in-fs']);
     const checkbox = control(panel, 'auto-favorite');
     const select = control(panel, 'favorite-category');
     const favoriteRow = checkbox.closest('.ehD-setting-row');
@@ -565,7 +567,10 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(control(panel, 'number-separator').value).toBe('_');
     expect(control(panel, 'dir-name').value).toBe('dir-{gid}');
     expect(control(panel, 'file-name').value).toBe('file-{title}');
-    expect(control(panel, 'qr-filter').checked).toBe(true);
+    expect(control(panel, 'qr-filter')).toBeNull();
+    const advancedPanel = renderTab({ settingsTab: 'advanced' });
+    fillSettingsPanel(advancedPanel, custom);
+    expect(control(advancedPanel, 'qr-filter').checked).toBe(true);
     expect(panel.querySelector('[data-action="set-theme"][data-value="dark"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="en"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-gallery-title"]')).toBeNull();
@@ -590,16 +595,16 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(viewerPanel.querySelector('[data-action="set-panel-expand-zoom"]')).toBeNull();
   });
 
-  it('renders the qr-filter checkbox in the basic tab and labels it in all four languages', () => {
+  it('renders the qr-filter checkbox in the advanced tab below auto-favorite and labels it in all four languages', () => {
     const expected = {
-      'zh-CN': '二维码图片过滤',
-      en: 'QR Code Image Filtering',
-      ja: 'QR コード画像フィルター',
-      ko: 'QR 코드 이미지 필터링',
+      'zh-CN': '下载过滤二维码图片 (广告图片)',
+      en: 'Filter QR code images on download (ad images)',
+      ja: 'ダウンロード時に QR コード画像をフィルター (広告画像)',
+      ko: '다운로드 시 QR 코드 이미지 필터링 (광고 이미지)',
     };
     for (const [lang, label] of Object.entries(expected)) {
       setLanguage(lang);
-      const panel = renderTab();
+      const panel = renderTab({ settingsTab: 'advanced' });
       const checkbox = control(panel, 'qr-filter');
       expect(checkbox, lang).not.toBeNull();
       expect(checkbox.type, lang).toBe('checkbox');
@@ -607,11 +612,16 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
       const row = checkbox.closest('.ehD-setting-row');
       expect(row.textContent, lang).toContain(label);
       expect(panel.querySelector('[data-setting="qr-filter"]').closest('.ehD-setting-row--pair'), lang).toBeNull();
+      const rows = Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row'));
+      const index = rows.indexOf(row);
+      expect(rows[index - 1].querySelector('[data-setting="auto-favorite"]'), lang).not.toBeNull();
+      expect(rows[index + 1].querySelector('[data-setting="compression-level"]'), lang).not.toBeNull();
+      expect(control(renderTab(), 'qr-filter'), lang).toBeNull();
     }
     setLanguage('zh-CN');
-    const checkedPanel = renderTab({ settingsDraft: normalizeSetting({ 'qr-filter': true }) });
+    const checkedPanel = renderTab({ settingsTab: 'advanced', settingsDraft: normalizeSetting({ 'qr-filter': true }) });
     expect(control(checkedPanel, 'qr-filter').checked).toBe(true);
-    const filled = renderTab();
+    const filled = renderTab({ settingsTab: 'advanced' });
     fillSettingsPanel(filled, normalizeSetting({ 'qr-filter': true }));
     expect(control(filled, 'qr-filter').checked).toBe(true);
     expect(readSettingsPanel(filled)['qr-filter']).toBe(true);
@@ -650,23 +660,27 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     fillSettingsPanel(basic, custom);
     const viewer = renderTab({ settingsTab: 'viewer' });
     fillSettingsPanel(viewer, custom);
-    const raw = Object.assign({}, readSettingsPanel(basic), readSettingsPanel(viewer));
+    const advanced = renderTab({ settingsTab: 'advanced' });
+    fillSettingsPanel(advanced, custom);
+    const raw = Object.assign({}, readSettingsPanel(basic), readSettingsPanel(viewer), readSettingsPanel(advanced));
     expect(normalizeSetting(raw)).toEqual(custom);
   });
 
   it('fills and reads advanced controls', () => {
-    const advanced = normalizeSetting({ 'compression-level': 5, 'store-in-fs': true, 'auto-favorite': true, 'favorite-category': 7 });
+    const advanced = normalizeSetting({ 'compression-level': 5, 'store-in-fs': true, 'auto-favorite': true, 'favorite-category': 7, 'qr-filter': true });
     const panel = renderTab({ settingsTab: 'advanced', favoriteAvailable: true });
     fillSettingsPanel(panel, advanced);
     expect(control(panel, 'compression-level').value).toBe('5');
     expect(control(panel, 'store-in-fs').checked).toBe(true);
     expect(control(panel, 'auto-favorite').checked).toBe(true);
     expect(control(panel, 'favorite-category').value).toBe('7');
+    expect(control(panel, 'qr-filter').checked).toBe(true);
     const raw = readSettingsPanel(panel);
     expect(raw['compression-level']).toBe(5);
     expect(raw['store-in-fs']).toBe(true);
     expect(raw['auto-favorite']).toBe(true);
     expect(raw['favorite-category']).toBe(7);
+    expect(raw['qr-filter']).toBe(true);
   });
 
   it('clamps numbers and falls back to defaults for empty values', () => {

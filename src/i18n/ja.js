@@ -369,7 +369,7 @@ export default {
 	's.convert-image.none': '変換なし',
 	's.convert-image.jpeg': 'JPEG',
 	's.convert-image.png': 'PNG',
-	's.qr-filter': 'QR コード画像フィルター',
+	's.qr-filter': 'ダウンロード時に QR コード画像をフィルター (広告画像)',
 	's.gallery-title': 'ギャラリー表示名',
 	's.gallery-title.default': 'デフォルトタイトル',
 	's.gallery-title.japanese': '日本語タイトル',

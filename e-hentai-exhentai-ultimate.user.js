@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.89
+// @version      2.0.90
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8117,7 +8117,6 @@
   var PAGE_LIST_CACHE_MAX_ENTRIES = 40;
   var PAGE_THUMB_LOAD_DELAY_MS = 2e3;
   var QR_FILTER_MAX_DIMENSION = 1024;
-  var QR_FILTER_THUMB_CONCURRENCY = 3;
   var QR_FILTER_CHUNK_DELAY_MS = 120;
   var IMAGE_MIME_PREFIXES = /* @__PURE__ */ new Set(["image", "jpg", "jpeg", "gif", "png", "bmp", "tif", "tiff", "webp", "apng"]);
   var FORBIDDEN_RESPONSE_BYTES = /* @__PURE__ */ new Set([925, 28]);
@@ -9919,7 +9918,7 @@
     "s.convert-image.none": "不转换",
     "s.convert-image.jpeg": "JPEG",
     "s.convert-image.png": "PNG",
-    "s.qr-filter": "二维码图片过滤",
+    "s.qr-filter": "下载过滤二维码图片 (广告图片)",
     "s.gallery-title": "图库显示名称",
     "s.gallery-title.default": "默认标题",
     "s.gallery-title.japanese": "日文标题",
@@ -10302,7 +10301,7 @@
     "s.convert-image.none": "None",
     "s.convert-image.jpeg": "JPEG",
     "s.convert-image.png": "PNG",
-    "s.qr-filter": "QR Code Image Filtering",
+    "s.qr-filter": "Filter QR code images on download (ad images)",
     "s.gallery-title": "Gallery display name",
     "s.gallery-title.default": "Default title",
     "s.gallery-title.japanese": "Japanese title",
@@ -10685,7 +10684,7 @@
     "s.convert-image.none": "変換なし",
     "s.convert-image.jpeg": "JPEG",
     "s.convert-image.png": "PNG",
-    "s.qr-filter": "QR コード画像フィルター",
+    "s.qr-filter": "ダウンロード時に QR コード画像をフィルター (広告画像)",
     "s.gallery-title": "ギャラリー表示名",
     "s.gallery-title.default": "デフォルトタイトル",
     "s.gallery-title.japanese": "日本語タイトル",
@@ -11068,7 +11067,7 @@
     "s.convert-image.none": "변환 안 함",
     "s.convert-image.jpeg": "JPEG",
     "s.convert-image.png": "PNG",
-    "s.qr-filter": "QR 코드 이미지 필터링",
+    "s.qr-filter": "다운로드 시 QR 코드 이미지 필터링 (광고 이미지)",
     "s.gallery-title": "갤러리 표시 이름",
     "s.gallery-title.default": "기본 제목",
     "s.gallery-title.japanese": "일본어 제목",
@@ -24040,7 +24039,6 @@
     var detectImage = typeof deps.detectImage === "function" ? deps.detectImage : function() {
       return Promise.resolve(null);
     };
-    var thumbConcurrency = Math.max(1, Number(deps.thumbConcurrency) || 3);
     var chunkDelayMs = deps.chunkDelayMs === void 0 ? 120 : Math.max(0, Number(deps.chunkDelayMs) || 0);
     var pageResults = /* @__PURE__ */ new Map();
     var pageErrors = /* @__PURE__ */ new Map();
@@ -24170,31 +24168,6 @@
         pageInflight.delete(key);
       }
     }
-    async function scanPageBatch(ref, gid, pages, token, alive, summary, qrSet) {
-      var queue = pages.slice();
-      if (!queue.length) return;
-      var workerCount = Math.min(thumbConcurrency, queue.length);
-      var runWorker = async function() {
-        while (queue.length && alive()) {
-          var page = queue.shift();
-          if (!page) continue;
-          var value = await detectPageThumb(ref, gid, page, token, alive);
-          if (!alive()) return;
-          if (value === true) {
-            qrSet.add(page.index);
-            summary.scanned++;
-          } else if (value === false) {
-            summary.scanned++;
-          } else {
-            summary.failed++;
-          }
-          await yieldToMain();
-        }
-      };
-      var workers = [];
-      for (var i = 0; i < workerCount; i++) workers.push(runWorker());
-      await Promise.all(workers);
-    }
     async function scanGallery(ref, options, opts) {
       opts = opts || {};
       options = options || {};
@@ -24271,16 +24244,16 @@
             }
             if (!totalPages) totalPages = basePages.length || 0;
             basePages.forEach(function(page, i) {
-              var index = i + 1;
-              if (!pagesByIndex.has(index)) pagesByIndex.set(index, Object.assign({}, page, { index }));
+              var index2 = i + 1;
+              if (!pagesByIndex.has(index2)) pagesByIndex.set(index2, Object.assign({}, page, { index: index2 }));
             });
           }
         }
         if (!perPage) perPage = DEFAULT_PER_PAGE;
         if (totalPages <= 0) {
           var maxIndex = 0;
-          pagesByIndex.forEach(function(page, index) {
-            if (index > maxIndex) maxIndex = index;
+          pagesByIndex.forEach(function(page, index2) {
+            if (index2 > maxIndex) maxIndex = index2;
           });
           totalPages = maxIndex;
         }
@@ -24293,84 +24266,93 @@
           if (!parsed.error) selectedSet = new Set(parsed.pages);
         }
         var existingExcluded = new Set(Array.isArray(options.excludedPages) ? options.excludedPages : []);
-        var inSelection = function(index) {
-          if (index < 1 || index > totalPages) return false;
-          if (selectedSet && !selectedSet.has(index)) return false;
+        var inSelection = function(index2) {
+          if (index2 < 1 || index2 > totalPages) return false;
+          if (selectedSet && !selectedSet.has(index2)) return false;
           return true;
         };
         var results = resultMap(gid);
         var pending = /* @__PURE__ */ new Set();
-        for (var p = 1; p <= totalPages; p++) {
+        var stopped = false;
+        for (var p = totalPages; p >= 1; p--) {
           if (!inSelection(p)) continue;
           if (results.has(p)) {
-            if (results.get(p) === true) qrSet.add(p);
-            continue;
+            if (results.get(p) === true) {
+              qrSet.add(p);
+              continue;
+            }
+            break;
           }
           if (existingExcluded.has(p)) continue;
           pending.add(p);
         }
         report();
-        var processAvailable = async function() {
-          var ready = [];
-          pending.forEach(function(index) {
-            if (pagesByIndex.has(index)) ready.push(index);
-          });
-          if (!ready.length) return;
-          ready.sort(function(a, b) {
-            return a - b;
-          });
-          var pages = [];
-          for (var r = 0; r < ready.length; r++) {
-            pending.delete(ready[r]);
-            pages.push(pagesByIndex.get(ready[r]));
-          }
-          await scanPageBatch(ref, gid, pages, token, alive, summary, qrSet);
-          report();
-        };
-        var nextMissingChunk = function() {
-          var best = null;
-          pending.forEach(function(index) {
-            if (pagesByIndex.has(index)) return;
-            var chunk = Math.floor((index - 1) / perPage);
-            if (loadedChunks.has(chunk)) return;
-            if (best === null || chunk < best) best = chunk;
+        await Promise.resolve();
+        var highestPending = function() {
+          var best = 0;
+          pending.forEach(function(index2) {
+            if (index2 > best) best = index2;
           });
           return best;
         };
-        await processAvailable();
         var fetchedChunks = 0;
-        while (alive() && pending.size > 0) {
-          var nextChunk = nextMissingChunk();
-          if (nextChunk === null) break;
-          if (fetchedChunks > 0 && chunkDelayMs > 0) await waitDelay(chunkDelayMs);
-          if (!alive()) break;
-          var chunkData = await loadChunk(ref, nextChunk, token, alive);
-          loadedChunks.add(nextChunk);
-          fetchedChunks++;
-          if (!alive()) break;
-          if (chunkData) {
-            if (chunkData.pageCount) pageCount = Math.max(pageCount, chunkData.pageCount);
-            var list = chunkData.pages || [];
-            var start = nextChunk === 0 ? 0 : nextChunk * perPage;
-            if (nextChunk > 0 && totalPages > 0 && pageCount > 0 && nextChunk === pageCount - 1 && list.length > 0 && list.length < perPage) {
-              start = Math.max(0, totalPages - list.length);
+        while (alive() && !stopped && pending.size > 0) {
+          var index = highestPending();
+          if (!index) break;
+          if (!pagesByIndex.has(index)) {
+            var chunk = Math.floor((index - 1) / perPage);
+            if (!loadedChunks.has(chunk)) {
+              if (fetchedChunks > 0 && chunkDelayMs > 0) await waitDelay(chunkDelayMs);
+              if (!alive()) break;
+              var chunkData = await loadChunk(ref, chunk, token, alive);
+              loadedChunks.add(chunk);
+              fetchedChunks++;
+              if (!alive()) break;
+              if (chunkData) {
+                if (chunkData.pageCount) pageCount = Math.max(pageCount, chunkData.pageCount);
+                var list = chunkData.pages || [];
+                var start = chunk === 0 ? 0 : chunk * perPage;
+                if (chunk > 0 && totalPages > 0 && pageCount > 0 && chunk === pageCount - 1 && list.length > 0 && list.length < perPage) {
+                  start = Math.max(0, totalPages - list.length);
+                }
+                for (var ci = 0; ci < list.length; ci++) {
+                  var pageIndex = start + ci + 1;
+                  if (!pagesByIndex.has(pageIndex)) pagesByIndex.set(pageIndex, Object.assign({}, list[ci], { index: pageIndex }));
+                }
+              } else {
+                var failedInChunk = [];
+                pending.forEach(function(pendingIndex) {
+                  if (Math.floor((pendingIndex - 1) / perPage) === chunk) failedInChunk.push(pendingIndex);
+                });
+                failedInChunk.forEach(function(failedIndex) {
+                  pending.delete(failedIndex);
+                  summary.failed++;
+                });
+                if (!failedInChunk.length) break;
+                continue;
+              }
             }
-            for (var ci = 0; ci < list.length; ci++) {
-              var pageIndex = start + ci + 1;
-              if (!pagesByIndex.has(pageIndex)) pagesByIndex.set(pageIndex, Object.assign({}, list[ci], { index: pageIndex }));
-            }
-          } else {
-            var failedInChunk = [];
-            pending.forEach(function(index) {
-              if (Math.floor((index - 1) / perPage) === nextChunk) failedInChunk.push(index);
-            });
-            failedInChunk.forEach(function(index) {
+            if (!pagesByIndex.has(index)) {
               pending.delete(index);
               summary.failed++;
-            });
-            if (!failedInChunk.length) break;
+              continue;
+            }
           }
-          await processAvailable();
+          pending.delete(index);
+          var value = await detectPageThumb(ref, gid, pagesByIndex.get(index), token, alive);
+          if (!alive()) break;
+          if (value === true) {
+            qrSet.add(index);
+            summary.scanned++;
+            report();
+          } else if (value === false) {
+            summary.scanned++;
+            stopped = true;
+            pending.clear();
+          } else {
+            summary.failed++;
+          }
+          await yieldToMain();
         }
         if (pending.size > 0) {
           if (alive()) summary.failed += pending.size;
@@ -28469,12 +28451,6 @@
       options: [["none", "s.convert-image.none"], ["jpeg", "s.convert-image.jpeg"], ["png", "s.convert-image.png"]]
     },
     {
-      key: "qr-filter",
-      type: "checkbox",
-      group: "basic",
-      default: false
-    },
-    {
       key: "thread-count",
       type: "number",
       group: "basic",
@@ -28554,6 +28530,12 @@
         return !ctx.favoriteAvailable;
       },
       disabledTitleKey: "s.auto-favorite.unavailable"
+    },
+    {
+      key: "qr-filter",
+      type: "checkbox",
+      group: "advanced",
+      default: false
     },
     {
       key: "compression-level",
@@ -28758,7 +28740,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.89 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.90 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -29815,7 +29797,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.89";
+  var VERSION = "2.0.90";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -34754,7 +34736,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     createContext: createGalleryContext,
     detectThumb: detectQrThumbBytes,
     detectImage: detectQrFullImageBytes,
-    thumbConcurrency: QR_FILTER_THUMB_CONCURRENCY,
     chunkDelayMs: QR_FILTER_CHUNK_DELAY_MS
   });
   function qrRefFromItem(item) {

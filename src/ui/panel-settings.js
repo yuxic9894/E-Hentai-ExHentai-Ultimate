@@ -72,12 +72,6 @@ var SETTINGS_SCHEMA = [
 		options: [['none', 's.convert-image.none'], ['jpeg', 's.convert-image.jpeg'], ['png', 's.convert-image.png']]
 	},
 	{
-		key: 'qr-filter',
-		type: 'checkbox',
-		group: 'basic',
-		default: false
-	},
-	{
 		key: 'thread-count',
 		type: 'number',
 		group: 'basic',
@@ -153,6 +147,12 @@ var SETTINGS_SCHEMA = [
 		attachedTo: 'auto-favorite',
 		disabled: function (ctx) { return !ctx.favoriteAvailable; },
 		disabledTitleKey: 's.auto-favorite.unavailable'
+	},
+	{
+		key: 'qr-filter',
+		type: 'checkbox',
+		group: 'advanced',
+		default: false
 	},
 	{
 		key: 'compression-level',

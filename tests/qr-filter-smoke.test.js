@@ -82,7 +82,7 @@ function installQrCanvas(w) {
       getImageData(x, y, width, height) {
         const kind = last && last.source ? last.source.__kind : 'CLEAN';
         if (kind === 'QR') return { data: qrPixelsInBox(width, height, qrImage, 0.6).data, width, height };
-        if (kind === 'SPRITE' && last && Number(last.sx) === 200) {
+        if (kind === 'SPRITE' && last && Number(last.sx) >= 400) {
           return { data: qrPixelsInBox(width, height, qrImage, 0.6).data, width, height };
         }
         return { data: blankRgba(width, height, 255).data, width, height };
@@ -119,7 +119,7 @@ function createWindow(html, url, options = {}) {
   const settingsJson = JSON.stringify(options.settings || {});
   const thumbRequests = [];
   const gmRequests = [];
-  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.89' } };
+  w.GM_info = { scriptHandler: 'Tampermonkey', version: '5.3.2', script: { version: '2.0.90' } };
   w.GM_getValue = (key) => (key === 'ehD-setting' ? settingsJson : stored[key]);
   w.GM_setValue = (key, value) => { stored[key] = value; };
   w.GM_xmlhttpRequest = (details) => {
@@ -274,7 +274,7 @@ function setupGalleryEnv(options = {}) {
     stored: options.stored,
     settings: options.settings,
     thumbHandler: options.thumbHandler || ((u) => u.indexOf('https://ehgt.org/t/p') === 0 || u.indexOf('https://hath.network/c2/') === 0),
-    thumbMarker: options.thumbMarker || ((u) => (u.indexOf('p2.png') >= 0 ? 'QRIMG' : 'CLEAN')),
+    thumbMarker: options.thumbMarker || ((u) => (u.indexOf('p4.png') >= 0 || u.indexOf('p3.png') >= 0 ? 'QRIMG' : 'CLEAN')),
     gmHandler: options.gmHandler,
     xhrResponder: options.xhrResponder || ((u) => (u.indexOf('/g/12345/') === 0 ? html : null)),
   });
@@ -291,18 +291,17 @@ describe('built userscript QR code image filter smoke test', () => {
       clickAction(w, '[data-action="collect-current"]');
       await waitFor(() => {
         const items = savedList(stored).items;
-        return items.length === 1 && items[0].options.excludedPages.includes(2);
+        return items.length === 1 && items[0].options.excludedPages.includes(3) && items[0].options.excludedPages.includes(4);
       });
       const added = savedList(stored).items[0];
-      expect(added.options.excludedPages).toEqual([2]);
-      await waitFor(() => toastTexts(w).some((text) => text.includes('已自动排除含二维码的图片：第 2 页')));
-      expect(thumbRequests.slice().sort()).toEqual([
-        'https://ehgt.org/t/p1.png',
-        'https://ehgt.org/t/p2.png',
-        'https://ehgt.org/t/p3.png',
+      expect(added.options.excludedPages).toEqual([3, 4]);
+      await waitFor(() => toastTexts(w).some((text) => text.includes('已自动排除含二维码的图片：第 3、4 页')));
+      expect(thumbRequests).toEqual([
         'https://ehgt.org/t/p4.png',
+        'https://ehgt.org/t/p3.png',
+        'https://ehgt.org/t/p2.png',
       ]);
-      expect(drawState.drawCalls.length).toBe(4);
+      expect(drawState.drawCalls.length).toBe(3);
       expect(drawState.drawCalls[0].args ? drawState.drawCalls[0].args.slice(1, 5) : [drawState.drawCalls[0].sx, drawState.drawCalls[0].sy, drawState.drawCalls[0].sw, drawState.drawCalls[0].sh]).toEqual([0, 0, 400, 300]);
 
       clickAction(w, '[data-action="tab"][data-tab="list"]');
@@ -314,10 +313,10 @@ describe('built userscript QR code image filter smoke test', () => {
       clickAction(w, '[data-action="collect-current"]');
       await waitFor(() => {
         const items = savedList(stored).items;
-        return items.length === 1 && items[0].options.excludedPages.includes(2);
+        return items.length === 1 && items[0].options.excludedPages.includes(3) && items[0].options.excludedPages.includes(4);
       });
-      expect(savedList(stored).items[0].options.excludedPages).toEqual([2]);
-      expect(thumbRequests.length).toBe(4);
+      expect(savedList(stored).items[0].options.excludedPages).toEqual([3, 4]);
+      expect(thumbRequests.length).toBe(3);
       expect(errors).toEqual([]);
     } finally {
       w.close();
@@ -355,13 +354,13 @@ describe('built userscript QR code image filter smoke test', () => {
       clickAction(w, '[data-action="collect-current"]');
       await waitFor(() => {
         const items = savedList(stored).items;
-        return items.length === 1 && items[0].options.excludedPages.includes(2);
+        return items.length === 1 && items[0].options.excludedPages.includes(4);
       });
       await wait(60);
-      expect(savedList(stored).items[0].options.excludedPages).toEqual([2]);
+      expect(savedList(stored).items[0].options.excludedPages).toEqual([3, 4]);
       expect(thumbRequests).toEqual(['https://hath.network/c2/sheet.webp']);
-      expect(drawState.drawCalls.length).toBe(4);
-      expect(drawState.drawCalls.map((call) => call.sx).sort((a, b) => a - b)).toEqual([0, 200, 400, 600]);
+      expect(drawState.drawCalls.length).toBe(3);
+      expect(drawState.drawCalls.map((call) => call.sx)).toEqual([600, 400, 200]);
       expect(errors).toEqual([]);
     } finally {
       w.close();
@@ -382,14 +381,13 @@ describe('built userscript QR code image filter smoke test', () => {
       input.dispatchEvent(new w.Event('input', { bubbles: true }));
       await waitFor(() => {
         const items = savedList(stored).items;
-        return items.length === 1 && items[0].options.range === '1-3' && items[0].options.excludedPages.includes(2);
+        return items.length === 1 && items[0].options.range === '1-3' && items[0].options.excludedPages.includes(3);
       }, 5000);
-      expect(savedList(stored).items[0].options.excludedPages).toEqual([2]);
-      await waitFor(() => toastTexts(w).some((text) => text.includes('选中的范围包含二维码图片，已自动排除：第 2 页')));
-      expect(thumbRequests.slice().sort()).toEqual([
-        'https://ehgt.org/t/p1.png',
-        'https://ehgt.org/t/p2.png',
+      expect(savedList(stored).items[0].options.excludedPages).toEqual([3]);
+      await waitFor(() => toastTexts(w).some((text) => text.includes('选中的范围包含二维码图片，已自动排除：第 3 页')));
+      expect(thumbRequests).toEqual([
         'https://ehgt.org/t/p3.png',
+        'https://ehgt.org/t/p2.png',
       ]);
       expect(errors).toEqual([]);
     } finally {
@@ -416,10 +414,10 @@ describe('built userscript QR code image filter smoke test', () => {
       clickAction(w, '[data-action="split-apply-range"]');
       await waitFor(() => {
         const items = savedList(stored).items;
-        return items.length === 1 && items[0].options.range === '1-4' && items[0].options.excludedPages.includes(2);
+        return items.length === 1 && items[0].options.range === '1-4' && items[0].options.excludedPages.includes(3) && items[0].options.excludedPages.includes(4);
       }, 5000);
-      expect(savedList(stored).items[0].options.excludedPages).toEqual([2]);
-      await waitFor(() => toastTexts(w).some((text) => text.includes('选中的范围包含二维码图片，已自动排除：第 2 页')));
+      expect(savedList(stored).items[0].options.excludedPages).toEqual([3, 4]);
+      await waitFor(() => toastTexts(w).some((text) => text.includes('选中的范围包含二维码图片，已自动排除：第 3、4 页')));
       expect(errors).toEqual([]);
     } finally {
       w.close();
