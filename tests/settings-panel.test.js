@@ -53,16 +53,24 @@ describe('v2 settings schema', () => {
       'favorite-category',
       'compression-level',
       'store-in-fs',
+      'meta-txt',
+      'meta-json',
+      'meta-comment',
     ]);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'viewer').map((entry) => entry.key)).toEqual(['gallery-title', 'viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['panel-expand-zoom', 'download-image', 'convert-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
-    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs', 'meta-txt', 'meta-json', 'meta-comment']);
     expect(getSchemaEntry('auto-favorite').type).toBe('checkbox');
     expect(getSchemaEntry('auto-favorite').default).toBe(false);
     expect(getSchemaEntry('auto-favorite').disabledTitleKey).toBe('s.auto-favorite.unavailable');
     expect(getSchemaEntry('favorite-category').type).toBe('select');
     expect(getSchemaEntry('favorite-category').default).toBe(0);
     expect(getSchemaEntry('favorite-category').disabledTitleKey).toBe('s.auto-favorite.unavailable');
+    for (const key of ['meta-txt', 'meta-json', 'meta-comment']) {
+      expect(getSchemaEntry(key).type, key).toBe('checkbox');
+      expect(getSchemaEntry(key).group, key).toBe('advanced');
+      expect(getSchemaEntry(key).default, key).toBe(false);
+    }
     expect(getSchemaEntry('viewer-image').default).toBe('resample');
     expect(getSchemaEntry('viewer-image').options.map((option) => option[0])).toEqual(['resample', 'full']);
     expect(getSchemaEntry('viewer-reading').default).toBe('single');
@@ -382,6 +390,10 @@ describe('renderSettingsTab', () => {
     expect(control(panel, 'compression-level')).not.toBeNull();
     expect(control(panel, 'compression-level').getAttribute('max')).toBe('9');
     expect(control(panel, 'store-in-fs')).not.toBeNull();
+    for (const key of ['meta-txt', 'meta-json', 'meta-comment']) {
+      expect(control(panel, key), key).not.toBeNull();
+      expect(control(panel, key).checked, key).toBe(false);
+    }
     expect(Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row')).map((row) => {
       const field = row.querySelector('[data-setting]');
       return field ? field.dataset.setting : null;
@@ -622,18 +634,24 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
   });
 
   it('fills and reads advanced controls', () => {
-    const advanced = normalizeSetting({ 'compression-level': 5, 'store-in-fs': true, 'auto-favorite': true, 'favorite-category': 7 });
+    const advanced = normalizeSetting({ 'compression-level': 5, 'store-in-fs': true, 'auto-favorite': true, 'favorite-category': 7, 'meta-txt': true, 'meta-json': true, 'meta-comment': true });
     const panel = renderTab({ settingsTab: 'advanced', favoriteAvailable: true });
     fillSettingsPanel(panel, advanced);
     expect(control(panel, 'compression-level').value).toBe('5');
     expect(control(panel, 'store-in-fs').checked).toBe(true);
     expect(control(panel, 'auto-favorite').checked).toBe(true);
     expect(control(panel, 'favorite-category').value).toBe('7');
+    expect(control(panel, 'meta-txt').checked).toBe(true);
+    expect(control(panel, 'meta-json').checked).toBe(true);
+    expect(control(panel, 'meta-comment').checked).toBe(true);
     const raw = readSettingsPanel(panel);
     expect(raw['compression-level']).toBe(5);
     expect(raw['store-in-fs']).toBe(true);
     expect(raw['auto-favorite']).toBe(true);
     expect(raw['favorite-category']).toBe(7);
+    expect(raw['meta-txt']).toBe(true);
+    expect(raw['meta-json']).toBe(true);
+    expect(raw['meta-comment']).toBe(true);
   });
 
   it('clamps numbers and falls back to defaults for empty values', () => {

@@ -34,6 +34,8 @@ function makeCollector(options = {}) {
     budgetBytes: options.budgetBytes === undefined ? 1024 * 1024 : options.budgetBytes,
     compressionLevel: options.compressionLevel === undefined ? 0 : options.compressionLevel,
     dirName: options.dirName === undefined ? 'dir' : options.dirName,
+    metaFiles: options.metaFiles,
+    comment: options.comment,
     getImageMeta: (index) => metas[index] || { base: `img_${index + 1}.jpg`, prefix: '' },
     onNameAllocated: (index, name) => allocated.push({ index, name }),
     onPart: (part) => {
@@ -552,6 +554,116 @@ describe('createZipPartCollector skip and continuation', () => {
     expect(parts[1].isFinal).toBe(true);
     expect(released).toEqual([[0, 1], [2, 3]]);
     expect(await entryNamesInOrder(parts[1].blob)).toEqual(['d/img_3.jpg', 'd/img_4.jpg']);
+  });
+});
+
+describe('createZipPartCollector gallery metadata', () => {
+  const metaFiles = [
+    { name: 'info.txt', content: '标题：Sample\nURL：https://e-hentai.org/g/12345/abcdef0123/\n' },
+    { name: 'info.json', content: '{\n  "schemaVersion": 1,\n  "title": "Sample"\n}\n' }
+  ];
+  const comment = 'Sample\nhttps://e-hentai.org/g/12345/abcdef0123/';
+
+  it('adds info.txt and info.json plus the archive comment in STORE mode', async () => {
+    const { collector, parts, errors } = makeCollector({ dirName: 'dir', metaFiles, comment });
+    collector.add(0, createPageEntry(makeBytes('page-zero'), 0));
+    collector.add(1, createPageEntry(makeBytes('page-one'), 0));
+    const result = await collector.finalize();
+    expect(result).toEqual({ saved: true, parts: 1 });
+    expect(errors).toEqual([]);
+    expect(parts[0].entryCount).toBe(2);
+    const zip = await readZip(parts[0].blob);
+    expect(Object.keys(zip.files)).toEqual([
+      'dir/',
+      'dir/img_1.jpg',
+      'dir/img_2.jpg',
+      'dir/info.txt',
+      'dir/info.json'
+    ]);
+    expect(await zip.file('dir/info.txt').async('string')).toBe(metaFiles[0].content);
+    expect(await zip.file('dir/info.json').async('string')).toBe(metaFiles[1].content);
+    expect(zip.comment).toBe(comment);
+    expect(await zip.file('dir/img_1.jpg').async('string')).toBe('page-zero');
+  });
+
+  it('writes metadata files and comment at the archive root when dirName is empty', async () => {
+    const { collector, parts } = makeCollector({ dirName: '', metaFiles, comment });
+    collector.add(0, createPageEntry(makeBytes('page-zero'), 0));
+    await collector.finalize();
+    const zip = await readZip(parts[0].blob);
+    expect(Object.keys(zip.files)).toEqual(['img_1.jpg', 'info.txt', 'info.json']);
+    expect(zip.comment).toBe(comment);
+  });
+
+  it('adds metadata files and comment in DEFLATE mode', async () => {
+    const { collector, parts, errors } = makeCollector({ compressionLevel: 6, dirName: 'dir', metaFiles, comment });
+    collector.add(0, createPageEntry('page-zero', 6));
+    const result = await collector.finalize();
+    expect(result).toEqual({ saved: true, parts: 1 });
+    expect(errors).toEqual([]);
+    const zip = await readZip(parts[0].blob);
+    expect(await zip.file('dir/info.txt').async('string')).toBe(metaFiles[0].content);
+    expect(JSON.parse(await zip.file('dir/info.json').async('string'))).toEqual({ schemaVersion: 1, title: 'Sample' });
+    expect(zip.comment).toBe(comment);
+    expect(await zip.file('dir/img_1.jpg').async('string')).toBe('page-zero');
+  });
+
+  it('includes metadata files and comment in every split part', async () => {
+    const { collector, parts, errors } = makeCollector({ budgetBytes: 100, dirName: 'd', metaFiles, comment });
+    for (let i = 0; i < 5; i++) collector.add(i, createPageEntry(fillBytes(40, i + 1), 0));
+    const result = await collector.finalize();
+    expect(result).toEqual({ saved: true, parts: 3 });
+    expect(errors).toEqual([]);
+    for (const part of parts) {
+      const zip = await readZip(part.blob);
+      expect(await zip.file('d/info.txt').async('string')).toBe(metaFiles[0].content);
+      expect(await zip.file('d/info.json').async('string')).toBe(metaFiles[1].content);
+      expect(zip.comment).toBe(comment);
+      expect(part.entryCount).toBe(part.indices.length);
+    }
+  });
+
+  it('includes metadata files and comment in snapshots', async () => {
+    const { collector } = makeCollector({ dirName: 'dir', metaFiles, comment });
+    collector.add(0, createPageEntry(makeBytes('page-zero'), 0));
+    const snapshot = await collector.snapshot();
+    expect(snapshot.entryCount).toBe(1);
+    const zip = await readZip(snapshot.blob);
+    expect(await zip.file('dir/info.txt').async('string')).toBe(metaFiles[0].content);
+    expect(await zip.file('dir/info.json').async('string')).toBe(metaFiles[1].content);
+    expect(zip.comment).toBe(comment);
+  });
+
+  it('renames metadata files that collide with an image name', async () => {
+    const metas = {
+      0: { base: 'info.txt', prefix: '' },
+      1: { base: 'INFO.JSON', prefix: '' }
+    };
+    const { collector, parts } = makeCollector({ dirName: 'dir', metas, metaFiles, comment });
+    collector.add(0, createPageEntry(makeBytes('image-one'), 0));
+    collector.add(1, createPageEntry(makeBytes('image-two'), 0));
+    await collector.finalize();
+    const zip = await readZip(parts[0].blob);
+    expect(Object.keys(zip.files)).toEqual([
+      'dir/',
+      'dir/info.txt',
+      'dir/INFO.JSON',
+      'dir/info (2).txt',
+      'dir/info (2).json'
+    ]);
+    expect(await zip.file('dir/info.txt').async('string')).toBe('image-one');
+    expect(await zip.file('dir/info (2).txt').async('string')).toBe(metaFiles[0].content);
+    expect(await zip.file('dir/info (2).json').async('string')).toBe(metaFiles[1].content);
+    expect(zip.comment).toBe(comment);
+  });
+
+  it('adds nothing when metadata options are omitted', async () => {
+    const { collector, parts } = makeCollector({ dirName: 'dir' });
+    collector.add(0, createPageEntry(makeBytes('page-zero'), 0));
+    await collector.finalize();
+    const zip = await readZip(parts[0].blob);
+    expect(Object.keys(zip.files)).toEqual(['dir/', 'dir/img_1.jpg']);
+    expect(zip.comment).toBeNull();
   });
 });
 

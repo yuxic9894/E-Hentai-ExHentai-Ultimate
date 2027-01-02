@@ -1571,9 +1571,205 @@ describe('download scheduler behavior (v2)', () => {
   });
 });
 
+describe('gallery metadata files in zip downloads (v2.0.91)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    renderCount = 0;
+    installRenderCounter();
+    frames.length = 0;
+    globalThis.requestAnimationFrame = (callback) => {
+      frames.push(callback);
+      return frames.length;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+    window.requestAnimationFrame = globalThis.requestAnimationFrame;
+    window.cancelAnimationFrame = globalThis.cancelAnimationFrame;
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    mocks.fetchPage.mockReset();
+    mocks.fetchPageWithRetry.mockReset();
+    mocks.fetchPagesPool.mockReset();
+    mocks.gmRequest.mockReset();
+    mocks.gmXmlHttpRequest.mockReset();
+    mocks.parseImagePage.mockReset();
+  });
+
+  afterEach(() => {
+    Object.defineProperty(elementProto, 'innerHTML', originalInnerHTML);
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+    const host = document.getElementById('ehd-root');
+    if (host) host.remove();
+  });
+
+  it('writes info.txt, info.json and the zip comment when the three metadata settings are enabled', async () => {
+    const env = createEnv({ pageCount: 2 });
+    await loadApp(env, {
+      settings: {
+        'thread-count': 2,
+        'retry-count': 1,
+        'meta-txt': true,
+        'meta-json': true,
+        'meta-comment': true,
+      },
+    });
+    clickDownload();
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(1));
+    env.respondSuccess(env.imageRequestForPage(2));
+    await flush();
+    await flushAll();
+
+    expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    const zip = await loadZip(env.createdBlobs[0]);
+    const names = Object.keys(zip.files).filter((name) => !zip.files[name].dir);
+    expect(names).toEqual([
+      '12345_abcdef0123/page-1.jpg',
+      '12345_abcdef0123/page-2.jpg',
+      '12345_abcdef0123/info.txt',
+      '12345_abcdef0123/info.json',
+    ]);
+
+    const infoJson = JSON.parse(readZipTextSync(zip, '12345_abcdef0123/info.json'));
+    expect(infoJson).toMatchObject({
+      schemaVersion: 1,
+      gid: '12345',
+      token: 'abcdef0123',
+      url: 'http://localhost:3000/g/12345/abcdef0123/',
+      host: 'localhost',
+      title: 'Sample Gallery Title',
+      subtitle: 'Sample Subtitle',
+      category: 'Doujinshi',
+      uploader: 'uploader',
+      posted: '2026-12-01 12:34',
+      pages: 2,
+      tags: ['someone'],
+      selectedPages: 2,
+      scriptVersion: '2.0.91',
+    });
+    expect(infoJson.fileSizeKB).toBeCloseTo(12646.4, 3);
+    expect(Number.isNaN(Date.parse(infoJson.downloadedAt))).toBe(false);
+
+    const infoTxt = readZipTextSync(zip, '12345_abcdef0123/info.txt');
+    expect(infoTxt).toContain('标题：Sample Gallery Title');
+    expect(infoTxt).toContain('URL：http://localhost:3000/g/12345/abcdef0123/');
+    expect(infoTxt).toContain('标签：someone');
+    expect(infoTxt).toContain('已选页数：2');
+    expect(infoTxt).toContain('脚本版本：2.0.91');
+
+    expect(zip.comment).toContain('Sample Gallery Title');
+    expect(zip.comment).toContain('http://localhost:3000/g/12345/abcdef0123/');
+    expect(zip.comment).toContain('标签：someone');
+  });
+
+  it('omits metadata files and comment by default', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, { settings: { 'thread-count': 1, 'retry-count': 1 } });
+    clickDownload();
+    await flush();
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    await flushAll();
+    const zip = await loadZip(env.createdBlobs[0]);
+    const names = Object.keys(zip.files).filter((name) => !zip.files[name].dir);
+    expect(names).toEqual(['12345_abcdef0123/page-1.jpg']);
+    expect(zip.comment).toBeNull();
+  });
+
+  it('writes only info.txt when only meta-txt is enabled', async () => {
+    const env = createEnv({ pageCount: 1 });
+    await loadApp(env, {
+      settings: {
+        'thread-count': 1,
+        'retry-count': 1,
+        'meta-txt': true,
+        'meta-json': false,
+        'meta-comment': false,
+      },
+    });
+    clickDownload();
+    await flush();
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    await flushAll();
+    const zip = await loadZip(env.createdBlobs[0]);
+    const names = Object.keys(zip.files).filter((name) => !zip.files[name].dir);
+    expect(names).toEqual(['12345_abcdef0123/page-1.jpg', '12345_abcdef0123/info.txt']);
+    expect(readZipTextSync(zip, '12345_abcdef0123/info.txt')).toContain('标题：Sample Gallery Title');
+    expect(zip.comment).toBeNull();
+  });
+
+  it('records the selected page count from the page range in info.json', async () => {
+    const env = createEnv({ pageCount: 4 });
+    await loadApp(env, {
+      settings: { 'thread-count': 2, 'retry-count': 1, 'meta-json': true },
+      range: '2-3',
+    });
+    clickDownload();
+    await flush();
+    env.respondSuccess(env.imageRequestForPage(2));
+    env.respondSuccess(env.imageRequestForPage(3));
+    await flush();
+    await flushAll();
+    const zip = await loadZip(env.createdBlobs[0]);
+    const names = Object.keys(zip.files).filter((name) => !zip.files[name].dir);
+    expect(names).toEqual([
+      '12345_abcdef0123/page-2.jpg',
+      '12345_abcdef0123/page-3.jpg',
+      '12345_abcdef0123/info.json',
+    ]);
+    const infoJson = JSON.parse(readZipTextSync(zip, '12345_abcdef0123/info.json'));
+    expect(infoJson.pages).toBe(4);
+    expect(infoJson.selectedPages).toBe(2);
+    expect(zip.comment).toBeNull();
+  });
+
+  it('includes metadata files and comment in force-saved snapshots', async () => {
+    const env = createEnv({ pageCount: 2 });
+    await loadApp(env, {
+      settings: {
+        'thread-count': 1,
+        'retry-count': 1,
+        'meta-txt': true,
+        'meta-json': true,
+        'meta-comment': true,
+      },
+    });
+    clickDownload();
+    await flush();
+    env.respondSuccess(env.imageRequests[0]);
+    await flush();
+    clickAction('force-save');
+    await flush();
+    expect(env.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+    const snapshotZip = await loadZip(env.createdBlobs[0]);
+    expect(snapshotZip.file('12345_abcdef0123/info.txt')).not.toBeNull();
+    expect(snapshotZip.file('12345_abcdef0123/info.json')).not.toBeNull();
+    expect(snapshotZip.comment).toContain('Sample Gallery Title');
+
+    env.respondSuccess(env.imageRequestForPage(2));
+    await flush();
+    await flushAll();
+    expect(env.clickedDownloads.length).toBe(2);
+    const finalZip = await loadZip(env.createdBlobs[1]);
+    expect(finalZip.file('12345_abcdef0123/info.txt')).not.toBeNull();
+    expect(finalZip.file('12345_abcdef0123/info.json')).not.toBeNull();
+    expect(finalZip.comment).toContain('Sample Gallery Title');
+    expect(readZipTextSync(finalZip, '12345_abcdef0123/info.json')).toContain('"selectedPages": 2');
+  });
+});
+
 async function loadZip(blob) {
   const arrayBuffer = await blob.arrayBuffer();
   return JSZip.loadAsync(Buffer.from(new Uint8Array(arrayBuffer)));
+}
+
+function readZipTextSync(zip, name) {
+  const file = zip.file(name);
+  if (!file) return null;
+  return new TextDecoder().decode(file._data.compressedContent);
 }
 
 function countRequestsByPage(env) {

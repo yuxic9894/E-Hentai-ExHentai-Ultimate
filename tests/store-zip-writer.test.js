@@ -121,6 +121,37 @@ describe('createStoreZipWriter', () => {
     expect(writer.getEntryCount()).toBe(0);
   });
 
+  it('writes a UTF-8 archive comment into the EOCD readable by JSZip', async () => {
+    const writer = createStoreZipWriter({});
+    const data = new Uint8Array([1, 2, 3]);
+    writer.addEntry('a.bin', new Blob([data]), data.length, crc32(data));
+    expect(writer.setComment('标题 / Title\nhttps://e-hentai.org/g/1/a/')).toBe(new TextEncoder().encode('标题 / Title\nhttps://e-hentai.org/g/1/a/').length);
+    const zip = await loadZip(writer.close());
+    expect(zip.comment).toBe('标题 / Title\nhttps://e-hentai.org/g/1/a/');
+    expect(Array.from(await zip.file('a.bin').async('uint8array'))).toEqual([1, 2, 3]);
+  });
+
+  it('supports comments on empty archives and clearing the comment', async () => {
+    const empty = createStoreZipWriter({});
+    empty.setComment('summary');
+    expect((await loadZip(empty.close())).comment).toBe('summary');
+
+    const cleared = createStoreZipWriter({});
+    cleared.setComment('first');
+    expect(cleared.setComment('')).toBe(0);
+    expect((await loadZip(cleared.close())).comment).toBeNull();
+  });
+
+  it('rejects comments over 65535 bytes and comment changes after close', () => {
+    const writer = createStoreZipWriter({});
+    expect(() => writer.setComment('a'.repeat(65535))).not.toThrow();
+    expect(() => writer.setComment('a'.repeat(65536))).toThrow(/comment/);
+    expect(() => writer.setComment('汉'.repeat(21846))).toThrow(/comment/);
+    expect(() => writer.setComment('汉'.repeat(21845))).not.toThrow();
+    writer.close();
+    expect(() => writer.setComment('late')).toThrow(/closed/);
+  });
+
   it('accepts ArrayBuffer, typed array views and Blob parts without copying data into headers', async () => {
     const writer = createStoreZipWriter({});
     const buffer = new Uint8Array([1, 2, 3, 4, 5, 6]).buffer;

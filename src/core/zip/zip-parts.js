@@ -3,6 +3,7 @@ import { ZIP_PART_MAX_BYTES } from './part-policy.js';
 import { sanitizeZipFileName } from '../filename.js';
 import { crc32, createStoreZipWriter, encodeUtf8 } from './store-zip-writer.js';
 import { createGenerateConfig, normalizeZipData } from './zip-builder.js';
+import { makeUniqueZipName } from '../gallery-info.js';
 
 function createPageEntry(data, compressionLevel) {
 	var level = Number(compressionLevel) || 0;
@@ -44,19 +45,7 @@ function isPageEntry(value) {
 	return normalizeZipData(value) !== null;
 }
 
-function makeUniqueEntryName(name, usedLower) {
-	var base = name || 'file';
-	var candidate = base;
-	var counter = 1;
-	while (usedLower.has(candidate.toLowerCase())) {
-		counter++;
-		var dot = base.lastIndexOf('.');
-		if (dot > 0) candidate = base.slice(0, dot) + ' (' + counter + ')' + base.slice(dot);
-		else candidate = base + ' (' + counter + ')';
-	}
-	usedLower.add(candidate.toLowerCase());
-	return candidate;
-}
+var makeUniqueEntryName = makeUniqueZipName;
 
 function cloneSeenMap(seen) {
 	var copy = new Map();
@@ -77,6 +66,8 @@ function createZipPartCollector(options) {
 	var onRelease = options.onRelease || function () {};
 	var onProgress = options.onProgress || null;
 	var onError = options.onError || function () {};
+	var metaFiles = Array.isArray(options.metaFiles) ? options.metaFiles : [];
+	var comment = options.comment ? String(options.comment) : '';
 	var generateConfig = createGenerateConfig({ 'compression-level': compressionLevel }, 'blob');
 	var pending = new Map();
 	var pendingBytes = 0;
@@ -126,8 +117,24 @@ function createZipPartCollector(options) {
 		part.bytes += entry.size;
 	}
 
+	function resolveMetaEntries(entries) {
+		if (!metaFiles.length) return [];
+		var usedLower = new Set();
+		for (var i = 0; i < entries.length; i++) usedLower.add(entries[i].name.toLowerCase());
+		var out = [];
+		for (var j = 0; j < metaFiles.length; j++) {
+			var file = metaFiles[j];
+			if (!file || !file.name) continue;
+			var sanitized = sanitizeZipFileName(file.name) || String(file.name);
+			var name = makeUniqueEntryName(sanitized, usedLower);
+			out.push({ name: name, content: String(file.content == null ? '' : file.content) });
+		}
+		return out;
+	}
+
 	function buildZipBlob(entries, progress) {
 		var sorted = entries.slice().sort(function (a, b) { return a.index - b.index; });
+		var metaEntries = resolveMetaEntries(sorted);
 		if (!compressionLevel) {
 			var writer = createStoreZipWriter({});
 			if (dirName) writer.addDirectory(dirName + '/');
@@ -135,6 +142,17 @@ function createZipPartCollector(options) {
 				var item = sorted[i];
 				writer.addEntry(dirName ? dirName + '/' + item.name : item.name, item.entry.blob, item.entry.size, item.entry.crc32);
 			}
+			for (var k = 0; k < metaEntries.length; k++) {
+				var meta = metaEntries[k];
+				var metaBytes = encodeUtf8(meta.content);
+				writer.addEntry(
+					dirName ? dirName + '/' + meta.name : meta.name,
+					new Blob([metaBytes], { type: 'application/octet-stream' }),
+					metaBytes.byteLength,
+					crc32(metaBytes)
+				);
+			}
+			if (comment) writer.setComment(comment);
 			var blob = writer.close();
 			writer.dispose();
 			return Promise.resolve(blob);
@@ -145,6 +163,11 @@ function createZipPartCollector(options) {
 			var defItem = sorted[j];
 			zip.file(dirName ? dirName + '/' + defItem.name : defItem.name, defItem.entry.data);
 		}
+		for (var m = 0; m < metaEntries.length; m++) {
+			var metaItem = metaEntries[m];
+			zip.file(dirName ? dirName + '/' + metaItem.name : metaItem.name, metaItem.content);
+		}
+		if (comment) zip.comment = comment;
 		return zip.generateAsync(generateConfig, progress);
 	}
 
@@ -379,4 +402,4 @@ function createZipPartCollector(options) {
 	};
 }
 
-export { createPageEntry, isPageEntry, createZipPartCollector };
+export { createPageEntry, isPageEntry, createZipPartCollector, makeUniqueEntryName };

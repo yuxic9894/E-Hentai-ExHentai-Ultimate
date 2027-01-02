@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.90
+// @version      2.0.91
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -8050,6 +8050,9 @@
     "auto-favorite": false,
     "favorite-category": 0,
     "store-in-fs": false,
+    "meta-txt": false,
+    "meta-json": false,
+    "meta-comment": false,
     "theme": "auto",
     "language": "auto",
     "gallery-title": "default",
@@ -9925,6 +9928,25 @@
     "s.compression-level": "压缩级别设为 {input} (0 ~ 9，0 表示仅存储)",
     "s.store-in-fs": "使用 File System Access API 流式保存大型 Zip",
     "s.store-in-fs.unsupported": "仅 Chrome / Edge 支持此功能",
+    "s.meta-txt": "在压缩包内保存 info.txt (人读的漫画信息)",
+    "s.meta-json": "在压缩包内保存 info.json (结构化漫画信息)",
+    "s.meta-comment": "将漫画信息摘要写入 ZIP 压缩包注释",
+    "meta.separator": "：",
+    "meta.title": "标题",
+    "meta.subtitle": "副标题",
+    "meta.category": "分类",
+    "meta.uploader": "上传者",
+    "meta.posted": "发布时间",
+    "meta.pages": "页数",
+    "meta.selectedPages": "已选页数",
+    "meta.fileSize": "文件大小",
+    "meta.gid": "GID",
+    "meta.token": "Token",
+    "meta.url": "URL",
+    "meta.host": "站点",
+    "meta.tags": "标签",
+    "meta.downloadedAt": "下载时间",
+    "meta.scriptVersion": "脚本版本",
     "n.compression": "更高的压缩级别可以得到更小的文件且不损失数据，但更耗时。CPU 较好可设高一些；macOS 建议至少设为 1。",
     "n.storeInFs": "需要 Chrome / Edge。启用后会在开始下载前选择保存位置，并以流式方式写入 Zip，内存占用更低，可保存更大的 Zip。"
   };
@@ -10299,6 +10321,25 @@
     "s.compression-level": "Set compression level as {input} (0 ~ 9, 0 is only store)",
     "s.store-in-fs": "Use File System Access API to stream large Zip files",
     "s.store-in-fs.unsupported": "Only Chrome / Edge supports this feature",
+    "s.meta-txt": "Save info.txt (human-readable gallery info) inside the Zip",
+    "s.meta-json": "Save info.json (structured gallery info) inside the Zip",
+    "s.meta-comment": "Write a gallery info summary into the ZIP archive comment",
+    "meta.separator": ": ",
+    "meta.title": "Title",
+    "meta.subtitle": "Subtitle",
+    "meta.category": "Category",
+    "meta.uploader": "Uploader",
+    "meta.posted": "Posted",
+    "meta.pages": "Pages",
+    "meta.selectedPages": "Selected pages",
+    "meta.fileSize": "File size",
+    "meta.gid": "GID",
+    "meta.token": "Token",
+    "meta.url": "URL",
+    "meta.host": "Host",
+    "meta.tags": "Tags",
+    "meta.downloadedAt": "Downloaded at",
+    "meta.scriptVersion": "Script version",
     "n.compression": "Higher compression level can get smaller file without losing any data, but may take more time. If you have a decent CPU you can set it higher, and if you're using macOS set it to at least 1.",
     "n.storeInFs": "Requires Chrome / Edge. When enabled, you choose the save location before downloading starts and the Zip is streamed to disk, using less memory and allowing larger Zip files."
   };
@@ -10673,6 +10714,25 @@
     "s.compression-level": "圧縮レベルを {input} に設定（0〜9、0 は無圧縮）",
     "s.store-in-fs": "File System Access API で大きな Zip をストリーミング保存",
     "s.store-in-fs.unsupported": "この機能は Chrome / Edge のみ対応しています",
+    "s.meta-txt": "Zip 内に info.txt（人が読めるギャラリー情報）を保存",
+    "s.meta-json": "Zip 内に info.json（構造化ギャラリー情報）を保存",
+    "s.meta-comment": "ギャラリー情報の概要を ZIP コメントに書き込む",
+    "meta.separator": "：",
+    "meta.title": "タイトル",
+    "meta.subtitle": "サブタイトル",
+    "meta.category": "カテゴリ",
+    "meta.uploader": "アップロード者",
+    "meta.posted": "投稿日",
+    "meta.pages": "ページ数",
+    "meta.selectedPages": "選択ページ数",
+    "meta.fileSize": "ファイルサイズ",
+    "meta.gid": "GID",
+    "meta.token": "Token",
+    "meta.url": "URL",
+    "meta.host": "ホスト",
+    "meta.tags": "タグ",
+    "meta.downloadedAt": "ダウンロード日時",
+    "meta.scriptVersion": "スクリプトバージョン",
     "n.compression": "圧縮レベルを高くするとデータを失わずにファイルを小さくできますが、時間がかかります。CPU 性能が高い場合は高めに設定でき、macOS では少なくとも 1 を推奨します。",
     "n.storeInFs": "Chrome / Edge が必要です。有効にするとダウンロード開始前に保存先を選択し、Zip をストリーミングで書き込むためメモリ使用量が減り、より大きな Zip を保存できます。"
   };
@@ -11047,6 +11107,25 @@
     "s.compression-level": "압축 수준을 {input}(으)로 설정 (0~9, 0은 저장만)",
     "s.store-in-fs": "File System Access API로 대용량 Zip 스트리밍 저장",
     "s.store-in-fs.unsupported": "이 기능은 Chrome / Edge만 지원합니다",
+    "s.meta-txt": "Zip 안에 info.txt(사람이 읽을 수 있는 갤러리 정보) 저장",
+    "s.meta-json": "Zip 안에 info.json(구조화된 갤러리 정보) 저장",
+    "s.meta-comment": "갤러리 정보 요약을 ZIP 주석에 기록",
+    "meta.separator": ": ",
+    "meta.title": "제목",
+    "meta.subtitle": "부제목",
+    "meta.category": "분류",
+    "meta.uploader": "업로더",
+    "meta.posted": "게시일",
+    "meta.pages": "페이지 수",
+    "meta.selectedPages": "선택한 페이지 수",
+    "meta.fileSize": "파일 크기",
+    "meta.gid": "GID",
+    "meta.token": "Token",
+    "meta.url": "URL",
+    "meta.host": "호스트",
+    "meta.tags": "태그",
+    "meta.downloadedAt": "다운로드 시간",
+    "meta.scriptVersion": "스크립트 버전",
     "n.compression": "압축 수준이 높을수록 데이터 손실 없이 더 작은 파일을 만들 수 있지만 시간이 더 걸립니다. CPU 성능이 좋으면 높게 설정해도 되고, macOS에서는 최소 1 이상을 권장합니다.",
     "n.storeInFs": "Chrome / Edge가 필요합니다. 활성화하면 다운로드 시작 전에 저장 위치를 선택하고 Zip을 스트리밍으로 기록해 메모리 사용량이 줄어들며 더 큰 Zip을 저장할 수 있습니다."
   };
@@ -11178,6 +11257,9 @@
     if (VIEWER_READING_MODES.indexOf(s["viewer-reading"]) < 0) s["viewer-reading"] = "single";
     if (typeof s["viewer-zoom"] !== "boolean") s["viewer-zoom"] = DEFAULT_SETTINGS["viewer-zoom"];
     if (typeof s["auto-favorite"] !== "boolean") s["auto-favorite"] = DEFAULT_SETTINGS["auto-favorite"];
+    if (typeof s["meta-txt"] !== "boolean") s["meta-txt"] = DEFAULT_SETTINGS["meta-txt"];
+    if (typeof s["meta-json"] !== "boolean") s["meta-json"] = DEFAULT_SETTINGS["meta-json"];
+    if (typeof s["meta-comment"] !== "boolean") s["meta-comment"] = DEFAULT_SETTINGS["meta-comment"];
     if (DOWNLOAD_IMAGE_MODES.indexOf(s["download-image"]) < 0) s["download-image"] = DEFAULT_SETTINGS["download-image"];
     if (IMAGE_CONVERT_MODES.indexOf(s["convert-image"]) < 0) s["convert-image"] = DEFAULT_SETTINGS["convert-image"];
     if (PANEL_DOCK_MODES.indexOf(s["panel-dock"]) < 0) s["panel-dock"] = DEFAULT_SETTINGS["panel-dock"];
@@ -11571,6 +11653,7 @@
     var dataBytes = 0;
     var closed = false;
     var blob = null;
+    var commentBytes = null;
     function pushEntry(name, isDirectory, size, crc, dataBlob) {
       if (closed) throw new Error("Zip writer is already closed");
       if (typeof name !== "string" || !name) throw new Error("Zip entry name must be a non-empty string");
@@ -11627,6 +11710,13 @@
       var dirName = name.charAt(name.length - 1) === "/" ? name : name + "/";
       pushEntry(dirName, true, 0, 0, null);
     }
+    function setComment(comment) {
+      if (closed) throw new Error("Zip writer is already closed");
+      var bytes = encodeUtf8(comment == null ? "" : String(comment));
+      if (bytes.length > MAX_UINT16) throw new Error("Zip comment is too long");
+      commentBytes = bytes.length ? bytes : null;
+      return bytes.length;
+    }
     function close() {
       if (closed) return blob;
       closed = true;
@@ -11664,8 +11754,10 @@
       writeUint16(eocd, 10, entries.length);
       writeUint32(eocd, 12, centralSize);
       writeUint32(eocd, 16, offset);
-      writeUint16(eocd, 20, 0);
-      blob = new Blob(parts.concat(centralParts, [eocd]), { type: "application/zip" });
+      writeUint16(eocd, 20, commentBytes ? commentBytes.length : 0);
+      var allParts = parts.concat(centralParts, [eocd]);
+      if (commentBytes) allParts.push(commentBytes);
+      blob = new Blob(allParts, { type: "application/zip" });
       return blob;
     }
     function getEntryNames() {
@@ -11678,10 +11770,12 @@
       entries = [];
       names.clear();
       blob = null;
+      commentBytes = null;
     }
     return {
       addEntry,
       addDirectory,
+      setComment,
       close,
       dispose,
       getEntryCount: function() {
@@ -11700,6 +11794,159 @@
     if (!sharedTextDecoder && typeof TextDecoder !== "undefined") sharedTextDecoder = new TextDecoder();
     if (sharedTextDecoder) return sharedTextDecoder.decode(nameBytes);
     return String.fromCharCode.apply(null, nameBytes);
+  }
+
+  // src/core/gallery-info.js
+  var GALLERY_INFO_SCHEMA_VERSION = 1;
+  var ZIP_COMMENT_MAX_BYTES = 65535;
+  var META_INFO_TXT_NAME = "info.txt";
+  var META_INFO_JSON_NAME = "info.json";
+  function normalizeText(value) {
+    return value == null ? "" : String(value).trim();
+  }
+  function normalizeNumber(value) {
+    var num = Number(value);
+    return isFinite(num) ? num : 0;
+  }
+  function normalizeTags(tags) {
+    if (!Array.isArray(tags)) return [];
+    var out = [];
+    for (var i = 0; i < tags.length; i++) {
+      var text = normalizeText(tags[i]);
+      if (text) out.push(text);
+    }
+    return out;
+  }
+  function buildGalleryInfo(ctx, options) {
+    ctx = ctx || {};
+    options = options || {};
+    var pages = normalizeNumber(ctx.pages);
+    if (!pages && Array.isArray(ctx.pageList)) pages = ctx.pageList.length;
+    var selectedPages = options.selectedPages === void 0 || options.selectedPages === null ? pages : normalizeNumber(options.selectedPages);
+    return {
+      schemaVersion: GALLERY_INFO_SCHEMA_VERSION,
+      gid: normalizeText(ctx.gid),
+      token: normalizeText(ctx.token),
+      url: normalizeText(ctx.url),
+      host: normalizeText(ctx.host),
+      title: normalizeText(ctx.title),
+      subtitle: normalizeText(ctx.subtitle),
+      category: normalizeText(ctx.category),
+      uploader: normalizeText(ctx.uploader),
+      posted: normalizeText(ctx.posted),
+      pages,
+      tags: normalizeTags(ctx.tags),
+      fileSizeKB: normalizeNumber(ctx.fileSizeKB),
+      selectedPages,
+      downloadedAt: normalizeText(options.downloadedAt) || (/* @__PURE__ */ new Date()).toISOString(),
+      scriptVersion: normalizeText(options.scriptVersion)
+    };
+  }
+  function formatGalleryInfoJson(info) {
+    return JSON.stringify(info, null, 2) + "\n";
+  }
+  function formatFileSize(kb) {
+    var num = normalizeNumber(kb);
+    var rounded = Math.round(num * 100) / 100;
+    if (rounded >= 1024) return (rounded / 1024).toFixed(2) + " MB (" + rounded + " KB)";
+    return rounded + " KB";
+  }
+  function formatGalleryInfoText(info) {
+    info = info || {};
+    var sep = t("meta.separator");
+    var lines = [];
+    function add(labelKey, value) {
+      if (value === void 0 || value === null || value === "") return;
+      lines.push(t(labelKey) + sep + value);
+    }
+    add("meta.title", info.title);
+    add("meta.subtitle", info.subtitle);
+    add("meta.category", info.category);
+    add("meta.uploader", info.uploader);
+    add("meta.posted", info.posted);
+    add("meta.pages", info.pages);
+    add("meta.selectedPages", info.selectedPages);
+    add("meta.fileSize", formatFileSize(info.fileSizeKB));
+    add("meta.gid", info.gid);
+    add("meta.token", info.token);
+    add("meta.url", info.url);
+    add("meta.host", info.host);
+    var tags = Array.isArray(info.tags) ? info.tags : [];
+    if (tags.length) add("meta.tags", tags.join(", "));
+    add("meta.downloadedAt", info.downloadedAt);
+    add("meta.scriptVersion", info.scriptVersion);
+    return lines.join("\n") + (lines.length ? "\n" : "");
+  }
+  function utf8ByteLength(codePoint) {
+    if (codePoint < 128) return 1;
+    if (codePoint < 2048) return 2;
+    if (codePoint < 65536) return 3;
+    return 4;
+  }
+  function truncateUtf8(str, maxBytes) {
+    str = String(str == null ? "" : str);
+    maxBytes = Math.floor(Number(maxBytes) || 0);
+    if (maxBytes <= 0) return "";
+    var bytes = 0;
+    var index = 0;
+    while (index < str.length) {
+      var codePoint = str.codePointAt(index);
+      var size = utf8ByteLength(codePoint);
+      if (bytes + size > maxBytes) break;
+      bytes += size;
+      index += codePoint > 65535 ? 2 : 1;
+    }
+    if (index >= str.length) return str;
+    var ellipsis = "…";
+    var limit = maxBytes - 3;
+    if (limit <= 0) return "";
+    var cut = 0;
+    var used = 0;
+    var pos = 0;
+    while (pos < str.length) {
+      var cp = str.codePointAt(pos);
+      var cpSize = utf8ByteLength(cp);
+      if (used + cpSize > limit) break;
+      used += cpSize;
+      pos += cp > 65535 ? 2 : 1;
+      cut = pos;
+    }
+    return str.slice(0, cut) + ellipsis;
+  }
+  function formatGalleryInfoComment(info) {
+    info = info || {};
+    var lines = [];
+    var title = normalizeText(info.title);
+    var subtitle = normalizeText(info.subtitle);
+    if (title) lines.push(title);
+    if (subtitle && subtitle !== title) lines.push(subtitle);
+    var url = normalizeText(info.url);
+    if (url) lines.push(url);
+    var tags = normalizeTags(info.tags);
+    if (tags.length) lines.push(t("meta.tags") + t("meta.separator") + tags.join(", "));
+    if (!lines.length) return "";
+    return truncateUtf8(lines.join("\n"), ZIP_COMMENT_MAX_BYTES);
+  }
+  function buildZipMeta(info, flags) {
+    flags = flags || {};
+    var files = [];
+    if (flags.txt) files.push({ name: META_INFO_TXT_NAME, content: formatGalleryInfoText(info) });
+    if (flags.json) files.push({ name: META_INFO_JSON_NAME, content: formatGalleryInfoJson(info) });
+    var comment = flags.comment ? formatGalleryInfoComment(info) : "";
+    return { files, comment };
+  }
+  function makeUniqueZipName(name, usedLower) {
+    var base = name || "file";
+    var candidate = base;
+    var counter = 1;
+    while (usedLower.has(candidate.toLowerCase())) {
+      counter++;
+      var dot = base.lastIndexOf(".");
+      if (dot > 0) candidate = base.slice(0, dot) + " (" + counter + ")" + base.slice(dot);
+      else candidate = base + " (" + counter + ")";
+    }
+    usedLower.add(candidate.toLowerCase());
+    return candidate;
   }
 
   // src/core/zip/zip-parts.js
@@ -11741,19 +11988,7 @@
     }
     return normalizeZipData(value) !== null;
   }
-  function makeUniqueEntryName(name, usedLower) {
-    var base = name || "file";
-    var candidate = base;
-    var counter = 1;
-    while (usedLower.has(candidate.toLowerCase())) {
-      counter++;
-      var dot = base.lastIndexOf(".");
-      if (dot > 0) candidate = base.slice(0, dot) + " (" + counter + ")" + base.slice(dot);
-      else candidate = base + " (" + counter + ")";
-    }
-    usedLower.add(candidate.toLowerCase());
-    return candidate;
-  }
+  var makeUniqueEntryName = makeUniqueZipName;
   function cloneSeenMap(seen) {
     var copy = /* @__PURE__ */ new Map();
     seen.forEach(function(value, key) {
@@ -11778,6 +12013,8 @@
     var onProgress = options.onProgress || null;
     var onError = options.onError || function() {
     };
+    var metaFiles = Array.isArray(options.metaFiles) ? options.metaFiles : [];
+    var comment = options.comment ? String(options.comment) : "";
     var generateConfig = createGenerateConfig({ "compression-level": compressionLevel }, "blob");
     var pending = /* @__PURE__ */ new Map();
     var pendingBytes = 0;
@@ -11822,10 +12059,25 @@
       part.entries.push({ index, name, entry });
       part.bytes += entry.size;
     }
+    function resolveMetaEntries(entries) {
+      if (!metaFiles.length) return [];
+      var usedLower = /* @__PURE__ */ new Set();
+      for (var i = 0; i < entries.length; i++) usedLower.add(entries[i].name.toLowerCase());
+      var out = [];
+      for (var j = 0; j < metaFiles.length; j++) {
+        var file = metaFiles[j];
+        if (!file || !file.name) continue;
+        var sanitized = sanitizeZipFileName(file.name) || String(file.name);
+        var name = makeUniqueEntryName(sanitized, usedLower);
+        out.push({ name, content: String(file.content == null ? "" : file.content) });
+      }
+      return out;
+    }
     function buildZipBlob(entries, progress) {
       var sorted = entries.slice().sort(function(a, b) {
         return a.index - b.index;
       });
+      var metaEntries = resolveMetaEntries(sorted);
       if (!compressionLevel) {
         var writer = createStoreZipWriter({});
         if (dirName) writer.addDirectory(dirName + "/");
@@ -11833,6 +12085,17 @@
           var item = sorted[i];
           writer.addEntry(dirName ? dirName + "/" + item.name : item.name, item.entry.blob, item.entry.size, item.entry.crc32);
         }
+        for (var k = 0; k < metaEntries.length; k++) {
+          var meta = metaEntries[k];
+          var metaBytes = encodeUtf8(meta.content);
+          writer.addEntry(
+            dirName ? dirName + "/" + meta.name : meta.name,
+            new Blob([metaBytes], { type: "application/octet-stream" }),
+            metaBytes.byteLength,
+            crc32(metaBytes)
+          );
+        }
+        if (comment) writer.setComment(comment);
         var blob = writer.close();
         writer.dispose();
         return Promise.resolve(blob);
@@ -11843,6 +12106,11 @@
         var defItem = sorted[j];
         zip.file(dirName ? dirName + "/" + defItem.name : defItem.name, defItem.entry.data);
       }
+      for (var m = 0; m < metaEntries.length; m++) {
+        var metaItem = metaEntries[m];
+        zip.file(dirName ? dirName + "/" + metaItem.name : metaItem.name, metaItem.content);
+      }
+      if (comment) zip.comment = comment;
       return zip.generateAsync(generateConfig, progress);
     }
     function closeCurrentPart(isFinal) {
@@ -13792,6 +14060,9 @@
     currentItemId: null,
     currentContext: null,
     currentOptions: null,
+    galleryInfo: null,
+    zipMeta: null,
+    legacyMetaNames: [],
     activity: { kind: "idle" },
     pageStates: [],
     downloadedBytes: 0,
@@ -13833,6 +14104,9 @@
     state.autoRetryRounds = 0;
     state.autoRetried.clear();
     state.cancelRequested = false;
+    state.galleryInfo = null;
+    state.zipMeta = null;
+    state.legacyMetaNames = [];
     state.activity = { kind: "idle" };
     state.pageStates = [];
     state.downloadedBytes = 0;
@@ -17847,6 +18121,24 @@
         return !ctx.isFileSystemAccessSupported;
       },
       disabledTitleKey: "s.store-in-fs.unsupported"
+    },
+    {
+      key: "meta-txt",
+      type: "checkbox",
+      group: "advanced",
+      default: false
+    },
+    {
+      key: "meta-json",
+      type: "checkbox",
+      group: "advanced",
+      default: false
+    },
+    {
+      key: "meta-comment",
+      type: "checkbox",
+      group: "advanced",
+      default: false
     }
   ];
   var THEME_OPTIONS = ["auto", "light", "dark"];
@@ -18032,7 +18324,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.90 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.91 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19087,7 +19379,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.90";
+  var VERSION = "2.0.91";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -23967,10 +24259,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   function createZipSession() {
     var myId = state.downloadId;
     var compressionLevel = Number(setting["compression-level"]) || 0;
+    var meta = state.zipMeta || { files: [], comment: "" };
     return createZipPartCollector({
       budgetBytes: getZipPartBudgetBytes(),
       compressionLevel,
       dirName: sanitizeZipPath(state.dirName),
+      metaFiles: meta.files,
+      comment: meta.comment,
       getImageMeta: function(index) {
         var item = state.imageList[index];
         if (!item) return { base: "", prefix: "" };
@@ -23992,11 +24287,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
           state.savedPages.add(indices[i]);
         }
       },
-      onProgress: function(meta) {
+      onProgress: function(meta2) {
         var thisMetaTime = Date.now();
         if (thisMetaTime - lastZipProgressTime < 300) return;
         lastZipProgressTime = thisMetaTime;
-        state.activity = { kind: "generating", percent: meta.percent };
+        state.activity = { kind: "generating", percent: meta2.percent };
         scheduleWidgetRefresh();
       },
       onError: function(error) {
@@ -24065,6 +24360,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       else finalizeStreamingZip();
       return;
     }
+    applyLegacyZipMeta();
     state.isSaving = true;
     var myId = state.downloadId;
     state.activity = { kind: "generating" };
@@ -24362,6 +24658,36 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       targetWindow.focus();
     } catch (e) {
     }
+  }
+  function applyLegacyZipMeta() {
+    if (!state.zip) return;
+    var safeDirName = sanitizeZipPath(state.dirName);
+    var prefix = safeDirName ? safeDirName + "/" : "";
+    var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+    var previous = state.legacyMetaNames || [];
+    for (var i = 0; i < previous.length; i++) {
+      var oldFull = prefix + previous[i];
+      if (state.zip.files && state.zip.files[oldFull]) state.zip.remove(oldFull);
+    }
+    var meta = state.zipMeta || { files: [], comment: "" };
+    var usedLower = /* @__PURE__ */ new Set();
+    Object.keys(state.zip.files || {}).forEach(function(full) {
+      if (full.slice(0, prefix.length) !== prefix) return;
+      var rel = full.slice(prefix.length);
+      if (!rel || rel.charAt(rel.length - 1) === "/") return;
+      usedLower.add(rel.toLowerCase());
+    });
+    var added = [];
+    var files = Array.isArray(meta.files) ? meta.files : [];
+    for (var j = 0; j < files.length; j++) {
+      var file = files[j];
+      if (!file || !file.name) continue;
+      var name = makeUniqueEntryName(sanitizeZipFileName(file.name) || file.name, usedLower);
+      target.file(name, String(file.content == null ? "" : file.content));
+      added.push(name);
+    }
+    state.legacyMetaNames = added;
+    state.zip.comment = meta.comment || "";
   }
   function saveDownloaded(forced) {
     if (!state.zipLegacy) {
@@ -25024,6 +25350,19 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     state.dirName = resolvedNames.dirName;
     state.fileName = resolvedNames.fileName;
     state.needNumberImages = !!options.numberImages;
+    var totalPages = Number(ctx.pages) || ctx.pageList && ctx.pageList.length || 0;
+    var selectedPageCount = state.pagesRange.length ? state.pagesRange.length : totalPages;
+    state.galleryInfo = buildGalleryInfo(ctx, {
+      selectedPages: selectedPageCount,
+      downloadedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      scriptVersion: VERSION
+    });
+    state.zipMeta = buildZipMeta(state.galleryInfo, {
+      txt: !!setting["meta-txt"],
+      json: !!setting["meta-json"],
+      comment: !!setting["meta-comment"]
+    });
+    state.legacyMetaNames = [];
     state.zipLegacy = !!(state.pendingSaveHandlePromise && setting["store-in-fs"] && isFileSystemAccessSupported());
     if (zipSession) {
       zipSession.dispose();

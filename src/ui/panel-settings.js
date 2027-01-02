@@ -164,6 +164,24 @@ var SETTINGS_SCHEMA = [
 		default: false,
 		disabled: function (ctx) { return !ctx.isFileSystemAccessSupported; },
 		disabledTitleKey: 's.store-in-fs.unsupported'
+	},
+	{
+		key: 'meta-txt',
+		type: 'checkbox',
+		group: 'advanced',
+		default: false
+	},
+	{
+		key: 'meta-json',
+		type: 'checkbox',
+		group: 'advanced',
+		default: false
+	},
+	{
+		key: 'meta-comment',
+		type: 'checkbox',
+		group: 'advanced',
+		default: false
 	}
 ];
 

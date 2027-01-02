@@ -46,6 +46,9 @@ export var state = {
 	currentItemId: null,
 	currentContext: null,
 	currentOptions: null,
+	galleryInfo: null,
+	zipMeta: null,
+	legacyMetaNames: [],
 	activity: { kind: 'idle' },
 	pageStates: [],
 	downloadedBytes: 0,
@@ -88,6 +91,9 @@ export function resetDownloadState() {
 	state.autoRetryRounds = 0;
 	state.autoRetried.clear();
 	state.cancelRequested = false;
+	state.galleryInfo = null;
+	state.zipMeta = null;
+	state.legacyMetaNames = [];
 	state.activity = { kind: 'idle' };
 	state.pageStates = [];
 	state.downloadedBytes = 0;

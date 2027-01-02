@@ -17,7 +17,8 @@ import { readGalleryMeta, isRecentGallery, isAncientGallery, invalidateDonatorCa
 import { isInPeakHours } from './core/time.js';
 import { getSha1Checksum } from './core/checksum.js';
 import { createGenerateConfig, buildZipStream, clearZip as clearZipEntries, normalizeZipData } from './core/zip/zip-builder.js';
-import { createPageEntry, createZipPartCollector } from './core/zip/zip-parts.js';
+import { createPageEntry, createZipPartCollector, makeUniqueEntryName } from './core/zip/zip-parts.js';
+import { buildGalleryInfo, buildZipMeta } from './core/gallery-info.js';
 import { formatZipPartName, resolveZipPartBudgetBytes } from './core/zip/part-policy.js';
 import { downloadBlob, saveWithFileSystemAccess } from './core/zip/save.js';
 import { isFileSystemAccessSupported, pickSaveFileHandle } from './core/fs/file-system-access.js';
@@ -42,7 +43,7 @@ import { createQueueRunner, isProgressPatch } from './core/queue-runner.js';
 import { normalizeFavoriteHost, normalizeFavoriteCategory, favoriteCategoryLabel, fetchFavoriteCategories, addGalleryToFavorites } from './core/favorites.js';
 import { parseListingRows, parseGalleryRefFromUrl, isGalleryUrl, isListingDoc } from './core/parse/listing.js';
 import { createGalleryContext, loadGalleryContext, getPageIndexFromLocation } from './core/gallery-context.js';
-import { mountWidget } from './ui/widget.js';
+import { mountWidget, VERSION } from './ui/widget.js';
 import { mountListingButtons } from './ui/listing-buttons.js';
 import { fmtNum, formatSize, tp, launcherInfo, statusLabel } from './ui/format.js';
 
@@ -603,10 +604,13 @@ function deliverZipPart(part) {
 function createZipSession() {
 	var myId = state.downloadId;
 	var compressionLevel = Number(setting['compression-level']) || 0;
+	var meta = state.zipMeta || { files: [], comment: '' };
 	return createZipPartCollector({
 		budgetBytes: getZipPartBudgetBytes(),
 		compressionLevel: compressionLevel,
 		dirName: sanitizeZipPath(state.dirName),
+		metaFiles: meta.files,
+		comment: meta.comment,
 		getImageMeta: function (index) {
 			var item = state.imageList[index];
 			if (!item) return { base: '', prefix: '' };
@@ -704,6 +708,7 @@ function generateZip(isRetry, forced) {
 		else finalizeStreamingZip();
 		return;
 	}
+	applyLegacyZipMeta();
 	state.isSaving = true;
 	var myId = state.downloadId;
 	state.activity = { kind: 'generating' };
@@ -1021,6 +1026,37 @@ function handleRowNameClick(index, row) {
 		targetWindow.focus();
 	}
 	catch (e) {}
+}
+
+function applyLegacyZipMeta() {
+	if (!state.zip) return;
+	var safeDirName = sanitizeZipPath(state.dirName);
+	var prefix = safeDirName ? safeDirName + '/' : '';
+	var target = safeDirName ? state.zip.folder(safeDirName) : state.zip;
+	var previous = state.legacyMetaNames || [];
+	for (var i = 0; i < previous.length; i++) {
+		var oldFull = prefix + previous[i];
+		if (state.zip.files && state.zip.files[oldFull]) state.zip.remove(oldFull);
+	}
+	var meta = state.zipMeta || { files: [], comment: '' };
+	var usedLower = new Set();
+	Object.keys(state.zip.files || {}).forEach(function (full) {
+		if (full.slice(0, prefix.length) !== prefix) return;
+		var rel = full.slice(prefix.length);
+		if (!rel || rel.charAt(rel.length - 1) === '/') return;
+		usedLower.add(rel.toLowerCase());
+	});
+	var added = [];
+	var files = Array.isArray(meta.files) ? meta.files : [];
+	for (var j = 0; j < files.length; j++) {
+		var file = files[j];
+		if (!file || !file.name) continue;
+		var name = makeUniqueEntryName(sanitizeZipFileName(file.name) || file.name, usedLower);
+		target.file(name, String(file.content == null ? '' : file.content));
+		added.push(name);
+	}
+	state.legacyMetaNames = added;
+	state.zip.comment = meta.comment || '';
 }
 
 function saveDownloaded(forced) {
@@ -1674,6 +1710,19 @@ function initEHDownload(pages, resolvedNames, ctx, itemId, options) {
 	state.dirName = resolvedNames.dirName;
 	state.fileName = resolvedNames.fileName;
 	state.needNumberImages = !!options.numberImages;
+	var totalPages = Number(ctx.pages) || (ctx.pageList && ctx.pageList.length) || 0;
+	var selectedPageCount = state.pagesRange.length ? state.pagesRange.length : totalPages;
+	state.galleryInfo = buildGalleryInfo(ctx, {
+		selectedPages: selectedPageCount,
+		downloadedAt: new Date().toISOString(),
+		scriptVersion: VERSION
+	});
+	state.zipMeta = buildZipMeta(state.galleryInfo, {
+		txt: !!setting['meta-txt'],
+		json: !!setting['meta-json'],
+		comment: !!setting['meta-comment']
+	});
+	state.legacyMetaNames = [];
 	state.zipLegacy = !!(state.pendingSaveHandlePromise && setting['store-in-fs'] && isFileSystemAccessSupported());
 	if (zipSession) {
 		zipSession.dispose();

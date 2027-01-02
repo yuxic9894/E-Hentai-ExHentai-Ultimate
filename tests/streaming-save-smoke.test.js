@@ -512,6 +512,111 @@ describe('streaming save smoke test', () => {
       ctx.dom.window.close();
     }
   });
+  it('writes metadata files and zip comment in the File System Access streaming save', async () => {
+    const ctx = await setupGallery({
+      galleryHtml: largeGalleryHtml,
+      settings: {
+        'download-image': 'original',
+        'meta-txt': true,
+        'meta-json': true,
+        'meta-comment': true,
+      },
+    });
+    try {
+      clickDownload(ctx.w);
+      await waitFor(() => ctx.showSaveFilePicker.mock.calls.length > 0);
+      await waitFor(() => ctx.writer.close.mock.calls.length > 0);
+      await waitForDone(ctx.w);
+
+      const loaded = await JSZip.loadAsync(concatChunks(ctx.writer.chunks));
+      const names = Object.keys(loaded.files).filter((name) => !loaded.files[name].dir);
+      expect(names).toEqual([
+        '12345_abcdef0123/001.jpg',
+        '12345_abcdef0123/info.txt',
+        '12345_abcdef0123/info.json',
+      ]);
+      const infoJson = JSON.parse(await loaded.file('12345_abcdef0123/info.json').async('string'));
+      expect(infoJson).toMatchObject({
+        schemaVersion: 1,
+        gid: '12345',
+        token: 'abcdef0123',
+        url: 'https://e-hentai.org/g/12345/abcdef0123/',
+        title: 'Sample Gallery Title',
+        subtitle: 'Sample Subtitle',
+        category: 'Doujinshi',
+        uploader: 'uploader',
+        posted: '2026-12-01 12:34',
+        pages: 1,
+        tags: ['someone'],
+        selectedPages: 1,
+        scriptVersion: '2.0.91',
+      });
+      const infoTxt = await loaded.file('12345_abcdef0123/info.txt').async('string');
+      expect(infoTxt).toContain('标题：Sample Gallery Title');
+      expect(infoTxt).toContain('URL：https://e-hentai.org/g/12345/abcdef0123/');
+      expect(loaded.comment).toContain('Sample Gallery Title');
+      expect(loaded.comment).toContain('https://e-hentai.org/g/12345/abcdef0123/');
+      expect(loaded.comment).toContain('标签：someone');
+      expect(ctx.errors).toEqual([]);
+      assertNotSaving(ctx.w);
+    } finally {
+      ctx.dom.window.close();
+    }
+  });
+
+  it('writes metadata files and zip comment on the Blob fallback when the picker is cancelled', async () => {
+    const abortError = Object.assign(new Error('The user aborted a request.'), { name: 'AbortError' });
+    const picker = vi.fn(() => Promise.reject(abortError));
+    const ctx = await setupGallery({
+      galleryHtml: largeGalleryHtml,
+      picker,
+      settings: {
+        'download-image': 'original',
+        'compression-level': 2,
+        'meta-txt': true,
+        'meta-json': true,
+        'meta-comment': true,
+      },
+    });
+    try {
+      clickDownload(ctx.w);
+      await waitFor(() => picker.mock.calls.length > 0);
+      await waitFor(() => ctx.clickedDownloads.length > 0);
+      await waitForDone(ctx.w);
+
+      expect(ctx.clickedDownloads).toEqual([{ href: 'blob:mock-url', download: 'Sample Gallery Title.zip' }]);
+      const loaded = await JSZip.loadAsync(await ctx.createdBlobs[0].arrayBuffer());
+      const names = Object.keys(loaded.files).filter((name) => !loaded.files[name].dir);
+      expect(names).toEqual([
+        '12345_abcdef0123/001.jpg',
+        '12345_abcdef0123/info.txt',
+        '12345_abcdef0123/info.json',
+      ]);
+      expect(await loaded.file('12345_abcdef0123/info.txt').async('string')).toContain('标签：someone');
+      expect(JSON.parse(await loaded.file('12345_abcdef0123/info.json').async('string')).selectedPages).toBe(1);
+      expect(loaded.comment).toContain('Sample Gallery Title');
+      expect(ctx.errors).toEqual([]);
+      assertNotSaving(ctx.w);
+    } finally {
+      ctx.dom.window.close();
+    }
+  });
+
+  it('omits metadata files and zip comment in the File System Access streaming save by default', async () => {
+    const ctx = await setupGallery({ galleryHtml: largeGalleryHtml, settings: { 'download-image': 'original' } });
+    try {
+      clickDownload(ctx.w);
+      await waitFor(() => ctx.showSaveFilePicker.mock.calls.length > 0);
+      await waitFor(() => ctx.writer.close.mock.calls.length > 0);
+      await waitForDone(ctx.w);
+      const loaded = await JSZip.loadAsync(concatChunks(ctx.writer.chunks));
+      const names = Object.keys(loaded.files).filter((name) => !loaded.files[name].dir);
+      expect(names).toEqual(['12345_abcdef0123/001.jpg']);
+      expect(loaded.comment).toBeNull();
+    } finally {
+      ctx.dom.window.close();
+    }
+  });
 });
 
 function installMockCanvas(w) {

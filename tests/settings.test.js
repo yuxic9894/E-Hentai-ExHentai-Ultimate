@@ -15,7 +15,7 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../src/core/constants.js';
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('v2 settings schema', () => {
-  it('keeps only the 25 KEEP keys in DEFAULT_SETTINGS', () => {
+  it('keeps only the 28 KEEP keys in DEFAULT_SETTINGS', () => {
     expect(SETTINGS_VERSION).toBe(2);
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
       'auto-favorite',
@@ -27,6 +27,9 @@ describe('v2 settings schema', () => {
       'file-name',
       'gallery-title',
       'language',
+      'meta-comment',
+      'meta-json',
+      'meta-txt',
       'number-images',
       'number-separator',
       'panel-dock',
@@ -65,6 +68,9 @@ describe('normalizeSetting', () => {
     expect(d['dir-name']).toBe('{subtitle} ');
     expect(d['file-name']).toBe('{subtitle} ');
     expect(d['store-in-fs']).toBe(false);
+    expect(d['meta-txt']).toBe(false);
+    expect(d['meta-json']).toBe(false);
+    expect(d['meta-comment']).toBe(false);
     expect(d['theme']).toBe('auto');
     expect(d['language']).toBe('auto');
     expect(d['gallery-title']).toBe('default');
@@ -183,6 +189,23 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({ 'auto-favorite': 1 })['auto-favorite']).toBe(false);
     expect(normalizeSetting({ 'auto-favorite': null })['auto-favorite']).toBe(false);
     expect(normalizeSetting({})['auto-favorite']).toBe(false);
+  });
+
+  it('normalizes meta-txt, meta-json and meta-comment to booleans with a false default', () => {
+    const defaults = normalizeSetting({});
+    expect(defaults['meta-txt']).toBe(false);
+    expect(defaults['meta-json']).toBe(false);
+    expect(defaults['meta-comment']).toBe(false);
+    expect(normalizeSetting({ 'meta-txt': true, 'meta-json': true, 'meta-comment': true })).toMatchObject({
+      'meta-txt': true,
+      'meta-json': true,
+      'meta-comment': true,
+    });
+    expect(normalizeSetting({ 'meta-txt': 1, 'meta-json': 'yes', 'meta-comment': {} })).toMatchObject({
+      'meta-txt': false,
+      'meta-json': false,
+      'meta-comment': false,
+    });
   });
 
   it('normalizes favorite-category to an integer between 0 and 9', () => {

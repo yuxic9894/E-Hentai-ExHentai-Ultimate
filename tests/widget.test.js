@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.90');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.91');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1342,6 +1342,29 @@ describe('settings tab', () => {
     expect(savedSettings[1]['favorite-category']).toBe(9);
     expect(shadow.querySelector('[data-setting="favorite-category"]').value).toBe('9');
     expect(shadow.querySelector('[data-setting="auto-favorite"]').closest('.ehD-setting-row').className).not.toContain('ehD-setting-row--disabled');
+  });
+
+  it('renders gallery metadata checkboxes in advanced settings and saves toggles immediately', () => {
+    const { shadow, savedSettings } = createHarness();
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
+    for (const [key, label] of [
+      ['meta-txt', '在压缩包内保存 info.txt (人读的漫画信息)'],
+      ['meta-json', '在压缩包内保存 info.json (结构化漫画信息)'],
+      ['meta-comment', '将漫画信息摘要写入 ZIP 压缩包注释'],
+    ]) {
+      const checkbox = shadow.querySelector(`[data-setting="${key}"]`);
+      expect(checkbox, key).not.toBeNull();
+      expect(checkbox.checked, key).toBe(false);
+      expect(checkbox.closest('.ehD-setting-row').textContent).toContain(label);
+      checkbox.checked = true;
+      checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(savedSettings[savedSettings.length - 1][key], key).toBe(true);
+    }
+    expect(savedSettings.length).toBe(3);
+    expect(shadow.querySelector('[data-setting="meta-txt"]').checked).toBe(true);
+    expect(shadow.querySelector('[data-setting="meta-json"]').checked).toBe(true);
+    expect(shadow.querySelector('[data-setting="meta-comment"]').checked).toBe(true);
   });
 
   it('disables auto-favorite controls with fallback names when favorite categories are unavailable', () => {
@@ -4259,7 +4282,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.90');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.91');
     widget.destroy();
   });
 

@@ -104,6 +104,7 @@ function createStoreZipWriter(options) {
 	var dataBytes = 0;
 	var closed = false;
 	var blob = null;
+	var commentBytes = null;
 
 	function pushEntry(name, isDirectory, size, crc, dataBlob) {
 		if (closed) throw new Error('Zip writer is already closed');
@@ -165,6 +166,14 @@ function createStoreZipWriter(options) {
 		pushEntry(dirName, true, 0, 0, null);
 	}
 
+	function setComment(comment) {
+		if (closed) throw new Error('Zip writer is already closed');
+		var bytes = encodeUtf8(comment == null ? '' : String(comment));
+		if (bytes.length > MAX_UINT16) throw new Error('Zip comment is too long');
+		commentBytes = bytes.length ? bytes : null;
+		return bytes.length;
+	}
+
 	function close() {
 		if (closed) return blob;
 		closed = true;
@@ -202,8 +211,10 @@ function createStoreZipWriter(options) {
 		writeUint16(eocd, 10, entries.length);
 		writeUint32(eocd, 12, centralSize);
 		writeUint32(eocd, 16, offset);
-		writeUint16(eocd, 20, 0);
-		blob = new Blob(parts.concat(centralParts, [eocd]), { type: 'application/zip' });
+		writeUint16(eocd, 20, commentBytes ? commentBytes.length : 0);
+		var allParts = parts.concat(centralParts, [eocd]);
+		if (commentBytes) allParts.push(commentBytes);
+		blob = new Blob(allParts, { type: 'application/zip' });
 		return blob;
 	}
 
@@ -218,11 +229,13 @@ function createStoreZipWriter(options) {
 		entries = [];
 		names.clear();
 		blob = null;
+		commentBytes = null;
 	}
 
 	return {
 		addEntry: addEntry,
 		addDirectory: addDirectory,
+		setComment: setComment,
 		close: close,
 		dispose: dispose,
 		getEntryCount: function () { return entries.length; },

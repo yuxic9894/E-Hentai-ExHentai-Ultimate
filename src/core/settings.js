@@ -93,6 +93,9 @@ function normalizeSetting(raw) {
 	if (VIEWER_READING_MODES.indexOf(s['viewer-reading']) < 0) s['viewer-reading'] = 'single';
 	if (typeof s['viewer-zoom'] !== 'boolean') s['viewer-zoom'] = DEFAULT_SETTINGS['viewer-zoom'];
 	if (typeof s['auto-favorite'] !== 'boolean') s['auto-favorite'] = DEFAULT_SETTINGS['auto-favorite'];
+	if (typeof s['meta-txt'] !== 'boolean') s['meta-txt'] = DEFAULT_SETTINGS['meta-txt'];
+	if (typeof s['meta-json'] !== 'boolean') s['meta-json'] = DEFAULT_SETTINGS['meta-json'];
+	if (typeof s['meta-comment'] !== 'boolean') s['meta-comment'] = DEFAULT_SETTINGS['meta-comment'];
 	if (DOWNLOAD_IMAGE_MODES.indexOf(s['download-image']) < 0) s['download-image'] = DEFAULT_SETTINGS['download-image'];
 	if (IMAGE_CONVERT_MODES.indexOf(s['convert-image']) < 0) s['convert-image'] = DEFAULT_SETTINGS['convert-image'];
 	if (PANEL_DOCK_MODES.indexOf(s['panel-dock']) < 0) s['panel-dock'] = DEFAULT_SETTINGS['panel-dock'];
