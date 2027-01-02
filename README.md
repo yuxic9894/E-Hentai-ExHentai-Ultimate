@@ -4,7 +4,7 @@
 
 面向 E-Hentai 与 ExHentai 的一站式增强套件，集漫画阅读器、图片管理与高级下载管理于一体。
 
-- **版本：** 2.0.95
+- **版本：** 2.0.96
 - **脚本文件：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **仓库：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork：** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/zh-CN/scripts/613964-e-hentai-exhentai-ultimate)
@@ -42,7 +42,7 @@ E-Hentai / ExHentai Ultimate 是一个完整的浏览器端增强套件，在画
 - **下载清单标签**：持久化队列，逐项显示状态、进度、页数、预计成本与输出预览；展开条目或使用分栏模式可查看页面缩略图、复选框、页码范围输入框与逐页进度；支持单项开始 / 暂停 / 继续 / 重试 / 移除，以及全部开始 / 全部暂停 / 全部继续 / 清除已完成 / 清空清单。
 - **页码选择**：逐页复选框与页码范围语法 (`-10`、`14-20`、`!8`、`30-40/2`、`70-`，按书写顺序生效并支持排除)；选择按画廊分别保存，预计成本随所选页面变化。
 - **预计成本与提示**：显示 Image Limits / GP 预估，以及高峰时段、旧画廊、额度不足、大画廊与账号状态提示。
-- **账号状态条**：显示图片配额、IP 状态与缓存更新时间，可手动刷新；默认展开，7 秒后自动收起。exhentai.org 上的 IP 状态按 exhentai.org 自身检测，图片配额仍与 e-hentai.org 共用。
+- **账号状态条**：显示图片配额、IP 状态与缓存更新时间，可手动刷新；默认展开，7 秒后自动收起。
 
 ### 智能下载管理
 

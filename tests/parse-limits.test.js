@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseImageLimits, parseExHentaiStatus, parseResolutionSetting } from '../src/core/parse/limits.js';
+import { parseImageLimits, parseResolutionSetting } from '../src/core/parse/limits.js';
 
 const fixture = (name) => readFileSync(resolve(process.cwd(), 'tests/fixtures', name), 'utf8');
 
@@ -272,117 +272,6 @@ describe('parseImageLimits', () => {
       'You are currently at <strong>0</strong> towards your limit of <strong>100</strong>' +
       '<td>Donations</td><td>-2.5</td>';
     expect(parseImageLimits(html).donatorPower).toBe(-2.5);
-  });
-
-  it('parses "This IP address has been temporarily banned" ban text with remaining time', () => {
-    const html = 'This IP address has been temporarily banned due to an excessive request rate. The ban expires in 23 hours and 45 minutes.';
-    expect(parseImageLimits(html)).toEqual({
-      suspended: false,
-      ipBanned: true,
-      cur: null,
-      total: null,
-      donatorPower: null,
-      complete: true,
-      ipBanExpiresIn: 85500,
-      mode: null,
-      restricted: false,
-    });
-  });
-});
-
-describe('parseExHentaiStatus', () => {
-  it('parses IP ban text from exhentai.org with remaining time', () => {
-    const html = 'This IP address has been temporarily banned due to an excessive request rate. The ban expires in 23 hours and 45 minutes.';
-    expect(parseExHentaiStatus(html)).toEqual({
-      ok: true,
-      ipBanned: true,
-      ipBanExpiresIn: 85500,
-      mode: null,
-      restricted: false,
-      cur: null,
-      total: null,
-      donatorPower: null,
-    });
-  });
-
-  it('treats login pages and empty responses as fetch failures', () => {
-    expect(parseExHentaiStatus('<html><body><p>This page requires you to log on.</p></body></html>')).toEqual({ ok: false, reason: 'login' });
-    expect(parseExHentaiStatus('<form id="ipb_login_form"><input name="username"></form>')).toEqual({ ok: false, reason: 'login' });
-    expect(parseExHentaiStatus('')).toEqual({ ok: false, reason: 'empty' });
-    expect(parseExHentaiStatus('   \n\t ')).toEqual({ ok: false, reason: 'empty' });
-    expect(parseExHentaiStatus(undefined)).toEqual({ ok: false, reason: 'empty' });
-  });
-
-  it('treats a normal page without an Image Limits block as normal even if it mentions 1280 or restricted elsewhere', () => {
-    const html = `<!DOCTYPE html><html><body>
-      <div id="frontpage"><h1>ExHentai</h1>
-        <div class="itg"><a href="/g/1/x/">1280x restricted gallery title</a></div>
-        <div class="homebox"><h2>News</h2><p>High-resolution images can be limited, 1280x previews are currently restricted.</p></div>
-      </div>
-    </body></html>`;
-    expect(parseExHentaiStatus(html)).toEqual({
-      ok: true,
-      ipBanned: false,
-      ipBanExpiresIn: null,
-      mode: null,
-      restricted: false,
-      cur: null,
-      total: null,
-      donatorPower: null,
-    });
-  });
-
-  it('parses the Image Limits block on a normal page without false restrictions from the rest of the page', () => {
-    const html = `<!DOCTYPE html><html><body>
-      <div class="homebox"><h2>News</h2><p>1280x restricted notice outside the block</p></div>
-      <div class="homebox"><h2>Image Limits</h2>
-        <p>Due to widespread usage of bulk downloaders, high-resolution images can be limited. You are currently using IP-based limits. No restrictions are currently in effect.</p>
-      </div>
-      <div class="homebox"><h2>Donations</h2><p>1280x restricted</p></div>
-    </body></html>`;
-    expect(parseExHentaiStatus(html)).toEqual({
-      ok: true,
-      ipBanned: false,
-      ipBanExpiresIn: null,
-      mode: 'ip',
-      restricted: false,
-      cur: null,
-      total: null,
-      donatorPower: null,
-    });
-  });
-
-  it('parses IP restriction inside the Image Limits block', () => {
-    const html = `<div class="homebox"><h2>Image Limits</h2><p>Due to widespread usage of bulk downloaders, high-resolution images can be limited. You are currently using IP-based limits. Due to a high request rate, your IP is currently restricted to lower-resolution images.</p></div>`;
-    expect(parseExHentaiStatus(html)).toEqual({
-      ok: true,
-      ipBanned: false,
-      ipBanExpiresIn: null,
-      mode: 'ip',
-      restricted: true,
-      cur: null,
-      total: null,
-      donatorPower: null,
-    });
-  });
-
-  it('parses account quota inside the Image Limits block including nested divs', () => {
-    const html = `<div class="homebox"><h2>Image Limits</h2><div class="inner"><p>You are currently at <strong>1,234</strong> towards your account limit of <strong>5,000</strong>.</p></div></div>`;
-    expect(parseExHentaiStatus(html)).toEqual({
-      ok: true,
-      ipBanned: false,
-      ipBanExpiresIn: null,
-      mode: 'account',
-      restricted: false,
-      cur: 1234,
-      total: 5000,
-      donatorPower: null,
-    });
-  });
-
-  it('reports an incomplete account limits block as a parse failure', () => {
-    const html = `<div class="homebox"><h2>Image Limits</h2><p>You are currently at <strong>10</strong> towards your limit of <strong>20</strong>.</p></div>`;
-    expect(parseExHentaiStatus(html)).toEqual({ ok: false, reason: 'parse' });
   });
 });
 
