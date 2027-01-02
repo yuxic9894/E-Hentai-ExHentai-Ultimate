@@ -8116,7 +8116,6 @@
   var ZIP_PART_URL_REVOKE_MS = 6e4;
   var PAGE_LIST_CACHE_MAX_ENTRIES = 40;
   var PAGE_THUMB_LOAD_DELAY_MS = 2e3;
-  var QR_FILTER_MAX_DIMENSION = 1024;
   var QR_FILTER_CHUNK_DELAY_MS = 120;
   var IMAGE_MIME_PREFIXES = /* @__PURE__ */ new Set(["image", "jpg", "jpeg", "gif", "png", "bmp", "tif", "tiff", "webp", "apng"]);
   var FORBIDDEN_RESPONSE_BYTES = /* @__PURE__ */ new Set([925, 28]);
@@ -9586,7 +9585,6 @@
     "progress.failed.network": "失败！(网络错误)",
     "progress.failed.timeout": "失败！(超时)",
     "progress.failed.aborted": "失败！(用户中止)",
-    "progress.skipped.qr": "已跳过（二维码）",
     "progress.failed.fetchUrl": "获取链接失败",
     "progress.failed.response": "响应错误",
     "progress.autoPaused": "已自动暂停",
@@ -9774,7 +9772,6 @@
     "log.gallery.cancelled": "已取消：{title}",
     "log.page.start": "第 {page} 页开始：{name}",
     "log.page.done": "第 {page} 页完成：{name}",
-    "log.page.qrSkipped": "第 {page} 页含二维码，已跳过",
     "log.page.failed": "第 {page} 页：{reason}",
     "log.page.retry": "第 {page} 页重连中 (第 {current}/{max} 次)",
     "log.page.timeout": "第 {page} 页超时：{name}",
@@ -9969,7 +9966,6 @@
     "progress.failed.network": "Failed! (Network Error)",
     "progress.failed.timeout": "Failed! (Timed Out)",
     "progress.failed.aborted": "Failed! (User Aborted)",
-    "progress.skipped.qr": "Skipped (QR code)",
     "progress.failed.fetchUrl": "Failed getting URL",
     "progress.failed.response": "Response Error",
     "progress.autoPaused": "Auto Paused",
@@ -10157,7 +10153,6 @@
     "log.gallery.cancelled": "Cancelled: {title}",
     "log.page.start": "Page {page} started: {name}",
     "log.page.done": "Page {page} done: {name}",
-    "log.page.qrSkipped": "Page {page} contains a QR code and was skipped",
     "log.page.failed": "Page {page}: {reason}",
     "log.page.retry": "Page {page} reconnecting ({current}/{max})",
     "log.page.timeout": "Page {page} timed out: {name}",
@@ -10352,7 +10347,6 @@
     "progress.failed.network": "失敗！(ネットワークエラー)",
     "progress.failed.timeout": "失敗！(タイムアウト)",
     "progress.failed.aborted": "失敗！(ユーザーによる中止)",
-    "progress.skipped.qr": "スキップ（QR コード）",
     "progress.failed.fetchUrl": "リンクの取得に失敗",
     "progress.failed.response": "レスポンスエラー",
     "progress.autoPaused": "自動一時停止",
@@ -10540,7 +10534,6 @@
     "log.gallery.cancelled": "キャンセルしました：{title}",
     "log.page.start": "{page} ページ開始：{name}",
     "log.page.done": "{page} ページ完了：{name}",
-    "log.page.qrSkipped": "{page} ページに QR コードが含まれるためスキップしました",
     "log.page.failed": "{page} ページ：{reason}",
     "log.page.retry": "{page} ページ再接続中（{current}/{max} 回目）",
     "log.page.timeout": "{page} ページがタイムアウト：{name}",
@@ -10735,7 +10728,6 @@
     "progress.failed.network": "실패! (네트워크 오류)",
     "progress.failed.timeout": "실패! (시간 초과)",
     "progress.failed.aborted": "실패! (사용자 중단)",
-    "progress.skipped.qr": "건너뜀(QR 코드)",
     "progress.failed.fetchUrl": "링크 가져오기 실패",
     "progress.failed.response": "응답 오류",
     "progress.autoPaused": "자동 일시정지",
@@ -10923,7 +10915,6 @@
     "log.gallery.cancelled": "취소됨: {title}",
     "log.page.start": "{page} 페이지 시작: {name}",
     "log.page.done": "{page} 페이지 완료: {name}",
-    "log.page.qrSkipped": "{page} 페이지에 QR 코드가 포함되어 건너뛰었습니다",
     "log.page.failed": "{page} 페이지: {reason}",
     "log.page.retry": "{page} 페이지 재연결 중 ({current}/{max}회)",
     "log.page.timeout": "{page} 페이지 시간 초과: {name}",
@@ -24036,9 +24027,6 @@
     var detectThumb = typeof deps.detectThumb === "function" ? deps.detectThumb : function() {
       return Promise.resolve(null);
     };
-    var detectImage = typeof deps.detectImage === "function" ? deps.detectImage : function() {
-      return Promise.resolve(null);
-    };
     var chunkDelayMs = deps.chunkDelayMs === void 0 ? 120 : Math.max(0, Number(deps.chunkDelayMs) || 0);
     var pageResults = /* @__PURE__ */ new Map();
     var pageErrors = /* @__PURE__ */ new Map();
@@ -24377,16 +24365,6 @@
         token.handles.clear();
       }
     }
-    function detectImageBytes(bytes, meta) {
-      if (!isEnabled()) return Promise.resolve(null);
-      return Promise.resolve().then(function() {
-        return detectImage(bytes, meta || {});
-      }).then(function(value) {
-        return value === true || value === false ? value : null;
-      }, function() {
-        return null;
-      });
-    }
     function getQrPages(gid) {
       var map = pageResults.get(String(gid || ""));
       if (!map) return [];
@@ -24434,7 +24412,6 @@
     return {
       isEnabled,
       scanGallery,
-      detectImageBytes,
       getQrPages,
       getResult,
       setResult,
@@ -24456,7 +24433,6 @@
     retryCount: [],
     failed: /* @__PURE__ */ new Set(),
     userAborted: /* @__PURE__ */ new Set(),
-    skippedPages: /* @__PURE__ */ new Set(),
     imageList: [],
     pageURLs: [],
     pagesRange: [],
@@ -24514,7 +24490,6 @@
     state.retryCount = [];
     state.failed.clear();
     state.userAborted.clear();
-    state.skippedPages.clear();
     state.imageList = [];
     state.pageURLs = [];
     state.pagesRange = [];
@@ -27917,7 +27892,6 @@
   }
   function pageStatusText(p, retryMax) {
     if (p.state === "done") return t("progress.page.done");
-    if (p.state === "skipped") return p.error || t("progress.skipped.qr");
     if (p.state === "downloading") return t("progress.page.downloading");
     if (p.state === "retrying") return t("progress.page.retrying", { current: p.retry || 1, max: retryMax || 3 });
     if (p.state === "failed") return p.error || t("progress.page.failed", { reason: t("list.error.network") });
@@ -27957,7 +27931,7 @@
       var rowAction = "";
       if (state2 === "failed") {
         rowAction = '<button class="ehD-page-retry" type="button" data-action="retry-page" data-page="' + i + '">' + esc(t("progress.page.retry")) + "</button>";
-      } else if (state2 !== "done" && state2 !== "waiting" && state2 !== "skipped") {
+      } else if (state2 !== "done" && state2 !== "waiting") {
         rowAction = '<button class="ehD-page-abort" type="button" data-action="abort-page" data-page="' + i + '">' + esc(t("progress.page.abort")) + "</button>";
       }
       var realIndex = p.realIndex || i + 1;
@@ -29237,13 +29211,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-page-row--done .ehD-page-status { color: var(--success); }
 .ehD-page-row--downloading .ehD-page-status { color: var(--success); }
 .ehD-page-row--retrying .ehD-page-status { color: var(--warning); }
-.ehD-page-row--skipped .ehD-page-status { color: var(--warning); }
 .ehD-page-row--failed .ehD-page-status { color: var(--danger); }
 .ehD-page-track { position: relative; height: 3px; margin-top: 4px; overflow: visible; border-radius: 999px; background: var(--bg-inset); }
 .ehD-page-track i { display: block; height: 100%; border-radius: inherit; background: var(--success); }
 .ehD-page-row--done .ehD-page-track i { background: var(--success); }
 .ehD-page-row--retrying .ehD-page-track i { background: var(--warning); }
-.ehD-page-row--skipped .ehD-page-track i { background: var(--warning); }
 .ehD-page-row--failed .ehD-page-track { background: var(--danger-bg); }
 .ehD-page-row--failed .ehD-page-track i { background: var(--danger); }
 .ehD-page-fail-mark {
@@ -34617,7 +34589,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     console.log("[EHD] " + String(str == null ? "" : str).trim());
   }
   var qrRangeCheckTimer = null;
-  var qrDownloadChain = Promise.resolve();
   function formatQrPageList(pages) {
     var list = normalizePageList(pages);
     if (!list.length) return "";
@@ -34716,13 +34687,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       maxDimension: 0
     });
   }
-  function detectQrFullImageBytes(bytes, meta) {
-    return detectQrInBytes(bytes, {
-      contentType: meta && meta.contentType ? meta.contentType : "",
-      fileName: meta && meta.fileName ? meta.fileName : "",
-      maxDimension: QR_FILTER_MAX_DIMENSION
-    });
-  }
   var qrScanner = createQrScanner({
     isEnabled: function() {
       return !!setting["qr-filter"];
@@ -34735,7 +34699,6 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     parsePageCount: parseGalleryPageCount,
     createContext: createGalleryContext,
     detectThumb: detectQrThumbBytes,
-    detectImage: detectQrFullImageBytes,
     chunkDelayMs: QR_FILTER_CHUNK_DELAY_MS
   });
   function qrRefFromItem(item) {
@@ -35199,86 +35162,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       else commitStoredImage(res, index, "");
     });
   }
-  function enqueueQrDownloadDetect(res, meta, fileName) {
-    var task = function() {
-      return qrScanner.detectImageBytes(res, {
-        contentType: meta && meta.contentType ? meta.contentType : "",
-        fileName: fileName || ""
-      });
-    };
-    var run = qrDownloadChain.then(task, task);
-    qrDownloadChain = run.then(function() {
-    }, function() {
-    });
-    return run;
-  }
-  function skipQrDownloadPage(index) {
-    if (isPageDone(index)) return;
-    var item = state.imageList[index] || {};
-    var realIndex = Number(item.realIndex) || index + 1;
-    state.results.delete(index);
-    state.failed.delete(index);
-    state.userAborted.delete(index);
-    state.inFlight.delete(index);
-    state.skippedPages.add(index);
-    state.savedPages.add(index);
-    if (!state.zipLegacy && zipSession) {
-      try {
-        zipSession.skip(index);
-      } catch (e) {
-      }
-    }
-    state.downloadedCount++;
-    delete state.speeds[index];
-    var row = progressTableController.getRow(index, "#" + realIndex + ": " + (item.imageName || ""));
-    updateProgress(row, {
-      name: "#" + realIndex + ": " + (item.imageName || ""),
-      status: t("progress.skipped.qr"),
-      progress: "1",
-      progressText: "",
-      class: "ehD-pt-warning",
-      state: "skipped",
-      error: t("progress.skipped.qr")
-    });
-    var gid = state.currentContext && state.currentContext.gid ? String(state.currentContext.gid) : "";
-    if (gid) qrScanner.setResult(gid, realIndex, true);
-    if (state.currentItemId && downloadList) {
-      var current2 = downloadList.getItem(state.currentItemId);
-      if (current2) {
-        var existing = Array.isArray(current2.options.excludedPages) ? current2.options.excludedPages : [];
-        var merged = mergeExcludedPages(existing, [realIndex]);
-        if (merged.join(",") !== existing.join(",")) {
-          downloadList.update(current2.id, { options: { excludedPages: merged } });
-        }
-      }
-    }
-    logEvent("log.page.qrSkipped", { page: realIndex }, "info");
-    console.log("[EHD] Index >", index + 1, " | RealIndex >", realIndex, " | Skipped QR code image >", item.imageName || "");
-    updateTotalStatus();
-    if (!state.isPausing) checkFailed();
-  }
   function storeRes(res, index, meta) {
-    if (!state.isDownloading) return;
-    if (isPageDone(index)) return;
-    if (state.userAborted.has(index) || state.failed.has(index)) return;
-    if (!setting["qr-filter"]) {
-      storeResReady(res, index, meta);
-      return;
-    }
-    var myId = state.downloadId;
-    var item = state.imageList[index] || {};
-    var sourceName = item._imageName != null ? item._imageName : item.imageName;
-    return enqueueQrDownloadDetect(res, meta, sourceName).then(function(isQr) {
-      if (myId !== state.downloadId) return;
-      if (!state.isDownloading) return;
-      if (isPageDone(index)) return;
-      if (state.userAborted.has(index) || state.failed.has(index)) return;
-      if (isQr === true && setting["qr-filter"]) {
-        skipQrDownloadPage(index);
-        return;
-      }
-      storeResReady(res, index, meta);
-    });
+    return storeResReady(res, index, meta);
   }
   function getCurrentProgress() {
     var total = state.totalCount || 0;

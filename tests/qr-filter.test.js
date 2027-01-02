@@ -242,7 +242,6 @@ describe('createQrScanner', () => {
         state.activeDetects--;
         return overrides.isQr ? overrides.isQr(page) : false;
       },
-      detectImage: vi.fn(async () => false),
       parsePageDoc: (html) => html,
       parsePages: (doc) => {
         if (doc === 'chunk1') return [
@@ -588,16 +587,5 @@ describe('createQrScanner', () => {
     const disabled = createQrScanner({ isEnabled: () => false, fetchImage: () => ({ promise: Promise.resolve(null) }) });
     const skipped = await disabled.scanGallery({ gid: '501', url: 'https://e-hentai.org/g/501/tok/' }, {}, {});
     expect(skipped.cancelled).toBe(true);
-  });
-
-  it('detects QR codes in downloaded image bytes through the injected detector', async () => {
-    const detectImage = vi.fn(async (bytes, meta) => (meta.page === 2 ? true : false));
-    const scanner = createQrScanner({ isEnabled: () => true, detectImage });
-    expect(await scanner.detectImageBytes(new Uint8Array([1]), { page: 2 })).toBe(true);
-    expect(await scanner.detectImageBytes(new Uint8Array([1]), { page: 1 })).toBe(false);
-    detectImage.mockRejectedValueOnce(new Error('boom'));
-    expect(await scanner.detectImageBytes(new Uint8Array([1]), { page: 3 })).toBeNull();
-    const disabled = createQrScanner({ isEnabled: () => false, detectImage });
-    expect(await disabled.detectImageBytes(new Uint8Array([1]), { page: 2 })).toBeNull();
   });
 });

@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
-import JSZip from 'jszip';
 import { QR_FIXTURE } from './fixtures/qr-image.js';
 import { decodePngDataUrl, blankRgba, qrPixelsInBox } from './fixtures/png-decode.js';
 
@@ -424,102 +423,4 @@ describe('built userscript QR code image filter smoke test', () => {
     }
   }, 15000);
 
-  it('skips QR images at download time and keeps only clean pages in the zip', async () => {
-    const pageCount = 2;
-    const html = galleryHtml({ pageCount });
-    const page1Url = 'https://e-hentai.org/s/a1/12345-1';
-    const page2Url = 'https://e-hentai.org/s/a2/12345-2';
-    const chunkHtml = (href) => `<!DOCTYPE html><html><body>
-<div id="gdt"><a href="${href}">${href}</a></div><div class="gtb"></div>
-<table class="ptt"><tr><td><a href="?p=0">1</a></td><td><a href="?p=1">2</a></td></tr></table>
-</body></html>`;
-    const imagePageHtml = (name, imageUrl) => `<!DOCTYPE html><html><body>
-<div id="i1"><a href="https://e-hentai.org/g/12345/abcdef0123/"><img src="https://e-hentai.org/g/l.png" /></a></div>
-<div id="i3"><a href="https://e-hentai.org/fullimg.php?gid=12345&amp;page=1&amp;key=abc123"><img id="img" src="${imageUrl}" /></a></div>
-<div id="i6"><a href="https://e-hentai.org/g/12345/abcdef0123/"><img src="https://e-hentai.org/g/l.png" /></a></div><div>${name} :: 400 x 300 :: 10.0 KiB</div>
-</body></html>`;
-    const imageBytes = (marker) => {
-      const bytes = new TextEncoder().encode(marker);
-      const out = new Uint8Array(Math.max(64, bytes.length));
-      out.set(bytes);
-      return out;
-    };
-    const env = createWindow(html, 'https://e-hentai.org/g/12345/abcdef0123/', {
-      settings: { 'qr-filter': true, 'thread-count': 1, 'retry-count': 1, 'download-image': 'resample', 'dir-name': '', 'file-name': '' },
-      thumbHandler: (u) => u.indexOf('https://ehgt.org/t/p') === 0,
-      thumbMarker: () => null,
-      xhrResponder: (url) => {
-        if (url.indexOf('/s/') >= 0) {
-          if (url.indexOf('12345-1') >= 0) return imagePageHtml('001.png', 'https://abc.hath.network/h/p1.png');
-          return imagePageHtml('002.png', 'https://abc.hath.network/h/p2.png');
-        }
-        if (url.indexOf('?p=1') >= 0) return chunkHtml(page2Url);
-        return chunkHtml(page1Url);
-      },
-      gmHandler: (details, url) => {
-        if (url.indexOf('https://abc.hath.network/h/p1.png') === 0) {
-          const bytes = imageBytes('QRIMG-page-one');
-          setTimeout(() => details.onload && details.onload({
-            status: 200,
-            statusText: 'OK',
-            readyState: 4,
-            finalUrl: url,
-            responseHeaders: 'content-type: image/png',
-            response: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-          }), 0);
-          return true;
-        }
-        if (url.indexOf('https://abc.hath.network/h/p2.png') === 0) {
-          const bytes = imageBytes('CLEAN-page-two');
-          setTimeout(() => details.onload && details.onload({
-            status: 200,
-            statusText: 'OK',
-            readyState: 4,
-            finalUrl: url,
-            responseHeaders: 'content-type: image/png',
-            response: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-          }), 120);
-          return true;
-        }
-        return false;
-      },
-    });
-    const { w, errors, stored, clickedDownloads, createdBlobs } = env;
-    try {
-      w.eval(script);
-      await waitFor(() => !!getShadow(w) && !!getShadow(w).querySelector('[data-action="start-current"]'));
-      clickAction(w, '[data-action="start-current"]');
-      await waitFor(() => {
-        const row = getShadow(w).querySelector('.ehD-page-row[data-page-row="0"].ehD-page-row--skipped .ehD-page-status');
-        return !!row && row.textContent === '已跳过（二维码）';
-      }, 5000);
-      const skippedRow = getShadow(w).querySelector('.ehD-page-row[data-page-row="0"]');
-      expect(skippedRow.classList.contains('ehD-page-row--skipped')).toBe(true);
-      expect(skippedRow.querySelector('.ehD-page-abort')).toBe(null);
-      await waitFor(() => clickedDownloads.length > 0, 6000);
-      await waitFor(() => {
-        const shadow = getShadow(w);
-        return !!(shadow && shadow.querySelector('.ehD-state-pill--success'));
-      }, 6000);
-
-      const zip = await JSZip.loadAsync(Buffer.from(new Uint8Array(await createdBlobs[0].arrayBuffer())));
-      const names = Object.keys(zip.files).filter((name) => !zip.files[name].dir);
-      expect(names.length).toBe(1);
-      expect(names[0]).toContain('p2.png');
-      expect(names.some((name) => name.includes('p1.png'))).toBe(false);
-
-      const items = savedList(stored).items;
-      expect(items.length).toBe(1);
-      expect(items[0].options.excludedPages).toEqual([1]);
-      expect(items[0].status).toBe('done');
-
-      clickAction(w, '[data-action="tab"][data-tab="settings"]');
-      clickAction(w, '[data-action="settings-tab"][data-subtab="log"]');
-      await waitFor(() => !!getShadow(w).querySelector('.ehD-log'));
-      expect(getShadow(w).querySelector('.ehD-log').textContent).toContain('第 1 页含二维码，已跳过');
-      expect(errors).toEqual([]);
-    } finally {
-      w.close();
-    }
-  }, 20000);
 });

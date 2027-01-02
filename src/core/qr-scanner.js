@@ -27,7 +27,6 @@ function createQrScanner(deps) {
 	var parsePageCount = typeof deps.parsePageCount === 'function' ? deps.parsePageCount : function () { return 1; };
 	var createContext = typeof deps.createContext === 'function' ? deps.createContext : null;
 	var detectThumb = typeof deps.detectThumb === 'function' ? deps.detectThumb : function () { return Promise.resolve(null); };
-	var detectImage = typeof deps.detectImage === 'function' ? deps.detectImage : function () { return Promise.resolve(null); };
 	var chunkDelayMs = deps.chunkDelayMs === undefined ? 120 : Math.max(0, Number(deps.chunkDelayMs) || 0);
 
 	var pageResults = new Map();
@@ -382,17 +381,6 @@ function createQrScanner(deps) {
 		}
 	}
 
-	function detectImageBytes(bytes, meta) {
-		if (!isEnabled()) return Promise.resolve(null);
-		return Promise.resolve().then(function () {
-			return detectImage(bytes, meta || {});
-		}).then(function (value) {
-			return value === true || value === false ? value : null;
-		}, function () {
-			return null;
-		});
-	}
-
 	function getQrPages(gid) {
 		var map = pageResults.get(String(gid || ''));
 		if (!map) return [];
@@ -443,7 +431,6 @@ function createQrScanner(deps) {
 	return {
 		isEnabled: isEnabled,
 		scanGallery: scanGallery,
-		detectImageBytes: detectImageBytes,
 		getQrPages: getQrPages,
 		getResult: getResult,
 		setResult: setResult,

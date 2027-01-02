@@ -735,8 +735,6 @@ describe('QR code image filtering labels', () => {
         addExcluded: '已自动排除含二维码的图片：第 3、7 页',
         rangeHint: '选中的范围包含二维码图片：第 3、7 页',
         rangeExcluded: '选中的范围包含二维码图片，已自动排除：第 3、7 页',
-        skipped: '已跳过（二维码）',
-        logSkipped: '第 3 页含二维码，已跳过',
       },
       en: {
         setting: 'Filter QR code images on download (ad images)',
@@ -746,8 +744,6 @@ describe('QR code image filtering labels', () => {
         addExcluded: 'Excluded QR code images: page 3, 7',
         rangeHint: 'The selected range includes QR code images: page 3, 7',
         rangeExcluded: 'The selected range includes QR code images, excluded: page 3, 7',
-        skipped: 'Skipped (QR code)',
-        logSkipped: 'Page 3 contains a QR code and was skipped',
       },
       ja: {
         setting: 'ダウンロード時に QR コード画像をフィルター (広告画像)',
@@ -757,8 +753,6 @@ describe('QR code image filtering labels', () => {
         addExcluded: 'QR コード画像を自動的に除外しました：3、7 ページ',
         rangeHint: '選択した範囲に QR コード画像が含まれています：3、7 ページ',
         rangeExcluded: '選択した範囲に QR コード画像が含まれています（自動的に除外）：3、7 ページ',
-        skipped: 'スキップ（QR コード）',
-        logSkipped: '3 ページに QR コードが含まれるためスキップしました',
       },
       ko: {
         setting: '다운로드 시 QR 코드 이미지 필터링 (광고 이미지)',
@@ -768,8 +762,6 @@ describe('QR code image filtering labels', () => {
         addExcluded: 'QR 코드 이미지가 자동으로 제외되었습니다: 3, 7 페이지',
         rangeHint: '선택한 범위에 QR 코드 이미지가 포함되어 있습니다: 3, 7 페이지',
         rangeExcluded: '선택한 범위에 QR 코드 이미지가 포함되어 자동 제외되었습니다: 3, 7 페이지',
-        skipped: '건너뜀(QR 코드)',
-        logSkipped: '3 페이지에 QR 코드가 포함되어 건너뛰었습니다',
       },
     };
     for (const [lang, labels] of Object.entries(expected)) {
@@ -781,8 +773,6 @@ describe('QR code image filtering labels', () => {
       expect(t('qr.addExcluded', { pages: labels.pages }), lang).toBe(labels.addExcluded);
       expect(t('qr.rangeHint', { pages: labels.pages }), lang).toBe(labels.rangeHint);
       expect(t('qr.rangeExcluded', { pages: labels.pages }), lang).toBe(labels.rangeExcluded);
-      expect(t('progress.skipped.qr'), lang).toBe(labels.skipped);
-      expect(t('log.page.qrSkipped', { page: 3 }), lang).toBe(labels.logSkipped);
     }
     setLanguage('zh-CN');
   });

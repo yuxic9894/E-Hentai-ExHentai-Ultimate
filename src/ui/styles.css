@@ -495,13 +495,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-page-row--done .ehD-page-status { color: var(--success); }
 .ehD-page-row--downloading .ehD-page-status { color: var(--success); }
 .ehD-page-row--retrying .ehD-page-status { color: var(--warning); }
-.ehD-page-row--skipped .ehD-page-status { color: var(--warning); }
 .ehD-page-row--failed .ehD-page-status { color: var(--danger); }
 .ehD-page-track { position: relative; height: 3px; margin-top: 4px; overflow: visible; border-radius: 999px; background: var(--bg-inset); }
 .ehD-page-track i { display: block; height: 100%; border-radius: inherit; background: var(--success); }
 .ehD-page-row--done .ehD-page-track i { background: var(--success); }
 .ehD-page-row--retrying .ehD-page-track i { background: var(--warning); }
-.ehD-page-row--skipped .ehD-page-track i { background: var(--warning); }
 .ehD-page-row--failed .ehD-page-track { background: var(--danger-bg); }
 .ehD-page-row--failed .ehD-page-track i { background: var(--danger); }
 .ehD-page-fail-mark {

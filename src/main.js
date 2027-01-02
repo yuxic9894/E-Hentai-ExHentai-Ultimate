@@ -32,7 +32,7 @@ import { detectQrInBytes, guessImageMime, parseContentTypeHeader } from './core/
 import { createQrScanner } from './core/qr-scanner.js';
 import { state, resetDownloadState, isPageDone } from './core/state.js';
 import { createScheduler, createPendingQueue, requeuePage } from './core/download/scheduler.js';
-import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES, VIEWER_IMAGE_CONCURRENCY, VIEWER_IMAGE_MAX_AUTO_RETRIES, VIEWER_IMAGE_RETRY_DELAY_MS, QR_FILTER_MAX_DIMENSION, QR_FILTER_CHUNK_DELAY_MS } from './core/constants.js';
+import { LIMITS_CACHE_TTL, LIMITS_MAX_RETRIES, RESOLUTION_CACHE_TTL, RESOLUTION_MAX_RETRIES, FS_STREAM_THRESHOLD_MB, LARGE_GALLERY_WARN_MB, LARGE_GALLERY_WARN_PAGES, ESTIMATED_PAGE_SIZE_MB, PAGE_LIST_CACHE_MAX_ENTRIES, DOWNLOAD_LIST_MAX_ITEMS, VIEWER_IMAGE_CACHE_MAX_ENTRIES, VIEWER_IMAGE_CACHE_MAX_BYTES, VIEWER_IMAGE_MODES, VIEWER_IMAGE_CONCURRENCY, VIEWER_IMAGE_MAX_AUTO_RETRIES, VIEWER_IMAGE_RETRY_DELAY_MS, QR_FILTER_CHUNK_DELAY_MS } from './core/constants.js';
 import { createPageListCache } from './core/page-list-cache.js';
 import { createPageListLoader } from './core/page-list-loader.js';
 import { createViewerImageCache, loadViewerFullImage, revokeViewerImageEntry } from './core/viewer-image.js';
@@ -540,7 +540,6 @@ function pushDialogText(str) {
 }
 
 var qrRangeCheckTimer = null;
-var qrDownloadChain = Promise.resolve();
 
 function formatQrPageList(pages) {
 	var list = normalizePageList(pages);
@@ -643,14 +642,6 @@ function detectQrThumbBytes(bytes, page, contentType) {
 	});
 }
 
-function detectQrFullImageBytes(bytes, meta) {
-	return detectQrInBytes(bytes, {
-		contentType: meta && meta.contentType ? meta.contentType : '',
-		fileName: meta && meta.fileName ? meta.fileName : '',
-		maxDimension: QR_FILTER_MAX_DIMENSION
-	});
-}
-
 var qrScanner = createQrScanner({
 	isEnabled: function () { return !!setting['qr-filter']; },
 	getCachedPages: getQrCachedPages,
@@ -661,7 +652,6 @@ var qrScanner = createQrScanner({
 	parsePageCount: parseGalleryPageCount,
 	createContext: createGalleryContext,
 	detectThumb: detectQrThumbBytes,
-	detectImage: detectQrFullImageBytes,
 	chunkDelayMs: QR_FILTER_CHUNK_DELAY_MS
 });
 
@@ -1154,83 +1144,8 @@ function storeResReady(res, index, meta) {
 	});
 }
 
-function enqueueQrDownloadDetect(res, meta, fileName) {
-	var task = function () {
-		return qrScanner.detectImageBytes(res, {
-			contentType: meta && meta.contentType ? meta.contentType : '',
-			fileName: fileName || ''
-		});
-	};
-	var run = qrDownloadChain.then(task, task);
-	qrDownloadChain = run.then(function () {}, function () {});
-	return run;
-}
-
-function skipQrDownloadPage(index) {
-	if (isPageDone(index)) return;
-	var item = state.imageList[index] || {};
-	var realIndex = Number(item.realIndex) || (index + 1);
-	state.results.delete(index);
-	state.failed.delete(index);
-	state.userAborted.delete(index);
-	state.inFlight.delete(index);
-	state.skippedPages.add(index);
-	state.savedPages.add(index);
-	if (!state.zipLegacy && zipSession) {
-		try { zipSession.skip(index); } catch (e) {}
-	}
-	state.downloadedCount++;
-	delete state.speeds[index];
-	var row = progressTableController.getRow(index, '#' + realIndex + ': ' + (item.imageName || ''));
-	updateProgress(row, {
-		name: '#' + realIndex + ': ' + (item.imageName || ''),
-		status: t('progress.skipped.qr'),
-		progress: '1',
-		progressText: '',
-		class: 'ehD-pt-warning',
-		state: 'skipped',
-		error: t('progress.skipped.qr')
-	});
-	var gid = state.currentContext && state.currentContext.gid ? String(state.currentContext.gid) : '';
-	if (gid) qrScanner.setResult(gid, realIndex, true);
-	if (state.currentItemId && downloadList) {
-		var current = downloadList.getItem(state.currentItemId);
-		if (current) {
-			var existing = Array.isArray(current.options.excludedPages) ? current.options.excludedPages : [];
-			var merged = mergeExcludedPages(existing, [realIndex]);
-			if (merged.join(',') !== existing.join(',')) {
-				downloadList.update(current.id, { options: { excludedPages: merged } });
-			}
-		}
-	}
-	logEvent('log.page.qrSkipped', { page: realIndex }, 'info');
-	console.log('[EHD] Index >', index + 1, ' | RealIndex >', realIndex, ' | Skipped QR code image >', item.imageName || '');
-	updateTotalStatus();
-	if (!state.isPausing) checkFailed();
-}
-
 function storeRes(res, index, meta) {
-	if (!state.isDownloading) return;
-	if (isPageDone(index)) return;
-	if (state.userAborted.has(index) || state.failed.has(index)) return;
-	if (!setting['qr-filter']) {
-		storeResReady(res, index, meta);
-		return;
-	}
-	var myId = state.downloadId;
-	var item = state.imageList[index] || {};
-	var sourceName = item._imageName != null ? item._imageName : item.imageName;
-	return enqueueQrDownloadDetect(res, meta, sourceName).then(function (isQr) {
-		if (myId !== state.downloadId) return;
-		if (!state.isDownloading) return;
-		if (isPageDone(index)) return;
-		if (state.userAborted.has(index) || state.failed.has(index)) return;
-		if (isQr === true && setting['qr-filter']) {
-			skipQrDownloadPage(index);
-			return;
-		}
-		storeResReady(res, index, meta);
-	});
+	return storeResReady(res, index, meta);
 }
 
 function getCurrentProgress() {
