@@ -6,7 +6,7 @@ import { createLongPress } from './long-press.js';
 import { renderCurrentTab } from './panel-current.js';
 import { renderListingTab } from './panel-listing.js';
 import { renderListTab, renderListItems, renderListFooter } from './panel-list.js';
-import { renderSettingsTab } from './panel-settings.js';
+import { renderSettingsTab, renderMetaMenu } from './panel-settings.js';
 import { spriteInnerHtml, sharedThumbUrls, isSheetThumb, renderCoverThumb } from './thumb.js';
 import { normalizeSetting, THEMES } from '../core/settings.js';
 import { getGalleryDisplayTitle } from '../core/gallery-title.js';
@@ -15,7 +15,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.91';
+var VERSION = '2.0.92';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function settingsEqual(a, b) {
@@ -113,6 +113,55 @@ function computeRangeDialogPosition(anchor, size, viewport, options) {
 			else {
 				var spaceBelow = (vh - margin) - belowTop;
 				var spaceAbove = (a.top - gap) - margin;
+				placement = spaceAbove > spaceBelow ? 'top' : 'bottom';
+				top = placement === 'top' ? aboveTop : belowTop;
+			}
+		}
+		if (top < margin) top = margin;
+		if (top > maxTop) top = maxTop;
+	}
+	else if (top < margin) {
+		top = margin;
+	}
+	return { left: Math.round(left), top: Math.round(top), placement: placement };
+}
+
+var META_MENU_MARGIN = 8;
+var META_MENU_GAP = 4;
+var META_MENU_ESTIMATE_WIDTH = 180;
+var META_MENU_ESTIMATE_HEIGHT = 104;
+
+function computeMetaMenuPosition(anchor, size, viewport) {
+	var margin = META_MENU_MARGIN;
+	var gap = META_MENU_GAP;
+	var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+	var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+	var w = Math.max(0, Number(size && size.width) || 0);
+	var h = Math.max(0, Number(size && size.height) || 0);
+	if (!anchor) return { left: margin, top: margin, placement: 'bottom' };
+	var left = anchor.right - w;
+	if (vw > 0) {
+		var maxLeft = Math.max(margin, vw - margin - w);
+		if (left < margin) left = margin;
+		if (left > maxLeft) left = maxLeft;
+	}
+	else if (left < margin) {
+		left = margin;
+	}
+	var belowTop = anchor.bottom + gap;
+	var aboveTop = anchor.top - gap - h;
+	var placement = 'bottom';
+	var top = belowTop;
+	if (vh > 0) {
+		var maxTop = Math.max(margin, vh - margin - h);
+		if (belowTop + h > vh - margin) {
+			if (aboveTop >= margin) {
+				placement = 'top';
+				top = aboveTop;
+			}
+			else {
+				var spaceBelow = (vh - margin) - belowTop;
+				var spaceAbove = (anchor.top - gap) - margin;
 				placement = spaceAbove > spaceBelow ? 'top' : 'bottom';
 				top = placement === 'top' ? aboveTop : belowTop;
 			}
@@ -333,6 +382,7 @@ function mountWidget(deps) {
 		notesOpen: false,
 		logOpen: false,
 		infoOpen: null,
+		metaMenuOpen: false,
 		confirmClearAll: false,
 		addConfirmGid: null,
 		addSteps: {},
@@ -657,6 +707,7 @@ function mountWidget(deps) {
 		ctx.notesOpen = ui.notesOpen;
 		ctx.logOpen = ui.logOpen;
 		ctx.infoOpen = ui.infoOpen;
+		ctx.metaMenuOpen = ui.metaMenuOpen;
 		ctx.logs = Array.isArray(ctx.logs) ? ctx.logs : [];
 		ctx.confirmClearAll = ui.confirmClearAll;
 		var queueByGid = ctx.queueByGid || {};
@@ -725,6 +776,17 @@ function mountWidget(deps) {
 	function onDetailScroll(event) {
 		var target = event && event.target;
 		if (target && typeof target.closest === 'function' && target.closest('.ehD-viewer')) return;
+		if (ui.metaMenuOpen) {
+			var anchor = metaMenuAnchor();
+			var scrollEl = shadow.querySelector('.ehD-panel-scroll');
+			var scrollRect = scrollEl && typeof scrollEl.getBoundingClientRect === 'function' ? scrollEl.getBoundingClientRect() : null;
+			if (anchor && scrollRect && Number(scrollRect.height) > 0 && (anchor.bottom <= scrollRect.top || anchor.top >= scrollRect.bottom)) {
+				ui.metaMenuOpen = false;
+				render();
+				return;
+			}
+			positionMetaMenu();
+		}
 		scheduleVisibleDetailPages();
 	}
 
@@ -2414,6 +2476,7 @@ function mountWidget(deps) {
 		scheduleVisibleDetailPages();
 		syncPanelZoom();
 		if (ui.rangeDialog) positionRangeDialog();
+		if (ui.metaMenuOpen) positionMetaMenu();
 		if (panelDrag) {
 			var dragPanel = shadow.querySelector('.ehD-panel');
 			if (dragPanel) {
@@ -2834,7 +2897,7 @@ function mountWidget(deps) {
 			if (viewerDrag && viewerDrag.mode === 'swipe') viewerDrag = null;
 		}
 		var anim = ui.panelClosing ? 'closing' : ui.panelAnim;
-		var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx) + renderRangeDialogHtml();
+		var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx) + renderRangeDialogHtml() + renderMetaMenuHtml(ctx);
 		var deferList = !!(ui.open && ctx.tab === 'list');
 		var skipSelectors = [];
 		if (deferList) skipSelectors.push(ctx.splitMode ? '.ehD-split-list' : '.ehD-queue-list');
@@ -2842,6 +2905,7 @@ function mountWidget(deps) {
 		patchWidgetHtml(html, skipSelectors.length ? skipSelectors.join(', ') : null);
 		syncPanelZoom();
 		positionRangeDialog();
+		positionMetaMenu();
 		if (ui.viewer && viewerReadingMode() !== 'continuous') {
 			syncViewerStageSize();
 			var singleMaxZoom = viewerZoomMaxScale();
@@ -3001,6 +3065,7 @@ function mountWidget(deps) {
 			}
 			ui.panelClosing = false;
 			ui.open = true;
+			ui.metaMenuOpen = false;
 			panelDrag = null;
 			panelHover = false;
 			accountStripFocus = false;
@@ -3013,6 +3078,7 @@ function mountWidget(deps) {
 		}
 		if (!ui.open || ui.panelClosing) return;
 		ui.infoOpen = null;
+		ui.metaMenuOpen = false;
 		ui.panelClosing = true;
 		panelDrag = null;
 		panelHover = false;
@@ -3594,6 +3660,54 @@ function mountWidget(deps) {
 		render();
 	}
 
+	function metaMenuAnchor() {
+		var trigger = shadow.querySelector('[data-action="toggle-meta-menu"]');
+		return readAnchorRect(trigger);
+	}
+
+	function metaMenuSize() {
+		var el = shadow.querySelector('.ehD-meta-menu');
+		var width = META_MENU_ESTIMATE_WIDTH;
+		var height = META_MENU_ESTIMATE_HEIGHT;
+		if (!el) return { width: width, height: height };
+		var rect = null;
+		try {
+			rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+		}
+		catch (e) {
+			rect = null;
+		}
+		if (rect && Number(rect.width) > 0) width = Number(rect.width);
+		else if (Number(el.offsetWidth) > 0) width = Number(el.offsetWidth);
+		if (rect && Number(rect.height) > 0) height = Number(rect.height);
+		else if (Number(el.offsetHeight) > 0) height = Number(el.offsetHeight);
+		return { width: width, height: height };
+	}
+
+	function renderMetaMenuHtml(ctx) {
+		if (!ui.metaMenuOpen || !ui.open) return '';
+		var pos = computeMetaMenuPosition(metaMenuAnchor(), metaMenuSize(), getRangeDialogViewport());
+		return renderMetaMenu(ctx, pos);
+	}
+
+	function positionMetaMenu() {
+		if (!ui.metaMenuOpen) return;
+		var el = shadow.querySelector('.ehD-meta-menu');
+		if (!el) return;
+		var pos = computeMetaMenuPosition(metaMenuAnchor(), metaMenuSize(), getRangeDialogViewport());
+		el.style.left = pos.left + 'px';
+		el.style.top = pos.top + 'px';
+		if (typeof el.setAttribute === 'function') el.setAttribute('data-placement', pos.placement);
+	}
+
+	function focusMetaTrigger() {
+		var trigger = shadow.querySelector('[data-action="toggle-meta-menu"]');
+		if (trigger && typeof trigger.focus === 'function') {
+			try { trigger.focus({ preventScroll: true }); }
+			catch (e) { try { trigger.focus(); } catch (e2) {} }
+		}
+	}
+
 	function renderRangeDialogHtml() {
 		var dialog = ui.rangeDialog;
 		if (!dialog) return '';
@@ -3690,8 +3804,21 @@ function mountWidget(deps) {
 		}
 		if (action === 'toggle-expand') {
 			ui.panelExpanded = !ui.panelExpanded;
+			ui.metaMenuOpen = false;
 			writeStoredBool('ehd-panel-expanded', ui.panelExpanded);
 			render();
+			return true;
+		}
+		if (action === 'toggle-meta-menu') {
+			ui.metaMenuOpen = !ui.metaMenuOpen;
+			render();
+			if (ui.metaMenuOpen) {
+				var firstMetaOption = shadow.querySelector('.ehD-meta-menu input');
+				if (firstMetaOption && typeof firstMetaOption.focus === 'function') {
+					try { firstMetaOption.focus({ preventScroll: true }); }
+					catch (e) { try { firstMetaOption.focus(); } catch (e2) {} }
+				}
+			}
 			return true;
 		}
 		if (action === 'open-page-viewer') {
@@ -3781,6 +3908,7 @@ function mountWidget(deps) {
 		if (action === 'tab') {
 			ui.tab = el.dataset.tab || 'current';
 			ui.confirmClearAll = false;
+			ui.metaMenuOpen = false;
 			clearAddConfirm();
 			render();
 			return true;
@@ -3788,6 +3916,7 @@ function mountWidget(deps) {
 		if (action === 'settings-tab') {
 			var settingsSubtab = el.dataset.subtab;
 			ui.settingsTab = ['basic', 'viewer', 'advanced', 'log'].indexOf(settingsSubtab) >= 0 ? settingsSubtab : 'basic';
+			ui.metaMenuOpen = false;
 			render();
 			return true;
 		}
@@ -4132,6 +4261,14 @@ function mountWidget(deps) {
 	function onKeydown(event) {
 		if (event.defaultPrevented) return;
 		var target = event.target;
+		if (event.key === 'Escape' && ui.metaMenuOpen) {
+			event.preventDefault();
+			event.stopPropagation();
+			ui.metaMenuOpen = false;
+			render();
+			focusMetaTrigger();
+			return;
+		}
 		var panelTarget = isPanelKeyboardTarget(target);
 		if (target && typeof target.closest === 'function' && target.closest('.ehD-range-dialog')) panelTarget = true;
 		if (ui.rangeDialog) {
@@ -4266,20 +4403,36 @@ function mountWidget(deps) {
 	}
 
 	function onDocumentClick(event) {
+		var path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+		var inMetaMenu = false;
+		var inMetaTrigger = false;
+		for (var m = 0; m < path.length; m++) {
+			var metaNode = path[m];
+			if (!metaNode || !metaNode.classList) continue;
+			if (metaNode.classList.contains('ehD-meta-menu')) inMetaMenu = true;
+			if (typeof metaNode.getAttribute === 'function' && metaNode.getAttribute('data-action') === 'toggle-meta-menu') inMetaTrigger = true;
+		}
+		var metaCancelled = false;
+		if (ui.metaMenuOpen && !inMetaMenu && !inMetaTrigger) {
+			ui.metaMenuOpen = false;
+			metaCancelled = true;
+		}
 		if (!ui.viewer && !ui.infoOpen && !ui.rangeDialog) {
 			clickPointerOrigin = null;
+			if (metaCancelled) render();
 			return;
 		}
 		var clickTarget = event.target;
 		if (clickTarget && typeof clickTarget.closest === 'function' && clickTarget.closest('[data-ehd-save]')) {
 			clickPointerOrigin = null;
+			if (metaCancelled) render();
 			return;
 		}
-		var path = typeof event.composedPath === 'function' ? event.composedPath() : [];
 		for (var p = 0; p < path.length; p++) {
 			var pathNode = path[p];
 			if (pathNode && typeof pathNode.hasAttribute === 'function' && pathNode.hasAttribute('data-ehd-save')) {
 				clickPointerOrigin = null;
+				if (metaCancelled) render();
 				return;
 			}
 		}
@@ -4297,11 +4450,11 @@ function mountWidget(deps) {
 		}
 		if (ui.viewer) {
 			if (inViewerPanel || inRangeDialog) {
-				if (dialogCancelled) render();
+				if (dialogCancelled || metaCancelled) render();
 				return;
 			}
 			if (inViewerMinimize) {
-				if (dialogCancelled) render();
+				if (dialogCancelled || metaCancelled) render();
 				return;
 			}
 			if (inPanelChrome) {
@@ -4316,14 +4469,14 @@ function mountWidget(deps) {
 			return;
 		}
 		if (inViewerPanel || inPanelChrome || inRangeDialog) {
-			if (dialogCancelled) render();
+			if (dialogCancelled || metaCancelled) render();
 			return;
 		}
 		if (ui.infoOpen) {
 			ui.infoOpen = null;
 			render();
 		}
-		else if (dialogCancelled) {
+		else if (dialogCancelled || metaCancelled) {
 			render();
 		}
 	}
@@ -4457,4 +4610,4 @@ function mountWidget(deps) {
 	};
 }
 
-export { mountWidget, VERSION, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, resolvePanelDock, clampPanelPosition, panelExpandZoom };
+export { mountWidget, VERSION, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, computeMetaMenuPosition, resolvePanelDock, clampPanelPosition, panelExpandZoom };

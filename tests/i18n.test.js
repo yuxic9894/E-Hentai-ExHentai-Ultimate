@@ -287,36 +287,60 @@ describe('i18n tables', () => {
     expect(ko['panel.minimize']).toBe('최소화');
   });
 
-  it('labels the gallery metadata settings and info fields in all four languages', () => {
+  it('labels the gallery metadata multi-select and info fields in all four languages', () => {
     const expected = {
       'zh-CN': {
-        txt: '在压缩包内保存 info.txt (人读的漫画信息)',
-        json: '在压缩包内保存 info.json (结构化漫画信息)',
-        comment: '将漫画信息摘要写入 ZIP 压缩包注释',
+        label: '保存漫画信息',
+        txt: 'txt 格式 (info.txt)',
+        json: 'json 格式 (info.json)',
+        comment: '压缩包注释',
+        shortTxt: 'txt',
+        shortJson: 'json',
+        shortComment: '注释',
+        none: '未选择',
+        all: '全部',
         title: '标题',
         tags: '标签',
         separator: '：',
       },
       en: {
-        txt: 'Save info.txt (human-readable gallery info) inside the Zip',
-        json: 'Save info.json (structured gallery info) inside the Zip',
-        comment: 'Write a gallery info summary into the ZIP archive comment',
+        label: 'Save gallery info',
+        txt: 'txt format (info.txt)',
+        json: 'json format (info.json)',
+        comment: 'Archive comment',
+        shortTxt: 'txt',
+        shortJson: 'json',
+        shortComment: 'Comment',
+        none: 'None selected',
+        all: 'All',
         title: 'Title',
         tags: 'Tags',
         separator: ': ',
       },
       ja: {
-        txt: 'Zip 内に info.txt（人が読めるギャラリー情報）を保存',
-        json: 'Zip 内に info.json（構造化ギャラリー情報）を保存',
-        comment: 'ギャラリー情報の概要を ZIP コメントに書き込む',
+        label: 'ギャラリー情報を保存',
+        txt: 'txt 形式 (info.txt)',
+        json: 'json 形式 (info.json)',
+        comment: 'ZIP コメント',
+        shortTxt: 'txt',
+        shortJson: 'json',
+        shortComment: 'コメント',
+        none: '未選択',
+        all: 'すべて',
         title: 'タイトル',
         tags: 'タグ',
         separator: '：',
       },
       ko: {
-        txt: 'Zip 안에 info.txt(사람이 읽을 수 있는 갤러리 정보) 저장',
-        json: 'Zip 안에 info.json(구조화된 갤러리 정보) 저장',
-        comment: '갤러리 정보 요약을 ZIP 주석에 기록',
+        label: '갤러리 정보 저장',
+        txt: 'txt 형식 (info.txt)',
+        json: 'json 형식 (info.json)',
+        comment: '압축 파일 주석',
+        shortTxt: 'txt',
+        shortJson: 'json',
+        shortComment: '주석',
+        none: '선택 안 함',
+        all: '전체',
         title: '제목',
         tags: '태그',
         separator: ': ',
@@ -324,12 +348,23 @@ describe('i18n tables', () => {
     };
     for (const [lang, labels] of Object.entries(expected)) {
       setLanguage(lang);
-      expect(t('s.meta-txt'), lang).toBe(labels.txt);
-      expect(t('s.meta-json'), lang).toBe(labels.json);
-      expect(t('s.meta-comment'), lang).toBe(labels.comment);
+      expect(t('s.save-meta'), lang).toBe(labels.label);
+      expect(t('s.save-meta.option.txt'), lang).toBe(labels.txt);
+      expect(t('s.save-meta.option.json'), lang).toBe(labels.json);
+      expect(t('s.save-meta.option.comment'), lang).toBe(labels.comment);
+      expect(t('s.save-meta.short.txt'), lang).toBe(labels.shortTxt);
+      expect(t('s.save-meta.short.json'), lang).toBe(labels.shortJson);
+      expect(t('s.save-meta.short.comment'), lang).toBe(labels.shortComment);
+      expect(t('s.save-meta.summary.none'), lang).toBe(labels.none);
+      expect(t('s.save-meta.summary.all'), lang).toBe(labels.all);
       expect(t('meta.title'), lang).toBe(labels.title);
       expect(t('meta.tags'), lang).toBe(labels.tags);
       expect(t('meta.separator'), lang).toBe(labels.separator);
+    }
+    for (const [name, table] of Object.entries(tables)) {
+      expect(table['s.meta-txt'], name).toBeUndefined();
+      expect(table['s.meta-json'], name).toBeUndefined();
+      expect(table['s.meta-comment'], name).toBeUndefined();
     }
     setLanguage('zh-CN');
   });
@@ -359,7 +394,7 @@ describe('i18n tables', () => {
       'progress.result.doneSummary', 'progress.result.failedSummary', 'progress.page.moreBefore', 'progress.page.retry',
       'settings.builtin.title', 'settings.template.gid', 'settings.template.token.title',
       'settings.template.category', 'settings.template.category.title',
-      's.number-images', 's.dir-name', 's.file-name', 's.store-in-fs', 's.meta-txt', 's.meta-json', 's.meta-comment', 'meta.title', 'meta.tags', 'meta.separator', 'n.compression', 'n.storeInFs',
+      's.number-images', 's.dir-name', 's.file-name', 's.store-in-fs', 's.save-meta', 's.save-meta.option.txt', 's.save-meta.option.json', 's.save-meta.option.comment', 's.save-meta.short.txt', 's.save-meta.short.json', 's.save-meta.short.comment', 's.save-meta.summary.none', 's.save-meta.summary.all', 'meta.title', 'meta.tags', 'meta.separator', 'n.compression', 'n.storeInFs',
     ]) {
       expect(zhCN[key], `zh-CN ${key}`).toBeDefined();
       expect(en[key], `en ${key}`).toBeDefined();

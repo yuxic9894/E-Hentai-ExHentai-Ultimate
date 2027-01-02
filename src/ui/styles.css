@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.91 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.92 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -838,6 +838,35 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-setting-templates { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .ehD-setting-templates--shared { margin-top: 0; padding: 6px 0 2px; }
 .ehD-setting-templates .ehD-helper { font-size: 10px; }
+.ehD-setting-row--multi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.ehD-setting-row--multi .ehD-setting-label { font-weight: 500; }
+.ehD-multi-toggle {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+  min-width: 112px; max-width: 100%; height: 26px; padding: 0 6px 0 8px;
+  border: 1px solid var(--border); border-radius: 6px;
+  background-color: var(--bg-inset); color: var(--text);
+  font-size: 11.5px; line-height: 1.2;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.ehD-multi-toggle:hover { border-color: var(--border-strong); }
+.ehD-multi-toggle[aria-expanded="true"] { border-color: var(--border-strong); background-color: var(--bg-hover); }
+.ehD-multi-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ehD-multi-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-multi-chevron { width: 13px !important; height: 13px !important; flex: none; color: var(--text-3); transition: transform 150ms ease; }
+.ehD-multi-toggle[aria-expanded="true"] .ehD-multi-chevron { transform: rotate(180deg); }
+.ehD-meta-menu {
+  position: fixed; z-index: 53;
+  display: flex; flex-direction: column; gap: 1px;
+  min-width: 168px; max-width: min(240px, calc(100vw - 16px));
+  padding: 5px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg-window); color: var(--text);
+  box-shadow: var(--shadow-dialog);
+  pointer-events: auto;
+}
+.ehD-meta-option { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 2px 6px; border-radius: 5px; color: var(--text); font-size: 11.5px; line-height: 16px; white-space: nowrap; cursor: pointer; }
+.ehD-meta-option:hover { background: var(--bg-hover); }
+.ehD-meta-option input { cursor: pointer; }
 .ehD-notes { margin-top: 8px; }
 .ehD-settings-feedback { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
 .ehD-notes-body { display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 8px; color: var(--text-3); font-size: 10px; line-height: 15px; }

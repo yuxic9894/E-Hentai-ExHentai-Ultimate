@@ -1647,7 +1647,7 @@ describe('gallery metadata files in zip downloads (v2.0.91)', () => {
       pages: 2,
       tags: ['someone'],
       selectedPages: 2,
-      scriptVersion: '2.0.91',
+      scriptVersion: '2.0.92',
     });
     expect(infoJson.fileSizeKB).toBeCloseTo(12646.4, 3);
     expect(Number.isNaN(Date.parse(infoJson.downloadedAt))).toBe(false);
@@ -1657,7 +1657,7 @@ describe('gallery metadata files in zip downloads (v2.0.91)', () => {
     expect(infoTxt).toContain('URL：http://localhost:3000/g/12345/abcdef0123/');
     expect(infoTxt).toContain('标签：someone');
     expect(infoTxt).toContain('已选页数：2');
-    expect(infoTxt).toContain('脚本版本：2.0.91');
+    expect(infoTxt).toContain('脚本版本：2.0.92');
 
     expect(zip.comment).toContain('Sample Gallery Title');
     expect(zip.comment).toContain('http://localhost:3000/g/12345/abcdef0123/');

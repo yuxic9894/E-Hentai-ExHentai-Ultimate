@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, resolvePanelDock, clampPanelPosition, panelExpandZoom } from '../src/ui/widget.js';
+import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, computeMetaMenuPosition, resolvePanelDock, clampPanelPosition, panelExpandZoom } from '../src/ui/widget.js';
 import { normalizeSetting } from '../src/core/settings.js';
 import { resolveSelectedPages } from '../src/core/download-list.js';
 import { renderListTab } from '../src/ui/panel-list.js';
@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.91');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.92');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1344,27 +1344,128 @@ describe('settings tab', () => {
     expect(shadow.querySelector('[data-setting="auto-favorite"]').closest('.ehD-setting-row').className).not.toContain('ehD-setting-row--disabled');
   });
 
-  it('renders gallery metadata checkboxes in advanced settings and saves toggles immediately', () => {
-    const { shadow, savedSettings } = createHarness();
+  it('renders gallery metadata as a dropdown multi-select in advanced settings and saves toggles immediately', () => {
+    const { shadow, savedSettings, ui } = createHarness();
     click(shadow, '[data-action="tab"][data-tab="settings"]');
     click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
-    for (const [key, label] of [
-      ['meta-txt', '在压缩包内保存 info.txt (人读的漫画信息)'],
-      ['meta-json', '在压缩包内保存 info.json (结构化漫画信息)'],
-      ['meta-comment', '将漫画信息摘要写入 ZIP 压缩包注释'],
-    ]) {
-      const checkbox = shadow.querySelector(`[data-setting="${key}"]`);
-      expect(checkbox, key).not.toBeNull();
-      expect(checkbox.checked, key).toBe(false);
-      expect(checkbox.closest('.ehD-setting-row').textContent).toContain(label);
-      checkbox.checked = true;
-      checkbox.dispatchEvent(new Event('change', { bubbles: true }));
-      expect(savedSettings[savedSettings.length - 1][key], key).toBe(true);
+    const trigger = () => shadow.querySelector('[data-action="toggle-meta-menu"]');
+    const menu = () => shadow.querySelector('.ehD-meta-menu');
+    expect(trigger()).not.toBeNull();
+    expect(trigger().closest('.ehD-setting-row').textContent).toContain('保存漫画信息');
+    expect(trigger().querySelector('.ehD-multi-summary').textContent).toBe('未选择');
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    expect(menu()).toBeNull();
+    for (const key of ['meta-txt', 'meta-json', 'meta-comment']) {
+      expect(shadow.querySelector(`[data-setting="${key}"]`), key).toBeNull();
     }
-    expect(savedSettings.length).toBe(3);
+
+    click(shadow, '[data-action="toggle-meta-menu"]');
+    expect(ui.metaMenuOpen).toBe(true);
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    expect(menu()).not.toBeNull();
+    expect(menu().parentElement.id).toBe('ehd-widget');
+    expect(shadow.querySelector('.ehD-panel').contains(menu())).toBe(false);
+    expect(shadow.querySelector('.ehD-panel-scroll').contains(menu())).toBe(false);
+    const options = Array.from(menu().querySelectorAll('input[type="checkbox"]'));
+    expect(options.map((input) => input.dataset.setting)).toEqual(['meta-txt', 'meta-json', 'meta-comment']);
+    expect(Array.from(menu().querySelectorAll('.ehD-meta-option span')).map((el) => el.textContent)).toEqual([
+      'txt 格式 (info.txt)',
+      'json 格式 (info.json)',
+      '压缩包注释',
+    ]);
+    expect(options.every((input) => input.checked === false)).toBe(true);
+
+    const toggleOption = (key, checked) => {
+      const input = shadow.querySelector(`[data-setting="${key}"]`);
+      expect(input, key).not.toBeNull();
+      input.checked = checked;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    toggleOption('meta-txt', true);
+    expect(savedSettings.length).toBe(1);
+    expect(savedSettings[0]['meta-txt']).toBe(true);
+    expect(savedSettings[0]['meta-json']).toBe(false);
+    expect(savedSettings[0]['meta-comment']).toBe(false);
+    expect(trigger().querySelector('.ehD-multi-summary').textContent).toBe('txt');
+    expect(menu()).not.toBeNull();
     expect(shadow.querySelector('[data-setting="meta-txt"]').checked).toBe(true);
-    expect(shadow.querySelector('[data-setting="meta-json"]').checked).toBe(true);
+
+    toggleOption('meta-json', true);
+    expect(savedSettings.length).toBe(2);
+    expect(savedSettings[1]['meta-txt']).toBe(true);
+    expect(savedSettings[1]['meta-json']).toBe(true);
+    expect(trigger().querySelector('.ehD-multi-summary').textContent).toBe('txt / json');
+
+    toggleOption('meta-comment', true);
+    expect(savedSettings.length).toBe(3);
+    expect(savedSettings[2]['meta-comment']).toBe(true);
+    expect(trigger().querySelector('.ehD-multi-summary').textContent).toBe('全部');
+
+    toggleOption('meta-json', false);
+    expect(savedSettings.length).toBe(4);
+    expect(savedSettings[3]['meta-json']).toBe(false);
+    expect(savedSettings[3]['meta-txt']).toBe(true);
+    expect(savedSettings[3]['meta-comment']).toBe(true);
+    expect(trigger().querySelector('.ehD-multi-summary').textContent).toBe('txt / 注释');
+    expect(shadow.querySelector('[data-setting="meta-txt"]').checked).toBe(true);
+    expect(shadow.querySelector('[data-setting="meta-json"]').checked).toBe(false);
     expect(shadow.querySelector('[data-setting="meta-comment"]').checked).toBe(true);
+
+    clickOutsidePage();
+    expect(ui.metaMenuOpen).toBe(false);
+    expect(menu()).toBeNull();
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    expect(trigger().querySelector('.ehD-multi-summary').textContent).toBe('txt / 注释');
+  });
+
+  it('closes the save-meta menu on Escape, trigger toggle, subtab or tab switches and panel expand', () => {
+    const { shadow, ui } = createHarness();
+    click(shadow, '[data-action="tab"][data-tab="settings"]');
+    click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
+    const menu = () => shadow.querySelector('.ehD-meta-menu');
+    const openMenu = () => {
+      click(shadow, '[data-action="toggle-meta-menu"]');
+      expect(ui.metaMenuOpen).toBe(true);
+      expect(menu()).not.toBeNull();
+    };
+    openMenu();
+    shadow.querySelector('[data-setting="meta-txt"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(ui.metaMenuOpen).toBe(false);
+    expect(menu()).toBeNull();
+    expect(shadow.activeElement).toBe(shadow.querySelector('[data-action="toggle-meta-menu"]'));
+    expect(ui.open).toBe(true);
+
+    openMenu();
+    click(shadow, '[data-action="toggle-meta-menu"]');
+    expect(ui.metaMenuOpen).toBe(false);
+    expect(menu()).toBeNull();
+
+    openMenu();
+    click(shadow, '[data-action="settings-tab"][data-subtab="basic"]');
+    expect(ui.metaMenuOpen).toBe(false);
+    expect(menu()).toBeNull();
+
+    click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
+    openMenu();
+    click(shadow, '[data-action="toggle-expand"]');
+    expect(ui.metaMenuOpen).toBe(false);
+    expect(menu()).toBeNull();
+    expect(shadow.querySelector('.ehD-panel--expanded')).not.toBeNull();
+
+    click(shadow, '[data-action="toggle-expand"]');
+    openMenu();
+    click(shadow, '[data-action="tab"][data-tab="current"]');
+    expect(ui.metaMenuOpen).toBe(false);
+    expect(menu()).toBeNull();
+  });
+
+  it('positions the save-meta menu below the trigger, flips above near the bottom and clamps to the viewport', () => {
+    const size = { width: 180, height: 104 };
+    expect(computeMetaMenuPosition({ left: 700, top: 300, width: 120, height: 26, right: 820, bottom: 326 }, size, { width: 1000, height: 800 })).toEqual({ left: 640, top: 330, placement: 'bottom' });
+    expect(computeMetaMenuPosition({ left: 700, top: 700, width: 120, height: 26, right: 820, bottom: 726 }, size, { width: 1000, height: 800 })).toEqual({ left: 640, top: 592, placement: 'top' });
+    expect(computeMetaMenuPosition({ left: 20, top: 100, width: 120, height: 26, right: 140, bottom: 126 }, size, { width: 1000, height: 800 })).toEqual({ left: 8, top: 130, placement: 'bottom' });
+    expect(computeMetaMenuPosition({ left: 900, top: 100, width: 120, height: 26, right: 1020, bottom: 126 }, size, { width: 1000, height: 800 })).toEqual({ left: 812, top: 130, placement: 'bottom' });
+    expect(computeMetaMenuPosition(null, size, { width: 1000, height: 800 })).toEqual({ left: 8, top: 8, placement: 'bottom' });
   });
 
   it('disables auto-favorite controls with fallback names when favorite categories are unavailable', () => {
@@ -4282,7 +4383,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.91');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.92');
     widget.destroy();
   });
 

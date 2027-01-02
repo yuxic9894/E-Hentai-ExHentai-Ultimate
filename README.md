@@ -4,7 +4,7 @@
 
 面向 E-Hentai 与 ExHentai 的一站式增强套件，集漫画阅读器、图片管理与高级下载管理于一体。
 
-- **版本：** 2.0.91
+- **版本：** 2.0.92
 - **脚本文件：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **仓库：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork：** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/zh-CN/scripts/613964-e-hentai-exhentai-ultimate)
@@ -52,7 +52,7 @@ E-Hentai / ExHentai Ultimate 是一个完整的浏览器端增强套件，在画
 - **进度与控制**：当前任务面板显示百分比、速度、已下载大小、成功 / 失败 / 待处理计数与逐页列表；清单显示每个条目的状态；启动器显示当前进度、队列数量与失败数量；支持暂停 (等待在途图片完成) 与继续、取消 (已下载页面存在时保存为部分压缩包)、强制保存已下载图片、重试失败页、单页强制中止，以及「设置 → 日志」中的操作记录 (打开图片浏览、加入 / 移除下载清单、清空清单等)。
 - **可靠性**：可配置并发数 (默认 5)、超时时间、低速中止与重试次数 (默认 3)；失败页自动重试一轮，可手动「重试失败页」；网络错误会重新获取页面 / 节点；内置 SHA-1 校验和验证，以及额度不足、IP 被封、账号停用等提示。
 - **Zip 打包**：页面到达即流式写入 STORE Zip (峰值内存约 1×，无需整包 JSZip 复制)；压缩级别 0–9 (0 表示仅存储，> 0 时按分卷使用 JSZip DEFLATE)；支持 Blob 下载，以及在浏览器支持时使用 File System Access API 流式保存 (Chrome / Edge 支持该 API，Safari 回退为 Blob)；文件名与文件夹名支持 `{gid}`、`{token}`、`{title}`、`{subtitle}`、`{category}`、`{uploader}` (默认 `{subtitle} `)；可选图片编号与分隔符；默认下载 1280x 缩放图，可在「设置 → 基础」中切换为原图。
-- **漫画信息保存**：可在「设置 → 高级」中勾选在压缩包内保存 `info.txt` (人读键值行) 与 `info.json` (结构化 JSON，含 gid / token / URL / 标题 / 副标题 / 分类 / 上传者 / 发布时间 / 页数 / 标签 / 文件大小 / 已选页数 / 下载时间 / 脚本版本)，以及把标题、URL 与标签摘要写入 ZIP 压缩包注释；三项默认关闭，普通 Blob 下载、File System Access 流式保存与分卷 Zip 均生效。
+- **漫画信息保存**：可在「设置 → 高级」的「保存漫画信息」下拉多选中勾选要保存的内容（可多选）：`txt 格式 (info.txt)`（压缩包内人读键值行）、`json 格式 (info.json)`（结构化 JSON，含 gid / token / URL / 标题 / 副标题 / 分类 / 上传者 / 发布时间 / 页数 / 标签 / 文件大小 / 已选页数 / 下载时间 / 脚本版本）与 `压缩包注释`（把标题、URL 与标签摘要写入 ZIP 压缩包注释）；默认均未选择，普通 Blob 下载、File System Access 流式保存与分卷 Zip 均生效。
 - **超大画廊**：估算体积超过单包预算时自动拆分为 `名称.part1.zip`、`名称.part2.zip`… (默认 768 MB；≤2 GB 设备 384 MB，≤4 GB 设备 512 MB，≥8 GB 设备 1024 MB；Safari 不提供设备内存信息，使用默认 768 MB)；每卷保存后立即释放再处理下一卷，跨分卷文件名保持唯一，输出预览会显示分卷范围。
 - **图片格式转换**：可将下载的图片转换为 JPEG 或 PNG (默认不转换，可在「设置 → 基础」中调整)；仅支持 JPEG / PNG 两种目标格式，PNG 透明底转 JPEG 时垫白，GIF 取首帧，转换失败则保留原图，已是目标格式的图片保持原样。
 - **自动收藏**：下载完成后可自动把画廊加入 E-Hentai 站内收藏夹的指定分类 (默认关闭，在「设置 → 高级」中开启；需已登录且能读取收藏夹分类)。

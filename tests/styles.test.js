@@ -552,6 +552,29 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(mainSource).toContain("logEvent('log.list.clearDone'");
   });
 
+  it('styles the save-meta dropdown multi-select and its fixed portal menu outside the scroll area', () => {
+    expect(panelSettingsSource).toContain("key: 'save-meta'");
+    expect(panelSettingsSource).toContain("type: 'multi-select'");
+    expect(panelSettingsSource).toContain("['meta-txt', 's.save-meta.option.txt', 's.save-meta.short.txt']");
+    expect(panelSettingsSource).toContain("['meta-json', 's.save-meta.option.json', 's.save-meta.short.json']");
+    expect(panelSettingsSource).toContain("['meta-comment', 's.save-meta.option.comment', 's.save-meta.short.comment']");
+    expect(panelSettingsSource).toContain('data-action="toggle-meta-menu"');
+    expect(panelSettingsSource).toContain('function renderMetaMenu(ctx, position)');
+    expect(css).toMatch(/\.ehD-setting-row--multi\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;[^}]*justify-content:\s*space-between/);
+    expect(css).toMatch(/\.ehD-multi-toggle\s*\{[^}]*height:\s*26px;[^}]*border:\s*1px solid var\(--border\);[^}]*border-radius:\s*6px;[^}]*background-color:\s*var\(--bg-inset\)/);
+    expect(css).toMatch(/\.ehD-multi-toggle\[aria-expanded="true"\] \.ehD-multi-chevron\s*\{[^}]*transform:\s*rotate\(180deg\)/);
+    expect(css).toMatch(/\.ehD-meta-menu\s*\{[^}]*position:\s*fixed;[^}]*z-index:\s*53;[^}]*max-width:\s*min\(240px,\s*calc\(100vw - 16px\)\);[^}]*pointer-events:\s*auto/);
+    expect(css).toMatch(/\.ehD-meta-option\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center/);
+    expect(widgetSource).toContain("import { renderSettingsTab, renderMetaMenu } from './panel-settings.js';");
+    expect(widgetSource).toContain('renderMetaMenuHtml(ctx)');
+    expect(widgetSource).toContain('positionMetaMenu()');
+    expect(widgetSource).toContain('computeMetaMenuPosition');
+    expect(widgetSource).toContain("if (action === 'toggle-meta-menu')");
+    expect(widgetSource).toContain("if (event.key === 'Escape' && ui.metaMenuOpen)");
+    expect(widgetSource).toContain('metaMenuOpen: false');
+    expect(widgetSource).toContain('inMetaMenu');
+  });
+
   it('scopes listing-page styles to .ehD-page-scope in a separate stylesheet', () => {
     expect(listingCss).toContain('.ehD-page-scope');
     expect(listingCss).toContain('.ehD-add-btn');

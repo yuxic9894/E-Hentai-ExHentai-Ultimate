@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.91
+// @version      2.0.92
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -9928,9 +9928,15 @@
     "s.compression-level": "压缩级别设为 {input} (0 ~ 9，0 表示仅存储)",
     "s.store-in-fs": "使用 File System Access API 流式保存大型 Zip",
     "s.store-in-fs.unsupported": "仅 Chrome / Edge 支持此功能",
-    "s.meta-txt": "在压缩包内保存 info.txt (人读的漫画信息)",
-    "s.meta-json": "在压缩包内保存 info.json (结构化漫画信息)",
-    "s.meta-comment": "将漫画信息摘要写入 ZIP 压缩包注释",
+    "s.save-meta": "保存漫画信息",
+    "s.save-meta.option.txt": "txt 格式 (info.txt)",
+    "s.save-meta.option.json": "json 格式 (info.json)",
+    "s.save-meta.option.comment": "压缩包注释",
+    "s.save-meta.short.txt": "txt",
+    "s.save-meta.short.json": "json",
+    "s.save-meta.short.comment": "注释",
+    "s.save-meta.summary.none": "未选择",
+    "s.save-meta.summary.all": "全部",
     "meta.separator": "：",
     "meta.title": "标题",
     "meta.subtitle": "副标题",
@@ -10321,9 +10327,15 @@
     "s.compression-level": "Set compression level as {input} (0 ~ 9, 0 is only store)",
     "s.store-in-fs": "Use File System Access API to stream large Zip files",
     "s.store-in-fs.unsupported": "Only Chrome / Edge supports this feature",
-    "s.meta-txt": "Save info.txt (human-readable gallery info) inside the Zip",
-    "s.meta-json": "Save info.json (structured gallery info) inside the Zip",
-    "s.meta-comment": "Write a gallery info summary into the ZIP archive comment",
+    "s.save-meta": "Save gallery info",
+    "s.save-meta.option.txt": "txt format (info.txt)",
+    "s.save-meta.option.json": "json format (info.json)",
+    "s.save-meta.option.comment": "Archive comment",
+    "s.save-meta.short.txt": "txt",
+    "s.save-meta.short.json": "json",
+    "s.save-meta.short.comment": "Comment",
+    "s.save-meta.summary.none": "None selected",
+    "s.save-meta.summary.all": "All",
     "meta.separator": ": ",
     "meta.title": "Title",
     "meta.subtitle": "Subtitle",
@@ -10714,9 +10726,15 @@
     "s.compression-level": "圧縮レベルを {input} に設定（0〜9、0 は無圧縮）",
     "s.store-in-fs": "File System Access API で大きな Zip をストリーミング保存",
     "s.store-in-fs.unsupported": "この機能は Chrome / Edge のみ対応しています",
-    "s.meta-txt": "Zip 内に info.txt（人が読めるギャラリー情報）を保存",
-    "s.meta-json": "Zip 内に info.json（構造化ギャラリー情報）を保存",
-    "s.meta-comment": "ギャラリー情報の概要を ZIP コメントに書き込む",
+    "s.save-meta": "ギャラリー情報を保存",
+    "s.save-meta.option.txt": "txt 形式 (info.txt)",
+    "s.save-meta.option.json": "json 形式 (info.json)",
+    "s.save-meta.option.comment": "ZIP コメント",
+    "s.save-meta.short.txt": "txt",
+    "s.save-meta.short.json": "json",
+    "s.save-meta.short.comment": "コメント",
+    "s.save-meta.summary.none": "未選択",
+    "s.save-meta.summary.all": "すべて",
     "meta.separator": "：",
     "meta.title": "タイトル",
     "meta.subtitle": "サブタイトル",
@@ -11107,9 +11125,15 @@
     "s.compression-level": "압축 수준을 {input}(으)로 설정 (0~9, 0은 저장만)",
     "s.store-in-fs": "File System Access API로 대용량 Zip 스트리밍 저장",
     "s.store-in-fs.unsupported": "이 기능은 Chrome / Edge만 지원합니다",
-    "s.meta-txt": "Zip 안에 info.txt(사람이 읽을 수 있는 갤러리 정보) 저장",
-    "s.meta-json": "Zip 안에 info.json(구조화된 갤러리 정보) 저장",
-    "s.meta-comment": "갤러리 정보 요약을 ZIP 주석에 기록",
+    "s.save-meta": "갤러리 정보 저장",
+    "s.save-meta.option.txt": "txt 형식 (info.txt)",
+    "s.save-meta.option.json": "json 형식 (info.json)",
+    "s.save-meta.option.comment": "압축 파일 주석",
+    "s.save-meta.short.txt": "txt",
+    "s.save-meta.short.json": "json",
+    "s.save-meta.short.comment": "주석",
+    "s.save-meta.summary.none": "선택 안 함",
+    "s.save-meta.summary.all": "전체",
     "meta.separator": ": ",
     "meta.title": "제목",
     "meta.subtitle": "부제목",
@@ -18123,22 +18147,15 @@
       disabledTitleKey: "s.store-in-fs.unsupported"
     },
     {
-      key: "meta-txt",
-      type: "checkbox",
+      key: "save-meta",
+      type: "multi-select",
       group: "advanced",
-      default: false
-    },
-    {
-      key: "meta-json",
-      type: "checkbox",
-      group: "advanced",
-      default: false
-    },
-    {
-      key: "meta-comment",
-      type: "checkbox",
-      group: "advanced",
-      default: false
+      default: false,
+      options: [
+        ["meta-txt", "s.save-meta.option.txt", "s.save-meta.short.txt"],
+        ["meta-json", "s.save-meta.option.json", "s.save-meta.short.json"],
+        ["meta-comment", "s.save-meta.option.comment", "s.save-meta.short.comment"]
+      ]
     }
   ];
   var THEME_OPTIONS = ["auto", "light", "dark"];
@@ -18155,6 +18172,38 @@
       if (SETTINGS_SCHEMA[i].key === key) return SETTINGS_SCHEMA[i];
     }
     return null;
+  }
+  function metaSelectedKeys(entry, setting2) {
+    var selected = [];
+    (entry.options || []).forEach(function(option) {
+      if (setting2 && setting2[option[0]]) selected.push(option[0]);
+    });
+    return selected;
+  }
+  function metaSummary(entry, setting2) {
+    var options = entry.options || [];
+    var selected = metaSelectedKeys(entry, setting2);
+    if (!selected.length) return t("s." + entry.key + ".summary.none");
+    if (selected.length === options.length) return t("s." + entry.key + ".summary.all");
+    return selected.map(function(key) {
+      for (var i = 0; i < options.length; i++) {
+        if (options[i][0] === key) return t(options[i][2] || options[i][1]);
+      }
+      return key;
+    }).join(" / ");
+  }
+  function renderMetaMenu(ctx, position) {
+    if (!ctx || !ctx.metaMenuOpen) return "";
+    var entry = getSchemaEntry("save-meta");
+    if (!entry) return "";
+    var setting2 = ctx.settingsDraft || {};
+    var label = t("s." + entry.key);
+    var pos = position || { left: 0, top: 0, placement: "bottom" };
+    var left = Math.round(Number(pos.left) || 0);
+    var top = Math.round(Number(pos.top) || 0);
+    return '<div class="ehD-meta-menu" id="ehd-meta-menu" role="group" aria-label="' + esc(label) + '" data-placement="' + esc(pos.placement || "bottom") + '" style="left:' + left + "px;top:" + top + 'px">' + (entry.options || []).map(function(option) {
+      return '<label class="ehD-check-row ehD-meta-option"><input class="ehD-input-check" type="checkbox" data-setting="' + esc(option[0]) + '"' + (setting2[option[0]] ? " checked" : "") + "><span>" + esc(t(option[1])) + "</span></label>";
+    }).join("") + "</div>";
   }
   function renderControl(entry, setting2, ctx) {
     var value = setting2[entry.key];
@@ -18216,6 +18265,12 @@
     var disabledClass = disabled ? " ehD-setting-row--disabled" : "";
     var disabledTitle = disabled && entry.disabledTitleKey ? ' title="' + esc(t(entry.disabledTitleKey)) + '"' : "";
     var content = "";
+    if (entry.type === "multi-select") {
+      var summary = metaSummary(entry, setting2);
+      var selectedKeys = metaSelectedKeys(entry, setting2);
+      var expanded = !!(ctx && ctx.metaMenuOpen);
+      return '<div class="ehD-setting-row ehD-setting-row--multi"><span class="ehD-setting-label">' + esc(label) + '</span><button class="ehD-multi-toggle" type="button" data-action="toggle-meta-menu" data-meta-selected="' + esc(selectedKeys.join(",")) + '" aria-haspopup="true" aria-expanded="' + (expanded ? "true" : "false") + '" aria-controls="ehd-meta-menu" aria-label="' + esc(label + t("meta.separator") + summary) + '"><span class="ehD-multi-summary">' + esc(summary) + "</span>" + icon("chevronDown", "ehD-multi-chevron") + "</button></div>";
+    }
     if (entry.type === "checkbox") {
       var controls = {};
       (entry.inline || []).forEach(function(sub) {
@@ -18324,7 +18379,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.91 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.92 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19164,6 +19219,35 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-setting-templates { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .ehD-setting-templates--shared { margin-top: 0; padding: 6px 0 2px; }
 .ehD-setting-templates .ehD-helper { font-size: 10px; }
+.ehD-setting-row--multi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.ehD-setting-row--multi .ehD-setting-label { font-weight: 500; }
+.ehD-multi-toggle {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+  min-width: 112px; max-width: 100%; height: 26px; padding: 0 6px 0 8px;
+  border: 1px solid var(--border); border-radius: 6px;
+  background-color: var(--bg-inset); color: var(--text);
+  font-size: 11.5px; line-height: 1.2;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.ehD-multi-toggle:hover { border-color: var(--border-strong); }
+.ehD-multi-toggle[aria-expanded="true"] { border-color: var(--border-strong); background-color: var(--bg-hover); }
+.ehD-multi-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ehD-multi-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ehD-multi-chevron { width: 13px !important; height: 13px !important; flex: none; color: var(--text-3); transition: transform 150ms ease; }
+.ehD-multi-toggle[aria-expanded="true"] .ehD-multi-chevron { transform: rotate(180deg); }
+.ehD-meta-menu {
+  position: fixed; z-index: 53;
+  display: flex; flex-direction: column; gap: 1px;
+  min-width: 168px; max-width: min(240px, calc(100vw - 16px));
+  padding: 5px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg-window); color: var(--text);
+  box-shadow: var(--shadow-dialog);
+  pointer-events: auto;
+}
+.ehD-meta-option { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 2px 6px; border-radius: 5px; color: var(--text); font-size: 11.5px; line-height: 16px; white-space: nowrap; cursor: pointer; }
+.ehD-meta-option:hover { background: var(--bg-hover); }
+.ehD-meta-option input { cursor: pointer; }
 .ehD-notes { margin-top: 8px; }
 .ehD-settings-feedback { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
 .ehD-notes-body { display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 8px; color: var(--text-3); font-size: 10px; line-height: 15px; }
@@ -19379,7 +19463,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.91";
+  var VERSION = "2.0.92";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -19468,6 +19552,50 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         } else {
           var spaceBelow = vh - margin - belowTop;
           var spaceAbove = a.top - gap - margin;
+          placement = spaceAbove > spaceBelow ? "top" : "bottom";
+          top = placement === "top" ? aboveTop : belowTop;
+        }
+      }
+      if (top < margin) top = margin;
+      if (top > maxTop) top = maxTop;
+    } else if (top < margin) {
+      top = margin;
+    }
+    return { left: Math.round(left), top: Math.round(top), placement };
+  }
+  var META_MENU_MARGIN = 8;
+  var META_MENU_GAP = 4;
+  var META_MENU_ESTIMATE_WIDTH = 180;
+  var META_MENU_ESTIMATE_HEIGHT = 104;
+  function computeMetaMenuPosition(anchor, size, viewport) {
+    var margin = META_MENU_MARGIN;
+    var gap = META_MENU_GAP;
+    var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+    var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+    var w = Math.max(0, Number(size && size.width) || 0);
+    var h = Math.max(0, Number(size && size.height) || 0);
+    if (!anchor) return { left: margin, top: margin, placement: "bottom" };
+    var left = anchor.right - w;
+    if (vw > 0) {
+      var maxLeft = Math.max(margin, vw - margin - w);
+      if (left < margin) left = margin;
+      if (left > maxLeft) left = maxLeft;
+    } else if (left < margin) {
+      left = margin;
+    }
+    var belowTop = anchor.bottom + gap;
+    var aboveTop = anchor.top - gap - h;
+    var placement = "bottom";
+    var top = belowTop;
+    if (vh > 0) {
+      var maxTop = Math.max(margin, vh - margin - h);
+      if (belowTop + h > vh - margin) {
+        if (aboveTop >= margin) {
+          placement = "top";
+          top = aboveTop;
+        } else {
+          var spaceBelow = vh - margin - belowTop;
+          var spaceAbove = anchor.top - gap - margin;
           placement = spaceAbove > spaceBelow ? "top" : "bottom";
           top = placement === "top" ? aboveTop : belowTop;
         }
@@ -19610,6 +19738,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       notesOpen: false,
       logOpen: false,
       infoOpen: null,
+      metaMenuOpen: false,
       confirmClearAll: false,
       addConfirmGid: null,
       addSteps: {},
@@ -19917,6 +20046,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ctx.notesOpen = ui.notesOpen;
       ctx.logOpen = ui.logOpen;
       ctx.infoOpen = ui.infoOpen;
+      ctx.metaMenuOpen = ui.metaMenuOpen;
       ctx.logs = Array.isArray(ctx.logs) ? ctx.logs : [];
       ctx.confirmClearAll = ui.confirmClearAll;
       var queueByGid = ctx.queueByGid || {};
@@ -19984,6 +20114,17 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     function onDetailScroll(event) {
       var target = event && event.target;
       if (target && typeof target.closest === "function" && target.closest(".ehD-viewer")) return;
+      if (ui.metaMenuOpen) {
+        var anchor = metaMenuAnchor();
+        var scrollEl = shadow.querySelector(".ehD-panel-scroll");
+        var scrollRect = scrollEl && typeof scrollEl.getBoundingClientRect === "function" ? scrollEl.getBoundingClientRect() : null;
+        if (anchor && scrollRect && Number(scrollRect.height) > 0 && (anchor.bottom <= scrollRect.top || anchor.top >= scrollRect.bottom)) {
+          ui.metaMenuOpen = false;
+          render();
+          return;
+        }
+        positionMetaMenu();
+      }
       scheduleVisibleDetailPages();
     }
     function bindDetailScrollNodes() {
@@ -21522,6 +21663,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       scheduleVisibleDetailPages();
       syncPanelZoom();
       if (ui.rangeDialog) positionRangeDialog();
+      if (ui.metaMenuOpen) positionMetaMenu();
       if (panelDrag) {
         var dragPanel = shadow.querySelector(".ehD-panel");
         if (dragPanel) {
@@ -21874,7 +22016,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         if (viewerDrag && viewerDrag.mode === "swipe") viewerDrag = null;
       }
       var anim = ui.panelClosing ? "closing" : ui.panelAnim;
-      var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx) + renderRangeDialogHtml();
+      var html = (ui.open ? renderPanelHtml(anim, ctx) : renderLauncherHtml(anim, ctx)) + renderViewerHtml(ctx) + renderRangeDialogHtml() + renderMetaMenuHtml(ctx);
       var deferList = !!(ui.open && ctx.tab === "list");
       var skipSelectors = [];
       if (deferList) skipSelectors.push(ctx.splitMode ? ".ehD-split-list" : ".ehD-queue-list");
@@ -21882,6 +22024,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       patchWidgetHtml(html, skipSelectors.length ? skipSelectors.join(", ") : null);
       syncPanelZoom();
       positionRangeDialog();
+      positionMetaMenu();
       if (ui.viewer && viewerReadingMode() !== "continuous") {
         syncViewerStageSize();
         var singleMaxZoom = viewerZoomMaxScale();
@@ -22044,6 +22187,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         }
         ui.panelClosing = false;
         ui.open = true;
+        ui.metaMenuOpen = false;
         panelDrag = null;
         panelHover = false;
         accountStripFocus = false;
@@ -22056,6 +22200,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (!ui.open || ui.panelClosing) return;
       ui.infoOpen = null;
+      ui.metaMenuOpen = false;
       ui.panelClosing = true;
       panelDrag = null;
       panelHover = false;
@@ -22602,6 +22747,54 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       ui.rangeDialog = null;
       render();
     }
+    function metaMenuAnchor() {
+      var trigger = shadow.querySelector('[data-action="toggle-meta-menu"]');
+      return readAnchorRect(trigger);
+    }
+    function metaMenuSize() {
+      var el = shadow.querySelector(".ehD-meta-menu");
+      var width = META_MENU_ESTIMATE_WIDTH;
+      var height = META_MENU_ESTIMATE_HEIGHT;
+      if (!el) return { width, height };
+      var rect = null;
+      try {
+        rect = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+      } catch (e) {
+        rect = null;
+      }
+      if (rect && Number(rect.width) > 0) width = Number(rect.width);
+      else if (Number(el.offsetWidth) > 0) width = Number(el.offsetWidth);
+      if (rect && Number(rect.height) > 0) height = Number(rect.height);
+      else if (Number(el.offsetHeight) > 0) height = Number(el.offsetHeight);
+      return { width, height };
+    }
+    function renderMetaMenuHtml(ctx) {
+      if (!ui.metaMenuOpen || !ui.open) return "";
+      var pos = computeMetaMenuPosition(metaMenuAnchor(), metaMenuSize(), getRangeDialogViewport());
+      return renderMetaMenu(ctx, pos);
+    }
+    function positionMetaMenu() {
+      if (!ui.metaMenuOpen) return;
+      var el = shadow.querySelector(".ehD-meta-menu");
+      if (!el) return;
+      var pos = computeMetaMenuPosition(metaMenuAnchor(), metaMenuSize(), getRangeDialogViewport());
+      el.style.left = pos.left + "px";
+      el.style.top = pos.top + "px";
+      if (typeof el.setAttribute === "function") el.setAttribute("data-placement", pos.placement);
+    }
+    function focusMetaTrigger() {
+      var trigger = shadow.querySelector('[data-action="toggle-meta-menu"]');
+      if (trigger && typeof trigger.focus === "function") {
+        try {
+          trigger.focus({ preventScroll: true });
+        } catch (e) {
+          try {
+            trigger.focus();
+          } catch (e2) {
+          }
+        }
+      }
+    }
     function renderRangeDialogHtml() {
       var dialog = ui.rangeDialog;
       if (!dialog) return "";
@@ -22681,8 +22874,27 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (action === "toggle-expand") {
         ui.panelExpanded = !ui.panelExpanded;
+        ui.metaMenuOpen = false;
         writeStoredBool("ehd-panel-expanded", ui.panelExpanded);
         render();
+        return true;
+      }
+      if (action === "toggle-meta-menu") {
+        ui.metaMenuOpen = !ui.metaMenuOpen;
+        render();
+        if (ui.metaMenuOpen) {
+          var firstMetaOption = shadow.querySelector(".ehD-meta-menu input");
+          if (firstMetaOption && typeof firstMetaOption.focus === "function") {
+            try {
+              firstMetaOption.focus({ preventScroll: true });
+            } catch (e) {
+              try {
+                firstMetaOption.focus();
+              } catch (e2) {
+              }
+            }
+          }
+        }
         return true;
       }
       if (action === "open-page-viewer") {
@@ -22771,6 +22983,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "tab") {
         ui.tab = el.dataset.tab || "current";
         ui.confirmClearAll = false;
+        ui.metaMenuOpen = false;
         clearAddConfirm();
         render();
         return true;
@@ -22778,6 +22991,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (action === "settings-tab") {
         var settingsSubtab = el.dataset.subtab;
         ui.settingsTab = ["basic", "viewer", "advanced", "log"].indexOf(settingsSubtab) >= 0 ? settingsSubtab : "basic";
+        ui.metaMenuOpen = false;
         render();
         return true;
       }
@@ -23115,6 +23329,14 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     function onKeydown(event) {
       if (event.defaultPrevented) return;
       var target = event.target;
+      if (event.key === "Escape" && ui.metaMenuOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        ui.metaMenuOpen = false;
+        render();
+        focusMetaTrigger();
+        return;
+      }
       var panelTarget = isPanelKeyboardTarget(target);
       if (target && typeof target.closest === "function" && target.closest(".ehD-range-dialog")) panelTarget = true;
       if (ui.rangeDialog) {
@@ -23243,20 +23465,36 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       pointerDownOrigin = null;
     }
     function onDocumentClick(event) {
+      var path = typeof event.composedPath === "function" ? event.composedPath() : [];
+      var inMetaMenu = false;
+      var inMetaTrigger = false;
+      for (var m = 0; m < path.length; m++) {
+        var metaNode = path[m];
+        if (!metaNode || !metaNode.classList) continue;
+        if (metaNode.classList.contains("ehD-meta-menu")) inMetaMenu = true;
+        if (typeof metaNode.getAttribute === "function" && metaNode.getAttribute("data-action") === "toggle-meta-menu") inMetaTrigger = true;
+      }
+      var metaCancelled = false;
+      if (ui.metaMenuOpen && !inMetaMenu && !inMetaTrigger) {
+        ui.metaMenuOpen = false;
+        metaCancelled = true;
+      }
       if (!ui.viewer && !ui.infoOpen && !ui.rangeDialog) {
         clickPointerOrigin = null;
+        if (metaCancelled) render();
         return;
       }
       var clickTarget = event.target;
       if (clickTarget && typeof clickTarget.closest === "function" && clickTarget.closest("[data-ehd-save]")) {
         clickPointerOrigin = null;
+        if (metaCancelled) render();
         return;
       }
-      var path = typeof event.composedPath === "function" ? event.composedPath() : [];
       for (var p = 0; p < path.length; p++) {
         var pathNode = path[p];
         if (pathNode && typeof pathNode.hasAttribute === "function" && pathNode.hasAttribute("data-ehd-save")) {
           clickPointerOrigin = null;
+          if (metaCancelled) render();
           return;
         }
       }
@@ -23274,11 +23512,11 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       }
       if (ui.viewer) {
         if (inViewerPanel || inRangeDialog) {
-          if (dialogCancelled) render();
+          if (dialogCancelled || metaCancelled) render();
           return;
         }
         if (inViewerMinimize) {
-          if (dialogCancelled) render();
+          if (dialogCancelled || metaCancelled) render();
           return;
         }
         if (inPanelChrome) {
@@ -23293,13 +23531,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
         return;
       }
       if (inViewerPanel || inPanelChrome || inRangeDialog) {
-        if (dialogCancelled) render();
+        if (dialogCancelled || metaCancelled) render();
         return;
       }
       if (ui.infoOpen) {
         ui.infoOpen = null;
         render();
-      } else if (dialogCancelled) {
+      } else if (dialogCancelled || metaCancelled) {
         render();
       }
     }

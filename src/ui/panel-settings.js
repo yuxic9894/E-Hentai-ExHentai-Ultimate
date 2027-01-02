@@ -166,22 +166,15 @@ var SETTINGS_SCHEMA = [
 		disabledTitleKey: 's.store-in-fs.unsupported'
 	},
 	{
-		key: 'meta-txt',
-		type: 'checkbox',
+		key: 'save-meta',
+		type: 'multi-select',
 		group: 'advanced',
-		default: false
-	},
-	{
-		key: 'meta-json',
-		type: 'checkbox',
-		group: 'advanced',
-		default: false
-	},
-	{
-		key: 'meta-comment',
-		type: 'checkbox',
-		group: 'advanced',
-		default: false
+		default: false,
+		options: [
+			['meta-txt', 's.save-meta.option.txt', 's.save-meta.short.txt'],
+			['meta-json', 's.save-meta.option.json', 's.save-meta.short.json'],
+			['meta-comment', 's.save-meta.option.comment', 's.save-meta.short.comment']
+		]
 	}
 ];
 
@@ -200,6 +193,43 @@ function getSchemaEntry(key) {
 		if (SETTINGS_SCHEMA[i].key === key) return SETTINGS_SCHEMA[i];
 	}
 	return null;
+}
+
+function metaSelectedKeys(entry, setting) {
+	var selected = [];
+	(entry.options || []).forEach(function (option) {
+		if (setting && setting[option[0]]) selected.push(option[0]);
+	});
+	return selected;
+}
+
+function metaSummary(entry, setting) {
+	var options = entry.options || [];
+	var selected = metaSelectedKeys(entry, setting);
+	if (!selected.length) return t('s.' + entry.key + '.summary.none');
+	if (selected.length === options.length) return t('s.' + entry.key + '.summary.all');
+	return selected.map(function (key) {
+		for (var i = 0; i < options.length; i++) {
+			if (options[i][0] === key) return t(options[i][2] || options[i][1]);
+		}
+		return key;
+	}).join(' / ');
+}
+
+function renderMetaMenu(ctx, position) {
+	if (!ctx || !ctx.metaMenuOpen) return '';
+	var entry = getSchemaEntry('save-meta');
+	if (!entry) return '';
+	var setting = ctx.settingsDraft || {};
+	var label = t('s.' + entry.key);
+	var pos = position || { left: 0, top: 0, placement: 'bottom' };
+	var left = Math.round(Number(pos.left) || 0);
+	var top = Math.round(Number(pos.top) || 0);
+	return '<div class="ehD-meta-menu" id="ehd-meta-menu" role="group" aria-label="' + esc(label) + '" data-placement="' + esc(pos.placement || 'bottom') + '" style="left:' + left + 'px;top:' + top + 'px">' +
+		(entry.options || []).map(function (option) {
+			return '<label class="ehD-check-row ehD-meta-option"><input class="ehD-input-check" type="checkbox" data-setting="' + esc(option[0]) + '"' + (setting[option[0]] ? ' checked' : '') + '><span>' + esc(t(option[1])) + '</span></label>';
+		}).join('') +
+	'</div>';
 }
 
 function renderControl(entry, setting, ctx) {
@@ -263,6 +293,18 @@ function renderSettingRow(entry, ctx) {
 	var disabledClass = disabled ? ' ehD-setting-row--disabled' : '';
 	var disabledTitle = disabled && entry.disabledTitleKey ? ' title="' + esc(t(entry.disabledTitleKey)) + '"' : '';
 	var content = '';
+	if (entry.type === 'multi-select') {
+		var summary = metaSummary(entry, setting);
+		var selectedKeys = metaSelectedKeys(entry, setting);
+		var expanded = !!(ctx && ctx.metaMenuOpen);
+		return '<div class="ehD-setting-row ehD-setting-row--multi">' +
+			'<span class="ehD-setting-label">' + esc(label) + '</span>' +
+			'<button class="ehD-multi-toggle" type="button" data-action="toggle-meta-menu" data-meta-selected="' + esc(selectedKeys.join(',')) + '" aria-haspopup="true" aria-expanded="' + (expanded ? 'true' : 'false') + '" aria-controls="ehd-meta-menu" aria-label="' + esc(label + t('meta.separator') + summary) + '">' +
+				'<span class="ehD-multi-summary">' + esc(summary) + '</span>' +
+				icon('chevronDown', 'ehD-multi-chevron') +
+			'</button>' +
+		'</div>';
+	}
 	if (entry.type === 'checkbox') {
 		var controls = {};
 		(entry.inline || []).forEach(function (sub) {
@@ -403,6 +445,21 @@ function fillSettingsPanel(panel, setting) {
 			});
 			return;
 		}
+		if (entry.type === 'multi-select') {
+			var trigger = panel.querySelector('[data-action="toggle-meta-menu"]');
+			var summary = metaSummary(entry, setting);
+			if (trigger) {
+				trigger.setAttribute('data-meta-selected', metaSelectedKeys(entry, setting).join(','));
+				var summaryEl = trigger.querySelector('.ehD-multi-summary');
+				if (summaryEl) summaryEl.textContent = summary;
+				trigger.setAttribute('aria-label', t('s.' + entry.key) + t('meta.separator') + summary);
+			}
+			(entry.options || []).forEach(function (option) {
+				var optionControl = panel.querySelector('[data-setting="' + option[0] + '"]');
+				if (optionControl) optionControl.checked = !!setting[option[0]];
+			});
+			return;
+		}
 		var control = panel.querySelector('[data-setting="' + entry.key + '"]');
 		if (!control) return;
 		if (entry.type === 'checkbox') {
@@ -438,6 +495,17 @@ function readSettingsPanel(panel) {
 		if (entry.type === 'segment') {
 			var selected = panel.querySelector('[data-action="' + entry.action + '"][aria-checked="true"]');
 			if (selected) result[entry.key] = selected.getAttribute('data-value');
+			return;
+		}
+		if (entry.type === 'multi-select') {
+			var metaTrigger = panel.querySelector('[data-action="toggle-meta-menu"]');
+			var metaSelectedAttr = metaTrigger ? (metaTrigger.getAttribute('data-meta-selected') || '') : '';
+			var metaSelectedList = metaSelectedAttr ? metaSelectedAttr.split(',') : [];
+			(entry.options || []).forEach(function (option) {
+				var metaOptionControl = panel.querySelector('[data-setting="' + option[0] + '"]');
+				if (metaOptionControl) result[option[0]] = !!metaOptionControl.checked;
+				else result[option[0]] = metaSelectedList.indexOf(option[0]) >= 0;
+			});
 			return;
 		}
 		var control = panel.querySelector('[data-setting="' + entry.key + '"]');
@@ -493,6 +561,8 @@ export {
 	LANGUAGE_OPTIONS,
 	TEMPLATE_KEYS,
 	getSchemaEntry,
+	metaSummary,
+	renderMetaMenu,
 	renderSettingsTab,
 	fillSettingsPanel,
 	readSettingsPanel

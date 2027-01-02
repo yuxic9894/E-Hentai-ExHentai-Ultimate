@@ -5,6 +5,8 @@ import {
   LANGUAGE_OPTIONS,
   TEMPLATE_KEYS,
   getSchemaEntry,
+  metaSummary,
+  renderMetaMenu,
   renderSettingsTab,
   fillSettingsPanel,
   readSettingsPanel,
@@ -15,7 +17,7 @@ import { t, setLanguage } from '../src/i18n/index.js';
 
 function renderTab(ctx = {}) {
   const panel = document.createElement('div');
-  panel.innerHTML = renderSettingsTab({
+  const full = {
     settingsTab: 'basic',
     notesOpen: false,
     settingsDraft: normalizeSetting({}),
@@ -23,7 +25,8 @@ function renderTab(ctx = {}) {
     favoriteAvailable: false,
     favoriteCategories: null,
     ...ctx,
-  });
+  };
+  panel.innerHTML = renderSettingsTab(full) + renderMetaMenu(full, { left: 12, top: 34, placement: 'bottom' });
   return panel;
 }
 
@@ -53,23 +56,25 @@ describe('v2 settings schema', () => {
       'favorite-category',
       'compression-level',
       'store-in-fs',
-      'meta-txt',
-      'meta-json',
-      'meta-comment',
+      'save-meta',
     ]);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'viewer').map((entry) => entry.key)).toEqual(['gallery-title', 'viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['panel-expand-zoom', 'download-image', 'convert-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
-    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs', 'meta-txt', 'meta-json', 'meta-comment']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs', 'save-meta']);
     expect(getSchemaEntry('auto-favorite').type).toBe('checkbox');
     expect(getSchemaEntry('auto-favorite').default).toBe(false);
     expect(getSchemaEntry('auto-favorite').disabledTitleKey).toBe('s.auto-favorite.unavailable');
     expect(getSchemaEntry('favorite-category').type).toBe('select');
     expect(getSchemaEntry('favorite-category').default).toBe(0);
     expect(getSchemaEntry('favorite-category').disabledTitleKey).toBe('s.auto-favorite.unavailable');
-    for (const key of ['meta-txt', 'meta-json', 'meta-comment']) {
-      expect(getSchemaEntry(key).type, key).toBe('checkbox');
-      expect(getSchemaEntry(key).group, key).toBe('advanced');
-      expect(getSchemaEntry(key).default, key).toBe(false);
+    const saveMeta = getSchemaEntry('save-meta');
+    expect(saveMeta.type).toBe('multi-select');
+    expect(saveMeta.group).toBe('advanced');
+    expect(saveMeta.default).toBe(false);
+    expect(saveMeta.options.map((option) => option[0])).toEqual(['meta-txt', 'meta-json', 'meta-comment']);
+    for (const option of saveMeta.options) {
+      expect(DEFAULT_SETTINGS, option[0]).toHaveProperty(option[0]);
+      expect(getSchemaEntry(option[0]), option[0]).toBeNull();
     }
     expect(getSchemaEntry('viewer-image').default).toBe('resample');
     expect(getSchemaEntry('viewer-image').options.map((option) => option[0])).toEqual(['resample', 'full']);
@@ -90,6 +95,7 @@ describe('v2 settings schema', () => {
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
       if (key === 'theme' || key === 'language' || key === 'panel-dock') continue;
       if (key === 'speed-expired' || key === 'speed-min' || key === 'number-separator') continue;
+      if (key === 'meta-txt' || key === 'meta-json' || key === 'meta-comment') continue;
       expect(getSchemaEntry(key), key).not.toBeNull();
     }
     expect(THEME_OPTIONS).toEqual(['auto', 'light', 'dark']);
@@ -390,10 +396,15 @@ describe('renderSettingsTab', () => {
     expect(control(panel, 'compression-level')).not.toBeNull();
     expect(control(panel, 'compression-level').getAttribute('max')).toBe('9');
     expect(control(panel, 'store-in-fs')).not.toBeNull();
+    const metaTrigger = panel.querySelector('[data-action="toggle-meta-menu"]');
+    expect(metaTrigger).not.toBeNull();
+    expect(metaTrigger.getAttribute('aria-expanded')).toBe('false');
+    expect(metaTrigger.querySelector('.ehD-multi-summary').textContent).toBe('未选择');
+    expect(metaTrigger.closest('.ehD-setting-row').textContent).toContain('保存漫画信息');
     for (const key of ['meta-txt', 'meta-json', 'meta-comment']) {
-      expect(control(panel, key), key).not.toBeNull();
-      expect(control(panel, key).checked, key).toBe(false);
+      expect(control(panel, key), key).toBeNull();
     }
+    expect(panel.querySelector('.ehD-meta-menu')).toBeNull();
     expect(Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row')).map((row) => {
       const field = row.querySelector('[data-setting]');
       return field ? field.dataset.setting : null;
@@ -412,6 +423,53 @@ describe('renderSettingsTab', () => {
     expect(feedback.querySelector('svg')).not.toBeNull();
     expect(panel.lastElementChild.contains(feedback)).toBe(true);
     expect(control(panel, 'thread-count')).toBeNull();
+  });
+
+  it('renders the save-meta multi-select dropdown with summaries and a portal menu', () => {
+    setLanguage('zh-CN');
+    const cases = [
+      [{}, '未选择'],
+      [{ 'meta-txt': true }, 'txt'],
+      [{ 'meta-json': true }, 'json'],
+      [{ 'meta-comment': true }, '注释'],
+      [{ 'meta-txt': true, 'meta-json': true }, 'txt / json'],
+      [{ 'meta-txt': true, 'meta-comment': true }, 'txt / 注释'],
+      [{ 'meta-json': true, 'meta-comment': true }, 'json / 注释'],
+      [{ 'meta-txt': true, 'meta-json': true, 'meta-comment': true }, '全部'],
+    ];
+    for (const [patch, summary] of cases) {
+      const panel = renderTab({ settingsTab: 'advanced', settingsDraft: normalizeSetting(patch) });
+      const trigger = panel.querySelector('[data-action="toggle-meta-menu"]');
+      expect(trigger, JSON.stringify(patch)).not.toBeNull();
+      expect(trigger.querySelector('.ehD-multi-summary').textContent, JSON.stringify(patch)).toBe(summary);
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(trigger.getAttribute('aria-haspopup')).toBe('true');
+      expect(trigger.getAttribute('aria-controls')).toBe('ehd-meta-menu');
+      expect(trigger.getAttribute('aria-label')).toBe('保存漫画信息：' + summary);
+      expect(panel.querySelector('.ehD-meta-menu')).toBeNull();
+    }
+    expect(metaSummary(getSchemaEntry('save-meta'), normalizeSetting({ 'meta-txt': true, 'meta-json': true }))).toBe('txt / json');
+    const open = renderTab({ settingsTab: 'advanced', metaMenuOpen: true, settingsDraft: normalizeSetting({ 'meta-txt': true }) });
+    const trigger = open.querySelector('[data-action="toggle-meta-menu"]');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const menu = open.querySelector('.ehD-meta-menu');
+    expect(menu).not.toBeNull();
+    expect(menu.getAttribute('role')).toBe('group');
+    expect(menu.getAttribute('aria-label')).toBe('保存漫画信息');
+    expect(menu.getAttribute('data-placement')).toBe('bottom');
+    expect(menu.style.left).toBe('12px');
+    expect(menu.style.top).toBe('34px');
+    const options = Array.from(menu.querySelectorAll('input[type="checkbox"]'));
+    expect(options.map((input) => input.dataset.setting)).toEqual(['meta-txt', 'meta-json', 'meta-comment']);
+    expect(options.map((input) => input.checked)).toEqual([true, false, false]);
+    expect(Array.from(menu.querySelectorAll('.ehD-meta-option span')).map((el) => el.textContent)).toEqual([
+      'txt 格式 (info.txt)',
+      'json 格式 (info.json)',
+      '压缩包注释',
+    ]);
+    expect(menu.parentElement).toBe(open);
+    expect(open.querySelector('.ehD-settings-body').contains(menu)).toBe(false);
+    setLanguage('zh-CN');
   });
 
   it('renders no (1)/(2) footnote markers in the advanced tab and keeps both notes paragraphs', () => {
@@ -635,7 +693,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
 
   it('fills and reads advanced controls', () => {
     const advanced = normalizeSetting({ 'compression-level': 5, 'store-in-fs': true, 'auto-favorite': true, 'favorite-category': 7, 'meta-txt': true, 'meta-json': true, 'meta-comment': true });
-    const panel = renderTab({ settingsTab: 'advanced', favoriteAvailable: true });
+    const panel = renderTab({ settingsTab: 'advanced', favoriteAvailable: true, metaMenuOpen: true });
     fillSettingsPanel(panel, advanced);
     expect(control(panel, 'compression-level').value).toBe('5');
     expect(control(panel, 'store-in-fs').checked).toBe(true);
@@ -644,6 +702,9 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(control(panel, 'meta-txt').checked).toBe(true);
     expect(control(panel, 'meta-json').checked).toBe(true);
     expect(control(panel, 'meta-comment').checked).toBe(true);
+    const metaTrigger = panel.querySelector('[data-action="toggle-meta-menu"]');
+    expect(metaTrigger.querySelector('.ehD-multi-summary').textContent).toBe('全部');
+    expect(metaTrigger.getAttribute('data-meta-selected')).toBe('meta-txt,meta-json,meta-comment');
     const raw = readSettingsPanel(panel);
     expect(raw['compression-level']).toBe(5);
     expect(raw['store-in-fs']).toBe(true);
@@ -652,6 +713,13 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(raw['meta-txt']).toBe(true);
     expect(raw['meta-json']).toBe(true);
     expect(raw['meta-comment']).toBe(true);
+    const closedPanel = renderTab({ settingsTab: 'advanced', favoriteAvailable: true });
+    fillSettingsPanel(closedPanel, normalizeSetting({ 'meta-txt': true, 'meta-comment': true }));
+    expect(closedPanel.querySelector('[data-action="toggle-meta-menu"]').querySelector('.ehD-multi-summary').textContent).toBe('txt / 注释');
+    const closedRaw = readSettingsPanel(closedPanel);
+    expect(closedRaw['meta-txt']).toBe(true);
+    expect(closedRaw['meta-json']).toBe(false);
+    expect(closedRaw['meta-comment']).toBe(true);
   });
 
   it('clamps numbers and falls back to defaults for empty values', () => {
