@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.96 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.97 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -838,7 +838,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-setting-templates { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .ehD-setting-templates--shared { margin-top: 0; padding: 6px 0 2px; }
 .ehD-setting-templates .ehD-helper { font-size: 10px; }
-.ehD-setting-row--multi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.ehD-setting-row--multi { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 8px; }
 .ehD-setting-row--multi .ehD-setting-label { font-weight: 500; }
 .ehD-multi-toggle {
   display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -867,9 +867,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-meta-option { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 2px 6px; border-radius: 5px; color: var(--text); font-size: 11.5px; line-height: 16px; white-space: nowrap; cursor: pointer; }
 .ehD-meta-option:hover { background: var(--bg-hover); }
 .ehD-meta-option input { cursor: pointer; }
-.ehD-notes { margin-top: 8px; }
 .ehD-settings-feedback { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
-.ehD-notes-body { display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 8px; color: var(--text-3); font-size: 10px; line-height: 15px; }
+.ehD-setting-row--notes { display: flex; flex-direction: column; gap: 2px; }
+.ehD-setting-row-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.ehD-setting-row-head > label { flex: 1 1 auto; min-width: 0; }
+.ehD-notes-trigger { width: auto; flex: none; height: 24px; padding: 0 5px; gap: 4px; margin-left: auto; }
+.ehD-notes-trigger > .ehD-icon:first-child { width: 13px; height: 13px; }
+.ehD-notes-body { display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 0; color: var(--text-3); font-size: 10px; line-height: 15px; }
 .ehD-notes-body p { margin: 0; }
 
 /* Page range dialog */

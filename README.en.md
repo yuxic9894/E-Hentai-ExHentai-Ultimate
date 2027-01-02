@@ -4,7 +4,7 @@
 
 An all-in-one enhancement suite for E-Hentai and ExHentai, featuring a manga reader, image manager, and advanced download manager.
 
-- **Version:** 2.0.96
+- **Version:** 2.0.97
 - **Script file:** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **Repository:** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork:** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/en/scripts/613964-e-hentai-exhentai-ultimate)

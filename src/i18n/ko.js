@@ -331,7 +331,7 @@ export default {
 	'settings.language': '표시 언어',
 	'settings.language.auto': '자동',
 	'settings.builtin.title': '기본 내장 (설정 불필요)',
-	'settings.builtin.list': '실패한 이미지 자동 재시도 · 취소 시 다운로드된 이미지 자동 저장 · 체크섬 검증 · 파일 이름과 폴더 이름 항상 편집 가능 · 무음 오디오로 백그라운드 정지 방지 · 이미지 한도와 예상 비용 항상 표시 · 피크/한도/대형 갤러리 알림',
+	'settings.builtin.list': '실패한 이미지 자동 재시도 · 취소 시 다운로드된 이미지 자동 저장 · 이미지 SHA-1 체크섬 (이미지 URL의 해시 값과 비교하여 H@H 전송 중 손상된 이미지 감지) · 파일 이름과 폴더 이름 항상 편집 가능 · 무음 오디오로 백그라운드 정지 방지 · 이미지 한도와 예상 비용 항상 표시 · 피크/한도/대형 갤러리 알림',
 	'settings.template.note': '* 사용 가능한 템플릿: ',
 	'settings.template.gid': '<code>{gid}</code> 갤러리 GID',
 	'settings.template.gid.title': '주소 표시줄에서 찾을 수 있습니다. 예: exhentai.org/g/[GID]/[Token]/',

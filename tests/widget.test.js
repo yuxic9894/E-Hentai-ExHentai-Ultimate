@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.96');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.97');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1290,7 +1290,12 @@ describe('settings tab', () => {
     expect(shadow.querySelector('[data-setting="compression-level"]')).not.toBeNull();
     expect(shadow.querySelector('.ehD-log')).toBeNull();
     expect(shadow.querySelector('[data-action="feedback"]')).not.toBeNull();
+    const notesTrigger = shadow.querySelector('[data-action="toggle-notes"]');
+    const compressionRow = shadow.querySelector('[data-setting="compression-level"]').closest('.ehD-setting-row');
+    expect(notesTrigger.closest('.ehD-setting-row')).toBe(compressionRow);
+    expect(notesTrigger.closest('.ehD-setting-row-head').lastElementChild).toBe(notesTrigger);
     expect(shadow.querySelector('.ehD-notes-body').hasAttribute('hidden')).toBe(true);
+    expect(shadow.querySelector('.ehD-notes-body').closest('.ehD-setting-row')).toBe(compressionRow);
     click(shadow, '[data-action="toggle-notes"]');
     expect(shadow.querySelector('.ehD-notes-body').hasAttribute('hidden')).toBe(false);
     click(shadow, '[data-action="settings-tab"][data-subtab="log"]');
@@ -1303,7 +1308,7 @@ describe('settings tab', () => {
     expect(Array.from(shadow.querySelectorAll('.ehD-subtab')).map((el) => el.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false', 'true']);
   });
 
-  it('renders auto-favorite and favorite-category above compression-level and saves changes immediately', () => {
+  it('renders auto-favorite and favorite-category first in advanced settings and saves changes immediately', () => {
     const categories = ['Favorites 0', 'Action', 'RPG', 'Doujinshi', 'Favorites 4', 'Favorites 5', 'Favorites 6', 'Favorites 7', 'Favorites 8', 'To Read'];
     const { shadow, savedSettings } = createHarness({ favoriteAvailable: true, favoriteCategories: categories });
     click(shadow, '[data-action="tab"][data-tab="settings"]');
@@ -1312,11 +1317,12 @@ describe('settings tab', () => {
     click(shadow, '[data-action="settings-tab"][data-subtab="advanced"]');
     const rows = Array.from(shadow.querySelectorAll('.ehD-settings-body > .ehD-setting-row'));
     const keys = rows.map((row) => {
+      if (row.querySelector('[data-action="toggle-meta-menu"]')) return 'save-meta';
       const field = row.querySelector('[data-setting]');
       return field ? field.dataset.setting : null;
     }).filter(Boolean);
-    expect(keys.slice(0, 3)).toEqual(['auto-favorite', 'compression-level', 'store-in-fs']);
-    expect(Array.from(shadow.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting).slice(0, 4)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
+    expect(keys).toEqual(['auto-favorite', 'save-meta', 'store-in-fs', 'compression-level']);
+    expect(Array.from(shadow.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting)).toEqual(['auto-favorite', 'favorite-category', 'store-in-fs', 'compression-level']);
     const checkbox = shadow.querySelector('[data-setting="auto-favorite"]');
     const select = shadow.querySelector('[data-setting="favorite-category"]');
     const favoriteRow = checkbox.closest('.ehD-setting-row');
@@ -1352,6 +1358,11 @@ describe('settings tab', () => {
     const menu = () => shadow.querySelector('.ehD-meta-menu');
     expect(trigger()).not.toBeNull();
     expect(trigger().closest('.ehD-setting-row').textContent).toContain('保存漫画信息');
+    const metaRow = trigger().closest('.ehD-setting-row');
+    const settingRows = Array.from(shadow.querySelectorAll('.ehD-settings-body > .ehD-setting-row'));
+    expect(settingRows.indexOf(metaRow)).toBe(settingRows.indexOf(shadow.querySelector('[data-setting="auto-favorite"]').closest('.ehD-setting-row')) + 1);
+    expect(metaRow.children[0].className).toBe('ehD-setting-label');
+    expect(metaRow.children[1]).toBe(trigger());
     expect(trigger().querySelector('.ehD-multi-summary').textContent).toBe('未选择');
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
     expect(menu()).toBeNull();
@@ -4383,7 +4394,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.96');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.97');
     widget.destroy();
   });
 

@@ -54,13 +54,14 @@ describe('v2 settings schema', () => {
       'file-name',
       'auto-favorite',
       'favorite-category',
-      'compression-level',
-      'store-in-fs',
       'save-meta',
+      'store-in-fs',
+      'compression-level',
     ]);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'viewer').map((entry) => entry.key)).toEqual(['gallery-title', 'viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['panel-expand-zoom', 'download-image', 'convert-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
-    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs', 'save-meta']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['auto-favorite', 'favorite-category', 'save-meta', 'store-in-fs', 'compression-level']);
+    expect(getSchemaEntry('compression-level').notes).toBe(true);
     expect(getSchemaEntry('auto-favorite').type).toBe('checkbox');
     expect(getSchemaEntry('auto-favorite').default).toBe(false);
     expect(getSchemaEntry('auto-favorite').disabledTitleKey).toBe('s.auto-favorite.unavailable');
@@ -405,14 +406,36 @@ describe('renderSettingsTab', () => {
       expect(control(panel, key), key).toBeNull();
     }
     expect(panel.querySelector('.ehD-meta-menu')).toBeNull();
-    expect(Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row')).map((row) => {
+    const rows = Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row'));
+    const rowKeys = rows.map((row) => {
+      if (row.querySelector('[data-action="toggle-meta-menu"]')) return 'save-meta';
       const field = row.querySelector('[data-setting]');
       return field ? field.dataset.setting : null;
-    }).slice(0, 3)).toEqual(['auto-favorite', 'compression-level', 'store-in-fs']);
-    expect(Array.from(panel.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting).slice(0, 4)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
-    expect(panel.textContent).toContain(t('settings.builtin.title'));
-    expect(panel.textContent).toContain(t('settings.builtin.list'));
-    expect(panel.querySelector('.ehD-notes-body').hasAttribute('hidden')).toBe(false);
+    });
+    expect(rowKeys).toEqual(['auto-favorite', 'save-meta', 'store-in-fs', 'compression-level']);
+    expect(Array.from(panel.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting)).toEqual(['auto-favorite', 'favorite-category', 'store-in-fs', 'compression-level']);
+    const compressionRow = control(panel, 'compression-level').closest('.ehD-setting-row');
+    const notesTrigger = panel.querySelector('[data-action="toggle-notes"]');
+    expect(notesTrigger).not.toBeNull();
+    expect(notesTrigger.closest('.ehD-setting-row')).toBe(compressionRow);
+    expect(notesTrigger.closest('.ehD-setting-row-head')).not.toBeNull();
+    expect(compressionRow.querySelector('.ehD-setting-row-head').lastElementChild).toBe(notesTrigger);
+    expect(notesTrigger.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.querySelector('.ehD-disclosure')).toBeNull();
+    const notesBody = panel.querySelector('.ehD-notes-body');
+    expect(notesBody.closest('.ehD-setting-row')).toBe(compressionRow);
+    expect(notesBody.hasAttribute('hidden')).toBe(false);
+    const bodyChildren = Array.from(panel.querySelector('.ehD-settings-body').children);
+    expect(bodyChildren[0]).toBe(control(panel, 'auto-favorite').closest('.ehD-setting-row'));
+    expect(bodyChildren[1]).toBe(metaTrigger.closest('.ehD-setting-row'));
+    expect(bodyChildren[2]).toBe(control(panel, 'store-in-fs').closest('.ehD-setting-row'));
+    expect(bodyChildren[3]).toBe(compressionRow);
+    expect(bodyChildren[4].className).toBe('ehD-inline-note');
+    expect(bodyChildren[5].className).toBe('ehD-settings-feedback');
+    expect(bodyChildren[4].textContent).toContain(t('settings.builtin.title'));
+    expect(bodyChildren[4].textContent).toContain(t('settings.builtin.list'));
+    expect(bodyChildren[4].textContent).toContain('图片 SHA-1 校验 (对比 URL 里的校验值，可发现 H@H 传坏的图)');
+    expect(bodyChildren[4].textContent).not.toContain('校验和校验');
     expect(panel.textContent).toContain(t('n.compression'));
     expect(panel.textContent).toContain(t('n.storeInFs'));
     expect(panel.querySelector('.ehD-log')).toBeNull();
@@ -447,6 +470,13 @@ describe('renderSettingsTab', () => {
       expect(trigger.getAttribute('aria-controls')).toBe('ehd-meta-menu');
       expect(trigger.getAttribute('aria-label')).toBe('保存漫画信息：' + summary);
       expect(panel.querySelector('.ehD-meta-menu')).toBeNull();
+      const metaRow = trigger.closest('.ehD-setting-row');
+      expect(metaRow.children[0].className, JSON.stringify(patch)).toBe('ehD-setting-label');
+      expect(metaRow.children[0].textContent).toBe('保存漫画信息');
+      expect(metaRow.children[1]).toBe(trigger);
+      const rows = Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row'));
+      expect(rows.indexOf(metaRow), JSON.stringify(patch)).toBe(rows.indexOf(control(panel, 'auto-favorite').closest('.ehD-setting-row')) + 1);
+      expect(rows.indexOf(metaRow)).toBeLessThan(rows.indexOf(control(panel, 'compression-level').closest('.ehD-setting-row')));
     }
     expect(metaSummary(getSchemaEntry('save-meta'), normalizeSetting({ 'meta-txt': true, 'meta-json': true }))).toBe('txt / json');
     const open = renderTab({ settingsTab: 'advanced', metaMenuOpen: true, settingsDraft: normalizeSetting({ 'meta-txt': true }) });
@@ -506,17 +536,18 @@ describe('renderSettingsTab', () => {
     expect(control(panel, 'store-in-fs').disabled).toBe(true);
   });
 
-  it('renders auto-favorite and favorite-category above compression-level on the same row with custom category names', () => {
+  it('renders auto-favorite and favorite-category at the top of advanced settings on the same row with custom category names', () => {
     setLanguage('zh-CN');
     const categories = ['Favorites 0', 'Action', 'RPG', 'Doujinshi & More', 'Favorites 4', 'Favorites 5', 'Favorites 6', 'Favorites 7', 'Favorites 8', 'To Read'];
     const panel = renderTab({ settingsTab: 'advanced', favoriteAvailable: true, favoriteCategories: categories });
     const rows = Array.from(panel.querySelectorAll('.ehD-settings-body > .ehD-setting-row'));
     const keys = rows.map((row) => {
+      if (row.querySelector('[data-action="toggle-meta-menu"]')) return 'save-meta';
       const field = row.querySelector('[data-setting]');
       return field ? field.dataset.setting : null;
     }).filter(Boolean);
-    expect(keys.slice(0, 3)).toEqual(['auto-favorite', 'compression-level', 'store-in-fs']);
-    expect(Array.from(panel.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting).slice(0, 4)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
+    expect(keys).toEqual(['auto-favorite', 'save-meta', 'store-in-fs', 'compression-level']);
+    expect(Array.from(panel.querySelectorAll('.ehD-settings-body [data-setting]')).map((field) => field.dataset.setting)).toEqual(['auto-favorite', 'favorite-category', 'store-in-fs', 'compression-level']);
     const checkbox = control(panel, 'auto-favorite');
     const select = control(panel, 'favorite-category');
     const favoriteRow = checkbox.closest('.ehD-setting-row');

@@ -377,6 +377,17 @@ describe('i18n tables', () => {
     expect(ko['settings.language.auto']).toBe('자동');
   });
 
+  it('spells out the built-in SHA-1 image checksum in all four languages', () => {
+    expect(zhCN['settings.builtin.list']).toContain('图片 SHA-1 校验 (对比 URL 里的校验值，可发现 H@H 传坏的图)');
+    expect(en['settings.builtin.list']).toContain('Image SHA-1 checksum (against the hash in the image URL, catches corrupted H@H transfers)');
+    expect(ja['settings.builtin.list']).toContain('画像の SHA-1 チェックサム (画像 URL のハッシュ値と照合し、H@H 転送による破損を検出)');
+    expect(ko['settings.builtin.list']).toContain('이미지 SHA-1 체크섬 (이미지 URL의 해시 값과 비교하여 H@H 전송 중 손상된 이미지 감지)');
+    for (const [name, table] of Object.entries(tables)) {
+      expect(table['settings.builtin.list'], name).not.toContain('校验和校验');
+      expect(table['settings.builtin.list'], name).toContain('SHA-1');
+    }
+  });
+
   it('includes the v2 product keys and drops removed settings keys', () => {
     for (const key of [
       'panel.title', 'panel.minimize', 'panel.expand', 'panel.restore', 'panel.drag', 'tab.current', 'tab.listing', 'tab.list', 'tab.settings',

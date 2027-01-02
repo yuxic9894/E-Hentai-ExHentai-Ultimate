@@ -563,7 +563,16 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(panelSettingsSource).toContain("['meta-comment', 's.save-meta.option.comment', 's.save-meta.short.comment']");
     expect(panelSettingsSource).toContain('data-action="toggle-meta-menu"');
     expect(panelSettingsSource).toContain('function renderMetaMenu(ctx, position)');
-    expect(css).toMatch(/\.ehD-setting-row--multi\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;[^}]*justify-content:\s*space-between/);
+    expect(css).toMatch(/\.ehD-setting-row--multi\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;[^}]*justify-content:\s*flex-start/);
+    expect(css).not.toMatch(/\.ehD-setting-row--multi\s*\{[^}]*justify-content:\s*space-between/);
+    expect(css).toMatch(/\.ehD-setting-row--notes\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column/);
+    expect(css).toMatch(/\.ehD-setting-row-head\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;[^}]*justify-content:\s*space-between/);
+    expect(css).toMatch(/\.ehD-notes-trigger\s*\{[^}]*width:\s*auto;[^}]*flex:\s*none/);
+    expect(css).not.toContain('.ehD-notes {');
+    expect(panelSettingsSource).not.toContain('ehD-disclosure ehD-notes');
+    expect(panelSettingsSource).toContain('data-action="toggle-notes"');
+    expect(panelSettingsSource).toContain('ehD-notes-body');
+    expect(panelSettingsSource).toContain('ehD-notes-trigger');
     expect(css).toMatch(/\.ehD-multi-toggle\s*\{[^}]*height:\s*26px;[^}]*border:\s*1px solid var\(--border\);[^}]*border-radius:\s*6px;[^}]*background-color:\s*var\(--bg-inset\)/);
     expect(css).toMatch(/\.ehD-multi-toggle\[aria-expanded="true"\] \.ehD-multi-chevron\s*\{[^}]*transform:\s*rotate\(180deg\)/);
     expect(css).toMatch(/\.ehD-meta-menu\s*\{[^}]*position:\s*fixed;[^}]*z-index:\s*53;[^}]*max-width:\s*min\(240px,\s*calc\(100vw - 16px\)\);[^}]*pointer-events:\s*auto/);

@@ -331,7 +331,7 @@ export default {
 	'settings.language': '界面语言',
 	'settings.language.auto': '自动',
 	'settings.builtin.title': '已内置 (无需设置)',
-	'settings.builtin.list': '自动重试失败图片 · 取消时自动保存已下载图片 · 校验和校验 · 文件名与文件夹名始终可编辑 · 静音音频防后台冻结 · 始终显示图片额度与预估消耗 · 高峰/额度/大型画廊提示',
+	'settings.builtin.list': '自动重试失败图片 · 取消时自动保存已下载图片 · 图片 SHA-1 校验 (对比 URL 里的校验值，可发现 H@H 传坏的图) · 文件名与文件夹名始终可编辑 · 静音音频防后台冻结 · 始终显示图片额度与预估消耗 · 高峰/额度/大型画廊提示',
 	'settings.template.note': '* 可用模板： ',
 	'settings.template.gid': '<code>{gid}</code> 画廊 GID',
 	'settings.template.gid.title': '可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/',

@@ -331,7 +331,7 @@ export default {
 	'settings.language': '表示言語',
 	'settings.language.auto': '自動',
 	'settings.builtin.title': '組み込み（設定不要）',
-	'settings.builtin.list': '失敗画像の自動再試行 · キャンセル時のダウンロード済み画像の自動保存 · チェックサム検証 · ファイル名とフォルダー名は常に編集可能 · 無音オーディオでバックグラウンド凍結を防止 · 画像枠と推定コストを常に表示 · ピーク/枠/大型ギャラリーの通知',
+	'settings.builtin.list': '失敗画像の自動再試行 · キャンセル時のダウンロード済み画像の自動保存 · 画像の SHA-1 チェックサム (画像 URL のハッシュ値と照合し、H@H 転送による破損を検出) · ファイル名とフォルダー名は常に編集可能 · 無音オーディオでバックグラウンド凍結を防止 · 画像枠と推定コストを常に表示 · ピーク/枠/大型ギャラリーの通知',
 	'settings.template.note': '* 利用可能なテンプレート： ',
 	'settings.template.gid': '<code>{gid}</code> ギャラリー GID',
 	'settings.template.gid.title': 'アドレスバーで確認できます。例：exhentai.org/g/[GID]/[Token]/',

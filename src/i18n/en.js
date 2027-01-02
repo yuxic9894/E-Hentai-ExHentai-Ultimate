@@ -331,7 +331,7 @@ export default {
 	'settings.language': 'Language',
 	'settings.language.auto': 'Auto',
 	'settings.builtin.title': 'Built in (no toggle)',
-	'settings.builtin.list': 'Auto-retry failed images · Save downloaded images on cancel · Checksum verification · File & folder names always editable · Silent audio to avoid background freeze · Image limits & estimated cost always shown · Peak / limits / large-gallery warnings',
+	'settings.builtin.list': 'Auto-retry failed images · Save downloaded images on cancel · Image SHA-1 checksum (against the hash in the image URL, catches corrupted H@H transfers) · File & folder names always editable · Silent audio to avoid background freeze · Image limits & estimated cost always shown · Peak / limits / large-gallery warnings',
 	'settings.template.note': '* Available templates: ',
 	'settings.template.gid': '<code>{gid}</code> Gallery GID',
 	'settings.template.gid.title': 'You can find GID and token at the address bar like this: exhentai.org/g/[GID]/[Token]/',

@@ -549,7 +549,7 @@ describe('streaming save smoke test', () => {
         pages: 1,
         tags: ['someone'],
         selectedPages: 1,
-        scriptVersion: '2.0.96',
+        scriptVersion: '2.0.97',
       });
       const infoTxt = await loaded.file('12345_abcdef0123/info.txt').async('string');
       expect(infoTxt).toContain('标题：Sample Gallery Title');

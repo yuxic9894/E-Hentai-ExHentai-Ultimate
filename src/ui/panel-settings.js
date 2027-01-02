@@ -149,13 +149,15 @@ var SETTINGS_SCHEMA = [
 		disabledTitleKey: 's.auto-favorite.unavailable'
 	},
 	{
-		key: 'compression-level',
-		type: 'number',
+		key: 'save-meta',
+		type: 'multi-select',
 		group: 'advanced',
-		min: 0,
-		max: 9,
-		default: 0,
-		inputWidth: '46px'
+		default: false,
+		options: [
+			['meta-txt', 's.save-meta.option.txt', 's.save-meta.short.txt'],
+			['meta-json', 's.save-meta.option.json', 's.save-meta.short.json'],
+			['meta-comment', 's.save-meta.option.comment', 's.save-meta.short.comment']
+		]
 	},
 	{
 		key: 'store-in-fs',
@@ -166,15 +168,14 @@ var SETTINGS_SCHEMA = [
 		disabledTitleKey: 's.store-in-fs.unsupported'
 	},
 	{
-		key: 'save-meta',
-		type: 'multi-select',
+		key: 'compression-level',
+		type: 'number',
 		group: 'advanced',
-		default: false,
-		options: [
-			['meta-txt', 's.save-meta.option.txt', 's.save-meta.short.txt'],
-			['meta-json', 's.save-meta.option.json', 's.save-meta.short.json'],
-			['meta-comment', 's.save-meta.option.comment', 's.save-meta.short.comment']
-		]
+		min: 0,
+		max: 9,
+		default: 0,
+		inputWidth: '46px',
+		notes: true
 	}
 ];
 
@@ -325,6 +326,18 @@ function renderSettingRow(entry, ctx) {
 	else if (entry.type === 'number' || entry.type === 'text' || entry.type === 'select') {
 		var input = renderControl(entry, setting, ctx);
 		content = '<label>' + interpolateLabel(label, { input: input, select: input }) + '</label>';
+		if (entry.notes) {
+			var notesOpen = !!(ctx && ctx.notesOpen);
+			return '<div class="ehD-setting-row ehD-setting-row--notes' + disabledClass + '"' + disabledTitle + '>' +
+				'<div class="ehD-setting-row-head">' + content +
+					'<button class="ehD-disclosure-trigger ehD-notes-trigger" type="button" data-action="toggle-notes" aria-expanded="' + (notesOpen ? 'true' : 'false') + '" aria-controls="ehd-notes-body">' + icon('info') + '<span class="ehD-disclosure-label">' + esc(t('settings.notes')) + '</span>' + icon('chevronDown', 'ehD-disclosure-chevron') + '</button>' +
+				'</div>' +
+				'<div class="ehD-notes-body" id="ehd-notes-body"' + (notesOpen ? '' : ' hidden') + '>' +
+					'<p>' + esc(t('n.compression')) + '</p>' +
+					'<p>' + esc(t('n.storeInFs')) + '</p>' +
+				'</div>' +
+			'</div>';
+		}
 	}
 	else {
 		content = esc(label);
@@ -398,13 +411,6 @@ function renderSettingsTab(ctx) {
 			html += renderSettingRow(entry, ctx);
 		});
 		html += '<div class="ehD-inline-note" style="margin-top:10px;align-items:flex-start">' + icon('info') + '<span><strong>' + esc(t('settings.builtin.title')) + '</strong><br>' + esc(t('settings.builtin.list')) + '</span></div>';
-		html += '<div class="ehD-disclosure ehD-notes">' +
-			'<button class="ehD-disclosure-trigger" type="button" data-action="toggle-notes" aria-expanded="' + (ctx.notesOpen ? 'true' : 'false') + '">' + icon('info') + '<span class="ehD-disclosure-label">' + esc(t('settings.notes')) + '</span>' + icon('chevronDown', 'ehD-disclosure-chevron') + '</button>' +
-			'<div class="ehD-notes-body"' + (ctx.notesOpen ? '' : ' hidden') + '>' +
-				'<p>' + esc(t('n.compression')) + '</p>' +
-				'<p>' + esc(t('n.storeInFs')) + '</p>' +
-			'</div>' +
-		'</div>';
 		html += '<div class="ehD-settings-feedback"><button class="ehD-btn ehD-btn--text ehD-btn--sm" type="button" data-action="feedback">' + icon('external') + '<span>' + esc(t('settings.feedback')) + '</span></button></div>';
 	}
 	else if (ctx.settingsTab === 'log') {

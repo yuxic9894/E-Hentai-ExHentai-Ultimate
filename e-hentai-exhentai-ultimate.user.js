@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.96
+// @version      2.0.97
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -9880,7 +9880,7 @@
     "settings.language": "界面语言",
     "settings.language.auto": "自动",
     "settings.builtin.title": "已内置 (无需设置)",
-    "settings.builtin.list": "自动重试失败图片 · 取消时自动保存已下载图片 · 校验和校验 · 文件名与文件夹名始终可编辑 · 静音音频防后台冻结 · 始终显示图片额度与预估消耗 · 高峰/额度/大型画廊提示",
+    "settings.builtin.list": "自动重试失败图片 · 取消时自动保存已下载图片 · 图片 SHA-1 校验 (对比 URL 里的校验值，可发现 H@H 传坏的图) · 文件名与文件夹名始终可编辑 · 静音音频防后台冻结 · 始终显示图片额度与预估消耗 · 高峰/额度/大型画廊提示",
     "settings.template.note": "* 可用模板： ",
     "settings.template.gid": "<code>{gid}</code> 画廊 GID",
     "settings.template.gid.title": "可在地址栏找到，例如：exhentai.org/g/[GID]/[Token]/",
@@ -10279,7 +10279,7 @@
     "settings.language": "Language",
     "settings.language.auto": "Auto",
     "settings.builtin.title": "Built in (no toggle)",
-    "settings.builtin.list": "Auto-retry failed images · Save downloaded images on cancel · Checksum verification · File & folder names always editable · Silent audio to avoid background freeze · Image limits & estimated cost always shown · Peak / limits / large-gallery warnings",
+    "settings.builtin.list": "Auto-retry failed images · Save downloaded images on cancel · Image SHA-1 checksum (against the hash in the image URL, catches corrupted H@H transfers) · File & folder names always editable · Silent audio to avoid background freeze · Image limits & estimated cost always shown · Peak / limits / large-gallery warnings",
     "settings.template.note": "* Available templates: ",
     "settings.template.gid": "<code>{gid}</code> Gallery GID",
     "settings.template.gid.title": "You can find GID and token at the address bar like this: exhentai.org/g/[GID]/[Token]/",
@@ -10678,7 +10678,7 @@
     "settings.language": "表示言語",
     "settings.language.auto": "自動",
     "settings.builtin.title": "組み込み（設定不要）",
-    "settings.builtin.list": "失敗画像の自動再試行 · キャンセル時のダウンロード済み画像の自動保存 · チェックサム検証 · ファイル名とフォルダー名は常に編集可能 · 無音オーディオでバックグラウンド凍結を防止 · 画像枠と推定コストを常に表示 · ピーク/枠/大型ギャラリーの通知",
+    "settings.builtin.list": "失敗画像の自動再試行 · キャンセル時のダウンロード済み画像の自動保存 · 画像の SHA-1 チェックサム (画像 URL のハッシュ値と照合し、H@H 転送による破損を検出) · ファイル名とフォルダー名は常に編集可能 · 無音オーディオでバックグラウンド凍結を防止 · 画像枠と推定コストを常に表示 · ピーク/枠/大型ギャラリーの通知",
     "settings.template.note": "* 利用可能なテンプレート： ",
     "settings.template.gid": "<code>{gid}</code> ギャラリー GID",
     "settings.template.gid.title": "アドレスバーで確認できます。例：exhentai.org/g/[GID]/[Token]/",
@@ -11077,7 +11077,7 @@
     "settings.language": "표시 언어",
     "settings.language.auto": "자동",
     "settings.builtin.title": "기본 내장 (설정 불필요)",
-    "settings.builtin.list": "실패한 이미지 자동 재시도 · 취소 시 다운로드된 이미지 자동 저장 · 체크섬 검증 · 파일 이름과 폴더 이름 항상 편집 가능 · 무음 오디오로 백그라운드 정지 방지 · 이미지 한도와 예상 비용 항상 표시 · 피크/한도/대형 갤러리 알림",
+    "settings.builtin.list": "실패한 이미지 자동 재시도 · 취소 시 다운로드된 이미지 자동 저장 · 이미지 SHA-1 체크섬 (이미지 URL의 해시 값과 비교하여 H@H 전송 중 손상된 이미지 감지) · 파일 이름과 폴더 이름 항상 편집 가능 · 무음 오디오로 백그라운드 정지 방지 · 이미지 한도와 예상 비용 항상 표시 · 피크/한도/대형 갤러리 알림",
     "settings.template.note": "* 사용 가능한 템플릿: ",
     "settings.template.gid": "<code>{gid}</code> 갤러리 GID",
     "settings.template.gid.title": "주소 표시줄에서 찾을 수 있습니다. 예: exhentai.org/g/[GID]/[Token]/",
@@ -18128,13 +18128,15 @@
       disabledTitleKey: "s.auto-favorite.unavailable"
     },
     {
-      key: "compression-level",
-      type: "number",
+      key: "save-meta",
+      type: "multi-select",
       group: "advanced",
-      min: 0,
-      max: 9,
-      default: 0,
-      inputWidth: "46px"
+      default: false,
+      options: [
+        ["meta-txt", "s.save-meta.option.txt", "s.save-meta.short.txt"],
+        ["meta-json", "s.save-meta.option.json", "s.save-meta.short.json"],
+        ["meta-comment", "s.save-meta.option.comment", "s.save-meta.short.comment"]
+      ]
     },
     {
       key: "store-in-fs",
@@ -18147,15 +18149,14 @@
       disabledTitleKey: "s.store-in-fs.unsupported"
     },
     {
-      key: "save-meta",
-      type: "multi-select",
+      key: "compression-level",
+      type: "number",
       group: "advanced",
-      default: false,
-      options: [
-        ["meta-txt", "s.save-meta.option.txt", "s.save-meta.short.txt"],
-        ["meta-json", "s.save-meta.option.json", "s.save-meta.short.json"],
-        ["meta-comment", "s.save-meta.option.comment", "s.save-meta.short.comment"]
-      ]
+      min: 0,
+      max: 9,
+      default: 0,
+      inputWidth: "46px",
+      notes: true
     }
   ];
   var THEME_OPTIONS = ["auto", "light", "dark"];
@@ -18287,6 +18288,10 @@
     } else if (entry.type === "number" || entry.type === "text" || entry.type === "select") {
       var input = renderControl(entry, setting2, ctx);
       content = "<label>" + interpolateLabel(label, { input, select: input }) + "</label>";
+      if (entry.notes) {
+        var notesOpen = !!(ctx && ctx.notesOpen);
+        return '<div class="ehD-setting-row ehD-setting-row--notes' + disabledClass + '"' + disabledTitle + '><div class="ehD-setting-row-head">' + content + '<button class="ehD-disclosure-trigger ehD-notes-trigger" type="button" data-action="toggle-notes" aria-expanded="' + (notesOpen ? "true" : "false") + '" aria-controls="ehd-notes-body">' + icon("info") + '<span class="ehD-disclosure-label">' + esc(t("settings.notes")) + "</span>" + icon("chevronDown", "ehD-disclosure-chevron") + '</button></div><div class="ehD-notes-body" id="ehd-notes-body"' + (notesOpen ? "" : " hidden") + "><p>" + esc(t("n.compression")) + "</p><p>" + esc(t("n.storeInFs")) + "</p></div></div>";
+      }
     } else {
       content = esc(label);
     }
@@ -18346,7 +18351,6 @@
         html += renderSettingRow(entry2, ctx);
       });
       html += '<div class="ehD-inline-note" style="margin-top:10px;align-items:flex-start">' + icon("info") + "<span><strong>" + esc(t("settings.builtin.title")) + "</strong><br>" + esc(t("settings.builtin.list")) + "</span></div>";
-      html += '<div class="ehD-disclosure ehD-notes"><button class="ehD-disclosure-trigger" type="button" data-action="toggle-notes" aria-expanded="' + (ctx.notesOpen ? "true" : "false") + '">' + icon("info") + '<span class="ehD-disclosure-label">' + esc(t("settings.notes")) + "</span>" + icon("chevronDown", "ehD-disclosure-chevron") + '</button><div class="ehD-notes-body"' + (ctx.notesOpen ? "" : " hidden") + "><p>" + esc(t("n.compression")) + "</p><p>" + esc(t("n.storeInFs")) + "</p></div></div>";
       html += '<div class="ehD-settings-feedback"><button class="ehD-btn ehD-btn--text ehD-btn--sm" type="button" data-action="feedback">' + icon("external") + "<span>" + esc(t("settings.feedback")) + "</span></button></div>";
     } else if (ctx.settingsTab === "log") {
       html += renderLogSection(ctx, { expanded: true });
@@ -18379,7 +18383,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.96 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.97 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -19219,7 +19223,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-setting-templates { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .ehD-setting-templates--shared { margin-top: 0; padding: 6px 0 2px; }
 .ehD-setting-templates .ehD-helper { font-size: 10px; }
-.ehD-setting-row--multi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.ehD-setting-row--multi { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 8px; }
 .ehD-setting-row--multi .ehD-setting-label { font-weight: 500; }
 .ehD-multi-toggle {
   display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -19248,9 +19252,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-meta-option { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 2px 6px; border-radius: 5px; color: var(--text); font-size: 11.5px; line-height: 16px; white-space: nowrap; cursor: pointer; }
 .ehD-meta-option:hover { background: var(--bg-hover); }
 .ehD-meta-option input { cursor: pointer; }
-.ehD-notes { margin-top: 8px; }
 .ehD-settings-feedback { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
-.ehD-notes-body { display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 8px; color: var(--text-3); font-size: 10px; line-height: 15px; }
+.ehD-setting-row--notes { display: flex; flex-direction: column; gap: 2px; }
+.ehD-setting-row-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.ehD-setting-row-head > label { flex: 1 1 auto; min-width: 0; }
+.ehD-notes-trigger { width: auto; flex: none; height: 24px; padding: 0 5px; gap: 4px; margin-left: auto; }
+.ehD-notes-trigger > .ehD-icon:first-child { width: 13px; height: 13px; }
+.ehD-notes-body { display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 0; color: var(--text-3); font-size: 10px; line-height: 15px; }
 .ehD-notes-body p { margin: 0; }
 
 /* Page range dialog */
@@ -19463,7 +19471,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.96";
+  var VERSION = "2.0.97";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
