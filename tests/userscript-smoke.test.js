@@ -136,7 +136,7 @@ describe('built userscript smoke test', () => {
       expect(host).not.toBeNull();
       const shadow = host.shadowRoot;
       expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.86');
+      expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.87');
       expect(shadow.querySelector('.ehD-gallery-title').textContent).toBe('Sample Gallery Title');
       expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
       expect(shadow.querySelector('.ehD-tab[data-tab="list"]')).not.toBeNull();
@@ -986,14 +986,10 @@ describe('built userscript smoke test', () => {
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 20));
       expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(true);
       expect(parseFloat(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
-      expect(shadow.querySelector('.ehD-panel').style.left).toBe('212px');
-      expect(shadow.querySelector('.ehD-panel').style.top).toBe('58px');
       shadow.querySelector('[data-action="toggle-expand"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 20));
       expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(false);
       expect(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom')).toBe('');
-      expect(shadow.querySelector('.ehD-panel').style.left).toBe('');
-      expect(shadow.querySelector('.ehD-panel').style.top).toBe('');
 
       const pageThumbBtn = shadow.querySelector('[data-action="open-page-viewer"][data-page="1"]');
       expect(pageThumbBtn).not.toBeNull();

@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.86 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.87 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -217,7 +217,6 @@
   border-radius: calc(12px * var(--ehd-panel-zoom, 1.25));
 }
 .ehD-panel--expanded > * { zoom: var(--ehd-panel-zoom, 1.25); }
-.ehD-panel--expanded .ehD-panel-header { cursor: default; }
 .ehD-panel--enter { animation: ehD-panel-in 200ms var(--ease-out); }
 .ehD-panel--closing { opacity: 0; transform: translateY(6px) scale(.97); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); pointer-events: none; }
 .ehD-panel--dragging { animation: none; -webkit-user-select: none; user-select: none; cursor: grabbing; }

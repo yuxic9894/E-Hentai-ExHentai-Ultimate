@@ -1,10 +1,11 @@
 # Changelog
 
-## [2.0.86] - 2027-01-02
+## [2.0.87] - 2027-01-02
 
-- **放大面板时自动居中 (用户反馈「在面板点击展开也自动居中」)**：点击「放大面板」后，面板不再停留在原停靠角，而是在视口中水平、垂直居中。`src/ui/widget.js` 新增 `panelExpandedSize(viewport, zoomSetting)` 与 `centerPanelPosition(viewport, zoomSetting)`（按放大外框尺寸计算 `(视口 - 面板) / 2`，≤520px 紧凑全屏时居中为 8px 边距，视口无效时返回 `null`）；`syncPanelZoom()` 在放大态写入 `--ehd-panel-zoom` 的同时通过 `applyPanelDragPosition()` 写入居中 `left` / `top`（`right` / `bottom` 为 `auto`），收起时移除 `--ehd-panel-zoom` 并清除行内 `left` / `top` / `right` / `bottom`（回到 `data-dock` 停靠角，拖拽进行中不清除）；`onViewerResize()` 调用 `syncPanelZoom()` 在窗口尺寸变化时重新居中；`panelDefaultSize()` 复用 `panelExpandedSize()`；放大态禁用面板拖拽（`onPanelPointerDown` 在 `ui.panelExpanded` 时直接返回），头部不再显示拖拽提示 `title`，`src/ui/styles.css` 新增 `.ehD-panel--expanded .ehD-panel-header { cursor: default; }`；切换 `panel-expand-zoom` 比例时同步按新尺寸重新居中。
-- **测试与工程**：`tests/widget.test.js` 更新展开 / 收起、resize 与 `panel-expand-zoom` 切换用例断言居中 `left` / `top`（1024×768 → 212px / 58px，1200×900 → 300px / 68px，700×600 → 50px / 45px，600×600 → 16px / 45px，500×700 → 8px / 8px，1.5× 1024×768 → 152px / 58px），新增 `centerPanelPosition` 纯函数用例、放大态拖拽被忽略且不保存 `panel-dock` 用例、收起后清除行内定位并恢复停靠提示用例、重新打开持久化放大面板仍居中用例；`tests/styles.test.js` 新增放大态头部默认光标与居中 / 拖拽禁用源码断言；`tests/userscript-smoke.test.js` 版本断言 `v2.0.86` 并断言放大态居中、收起清除行内定位；四份 README 放大面板说明补充自动居中与放大态禁用拖拽；版本 2.0.86 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；重建 `e-hentai-exhentai-ultimate.user.js`。
-- 版本 2.0.85 → 2.0.86。
+- **回退 v2.0.86 放大面板居中与放大态禁用拖拽 (用户反馈「你理解错了，回退v2.0.85版本」)**：完整 revert `ea70541`，恢复 v2.0.85 的放大面板行为——点击「放大面板」后仍按 `data-dock` 停靠角展开（不写行内居中定位，收起也不清除行内定位），放大态照常可拖动且头部保留拖拽提示 `title`；移除 `panelExpandedSize` / `centerPanelPosition`、`syncPanelZoom()` 的居中写入、`onPanelPointerDown` 的 `ui.panelExpanded` 守卫、`.ehD-panel--expanded .ehD-panel-header { cursor: default; }` 及 v2.0.86 的相关测试；因 2.0.86 已发布过（Tampermonkey 不会对同号更新），版本直接升到 2.0.87。
+- **点击本页画廊列表漫画「展开详情」时自动居中 (用户需求「点击本页画廊内的列表漫画的展开详情的时候，列表漫画也自动居中。效果和在主页点击漫画左上角的图片浏览后本页画廊漫画居中一样的效果，但是收起不用居中处理」)**：`src/ui/widget.js` 的 `toggle-listing-detail` 展开分支在 `render()` 前设置 `pendingListingScrollGid = listingDetailGid`，复用图片浏览的 `applyListingScroll` → `scrollListingItemIntoView` → `scrollIntoViewCenter` 平滑滚到列表容器中间；收起分支（`ui.expandedListingGid = null`）不设置居中，并在 `listingFollowGid === listingDetailGid` 时 `clearListingFollow()`，避免收起后 re-render 再把条目拉回中间；新增 `listingFollowActive()`（跟随目标为当前 listing 图片浏览对象，或非分栏模式下当前展开详情的条目）替换 render 中原先仅限图片浏览的跟随判断，使展开详情后详情加载导致条目高度变化时仍保持居中（与图片浏览效果一致），`closeViewer()` 显式 `clearListingFollow()` 保持「关闭图片浏览即停止跟随」的既有行为；「清单」标签的 `toggle-item-detail` 与分栏模式 `listing-split-select` 未改动。
+- **测试与工程**：`tests/widget.test.js` 新增三个用例（展开详情居中 / 收起不居中且位置不变 / 再展开另一条居中；详情高度增长时保持居中且收起后停止跟随；用户滚轮滚动后停止跟随）；版本 2.0.87 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；`npm run lint` 0 errors；Vitest 60 文件 / 1360 测试全部通过；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.85 → 2.0.87（回退已发布的 2.0.86）。
 
 ## [2.0.85] - 2027-01-02
 

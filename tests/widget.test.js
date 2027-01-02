@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, resolvePanelDock, clampPanelPosition, panelExpandZoom, centerPanelPosition } from '../src/ui/widget.js';
+import { mountWidget, scrollIntoViewMinimal, scrollIntoViewCenter, resolveViewerSwipe, computeRangeDialogPosition, resolvePanelDock, clampPanelPosition, panelExpandZoom } from '../src/ui/widget.js';
 import { normalizeSetting } from '../src/core/settings.js';
 import { resolveSelectedPages } from '../src/core/download-list.js';
 import { renderListTab } from '../src/ui/panel-list.js';
@@ -350,9 +350,6 @@ describe('widget shell', () => {
     expect(second.ui.panelExpanded).toBe(true);
     expect(window.localStorage.getItem('ehd-panel-open')).toBe('1');
     expect(second.shadow.querySelector('.ehD-panel--expanded')).not.toBeNull();
-    const reopened = second.shadow.querySelector('.ehD-panel');
-    expect(reopened.style.left).toBe('212px');
-    expect(reopened.style.top).toBe('58px');
     second.widget.destroy();
   });
 
@@ -363,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.86');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.87');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1527,30 +1524,16 @@ describe('panel expand and split nav thumbnails', () => {
     expect(btn.getAttribute('aria-pressed')).toBe('false');
     expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(false);
     expect(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom')).toBe('');
-    expect(shadow.querySelector('.ehD-panel').style.left).toBe('');
     click(shadow, '[data-action="toggle-expand"]');
     expect(ui.panelExpanded).toBe(true);
-    const expanded = shadow.querySelector('.ehD-panel');
-    expect(expanded.classList.contains('ehD-panel--expanded')).toBe(true);
-    expect(parseFloat(expanded.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
-    expect(expanded.style.left).toBe('212px');
-    expect(expanded.style.top).toBe('58px');
-    expect(expanded.style.right).toBe('auto');
-    expect(expanded.style.bottom).toBe('auto');
-    expect(expanded.querySelector('.ehD-panel-header').getAttribute('title')).toBeNull();
+    expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(true);
+    expect(parseFloat(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
     expect(shadow.querySelector('[data-action="toggle-expand"]').getAttribute('aria-pressed')).toBe('true');
     expect(shadow.querySelector('[data-action="toggle-expand"]').getAttribute('aria-label')).toBe('还原面板');
     click(shadow, '[data-action="toggle-expand"]');
     expect(ui.panelExpanded).toBe(false);
-    const collapsed = shadow.querySelector('.ehD-panel');
-    expect(collapsed.classList.contains('ehD-panel--expanded')).toBe(false);
-    expect(collapsed.style.getPropertyValue('--ehd-panel-zoom')).toBe('');
-    expect(collapsed.style.left).toBe('');
-    expect(collapsed.style.top).toBe('');
-    expect(collapsed.style.right).toBe('');
-    expect(collapsed.style.bottom).toBe('');
-    expect(collapsed.getAttribute('data-dock')).toBe('br');
-    expect(collapsed.querySelector('.ehD-panel-header').getAttribute('title')).toBe('拖动面板头部移动，松手自动停靠到最近的角');
+    expect(shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(false);
+    expect(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom')).toBe('');
   });
 
   it('computes the expanded panel zoom from the viewport so the layout stays 480px wide', () => {
@@ -1584,30 +1567,11 @@ describe('panel expand and split nav thumbnails', () => {
     expect(panelExpandZoom(null, '1.5')).toBeCloseTo(1.5, 6);
   });
 
-  it('centers the expanded panel within the viewport', () => {
-    const at1200 = centerPanelPosition({ width: 1200, height: 900 }, '1.25');
-    expect(at1200.left).toBeCloseTo(300, 6);
-    expect(at1200.top).toBeCloseTo(67.5, 6);
-    const at150 = centerPanelPosition({ width: 1200, height: 900 }, '1.5');
-    expect(at150.left).toBeCloseTo(240, 6);
-    expect(at150.top).toBeCloseTo(67.5, 6);
-    const narrow = centerPanelPosition({ width: 600, height: 600 }, '1.25');
-    expect(narrow.left).toBeCloseTo(16, 6);
-    expect(narrow.top).toBeCloseTo(45, 6);
-    const compact = centerPanelPosition({ width: 390, height: 800 }, '1.25');
-    expect(compact.left).toBeCloseTo(8, 6);
-    expect(compact.top).toBeCloseTo(8, 6);
-    expect(centerPanelPosition({ width: 0, height: 0 }, '1.25')).toBeNull();
-    expect(centerPanelPosition(null, '1.25')).toBeNull();
-  });
-
   it('applies the panel-expand-zoom setting from the basic settings tab while expanded', () => {
     const { shadow, ui, savedSettings, widget } = createHarness();
     click(shadow, '[data-action="toggle-expand"]');
     const panel = shadow.querySelector('.ehD-panel');
     expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
-    expect(panel.style.left).toBe('212px');
-    expect(panel.style.top).toBe('58px');
     click(shadow, '[data-action="tab"][data-tab="settings"]');
     const zoomRow = shadow.querySelector('[data-action="set-panel-expand-zoom"]').closest('.ehD-setting-row');
     expect(zoomRow).not.toBeNull();
@@ -1623,18 +1587,13 @@ describe('panel expand and split nav thumbnails', () => {
     expect(shadow.querySelector('[data-action="set-panel-expand-zoom"][data-value="1.25"]').getAttribute('aria-checked')).toBe('false');
     const expandedPanel = shadow.querySelector('.ehD-panel');
     expect(parseFloat(expandedPanel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.5, 5);
-    expect(expandedPanel.style.left).toBe('152px');
-    expect(expandedPanel.style.top).toBe('58px');
     click(shadow, '[data-action="set-panel-expand-zoom"][data-value="1.25"]');
     expect(ui.settingsSaved['panel-expand-zoom']).toBe('1.25');
-    const restoredPanel = shadow.querySelector('.ehD-panel');
-    expect(parseFloat(restoredPanel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
-    expect(restoredPanel.style.left).toBe('212px');
-    expect(restoredPanel.style.top).toBe('58px');
+    expect(parseFloat(shadow.querySelector('.ehD-panel').style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
     widget.destroy();
   });
 
-  it('keeps the expanded panel centered on window resize and ignores drags while expanded', () => {
+  it('keeps the expanded zoom in sync on window resize and clamps expanded drags with the scaled size', () => {
     const origW = window.innerWidth;
     const origH = window.innerHeight;
     const setViewport = (width, height) => {
@@ -1643,53 +1602,32 @@ describe('panel expand and split nav thumbnails', () => {
       window.dispatchEvent(new Event('resize'));
     };
     try {
-      const { shadow, ui, widget, savedSettings } = createHarness();
+      const { shadow, widget } = createHarness();
       click(shadow, '[data-action="toggle-expand"]');
       const panel = shadow.querySelector('.ehD-panel');
       expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
-      expect(panel.style.left).toBe('212px');
-      expect(panel.style.top).toBe('58px');
-      setViewport(1200, 900);
-      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
-      expect(panel.style.left).toBe('300px');
-      expect(panel.style.top).toBe('68px');
       setViewport(700, 600);
       expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
-      expect(panel.style.left).toBe('50px');
-      expect(panel.style.top).toBe('45px');
       setViewport(600, 600);
       expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(568 / 480, 5);
-      expect(panel.style.left).toBe('16px');
-      expect(panel.style.top).toBe('45px');
       setViewport(500, 700);
       expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBe(1);
-      expect(panel.style.left).toBe('8px');
-      expect(panel.style.top).toBe('8px');
       setViewport(1024, 768);
       expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
-      expect(panel.style.left).toBe('212px');
-      expect(panel.style.top).toBe('58px');
       const header = shadow.querySelector('.ehD-panel-header');
-      expect(header.getAttribute('title')).toBeNull();
       header.dispatchEvent(pointerEvent('pointerdown', 600, 400));
-      header.dispatchEvent(pointerEvent('pointermove', 100, 100));
-      header.dispatchEvent(pointerEvent('pointerup', 100, 100));
-      expect(panel.classList.contains('ehD-panel--dragging')).toBe(false);
-      expect(panel.style.left).toBe('212px');
-      expect(panel.style.top).toBe('58px');
-      expect(panel.getAttribute('data-dock')).toBe('br');
+      expect(panel.style.left).toBe('408px');
+      expect(panel.style.top).toBe('99px');
+      header.dispatchEvent(pointerEvent('pointermove', 99999, 99999));
+      expect(panel.style.left).toBe('416px');
+      expect(panel.style.top).toBe('107px');
+      header.dispatchEvent(pointerEvent('pointermove', -99999, -99999));
+      expect(panel.style.left).toBe('8px');
+      expect(panel.style.top).toBe('8px');
+      header.dispatchEvent(pointerEvent('pointerup', -99999, -99999));
+      expect(panel.getAttribute('data-dock')).toBe('tl');
       expect(panel.classList.contains('ehD-panel--expanded')).toBe(true);
-      expect(ui.settingsSaved['panel-dock']).toBe('br');
-      expect(savedSettings.length).toBe(0);
-      click(shadow, '[data-action="toggle-expand"]');
-      const collapsed = shadow.querySelector('.ehD-panel');
-      expect(collapsed.classList.contains('ehD-panel--expanded')).toBe(false);
-      expect(collapsed.style.left).toBe('');
-      expect(collapsed.style.top).toBe('');
-      expect(collapsed.style.right).toBe('');
-      expect(collapsed.style.bottom).toBe('');
-      expect(collapsed.getAttribute('data-dock')).toBe('br');
-      expect(collapsed.querySelector('.ehD-panel-header').getAttribute('title')).toBe('拖动面板头部移动，松手自动停靠到最近的角');
+      expect(parseFloat(panel.style.getPropertyValue('--ehd-panel-zoom'))).toBeCloseTo(1.25, 5);
       widget.destroy();
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: origW });
@@ -1888,7 +1826,7 @@ describe('panel drag and corner docking', () => {
     widget.destroy();
   });
 
-  it('re-clamps an active drag on window resize and keeps the expanded panel centered', () => {
+  it('re-clamps an active drag on window resize and keeps docked/expanded panels anchored', () => {
     const origW = window.innerWidth;
     const origH = window.innerHeight;
     const setViewport = (width, height) => {
@@ -1910,25 +1848,16 @@ describe('panel drag and corner docking', () => {
       header.dispatchEvent(pointerEvent('pointerup', 99999, 99999));
       expect(panel.getAttribute('data-dock')).toBe('br');
       first.widget.destroy();
-      setViewport(1024, 768);
 
       const second = createHarness({ settings: { 'panel-dock': 'tr' } });
       click(second.shadow, '[data-action="toggle-expand"]');
-      const expanded = second.shadow.querySelector('.ehD-panel');
-      expect(expanded.classList.contains('ehD-panel--expanded')).toBe(true);
-      expect(expanded.style.left).toBe('212px');
-      expect(expanded.style.top).toBe('58px');
+      expect(second.shadow.querySelector('.ehD-panel').classList.contains('ehD-panel--expanded')).toBe(true);
       setViewport(800, 600);
+      const expanded = second.shadow.querySelector('.ehD-panel');
       expect(expanded.getAttribute('data-dock')).toBe('tr');
       expect(expanded.classList.contains('ehD-panel--expanded')).toBe(true);
-      expect(expanded.style.left).toBe('100px');
-      expect(expanded.style.top).toBe('45px');
-      click(second.shadow, '[data-action="toggle-expand"]');
-      const restored = second.shadow.querySelector('.ehD-panel');
-      expect(restored.getAttribute('data-dock')).toBe('tr');
-      expect(restored.classList.contains('ehD-panel--expanded')).toBe(false);
-      expect(restored.style.left).toBe('');
-      expect(restored.style.top).toBe('');
+      expect(expanded.style.left).toBe('');
+      expect(expanded.style.top).toBe('');
       second.widget.destroy();
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: origW });
@@ -4330,7 +4259,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.86');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.87');
     widget.destroy();
   });
 
@@ -5225,6 +5154,93 @@ describe('listing viewer scrolls 本页画廊 to the viewed gallery', () => {
     } finally {
       layout.restore();
       window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it('centers the listing item when its detail is expanded via toggle and leaves the position alone on collapse', () => {
+    const layout = installListingLayout();
+    try {
+      const { shadow, ui, listing, splitRequests } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      scroll.scrollTop = 200;
+      const gid20 = listing[20].gid;
+      const item20 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`);
+      click(shadow, `[data-action="toggle-listing-detail"][data-gid="${gid20}"]`);
+      expect(ui.expandedListingGid).toBe(gid20);
+      expect(ui.viewer).toBeNull();
+      expect(splitRequests[splitRequests.length - 1].id).toBe(`listing:${gid20}`);
+      expect(scroll.scrollTop).toBe(1196);
+      expectVisible(scroll, item20());
+      expectCenteredY(scroll, item20());
+
+      click(shadow, `[data-action="toggle-listing-detail"][data-gid="${gid20}"]`);
+      expect(ui.expandedListingGid).toBeNull();
+      expect(scroll.scrollTop).toBe(1196);
+
+      const gid3 = listing[3].gid;
+      const item3 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid3}"]`);
+      click(shadow, `[data-action="toggle-listing-detail"][data-gid="${gid3}"]`);
+      expect(ui.expandedListingGid).toBe(gid3);
+      expect(scroll.scrollTop).toBe(176);
+      expectVisible(scroll, item3());
+      expectCenteredY(scroll, item3());
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('keeps the expanded listing item centered as its detail grows and clears the follow on collapse', () => {
+    const layout = installListingLayout();
+    layout.layout.expandedExtra = 40;
+    try {
+      const { shadow, ui, widget, listing } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      const gid20 = listing[20].gid;
+      const item20 = () => shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`);
+      click(shadow, `[data-action="toggle-listing-detail"][data-gid="${gid20}"]`);
+      expect(scroll.scrollTop).toBe(1096);
+      expectCenteredY(scroll, item20());
+
+      layout.layout.expandedExtra = 100;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(1126);
+      expectCenteredY(scroll, item20());
+
+      layout.layout.expandedExtra = 240;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(1196);
+      expectCenteredY(scroll, item20());
+
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(1196);
+
+      click(shadow, `[data-action="toggle-listing-detail"][data-gid="${gid20}"]`);
+      expect(ui.expandedListingGid).toBeNull();
+      expect(scroll.scrollTop).toBe(1196);
+
+      layout.layout.expandedExtra = 40;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(1196);
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it('stops following the expanded listing item after the user scrolls the list', () => {
+    const layout = installListingLayout();
+    layout.layout.expandedExtra = 40;
+    try {
+      const { shadow, widget, listing } = makeListingHarness(26);
+      const scroll = shadow.querySelector('.ehD-panel-scroll');
+      const gid20 = listing[20].gid;
+      click(shadow, `[data-action="toggle-listing-detail"][data-gid="${gid20}"]`);
+      expect(scroll.scrollTop).toBe(1096);
+      shadow.querySelector(`.ehD-pick-item[data-gid="${gid20}"]`).dispatchEvent(new Event('wheel', { bubbles: true }));
+      layout.layout.expandedExtra = 240;
+      widget.refresh();
+      expect(scroll.scrollTop).toBe(1096);
+    } finally {
+      layout.restore();
     }
   });
 });
