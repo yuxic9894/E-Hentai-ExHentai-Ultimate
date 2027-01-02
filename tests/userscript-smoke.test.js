@@ -2041,6 +2041,16 @@ describe('built userscript viewer prefetch smoke test', () => {
         return !!(gallery && gallery.textContent === 'Second Gallery Title' && img && img.getAttribute('src').startsWith('blob:'));
       });
       expect(aborted.some((url) => url.includes('4435713-2'))).toBe(true);
+      pressViewerKey(w, 'ArrowUp');
+      await waitFor(() => {
+        const sr = getShadow(w);
+        const gallery = sr && sr.querySelector('.ehD-viewer-gallery');
+        const img = sr && sr.querySelector('.ehD-viewer-full-img');
+        return !!(gallery && gallery.textContent === 'First Gallery Title' && img && img.getAttribute('src') === 'blob:prefetch-switch-1');
+      });
+      await waitFor(() => pageRequests.filter((url) => url.includes('4435713-2')).length === 2);
+      expect(pageRequests.filter((url) => url.includes('4435713-1')).length).toBe(1);
+      expect(imageRequests.filter((url) => url.includes('resample-4435713-1.jpg')).length).toBe(1);
       expect(errors).toEqual([]);
     } finally {
       w.close();
