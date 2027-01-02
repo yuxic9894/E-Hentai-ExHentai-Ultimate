@@ -191,6 +191,18 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\.ehD-split-thumb--empty\s*\{[^}]*display:\s*grid/);
     expect(css).toMatch(/\.ehD-viewer-strip-empty--error\s*\{[^}]*display:\s*inline-flex/);
     expect(css).toMatch(/\[data-sprite-url\]\.is-loaded \.ehD-viewer-strip-thumb-loading\s*\{[^}]*display:\s*none/);
+    expect(css).toMatch(/\.ehD-viewer-thumb-ph\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0/);
+    expect(css).toMatch(/\.ehD-viewer-thumb-ph-bg\s*\{[^}]*filter:\s*blur\(14px\)/);
+    expect(css).toMatch(/\.ehD-viewer-thumb-ph-bg img\s*\{[^}]*object-fit:\s*cover/);
+    expect(css).toMatch(/\.ehD-viewer-strip-preview\s*\{[^}]*position:\s*fixed;[^}]*pointer-events:\s*none/);
+    expect(css).toMatch(/\.ehD-viewer-strip-preview-frame\s*\{[^}]*width:\s*160px;[^}]*height:\s*208px/);
+    expect(widgetSource).toContain('viewerThumbPlaceholderHtml');
+    expect(widgetSource).toContain('hydrateViewerThumbPlaceholders');
+    expect(widgetSource).toContain('onStripPreviewOver');
+    expect(widgetSource).toContain('onStripPreviewOut');
+    expect(widgetSource).toContain('syncStripPreviewAfterRender');
+    expect(widgetSource).toContain("shadow.addEventListener('mouseover', onStripPreviewOver)");
+    expect(widgetSource).toContain("shadow.removeEventListener('mouseout', onStripPreviewOut)");
     expect(widgetSource).toContain('data-action="viewer-page"');
     expect(widgetSource).toContain('data-action="viewer-gallery-prev"');
     expect(widgetSource).toContain('data-action="viewer-gallery-next"');

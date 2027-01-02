@@ -360,7 +360,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.87');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.88');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -4259,7 +4259,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.87');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.88');
     widget.destroy();
   });
 
@@ -7642,5 +7642,303 @@ describe('range dialog popover position', () => {
   it('falls back to centering only when no anchor rect exists', () => {
     const pos = computeRangeDialogPosition(null, { width: 440, height: 80 }, viewport);
     expect(pos).toEqual({ left: 292, top: 344, placement: 'center' });
+  });
+});
+
+describe('viewer thumbnail placeholder while loading', () => {
+  const pages = {
+    loading: false,
+    error: '',
+    pages: [
+      { index: 1, name: '001.jpg', thumb: 'https://ehgt.org/sprite.webp', sprite: { x: 0, y: 0, w: 200, h: 280 }, url: 'https://e-hentai.org/s/a/1' },
+      { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/t/2.jpg', url: 'https://e-hentai.org/s/b/2' },
+      { index: 3, name: '003.jpg', thumb: '', url: 'https://e-hentai.org/s/c/3' },
+      { index: 4, name: '004.jpg', thumb: 'https://hath.example/c2/key0/sheet-0.webp', url: 'https://e-hentai.org/s/d/4' },
+    ],
+  };
+  const queue = [makeItem(1, { totalPages: 4, pages: 4 })];
+
+  function openSingle(fullImage) {
+    const harness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: pages },
+      splitTotal: 4,
+      viewerImageMode: 'resample',
+      viewerFullImage: fullImage,
+    });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    return harness;
+  }
+
+  it('shows a blurred sprite thumbnail background in single mode while the resample image loads', () => {
+    const { shadow, widget } = openSingle({ loading: true, error: '', src: '' });
+    expect(shadow.querySelector('.ehD-viewer-full-img')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-full-status--loading')).not.toBeNull();
+    const placeholder = shadow.querySelector('.ehD-viewer-stage .ehD-viewer-thumb-ph');
+    expect(placeholder).not.toBeNull();
+    expect(placeholder.classList.contains('ehD-viewer-empty')).toBe(true);
+    expect(placeholder.textContent).toBe('#1');
+    const sprite = placeholder.querySelector('.ehD-viewer-thumb-ph-bg .ehD-sprite-inner');
+    expect(sprite).not.toBeNull();
+    expect(sprite.getAttribute('style')).toContain('background-image:url("https://ehgt.org/sprite.webp")');
+    expect(sprite.getAttribute('style')).toContain('background-position:-0px -0px');
+    expect(shadow.querySelector('.ehD-viewer-stage img')).toBeNull();
+
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    const direct = shadow.querySelector('.ehD-viewer-stage .ehD-viewer-thumb-ph');
+    expect(direct).not.toBeNull();
+    expect(direct.textContent).toBe('#2');
+    expect(direct.querySelector('.ehD-viewer-thumb-ph-bg img').getAttribute('src')).toBe('https://ehgt.org/t/2.jpg');
+    expect(direct.querySelector('.ehD-sprite-inner')).toBeNull();
+
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(shadow.querySelector('.ehD-viewer-thumb-ph')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('该页没有可显示的缩略图');
+
+    click(shadow, '.ehD-viewer-step[data-action="viewer-next"]');
+    expect(shadow.querySelector('.ehD-viewer-thumb-ph')).toBeNull();
+    expect(shadow.querySelector('.ehD-viewer-empty').textContent).toBe('#4');
+    widget.destroy();
+  });
+
+  it('keeps the thumbnail placeholder behind error and unavailable overlays and drops it once the image is loaded', () => {
+    const errored = openSingle({ loading: false, error: '网络错误', src: '' });
+    expect(errored.shadow.querySelector('.ehD-viewer-full-status--error')).not.toBeNull();
+    expect(errored.shadow.querySelector('.ehD-viewer-stage .ehD-viewer-thumb-ph .ehD-sprite-inner')).not.toBeNull();
+    errored.widget.destroy();
+
+    const unavailable = openSingle({ loading: false, error: '', src: '', unavailable: true });
+    expect(unavailable.shadow.querySelector('.ehD-viewer-stage .ehD-viewer-thumb-ph')).not.toBeNull();
+    expect(unavailable.shadow.querySelector('.ehD-viewer-full-status')).toBeNull();
+    unavailable.widget.destroy();
+
+    const loaded = openSingle({ loading: false, error: '', src: 'blob:resample-1' });
+    expect(loaded.shadow.querySelector('.ehD-viewer-full-img').getAttribute('src')).toBe('blob:resample-1');
+    expect(loaded.shadow.querySelector('.ehD-viewer-thumb-ph')).toBeNull();
+    loaded.widget.destroy();
+  });
+
+  it('shows per-page thumbnail backgrounds in continuous mode while flow images load or fail', () => {
+    const flowImages = {
+      1: { loading: true, error: '', src: '', mode: 'resample', fallback: false },
+      2: { loading: false, error: '网络错误', src: '', mode: 'resample', fallback: false },
+      3: { loading: false, error: '', src: 'blob:flow-3', mode: 'resample', fallback: false },
+    };
+    const harness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: pages },
+      splitTotal: 4,
+      settings: { 'viewer-reading': 'continuous', 'viewer-zoom': true },
+      viewerImageMode: 'resample',
+      viewerFlowImages: flowImages,
+    });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 2, detailKey: queue[0].id });
+    const { shadow } = harness;
+    const node1 = shadow.querySelector('.ehD-viewer-flow-page[data-flow-page="1"]');
+    const node2 = shadow.querySelector('.ehD-viewer-flow-page[data-flow-page="2"]');
+    const node3 = shadow.querySelector('.ehD-viewer-flow-page[data-flow-page="3"]');
+
+    const ph1 = node1.querySelector('.ehD-viewer-thumb-ph');
+    expect(ph1).not.toBeNull();
+    expect(ph1.textContent).toBe('#1');
+    expect(ph1.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('sprite.webp');
+    expect(node1.querySelector('.ehD-viewer-full-status--loading')).not.toBeNull();
+
+    const ph2 = node2.querySelector('.ehD-viewer-thumb-ph');
+    expect(ph2).not.toBeNull();
+    expect(ph2.querySelector('.ehD-viewer-thumb-ph-bg img').getAttribute('src')).toBe('https://ehgt.org/t/2.jpg');
+    expect(node2.querySelector('.ehD-viewer-full-status--error')).not.toBeNull();
+
+    expect(node3.querySelector('.ehD-viewer-flow-img').getAttribute('src')).toBe('blob:flow-3');
+    expect(node3.querySelector('.ehD-viewer-thumb-ph')).toBeNull();
+    harness.widget.destroy();
+  });
+
+  it('shows the thumbnail background behind the unavailable overlay in continuous mode', () => {
+    const harness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: pages },
+      splitTotal: 4,
+      settings: { 'viewer-reading': 'continuous', 'viewer-zoom': true },
+      viewerFlowImages: {
+        1: { loading: false, error: '', src: 'blob:flow-1', mode: 'resample', fallback: false },
+        2: { loading: false, error: '', src: '', unavailable: true, mode: 'resample', fallback: false },
+      },
+    });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    const node2 = harness.shadow.querySelector('.ehD-viewer-flow-page[data-flow-page="2"]');
+    expect(node2.querySelector('.ehD-viewer-thumb-ph .ehD-viewer-thumb-ph-bg img').getAttribute('src')).toBe('https://ehgt.org/t/2.jpg');
+    expect(node2.querySelector('.ehD-viewer-full-pill').textContent).toBe('#2');
+    harness.widget.destroy();
+  });
+
+  it('re-hydrates the sprite placeholder crop to the measured flow page size on resize', () => {
+    const harness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: pages },
+      splitTotal: 4,
+      settings: { 'viewer-reading': 'continuous', 'viewer-zoom': true },
+      viewerFlowImages: {
+        1: { loading: true, error: '', src: '', mode: 'resample', fallback: false },
+        2: { loading: true, error: '', src: '', mode: 'resample', fallback: false },
+      },
+    });
+    harness.widget.openViewer({ source: 'queue', id: queue[0].id, page: 1, detailKey: queue[0].id });
+    const node = harness.shadow.querySelector('.ehD-viewer-flow-page[data-flow-page="1"]');
+    Object.defineProperty(node, 'clientWidth', { configurable: true, value: 400 });
+    Object.defineProperty(node, 'clientHeight', { configurable: true, value: 566 });
+    window.dispatchEvent(new Event('resize'));
+    const placeholder = node.querySelector('.ehD-viewer-thumb-ph');
+    expect(placeholder.getAttribute('data-ph-box-w')).toBe('400');
+    expect(placeholder.getAttribute('data-ph-box-h')).toBe('566');
+    expect(placeholder.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('transform:scale(2.0214)');
+    harness.widget.destroy();
+  });
+});
+
+describe('viewer filmstrip hover preview', () => {
+  const pages = {
+    loading: false,
+    error: '',
+    pages: [
+      { index: 1, name: '001.jpg', thumb: 'https://ehgt.org/sprite.webp', sprite: { x: 0, y: 0, w: 200, h: 280 }, url: 'https://e-hentai.org/s/a/1' },
+      { index: 2, name: '002.jpg', thumb: 'https://ehgt.org/t/2.jpg', url: 'https://e-hentai.org/s/b/2' },
+      { index: 3, name: '003.jpg', thumb: '', url: 'https://e-hentai.org/s/c/3' },
+    ],
+  };
+  const queue = [
+    makeItem(1, { totalPages: 3, pages: 3, thumb: 'https://ehgt.org/cover1.webp', thumbSprite: { x: 0, y: 0, w: 200, h: 280 } }),
+    makeItem(2, { totalPages: 3, pages: 3, thumb: 'https://ehgt.org/cover2.jpg' }),
+  ];
+
+  function open(galleryIndex = 0) {
+    const harness = createHarness({
+      queue,
+      pagesByKey: { [queue[0].id]: pages, [queue[1].id]: pages },
+      splitTotal: 3,
+      viewerFullImage: { loading: true, error: '', src: '' },
+    });
+    const item = queue[galleryIndex];
+    harness.widget.openViewer({ source: 'queue', id: item.id, page: 1, detailKey: item.id });
+    return harness;
+  }
+
+  function hover(el, relatedTarget) {
+    el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, relatedTarget: relatedTarget || null }));
+  }
+
+  function leave(el, relatedTarget) {
+    el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, cancelable: true, relatedTarget: relatedTarget || null }));
+  }
+
+  it('shows an enlarged preview above the hovered filmstrip thumbnail outside the scroll track', () => {
+    const { shadow, widget } = open();
+    const preview = shadow.querySelector('.ehD-viewer-strip-preview');
+    expect(preview).not.toBeNull();
+    expect(preview.hasAttribute('hidden')).toBe(true);
+    expect(preview.parentElement).toBe(shadow.querySelector('.ehD-layer'));
+    expect(shadow.querySelector('.ehD-viewer-strip-track .ehD-viewer-strip-preview')).toBeNull();
+
+    const page2 = shadow.querySelector('.ehD-viewer-strip-page[data-page="2"]');
+    page2.getBoundingClientRect = () => ({ left: 300, top: 700, width: 40, height: 66, right: 340, bottom: 766 });
+    hover(page2);
+    expect(preview.hasAttribute('hidden')).toBe(false);
+    expect(preview.getAttribute('data-page')).toBe('2');
+    expect(preview.querySelector('.ehD-viewer-strip-preview-frame img').getAttribute('src')).toBe('https://ehgt.org/t/2.jpg');
+    expect(preview.querySelector('.ehD-viewer-strip-preview-cap').textContent).toBe('第 2 / 3 页');
+    expect(preview.style.left).not.toBe('');
+    expect(preview.style.top).not.toBe('');
+
+    leave(page2, null);
+    expect(preview.hasAttribute('hidden')).toBe(true);
+    expect(preview.innerHTML).toBe('');
+
+    const page1 = shadow.querySelector('.ehD-viewer-strip-page[data-page="1"]');
+    hover(page1);
+    expect(preview.hasAttribute('hidden')).toBe(false);
+    expect(preview.querySelector('.ehD-viewer-strip-preview-frame .ehD-sprite-inner').getAttribute('style')).toContain('sprite.webp');
+    expect(preview.querySelector('.ehD-viewer-strip-preview-frame img')).toBeNull();
+    expect(preview.querySelector('.ehD-viewer-strip-preview-cap').textContent).toBe('第 1 / 3 页');
+
+    leave(page1, page1.querySelector('.ehD-viewer-strip-thumb'));
+    expect(preview.hasAttribute('hidden')).toBe(false);
+    leave(page1, shadow.querySelector('.ehD-viewer-stage'));
+    expect(preview.hasAttribute('hidden')).toBe(true);
+
+    const page3 = shadow.querySelector('.ehD-viewer-strip-page[data-page="3"]');
+    hover(page3);
+    expect(preview.hasAttribute('hidden')).toBe(true);
+    widget.destroy();
+  });
+
+  it('shows enlarged cover previews for the adjacent gallery buttons', () => {
+    const first = open(0);
+    const firstPreview = first.shadow.querySelector('.ehD-viewer-strip-preview');
+    const nextCover = first.shadow.querySelector('.ehD-viewer-strip-cover[data-action="viewer-gallery-next"]');
+    expect(nextCover).not.toBeNull();
+    hover(nextCover);
+    expect(firstPreview.hasAttribute('hidden')).toBe(false);
+    expect(firstPreview.querySelector('.ehD-viewer-strip-preview-frame img').getAttribute('src')).toBe('https://ehgt.org/cover2.jpg');
+    expect(firstPreview.querySelector('.ehD-viewer-strip-preview-cap').textContent).toBe('下一个画廊');
+    leave(nextCover, null);
+    expect(firstPreview.hasAttribute('hidden')).toBe(true);
+    first.widget.destroy();
+
+    const second = open(1);
+    const secondPreview = second.shadow.querySelector('.ehD-viewer-strip-preview');
+    const prevCover = second.shadow.querySelector('.ehD-viewer-strip-cover[data-action="viewer-gallery-prev"]');
+    expect(prevCover).not.toBeNull();
+    hover(prevCover);
+    expect(secondPreview.hasAttribute('hidden')).toBe(false);
+    expect(secondPreview.querySelector('.ehD-viewer-strip-preview-frame .ehD-sprite-inner').getAttribute('style')).toContain('cover1.webp');
+    expect(secondPreview.querySelector('.ehD-viewer-strip-preview-frame img')).toBeNull();
+    expect(secondPreview.querySelector('.ehD-viewer-strip-preview-cap').textContent).toBe('上一个画廊');
+    leave(prevCover, null);
+    expect(secondPreview.hasAttribute('hidden')).toBe(true);
+    second.widget.destroy();
+  });
+
+  it('keeps the preview across a re-render for the hovered page and hides it on scroll or close', () => {
+    const { shadow, ui, widget } = open();
+    const preview = shadow.querySelector('.ehD-viewer-strip-preview');
+    hover(shadow.querySelector('.ehD-viewer-strip-page[data-page="2"]'));
+    expect(preview.hasAttribute('hidden')).toBe(false);
+
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(ui.viewer.page).toBe(2);
+    expect(preview.hasAttribute('hidden')).toBe(false);
+    expect(preview.getAttribute('data-page')).toBe('2');
+    expect(preview.querySelector('.ehD-viewer-strip-preview-cap').textContent).toBe('第 2 / 3 页');
+
+    leave(shadow.querySelector('.ehD-viewer-strip-page[data-page="2"]'), null);
+    expect(preview.hasAttribute('hidden')).toBe(true);
+
+    hover(shadow.querySelector('.ehD-viewer-strip-page[data-page="2"]'));
+    expect(preview.hasAttribute('hidden')).toBe(false);
+    shadow.querySelector('.ehD-viewer-strip-track').dispatchEvent(new Event('scroll'));
+    expect(preview.hasAttribute('hidden')).toBe(true);
+
+    hover(shadow.querySelector('.ehD-viewer-strip-page[data-page="2"]'));
+    expect(preview.hasAttribute('hidden')).toBe(false);
+    shadow.querySelector('.ehD-viewer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(ui.viewer).toBeNull();
+    expect(preview.hasAttribute('hidden')).toBe(true);
+    expect(preview.innerHTML).toBe('');
+    widget.destroy();
+  });
+
+  it('does not show the hover preview on devices without hover support', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = (query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} });
+    try {
+      const { shadow, widget } = open();
+      const preview = shadow.querySelector('.ehD-viewer-strip-preview');
+      hover(shadow.querySelector('.ehD-viewer-strip-page[data-page="2"]'));
+      expect(preview.hasAttribute('hidden')).toBe(true);
+      widget.destroy();
+    }
+    finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.88] - 2027-01-02
+
+- **图片浏览加载中用缩略图做模糊背景占位 (用户需求「在图片浏览器内正在加载原图或者缩略图的时候可以先用缩略图做背景」)**：`src/ui/widget.js` 新增 `viewerThumbPlaceholderHtml()` / `hydrateViewerThumbPlaceholders()`，单页模式在缩放图 / 原图加载中、加载失败或不可用时，用该页缩略图（雪碧图按 `page.sprite` 裁切，普通缩略图直接用 `<img>`）铺满舞台并做模糊背景 (`.ehD-viewer-thumb-ph` / `.ehD-viewer-thumb-ph-bg`，`filter: blur(14px)` + 轻微放大避免边缘发虚)，加载提示 / 错误重试浮层照常显示在上层；连续模式在 `flowPageContentHtml()` 中为每页加载中 / 失败 / 不可用状态同样加入缩略图背景，页面比例仍由 `page.sprite` 或实测尺寸决定，resize 时重新按实测尺寸裁切雪碧图占位；图片加载完成后不再渲染占位；无缩略图或只有雪碧图地址但缺少 `page.sprite` 时保持原有 `#N` / 无缩略图提示；缩略图占位元素保留 `.ehD-viewer-empty` 类与 `#N` 文本以兼容既有断言。
+- **胶片导航悬停放大预览 (用户需求「鼠标指向胶片导航的时候可以把图片放大预览缩略图吗」)**：`src/ui/widget.js` 在 `.ehD-layer` 内新增常驻的 `.ehD-viewer-strip-preview` 浮层（`position: fixed`，不放在会裁剪的 `.ehD-viewer-strip-track` 内），委托监听 `mouseover` / `mouseout`；鼠标悬停胶片条页面缩略图时在其上方显示 160×208 放大预览（雪碧图按 `page.sprite` 裁切，普通缩略图用 `<img>`）与「第 n / 总数 页」说明，悬停两侧相邻画廊封面按钮时同样显示放大封面预览与「上一个画廊」/「下一个画廊」说明；预览水平居中于按钮并夹紧在视口内，上方空间不足时翻到下方；仅支持悬停的设备显示（`matchMedia('(hover: hover)')`，不支持 `matchMedia` 时默认显示），触摸设备不触发；无缩略图的页面、滚动胶片条、窗口 resize、关闭图片浏览时隐藏，重渲染后若仍悬停同一缩略图则保持预览。
+- **文档与测试**：四份 README 的页面内浏览浮层与缩略图胶片条说明同步；`tests/widget.test.js` 新增「viewer thumbnail placeholder while loading」5 个用例（单页雪碧图 / 普通缩略图占位与无缩略图回退、错误 / 不可用浮层与加载完成去除占位、连续模式逐页占位与不可用浮层、resize 后雪碧图占位重新裁切）和「viewer filmstrip hover preview」4 个用例（页面缩略图放大预览与滚动容器外定位、相邻画廊封面预览、重渲染保持与滚动 / 关闭隐藏、无悬停设备不显示）；`tests/styles.test.js` 新增占位与悬停预览样式断言；版本 2.0.88 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；`npm run lint` 0 errors；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.87 → 2.0.88。
+
 ## [2.0.87] - 2027-01-02
 
 - **回退 v2.0.86 放大面板居中与放大态禁用拖拽 (用户反馈「你理解错了，回退v2.0.85版本」)**：完整 revert `ea70541`，恢复 v2.0.85 的放大面板行为——点击「放大面板」后仍按 `data-dock` 停靠角展开（不写行内居中定位，收起也不清除行内定位），放大态照常可拖动且头部保留拖拽提示 `title`；移除 `panelExpandedSize` / `centerPanelPosition`、`syncPanelZoom()` 的居中写入、`onPanelPointerDown` 的 `ui.panelExpanded` 守卫、`.ehD-panel--expanded .ehD-panel-header { cursor: default; }` 及 v2.0.86 的相关测试；因 2.0.86 已发布过（Tampermonkey 不会对同号更新），版本直接升到 2.0.87。
