@@ -54,7 +54,6 @@ Single-gallery and multi-gallery batch downloads with a persistent queue, precis
 - **Zip packaging**: pages are streamed into a STORE Zip as they arrive (peak memory ≈ 1×, no full-archive JSZip copy); compression level 0–9 (0 = store, > 0 uses per-part JSZip DEFLATE); Blob download, plus File System Access streaming save where the browser supports it (Chrome / Edge provide this API; Safari falls back to Blob); output file and folder templates `{gid}`, `{token}`, `{title}`, `{subtitle}`, `{category}`, `{uploader}` (default `{subtitle} `); optional image numbering with separator; downloads 1280x resample images by default, switchable to original in Settings → Basic.
 - **Very large galleries**: when the estimated size exceeds the per-archive budget (768 MB by default; 384 MB on ≤2 GB devices, 512 MB on ≤4 GB, 1024 MB on ≥8 GB; Safari reports no device memory information and uses the default 768 MB), the archive splits automatically into `name.part1.zip`, `name.part2.zip`…; each part is saved and released before the next, file names stay unique across parts, and the output preview shows the part range.
 - **Image format conversion**: converts downloaded images to JPEG or PNG (default: no conversion; adjustable in Settings → Basic); JPEG and PNG are the only target formats, transparent PNG backgrounds are flattened onto white when converting to JPEG, GIFs use the first frame, failed conversions keep the original image, and images already in the target format are left unchanged.
-- **Filter QR code images on download (ad images)**: when enabled in Settings → Advanced, adding a gallery to the download list scans page thumbnails backwards from the last selected page and stops at the first page without a QR code (ad pages are usually contiguous at the end), automatically deselecting images containing QR codes (with a toast listing the excluded pages); page range selection scans the same way from the highest selected page and automatically hints and excludes QR pages within the range; results are cached per gallery / page and scanning stops when the setting is turned off.
 - **Auto-favorite**: optionally adds a gallery to the chosen category of your E-Hentai site favorites after its download completes (off by default; enable in Settings → Advanced; requires being logged in with readable favorite categories).
 
 ### Experience & Performance
@@ -84,7 +83,7 @@ Single-gallery and multi-gallery batch downloads with a persistent queue, precis
 
 ### Browser Notes
 
-- On Safari / Chrome / Edge, allow Tampermonkey to access `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network`, `ehgt.org` and the Tor onion site (in Tampermonkey settings / browser extension settings); re-authorize after upgrading if content fails to load.
+- On Safari / Chrome / Edge, allow Tampermonkey to access `e-hentai.org`, `*.e-hentai.org`, `exhentai.org`, `*.exhentai.org`, `hath.network`, `*.hath.network` and the Tor onion site (in Tampermonkey settings / browser extension settings); re-authorize after upgrading if content fails to load.
 - On Chrome / Edge, Tampermonkey 5.3+ requires enabling "Allow User Scripts" on the extension details page (the toggle is available in Chrome 138+; Developer Mode works on older Chrome versions).
 - Uses only Tampermonkey's legacy `GM_*` APIs (`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`, the complete `@grant` list); it does not rely on `unsafeWindow`.
 - `@connect` is limited to those specific domains and never requests cross-origin access to arbitrary domains.
@@ -120,7 +119,7 @@ src/
   core/                Parsing, scheduling, networking, Zip / streaming save, download list, settings, naming, etc.
   ui/                  Shadow DOM panel, listing injection, browsing, thumbnails and styles
   i18n/                zh-CN / en / ja / ko language tables
-  vendor/              Tampermonkey request patch, jsQR QR decoder (Apache-2.0)
+  vendor/              Tampermonkey request patch
 tests/                 Vitest (jsdom) unit and smoke tests
 scripts/               check-userscript.mjs metadata check
 ```
@@ -130,7 +129,6 @@ scripts/               check-userscript.mjs metadata check
 - [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader)
 - [JingJang/E-Hentai-Downloader](https://github.com/JingJang/E-Hentai-Downloader)
 - [JSZip](https://github.com/Stuk/jszip)
-- [jsQR](https://github.com/cozmo/jsQR)
 
 ## License
 

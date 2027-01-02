@@ -3249,10 +3249,10 @@ function mountWidget(deps) {
 		return item && item.options ? item.options : { range: '', excludedPages: [] };
 	}
 
-	function applySplitSelection(patch, meta) {
+	function applySplitSelection(patch) {
 		var item = currentSplitItem();
 		if (!item || !patch) return;
-		if (typeof deps.onSplitSelectionChange === 'function') deps.onSplitSelectionChange(item.id, patch, meta);
+		if (typeof deps.onSplitSelectionChange === 'function') deps.onSplitSelectionChange(item.id, patch);
 	}
 
 	function findAddItem(gid) {
@@ -3582,13 +3582,13 @@ function mountWidget(deps) {
 		var patch = { range: result.range, excludedPages: [] };
 		var queueItem = findAddItem(dialog.gid);
 		if (queueItem && queueItem.id) {
-			if (typeof deps.onSplitSelectionChange === 'function') deps.onSplitSelectionChange(queueItem.id, patch, { source: 'range', origin: dialog.origin });
+			if (typeof deps.onSplitSelectionChange === 'function') deps.onSplitSelectionChange(queueItem.id, patch);
 		}
 		else if (typeof deps.onRangeApply === 'function') {
 			deps.onRangeApply(dialog.gid, patch, { origin: dialog.origin });
 		}
 		else if (typeof deps.onSplitSelectionChange === 'function') {
-			deps.onSplitSelectionChange('listing:' + dialog.gid, patch, { source: 'range', origin: dialog.origin });
+			deps.onSplitSelectionChange('listing:' + dialog.gid, patch);
 		}
 		ui.rangeDialog = null;
 		render();
@@ -3977,7 +3977,7 @@ function mountWidget(deps) {
 			}
 			ui.splitRangeDraft = result.range;
 			ui.splitRangeError = '';
-			applySplitSelection(result, { source: 'range' });
+			applySplitSelection(result);
 			render();
 			return true;
 		}
@@ -4106,7 +4106,7 @@ function mountWidget(deps) {
 			var page = Number(el.dataset.page);
 			var total = currentSplitTotal();
 			var patch = togglePageSelection(currentSplitOptions(), page, total);
-			applySplitSelection(patch, { source: 'toggle' });
+			applySplitSelection(patch);
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
 			render();

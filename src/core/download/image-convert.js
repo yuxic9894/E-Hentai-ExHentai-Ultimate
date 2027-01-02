@@ -410,6 +410,5 @@ export {
 	detectImageFormat,
 	needsImageConversion,
 	replaceFileExtension,
-	decodeImage,
 	convertImageBytes
 };

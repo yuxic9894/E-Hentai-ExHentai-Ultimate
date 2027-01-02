@@ -22,7 +22,6 @@ var DEFAULT_SETTINGS = {
 	'viewer-reading': 'single',
 	'download-image': 'resample',
 	'convert-image': 'none',
-	'qr-filter': false,
 	'panel-dock': 'br',
 	'panel-expand-zoom': '1.25'
 };
@@ -78,7 +77,6 @@ var ZIP_PART_MAX_BYTES = 768 * 1024 * 1024;
 var ZIP_PART_URL_REVOKE_MS = 60000;
 var PAGE_LIST_CACHE_MAX_ENTRIES = 40;
 var PAGE_THUMB_LOAD_DELAY_MS = 2000;
-var QR_FILTER_CHUNK_DELAY_MS = 120;
 
 var IMAGE_MIME_PREFIXES = new Set(['image', 'jpg', 'jpeg', 'gif', 'png', 'bmp', 'tif', 'tiff', 'webp', 'apng']);
 var FORBIDDEN_RESPONSE_BYTES = new Set([925, 28]);
@@ -151,7 +149,6 @@ export {
 	ZIP_PART_URL_REVOKE_MS,
 	PAGE_LIST_CACHE_MAX_ENTRIES,
 	PAGE_THUMB_LOAD_DELAY_MS,
-	QR_FILTER_CHUNK_DELAY_MS,
 	IMAGE_MIME_PREFIXES,
 	FORBIDDEN_RESPONSE_BYTES,
 	QUOTA_RESPONSE_BYTES,

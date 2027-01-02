@@ -34,7 +34,6 @@
 // @connect      *.e-hentai.org
 // @connect      exhentai.org
 // @connect      *.exhentai.org
-// @connect      ehgt.org
 // @connect      hath.network
 // @connect      *.hath.network
 // @connect      exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion

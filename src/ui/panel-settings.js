@@ -149,12 +149,6 @@ var SETTINGS_SCHEMA = [
 		disabledTitleKey: 's.auto-favorite.unavailable'
 	},
 	{
-		key: 'qr-filter',
-		type: 'checkbox',
-		group: 'advanced',
-		default: false
-	},
-	{
 		key: 'compression-level',
 		type: 'number',
 		group: 'advanced',
