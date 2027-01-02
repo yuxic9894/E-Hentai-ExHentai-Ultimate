@@ -7,7 +7,7 @@
 // @namespace    https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @homepageURL  https://github.com/yuxic9894/e-hentai-exhentai-ultimate
 // @supportURL   https://github.com/yuxic9894/e-hentai-exhentai-ultimate/issues
-// @version      2.0.85
+// @version      2.0.86
 // @icon         https://e-hentai.org/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/e-hentai-exhentai-ultimate/main/e-hentai-exhentai-ultimate.user.js
@@ -18032,7 +18032,7 @@
   }
 
   // src/ui/styles.css
-  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.85 — floating widget styles (Shadow DOM) */
+  var styles_default = `/* E-Hentai / ExHentai Ultimate v2.0.86 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -18251,6 +18251,7 @@
   border-radius: calc(12px * var(--ehd-panel-zoom, 1.25));
 }
 .ehD-panel--expanded > * { zoom: var(--ehd-panel-zoom, 1.25); }
+.ehD-panel--expanded .ehD-panel-header { cursor: default; }
 .ehD-panel--enter { animation: ehD-panel-in 200ms var(--ease-out); }
 .ehD-panel--closing { opacity: 0; transform: translateY(6px) scale(.97); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); pointer-events: none; }
 .ehD-panel--dragging { animation: none; -webkit-user-select: none; user-select: none; cursor: grabbing; }
@@ -19079,7 +19080,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
   }
 
   // src/ui/widget.js
-  var VERSION = "2.0.85";
+  var VERSION = "2.0.86";
   var LISTING_SCROLL_SETTLE_MS = 700;
   function settingsEqual(a, b) {
     var keys = Object.keys(a);
@@ -19196,6 +19197,26 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
     if (vw > 0 && vw <= PANEL_COMPACT_MAX_WIDTH) return 1;
     if (vw <= 0) return base;
     return Math.min(base, Math.max(1, (vw - 32) / PANEL_EXPAND_BASE_WIDTH));
+  }
+  function panelExpandedSize(viewport, zoomSetting) {
+    var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+    var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+    if (vw > 0 && vw <= PANEL_COMPACT_MAX_WIDTH) return { width: Math.max(0, vw - 16), height: Math.max(0, vh - 16) };
+    var zoom = panelExpandZoom(viewport, zoomSetting);
+    return {
+      width: Math.min(PANEL_EXPAND_BASE_WIDTH * zoom, Math.max(0, vw - 32)),
+      height: Math.min(680 * zoom, vh * 0.85, Math.max(0, vh - 32))
+    };
+  }
+  function centerPanelPosition(viewport, zoomSetting) {
+    var vw = Math.max(0, Number(viewport && viewport.width) || 0);
+    var vh = Math.max(0, Number(viewport && viewport.height) || 0);
+    if (!vw || !vh) return null;
+    var size = panelExpandedSize(viewport, zoomSetting);
+    return {
+      left: Math.max(0, (vw - size.width) / 2),
+      top: Math.max(0, (vh - size.height) / 2)
+    };
   }
   function resolvePanelDock(left, top, width, height, viewport) {
     var vw = Math.max(0, Number(viewport && viewport.width) || 0);
@@ -19981,7 +20002,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       var dock = normalizePanelDock(ctx.panelDock);
       var drag = ctx.panelDrag;
       var dragStyle = drag ? ' style="left:' + Math.round(drag.left) + "px;top:" + Math.round(drag.top) + 'px;right:auto;bottom:auto"' : "";
-      return '<section class="ehD-panel' + (ctx.panelExpanded ? " ehD-panel--expanded" : "") + (drag ? " ehD-panel--dragging" : "") + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '" data-dock="' + dock + '"' + dragStyle + '><header class="ehD-panel-header" title="' + esc(t("panel.drag")) + '"><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div><button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? "restore" : "maximize") + '</button><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs-row"><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + "</div>" + accountToggleHtml + "</div>" + accountHtml + '<div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
+      return '<section class="ehD-panel' + (ctx.panelExpanded ? " ehD-panel--expanded" : "") + (drag ? " ehD-panel--dragging" : "") + (anim === "enter" ? " ehD-panel--enter" : anim === "closing" ? " ehD-panel--closing" : "") + '" id="ehd-panel" role="dialog" aria-label="' + esc(t("panel.title")) + '" data-dock="' + dock + '"' + dragStyle + '><header class="ehD-panel-header"' + (ctx.panelExpanded ? "" : ' title="' + esc(t("panel.drag")) + '"') + '><span class="ehD-brand-mark" aria-hidden="true">' + icon("download") + '</span><div class="ehD-panel-title"><strong>' + esc(t("panel.title")) + '</strong><span class="ehD-panel-version">v' + esc(ctx.version || VERSION) + '</span></div><button class="ehD-icon-btn" type="button" data-action="toggle-expand" aria-pressed="' + (ctx.panelExpanded ? "true" : "false") + '" aria-label="' + esc(expandLabel) + '" title="' + esc(expandLabel) + '">' + icon(ctx.panelExpanded ? "restore" : "maximize") + '</button><button class="ehD-icon-btn" type="button" data-action="minimize" aria-label="' + esc(t("panel.minimize")) + '" title="' + esc(t("panel.minimize")) + '">' + icon("minus") + '</button></header><div class="ehD-tabs-row"><div class="ehD-tabs" role="tablist" aria-label="' + esc(t("panel.title")) + '">' + tabHtml + "</div>" + accountToggleHtml + "</div>" + accountHtml + '<div class="' + scrollClass + '" id="ehd-tabpanel" role="tabpanel" aria-labelledby="ehd-tab-' + ctx.tab + '">' + body + "</div>" + footer + "</section>";
     }
     function stripPageThumbHtml(page, index, sharedThumbs) {
       if (page && page.thumb && page.sprite && Number(page.sprite.w) > 0 && Number(page.sprite.h) > 0) {
@@ -21863,21 +21884,20 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       if (!panel || !panel.style) return;
       if (!ui.panelExpanded) {
         panel.style.removeProperty("--ehd-panel-zoom");
+        if (!panelDrag) clearPanelDrag(panel);
         return;
       }
-      panel.style.setProperty("--ehd-panel-zoom", String(panelExpandZoom(getRangeDialogViewport(), panelExpandZoomSetting())));
+      var viewport = getRangeDialogViewport();
+      var zoomSetting = panelExpandZoomSetting();
+      panel.style.setProperty("--ehd-panel-zoom", String(panelExpandZoom(viewport, zoomSetting)));
+      var center = centerPanelPosition(viewport, zoomSetting);
+      if (center) applyPanelDragPosition(panel, center.left, center.top);
     }
     function panelDefaultSize(viewport) {
       var vw = Math.max(0, Number(viewport && viewport.width) || 0);
       var vh = Math.max(0, Number(viewport && viewport.height) || 0);
       if (vw > 0 && vw <= PANEL_COMPACT_MAX_WIDTH) return { width: Math.max(0, vw - 16), height: Math.max(0, vh - 16) };
-      if (ui.panelExpanded) {
-        var zoom = panelExpandZoom(viewport, panelExpandZoomSetting());
-        return {
-          width: Math.min(PANEL_EXPAND_BASE_WIDTH * zoom, Math.max(0, vw - 32)),
-          height: Math.min(680 * zoom, vh * 0.85, Math.max(0, vh - 32))
-        };
-      }
+      if (ui.panelExpanded) return panelExpandedSize(viewport, panelExpandZoomSetting());
       return {
         width: Math.min(480, Math.max(0, vw - 32)),
         height: Math.min(680, Math.max(0, vh - 32))
@@ -21927,7 +21947,7 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
       return !target.closest('button, a, input, select, textarea, label, [data-action], [role="button"], [role="tab"], [contenteditable="true"]');
     }
     function onPanelPointerDown(event) {
-      if (panelDrag || !ui.open || ui.panelClosing || ui.viewer) return;
+      if (panelDrag || !ui.open || ui.panelClosing || ui.viewer || ui.panelExpanded) return;
       if (event.button !== void 0 && event.button !== 0) return;
       if (event.isPrimary === false) return;
       if (!isPanelDragHandleTarget(event.target)) return;

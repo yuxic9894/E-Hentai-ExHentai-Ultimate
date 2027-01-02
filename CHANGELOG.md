@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.86] - 2027-01-02
+
+- **放大面板时自动居中 (用户反馈「在面板点击展开也自动居中」)**：点击「放大面板」后，面板不再停留在原停靠角，而是在视口中水平、垂直居中。`src/ui/widget.js` 新增 `panelExpandedSize(viewport, zoomSetting)` 与 `centerPanelPosition(viewport, zoomSetting)`（按放大外框尺寸计算 `(视口 - 面板) / 2`，≤520px 紧凑全屏时居中为 8px 边距，视口无效时返回 `null`）；`syncPanelZoom()` 在放大态写入 `--ehd-panel-zoom` 的同时通过 `applyPanelDragPosition()` 写入居中 `left` / `top`（`right` / `bottom` 为 `auto`），收起时移除 `--ehd-panel-zoom` 并清除行内 `left` / `top` / `right` / `bottom`（回到 `data-dock` 停靠角，拖拽进行中不清除）；`onViewerResize()` 调用 `syncPanelZoom()` 在窗口尺寸变化时重新居中；`panelDefaultSize()` 复用 `panelExpandedSize()`；放大态禁用面板拖拽（`onPanelPointerDown` 在 `ui.panelExpanded` 时直接返回），头部不再显示拖拽提示 `title`，`src/ui/styles.css` 新增 `.ehD-panel--expanded .ehD-panel-header { cursor: default; }`；切换 `panel-expand-zoom` 比例时同步按新尺寸重新居中。
+- **测试与工程**：`tests/widget.test.js` 更新展开 / 收起、resize 与 `panel-expand-zoom` 切换用例断言居中 `left` / `top`（1024×768 → 212px / 58px，1200×900 → 300px / 68px，700×600 → 50px / 45px，600×600 → 16px / 45px，500×700 → 8px / 8px，1.5× 1024×768 → 152px / 58px），新增 `centerPanelPosition` 纯函数用例、放大态拖拽被忽略且不保存 `panel-dock` 用例、收起后清除行内定位并恢复停靠提示用例、重新打开持久化放大面板仍居中用例；`tests/styles.test.js` 新增放大态头部默认光标与居中 / 拖拽禁用源码断言；`tests/userscript-smoke.test.js` 版本断言 `v2.0.86` 并断言放大态居中、收起清除行内定位；四份 README 放大面板说明补充自动居中与放大态禁用拖拽；版本 2.0.86 (`src/meta.js` / `src/ui/widget.js` / `package.json` / `package-lock.json` / `src/ui/styles.css` 注释 / 四份 README 版本行 / `tests/widget.test.js` ×2 / `tests/userscript-smoke.test.js`)；重建 `e-hentai-exhentai-ultimate.user.js`。
+- 版本 2.0.85 → 2.0.86。
+
 ## [2.0.85] - 2027-01-02
 
 - **设置界面语言「简体中文」改叫「简中」 (用户需求「把设置的节目语言里的简体中文改叫简中」（界面语言）)**：`src/ui/panel-settings.js` 的 `LANGUAGE_OPTIONS` 中 `['zh-CN', '简体中文']` 改为 `['zh-CN', '简中']`（其余 `English` / `日本語` / `한국어` 与「自动」文案不变，仅改显示名，存储值 `'zh-CN'` 与归一化逻辑不变）；`tests/settings-panel.test.js` 语言分段用例在 zh-CN / en / ja / ko 四种界面下的期望数组同步为 `'简中'`；四份 README 的界面语言列表改为 `简中 / English / 日本語 / 한국어`（顶部文档语言切换链接 `[简体中文](./README.md)` 保持「简体中文」不变）。
