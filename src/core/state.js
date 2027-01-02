@@ -11,6 +11,7 @@ export var state = {
 	retryCount: [],
 	failed: new Set(),
 	userAborted: new Set(),
+	skippedPages: new Set(),
 	imageList: [],
 	pageURLs: [],
 	pagesRange: [],
@@ -69,6 +70,7 @@ export function resetDownloadState() {
 	state.retryCount = [];
 	state.failed.clear();
 	state.userAborted.clear();
+	state.skippedPages.clear();
 	state.imageList = [];
 	state.pageURLs = [];
 	state.pagesRange = [];

@@ -1,4 +1,4 @@
-/* E-Hentai / ExHentai Ultimate v2.0.88 — floating widget styles (Shadow DOM) */
+/* E-Hentai / ExHentai Ultimate v2.0.89 — floating widget styles (Shadow DOM) */
 
 :host {
   all: initial;
@@ -495,11 +495,13 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-page-row--done .ehD-page-status { color: var(--success); }
 .ehD-page-row--downloading .ehD-page-status { color: var(--success); }
 .ehD-page-row--retrying .ehD-page-status { color: var(--warning); }
+.ehD-page-row--skipped .ehD-page-status { color: var(--warning); }
 .ehD-page-row--failed .ehD-page-status { color: var(--danger); }
 .ehD-page-track { position: relative; height: 3px; margin-top: 4px; overflow: visible; border-radius: 999px; background: var(--bg-inset); }
 .ehD-page-track i { display: block; height: 100%; border-radius: inherit; background: var(--success); }
 .ehD-page-row--done .ehD-page-track i { background: var(--success); }
 .ehD-page-row--retrying .ehD-page-track i { background: var(--warning); }
+.ehD-page-row--skipped .ehD-page-track i { background: var(--warning); }
 .ehD-page-row--failed .ehD-page-track { background: var(--danger-bg); }
 .ehD-page-row--failed .ehD-page-track i { background: var(--danger); }
 .ehD-page-fail-mark {
@@ -769,8 +771,8 @@ a.ehD-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .ehD-viewer-fallback-badge { flex: none; align-self: center; display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px; background: var(--warning-bg); color: var(--warning); font-size: 10px; line-height: 14px; white-space: nowrap; pointer-events: none; }
 .ehD-viewer-empty { padding: 20px; color: var(--text-3); font-size: 11px; line-height: 16px; text-align: center; }
 .ehD-viewer-thumb-ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0; overflow: hidden; border-radius: 4px; background: var(--thumb-bg); }
-.ehD-viewer-thumb-ph-bg { position: absolute; inset: 0; display: block; overflow: hidden; filter: blur(14px); transform: scale(1.12); }
-.ehD-viewer-thumb-ph-bg img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ehD-viewer-thumb-ph-bg { position: absolute; inset: 0; display: block; overflow: hidden; filter: blur(14px); }
+.ehD-viewer-thumb-ph-bg img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ehD-viewer-thumb-ph-num { position: relative; color: var(--text-3); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .ehD-viewer-strip-preview { position: fixed; z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-window); box-shadow: var(--shadow-dialog); pointer-events: none; }
 .ehD-viewer-strip-preview-frame { position: relative; width: 160px; height: 208px; border-radius: 6px; overflow: hidden; background: var(--thumb-bg); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); }

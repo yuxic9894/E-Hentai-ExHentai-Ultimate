@@ -42,6 +42,7 @@ describe('v2 settings schema', () => {
       'panel-expand-zoom',
       'download-image',
       'convert-image',
+      'qr-filter',
       'thread-count',
       'timeout',
       'speed-detect',
@@ -55,7 +56,7 @@ describe('v2 settings schema', () => {
       'store-in-fs',
     ]);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'viewer').map((entry) => entry.key)).toEqual(['gallery-title', 'viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']);
-    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['panel-expand-zoom', 'download-image', 'convert-image', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
+    expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'basic').map((entry) => entry.key)).toEqual(['panel-expand-zoom', 'download-image', 'convert-image', 'qr-filter', 'thread-count', 'timeout', 'speed-detect', 'retry-count', 'number-images', 'dir-name', 'file-name']);
     expect(SETTINGS_SCHEMA.filter((entry) => entry.group === 'advanced').map((entry) => entry.key)).toEqual(['auto-favorite', 'favorite-category', 'compression-level', 'store-in-fs']);
     expect(getSchemaEntry('auto-favorite').type).toBe('checkbox');
     expect(getSchemaEntry('auto-favorite').default).toBe(false);
@@ -79,6 +80,9 @@ describe('v2 settings schema', () => {
     expect(getSchemaEntry('convert-image').action).toBe('set-convert-image');
     expect(getSchemaEntry('convert-image').options.map((option) => option[0])).toEqual(['none', 'jpeg', 'png']);
     expect(getSchemaEntry('convert-image').row).toBe(getSchemaEntry('download-image').row);
+    expect(getSchemaEntry('qr-filter').type).toBe('checkbox');
+    expect(getSchemaEntry('qr-filter').default).toBe(false);
+    expect(getSchemaEntry('qr-filter').group).toBe('basic');
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
       if (key === 'theme' || key === 'language' || key === 'panel-dock') continue;
       if (key === 'speed-expired' || key === 'speed-min' || key === 'number-separator') continue;
@@ -121,7 +125,7 @@ describe('renderSettingsTab', () => {
     expect(panel.querySelector('[data-action="set-convert-image"][data-value="none"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-convert-image"][data-value="jpeg"]').getAttribute('aria-checked')).toBe('false');
     expect(panel.querySelector('[data-action="set-convert-image"][data-value="png"]').getAttribute('aria-checked')).toBe('false');
-    for (const key of ['thread-count', 'timeout', 'speed-detect', 'speed-expired', 'speed-min', 'retry-count', 'number-images', 'number-separator', 'dir-name', 'file-name']) {
+    for (const key of ['qr-filter', 'thread-count', 'timeout', 'speed-detect', 'speed-expired', 'speed-min', 'retry-count', 'number-images', 'number-separator', 'dir-name', 'file-name']) {
       expect(control(panel, key), key).not.toBeNull();
     }
     for (const key of ['viewer-image', 'viewer-reading', 'viewer-zoom', 'viewer-batch']) {
@@ -545,6 +549,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     'panel-expand-zoom': '1.5',
     'download-image': 'resample',
     'convert-image': 'png',
+    'qr-filter': true,
   });
 
   it('fills every control from a setting object', () => {
@@ -560,6 +565,7 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(control(panel, 'number-separator').value).toBe('_');
     expect(control(panel, 'dir-name').value).toBe('dir-{gid}');
     expect(control(panel, 'file-name').value).toBe('file-{title}');
+    expect(control(panel, 'qr-filter').checked).toBe(true);
     expect(panel.querySelector('[data-action="set-theme"][data-value="dark"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-lang"][data-value="en"]').getAttribute('aria-checked')).toBe('true');
     expect(panel.querySelector('[data-action="set-gallery-title"]')).toBeNull();
@@ -582,6 +588,33 @@ describe('fillSettingsPanel / readSettingsPanel', () => {
     expect(viewerPanel.querySelector('[data-action="set-viewer-reading"][data-value="continuous"]').getAttribute('aria-checked')).toBe('true');
     expect(viewerPanel.querySelector('[data-action="set-viewer-reading"][data-value="single"]').getAttribute('aria-checked')).toBe('false');
     expect(viewerPanel.querySelector('[data-action="set-panel-expand-zoom"]')).toBeNull();
+  });
+
+  it('renders the qr-filter checkbox in the basic tab and labels it in all four languages', () => {
+    const expected = {
+      'zh-CN': '二维码图片过滤',
+      en: 'QR Code Image Filtering',
+      ja: 'QR コード画像フィルター',
+      ko: 'QR 코드 이미지 필터링',
+    };
+    for (const [lang, label] of Object.entries(expected)) {
+      setLanguage(lang);
+      const panel = renderTab();
+      const checkbox = control(panel, 'qr-filter');
+      expect(checkbox, lang).not.toBeNull();
+      expect(checkbox.type, lang).toBe('checkbox');
+      expect(checkbox.checked, lang).toBe(false);
+      const row = checkbox.closest('.ehD-setting-row');
+      expect(row.textContent, lang).toContain(label);
+      expect(panel.querySelector('[data-setting="qr-filter"]').closest('.ehD-setting-row--pair'), lang).toBeNull();
+    }
+    setLanguage('zh-CN');
+    const checkedPanel = renderTab({ settingsDraft: normalizeSetting({ 'qr-filter': true }) });
+    expect(control(checkedPanel, 'qr-filter').checked).toBe(true);
+    const filled = renderTab();
+    fillSettingsPanel(filled, normalizeSetting({ 'qr-filter': true }));
+    expect(control(filled, 'qr-filter').checked).toBe(true);
+    expect(readSettingsPanel(filled)['qr-filter']).toBe(true);
   });
 
   it('renders the panel-expand-zoom segment with 1.25 and 1.5 options in the basic tab in all four languages', () => {

@@ -72,6 +72,12 @@ var SETTINGS_SCHEMA = [
 		options: [['none', 's.convert-image.none'], ['jpeg', 's.convert-image.jpeg'], ['png', 's.convert-image.png']]
 	},
 	{
+		key: 'qr-filter',
+		type: 'checkbox',
+		group: 'basic',
+		default: false
+	},
+	{
 		key: 'thread-count',
 		type: 'number',
 		group: 'basic',

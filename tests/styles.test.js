@@ -193,7 +193,8 @@ describe('styles.css (v2 Shadow DOM widget)', () => {
     expect(css).toMatch(/\[data-sprite-url\]\.is-loaded \.ehD-viewer-strip-thumb-loading\s*\{[^}]*display:\s*none/);
     expect(css).toMatch(/\.ehD-viewer-thumb-ph\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0/);
     expect(css).toMatch(/\.ehD-viewer-thumb-ph-bg\s*\{[^}]*filter:\s*blur\(14px\)/);
-    expect(css).toMatch(/\.ehD-viewer-thumb-ph-bg img\s*\{[^}]*object-fit:\s*cover/);
+    expect(css).not.toMatch(/\.ehD-viewer-thumb-ph-bg\s*\{[^}]*transform:\s*scale/);
+    expect(css).toMatch(/\.ehD-viewer-thumb-ph-bg img\s*\{[^}]*object-fit:\s*contain/);
     expect(css).toMatch(/\.ehD-viewer-strip-preview\s*\{[^}]*position:\s*fixed;[^}]*pointer-events:\s*none/);
     expect(css).toMatch(/\.ehD-viewer-strip-preview-frame\s*\{[^}]*width:\s*160px;[^}]*height:\s*208px/);
     expect(widgetSource).toContain('viewerThumbPlaceholderHtml');

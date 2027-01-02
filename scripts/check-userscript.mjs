@@ -148,6 +148,7 @@ const expectedConnects = [
   '*.e-hentai.org',
   'exhentai.org',
   '*.exhentai.org',
+  'ehgt.org',
   'hath.network',
   '*.hath.network',
   'exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion',
@@ -212,6 +213,8 @@ check(
   'artifact: missing GPL attribution comment'
 );
 check(artifact.includes('JSZip v3.10.2'), 'artifact: missing JSZip license header');
+check(artifact.includes('jsQR v1.4.0'), 'artifact: missing jsQR license header');
+check(artifact.includes('https://github.com/cozmo/jsQR'), 'artifact: missing jsQR attribution URL');
 check(!artifact.includes('FileSaver.js'), 'artifact: must not include FileSaver.js');
 check(!artifact.includes('requestFileSystem'), 'artifact: must not include legacy requestFileSystem');
 check(artifact.includes('showSaveFilePicker'), 'artifact: missing File System Access API support');

@@ -15,7 +15,7 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../src/core/constants.js';
 import { getLanguage, setLanguage } from '../src/i18n/index.js';
 
 describe('v2 settings schema', () => {
-  it('keeps only the 25 KEEP keys in DEFAULT_SETTINGS', () => {
+  it('keeps only the 26 KEEP keys in DEFAULT_SETTINGS', () => {
     expect(SETTINGS_VERSION).toBe(2);
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
       'auto-favorite',
@@ -31,6 +31,7 @@ describe('v2 settings schema', () => {
       'number-separator',
       'panel-dock',
       'panel-expand-zoom',
+      'qr-filter',
       'retry-count',
       'speed-detect',
       'speed-expired',
@@ -76,6 +77,7 @@ describe('normalizeSetting', () => {
     expect(d['convert-image']).toBe('none');
     expect(d['panel-dock']).toBe('br');
     expect(d['panel-expand-zoom']).toBe('1.25');
+    expect(d['qr-filter']).toBe(false);
   });
 
   it('keeps stored dir-name and file-name values including explicitly cleared ones', () => {
@@ -155,6 +157,15 @@ describe('normalizeSetting', () => {
     expect(normalizeSetting({ 'panel-expand-zoom': '' })['panel-expand-zoom']).toBe('1.25');
     expect(normalizeSetting({ 'panel-expand-zoom': null })['panel-expand-zoom']).toBe('1.25');
     expect(normalizeSetting({})['panel-expand-zoom']).toBe('1.25');
+  });
+
+  it('normalizes qr-filter to a boolean with a false default', () => {
+    expect(normalizeSetting({ 'qr-filter': true })['qr-filter']).toBe(true);
+    expect(normalizeSetting({ 'qr-filter': false })['qr-filter']).toBe(false);
+    expect(normalizeSetting({ 'qr-filter': 'true' })['qr-filter']).toBe(false);
+    expect(normalizeSetting({ 'qr-filter': 1 })['qr-filter']).toBe(false);
+    expect(normalizeSetting({ 'qr-filter': null })['qr-filter']).toBe(false);
+    expect(normalizeSetting({})['qr-filter']).toBe(false);
   });
 
   it('normalizes download-image to original or resample with a resample default', () => {

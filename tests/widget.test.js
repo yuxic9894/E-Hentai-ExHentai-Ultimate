@@ -83,6 +83,7 @@ function createHarness(overrides = {}) {
   const currentPageRequests = [];
   const visiblePageReports = [];
   const splitSelections = [];
+  const splitSelectionMetas = [];
   const rangeApplies = [];
   const fullImageRetries = [];
   const refreshLimits = [];
@@ -242,8 +243,9 @@ function createHarness(overrides = {}) {
     onVisiblePages: (key, pages) => visiblePageReports.push({ key, pages: [...pages] }),
     onViewerFullImageRetry: (page) => fullImageRetries.push(page),
     onRefreshLimits: () => refreshLimits.push(true),
-    onSplitSelectionChange: (id, patch) => {
+    onSplitSelectionChange: (id, patch, meta) => {
       splitSelections.push({ id, patch });
+      splitSelectionMetas.push({ id, meta });
       if (String(id).startsWith('listing:')) {
         const gid = String(id).slice(8);
         const ref = state.listing.find((entry) => String(entry.gid) === gid);
@@ -277,6 +279,7 @@ function createHarness(overrides = {}) {
     currentPageRequests,
     visiblePageReports,
     splitSelections,
+    splitSelectionMetas,
     rangeApplies,
     fullImageRetries,
     refreshLimits,
@@ -360,7 +363,7 @@ describe('widget shell', () => {
     expect(host.parentNode).toBe(document.documentElement);
     expect(shadow.querySelector('style')).not.toBeNull();
     expect(shadow.querySelector('.ehD-panel')).not.toBeNull();
-    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.88');
+    expect(shadow.querySelector('.ehD-panel-version').textContent).toBe('v2.0.89');
     expect(shadow.querySelectorAll('.ehD-tab').length).toBe(3);
     expect(shadow.getElementById('ehd-toasts')).not.toBeNull();
     expect(shadow.getElementById('ehd-widget').contains(shadow.getElementById('ehd-toasts'))).toBe(false);
@@ -1484,6 +1487,20 @@ describe('download list split view', () => {
     input(shadow, '[data-split-range]', 'bad range');
     click(shadow, '[data-action="split-apply-range"]');
     expect(shadow.querySelector('.ehD-split-error').textContent).toContain('页码范围格式不正确');
+  });
+
+  it('tags split range applications and page toggles with their source metadata', () => {
+    const queue = [makeItem(1)];
+    const { shadow, splitSelectionMetas } = createHarness({ queue });
+    click(shadow, '[data-action="tab"][data-tab="list"]');
+    click(shadow, '[data-action="toggle-split"]');
+    const checkbox = shadow.querySelector('[data-action="split-toggle-page"][data-page="2"]');
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(splitSelectionMetas[splitSelectionMetas.length - 1].meta).toEqual({ source: 'toggle' });
+    input(shadow, '[data-split-range]', '2-4');
+    click(shadow, '[data-action="split-apply-range"]');
+    expect(splitSelectionMetas[splitSelectionMetas.length - 1].meta).toEqual({ source: 'range' });
   });
 
   it('shows loading, error, retry and show-more states for split pages', () => {
@@ -4259,7 +4276,7 @@ describe('DOM structure semantics', () => {
     const title = header.querySelector('.ehD-panel-title');
     expect(title.parentElement).toBe(header);
     expect(Array.from(title.children).map((el) => el.tagName)).toEqual(['STRONG', 'SPAN']);
-    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.88');
+    expect(title.querySelector('.ehD-panel-version').textContent).toBe('v2.0.89');
     widget.destroy();
   });
 
@@ -7271,6 +7288,7 @@ describe('viewer and listing range dialog long press', () => {
     input(shadow, '[data-range-input]', '3-5');
     click(shadow, '[data-action="range-apply"]');
     expect(harness.splitSelections).toEqual([{ id: item.id, patch: { range: '3-5', excludedPages: [] } }]);
+    expect(harness.splitSelectionMetas).toEqual([{ id: item.id, meta: { source: 'range', origin: 'viewer' } }]);
     expect(item.options.range).toBe('3-5');
     expect(item.options.excludedPages).toEqual([]);
     expect(harness.rangeApplies).toEqual([]);
@@ -7808,7 +7826,7 @@ describe('viewer thumbnail placeholder while loading', () => {
     const placeholder = node.querySelector('.ehD-viewer-thumb-ph');
     expect(placeholder.getAttribute('data-ph-box-w')).toBe('400');
     expect(placeholder.getAttribute('data-ph-box-h')).toBe('566');
-    expect(placeholder.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('transform:scale(2.0214)');
+    expect(placeholder.querySelector('.ehD-sprite-inner').getAttribute('style')).toContain('transform:scale(2)');
     harness.widget.destroy();
   });
 });

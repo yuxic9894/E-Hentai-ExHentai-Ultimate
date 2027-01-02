@@ -139,6 +139,7 @@ function renderCurrentPages(ctx) {
 
 function pageStatusText(p, retryMax) {
 	if (p.state === 'done') return t('progress.page.done');
+	if (p.state === 'skipped') return p.error || t('progress.skipped.qr');
 	if (p.state === 'downloading') return t('progress.page.downloading');
 	if (p.state === 'retrying') return t('progress.page.retrying', { current: p.retry || 1, max: retryMax || 3 });
 	if (p.state === 'failed') return p.error || t('progress.page.failed', { reason: t('list.error.network') });
@@ -181,7 +182,7 @@ function renderPageRows(progress, options) {
 		if (state === 'failed') {
 			rowAction = '<button class="ehD-page-retry" type="button" data-action="retry-page" data-page="' + i + '">' + esc(t('progress.page.retry')) + '</button>';
 		}
-		else if (state !== 'done' && state !== 'waiting') {
+		else if (state !== 'done' && state !== 'waiting' && state !== 'skipped') {
 			rowAction = '<button class="ehD-page-abort" type="button" data-action="abort-page" data-page="' + i + '">' + esc(t('progress.page.abort')) + '</button>';
 		}
 		var realIndex = p.realIndex || (i + 1);

@@ -4,7 +4,7 @@
 
 面向 E-Hentai 与 ExHentai 的一站式增强套件，集漫画阅读器、图片管理与高级下载管理于一体。
 
-- **版本：** 2.0.88
+- **版本：** 2.0.89
 - **脚本文件：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **仓库：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork：** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/zh-CN/scripts/613964-e-hentai-exhentai-ultimate)
@@ -54,6 +54,7 @@ E-Hentai / ExHentai Ultimate 是一个完整的浏览器端增强套件，在画
 - **Zip 打包**：页面到达即流式写入 STORE Zip (峰值内存约 1×，无需整包 JSZip 复制)；压缩级别 0–9 (0 表示仅存储，> 0 时按分卷使用 JSZip DEFLATE)；支持 Blob 下载，以及在浏览器支持时使用 File System Access API 流式保存 (Chrome / Edge 支持该 API，Safari 回退为 Blob)；文件名与文件夹名支持 `{gid}`、`{token}`、`{title}`、`{subtitle}`、`{category}`、`{uploader}` (默认 `{subtitle} `)；可选图片编号与分隔符；默认下载 1280x 缩放图，可在「设置 → 基础」中切换为原图。
 - **超大画廊**：估算体积超过单包预算时自动拆分为 `名称.part1.zip`、`名称.part2.zip`… (默认 768 MB；≤2 GB 设备 384 MB，≤4 GB 设备 512 MB，≥8 GB 设备 1024 MB；Safari 不提供设备内存信息，使用默认 768 MB)；每卷保存后立即释放再处理下一卷，跨分卷文件名保持唯一，输出预览会显示分卷范围。
 - **图片格式转换**：可将下载的图片转换为 JPEG 或 PNG (默认不转换，可在「设置 → 基础」中调整)；仅支持 JPEG / PNG 两种目标格式，PNG 透明底转 JPEG 时垫白，GIF 取首帧，转换失败则保留原图，已是目标格式的图片保持原样。
+- **二维码图片过滤**：在「设置 → 基础」开启后，加入下载清单时自动检测页面缩略图并取消选中含二维码的图片 (提示已排除的页码)；使用页码范围时自动提示并排除范围内含二维码的图片；下载时仍会对图片再做一次检测，含二维码的页面会跳过、不写入压缩包，并在逐页进度中标记为「已跳过（二维码）」；检测结果按画廊 / 页面缓存复用，关闭设置后停止扫描。
 - **自动收藏**：下载完成后可自动把画廊加入 E-Hentai 站内收藏夹的指定分类 (默认关闭，在「设置 → 高级」中开启；需已登录且能读取收藏夹分类)。
 
 ### 体验与性能
@@ -83,7 +84,7 @@ E-Hentai / ExHentai Ultimate 是一个完整的浏览器端增强套件，在画
 
 ### 浏览器说明
 
-- Safari / Chrome / Edge 都需允许 Tampermonkey 访问 `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` 与 Tor onion 站点 (在 Tampermonkey 设置 / 浏览器扩展设置中授权)；升级后如无法加载请重新授权。
+- Safari / Chrome / Edge 都需允许 Tampermonkey 访问 `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network`、`ehgt.org` 与 Tor onion 站点 (在 Tampermonkey 设置 / 浏览器扩展设置中授权)；升级后如无法加载请重新授权。
 - 在 Chrome / Edge 上，Tampermonkey 5.3+ 需在扩展详情页开启「允许用户脚本 (Allow User Scripts)」(该开关自 Chrome 138+ 提供；旧版 Chrome 可开启开发者模式)。
 - 仅使用 Tampermonkey 的 legacy `GM_*` API (`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`，即全部 `@grant`)，不依赖 `unsafeWindow`。
 - `@connect` 仅包含上述具体域名，不请求任意域名的跨域权限。
@@ -119,7 +120,7 @@ src/
   core/                解析、调度、网络、Zip / 流式保存、下载清单、设置、命名等
   ui/                  Shadow DOM 面板、列表页注入、浏览、缩略图与样式
   i18n/                zh-CN / en / ja / ko 语言表
-  vendor/              Tampermonkey 请求补丁
+  vendor/              Tampermonkey 请求补丁、jsQR 二维码解码库 (Apache-2.0)
 tests/                 Vitest (jsdom) 单元测试与冒烟测试
 scripts/               check-userscript.mjs 元数据校验
 ```
@@ -129,6 +130,7 @@ scripts/               check-userscript.mjs 元数据校验
 - [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader)
 - [JingJang/E-Hentai-Downloader](https://github.com/JingJang/E-Hentai-Downloader)
 - [JSZip](https://github.com/Stuk/jszip)
+- [jsQR](https://github.com/cozmo/jsQR)
 
 ## 许可证
 

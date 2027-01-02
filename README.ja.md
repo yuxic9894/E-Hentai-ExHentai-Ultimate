@@ -4,7 +4,7 @@
 
 E-Hentai と ExHentai のためのオールインワン強化スイート。マンガリーダー、画像管理、高度なダウンロード管理をひとつにまとめました。
 
-- **バージョン：** 2.0.88
+- **バージョン：** 2.0.89
 - **スクリプトファイル：** [e-hentai-exhentai-ultimate.user.js](./e-hentai-exhentai-ultimate.user.js)
 - **リポジトリ：** [yuxic9894/e-hentai-exhentai-ultimate](https://github.com/yuxic9894/e-hentai-exhentai-ultimate)
 - **SleazyFork：** [E-Hentai / ExHentai Ultimate](https://sleazyfork.org/ja/scripts/613964-e-hentai-exhentai-ultimate)
@@ -54,6 +54,7 @@ E-Hentai / ExHentai Ultimate は、ギャラリーページ・トップページ
 - **Zip パッケージング**：ページは到着順に STORE Zip へストリーミング書き込み（ピークメモリ約 1×、JSZip による全体コピーなし）。圧縮レベル 0〜9（0 は無圧縮、> 0 では分割ごとに JSZip DEFLATE）。Blob ダウンロードに加え、ブラウザーが対応している場合は File System Access API によるストリーミング保存（Chrome / Edge がこの API に対応しており、Safari は Blob にフォールバックします）。ファイル名・フォルダー名は `{gid}`、`{token}`、`{title}`、`{subtitle}`、`{category}`、`{uploader}` に対応（既定 `{subtitle} `）。画像番号と区切り文字の付与も可能。既定では 1280x 縮小画像をダウンロードし、「設定 → 基本」で原画像に切り替えられます。
 - **超大規模ギャラリー**：推定サイズが 1 アーカイブの予算（既定 768 MB、≤2 GB の端末は 384 MB、≤4 GB は 512 MB、≥8 GB は 1024 MB。Safari は端末のメモリ情報を提供しないため既定の 768 MB を使用）を超えると、`名前.part1.zip`、`名前.part2.zip`… に自動分割。各分割は保存後に解放してから次へ進み、分割間でファイル名の重複を防ぎ、出力プレビューに分割範囲を表示します。
 - **画像形式の変換**：ダウンロードした画像を JPEG または PNG に変換できます（既定は変換なし、「設定 → 基本」で変更）。変換先は JPEG / PNG の 2 形式のみで、PNG の透明背景を JPEG に変換する場合は白で塗りつぶし、GIF は最初のフレームを使用し、変換に失敗した場合は元の画像を保持します。変換先の形式と同じ画像はそのまま保持されます。
+- **QR コード画像フィルター**：「設定 → 基本」で有効にすると、ダウンロードリストへの追加時にページサムネイルをスキャンし、QR コードを含む画像を自動的に選択解除します（除外ページを通知）。ページ範囲を指定した場合は範囲内の QR コード画像を自動的に通知・除外し、ダウンロード時にも各画像を再検査して QR コードページをスキップし、アーカイブに書き込まずページ進捗で「スキップ（QR コード）」と表示します。検出結果はギャラリー / ページ単位でキャッシュされ、設定をオフにするとスキャンを停止します。
 - **お気に入りへの自動追加**：ダウンロード完了後、E-Hentai サイト内のお気に入りの指定カテゴリへギャラリーを自動追加できます（既定は無効、「設定 → 詳細」で有効化。ログイン済みでお気に入りカテゴリを取得できる場合のみ利用可能）。
 
 ### 使い勝手とパフォーマンス
@@ -83,7 +84,7 @@ E-Hentai / ExHentai Ultimate は、ギャラリーページ・トップページ
 
 ### ブラウザーに関する注意
 
-- Safari / Chrome / Edge のいずれでも、Tampermonkey に `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network` および Tor onion サイトへのアクセスを許可してください（Tampermonkey の設定 / ブラウザーの拡張機能設定）。アップグレード後に読み込めない場合は再許可が必要です。
+- Safari / Chrome / Edge のいずれでも、Tampermonkey に `e-hentai.org`、`*.e-hentai.org`、`exhentai.org`、`*.exhentai.org`、`hath.network`、`*.hath.network`、`ehgt.org` および Tor onion サイトへのアクセスを許可してください（Tampermonkey の設定 / ブラウザーの拡張機能設定）。アップグレード後に読み込めない場合は再許可が必要です。
 - Chrome / Edge では、Tampermonkey 5.3+ で拡張機能の詳細ページの「Allow User Scripts（ユーザースクリプトを許可）」を有効にする必要があります（このトグルは Chrome 138 以降で利用可能。それ以前の Chrome では開発者モードを有効にします）。
 - Tampermonkey の legacy `GM_*` API（`GM_getValue` / `GM_setValue` / `GM_xmlhttpRequest` / `GM_info`、`@grant` はこの 4 つのみ）のみを使用し、`unsafeWindow` には依存しません。
 - `@connect` は上記の特定ドメインのみに限定され、任意のドメインへのクロスオリジンアクセスは要求しません。
@@ -119,7 +120,7 @@ src/
   core/                解析、スケジューリング、ネットワーク、Zip / ストリーミング保存、ダウンロードリスト、設定、命名など
   ui/                  Shadow DOM パネル、一覧ページ注入、閲覧、サムネイル、スタイル
   i18n/                zh-CN / en / ja / ko 言語テーブル
-  vendor/              Tampermonkey リクエストパッチ
+  vendor/              Tampermonkey リクエストパッチ、jsQR QR デコーダー (Apache-2.0)
 tests/                 Vitest（jsdom）の単体テストとスモークテスト
 scripts/               check-userscript.mjs メタデータ検証
 ```
@@ -129,6 +130,7 @@ scripts/               check-userscript.mjs メタデータ検証
 - [ccloli/E-Hentai-Downloader](https://github.com/ccloli/E-Hentai-Downloader)
 - [JingJang/E-Hentai-Downloader](https://github.com/JingJang/E-Hentai-Downloader)
 - [JSZip](https://github.com/Stuk/jszip)
+- [jsQR](https://github.com/cozmo/jsQR)
 
 ## ライセンス
 

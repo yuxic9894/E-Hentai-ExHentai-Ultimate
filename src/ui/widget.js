@@ -15,7 +15,7 @@ import { SPLIT_PAGE_WINDOW, VIEWER_STRIP_WINDOW, VIEWER_STRIP_ALL_LIMIT, VIEWER_
 import ehDownloadStyle from './styles.css';
 import { collectVisibleDetailPages } from './detail-visibility.js';
 
-var VERSION = '2.0.88';
+var VERSION = '2.0.89';
 var LISTING_SCROLL_SETTLE_MS = 700;
 
 function settingsEqual(a, b) {
@@ -1304,7 +1304,7 @@ function mountWidget(deps) {
 		var attrs = '';
 		var sprite = page.sprite;
 		if (sprite && Number(sprite.w) > 0 && Number(sprite.h) > 0) {
-			inner = spriteInnerHtml(page.thumb, sprite, width, height, 'cover');
+			inner = spriteInnerHtml(page.thumb, sprite, width, height, 'contain');
 			if (!inner) return '';
 			attrs = ' data-ph-sprite="1" data-ph-url="' + esc(page.thumb) + '" data-ph-x="' + (Number(sprite.x) || 0) + '" data-ph-y="' + (Number(sprite.y) || 0) + '" data-ph-w="' + (Number(sprite.w) || 0) + '" data-ph-h="' + (Number(sprite.h) || 0) + '" data-ph-box-w="' + Math.round(width) + '" data-ph-box-h="' + Math.round(height) + '"';
 		}
@@ -1334,7 +1334,7 @@ function mountWidget(deps) {
 				y: Number(node.getAttribute('data-ph-y')) || 0,
 				w: Number(node.getAttribute('data-ph-w')) || 0,
 				h: Number(node.getAttribute('data-ph-h')) || 0
-			}, width, height, 'cover');
+			}, width, height, 'contain');
 			node.setAttribute('data-ph-box-w', String(Math.round(width)));
 			node.setAttribute('data-ph-box-h', String(Math.round(height)));
 		}
@@ -3249,10 +3249,10 @@ function mountWidget(deps) {
 		return item && item.options ? item.options : { range: '', excludedPages: [] };
 	}
 
-	function applySplitSelection(patch) {
+	function applySplitSelection(patch, meta) {
 		var item = currentSplitItem();
 		if (!item || !patch) return;
-		if (typeof deps.onSplitSelectionChange === 'function') deps.onSplitSelectionChange(item.id, patch);
+		if (typeof deps.onSplitSelectionChange === 'function') deps.onSplitSelectionChange(item.id, patch, meta);
 	}
 
 	function findAddItem(gid) {
@@ -3582,13 +3582,13 @@ function mountWidget(deps) {
 		var patch = { range: result.range, excludedPages: [] };
 		var queueItem = findAddItem(dialog.gid);
 		if (queueItem && queueItem.id) {
-			if (typeof deps.onSplitSelectionChange === 'function') deps.onSplitSelectionChange(queueItem.id, patch);
+			if (typeof deps.onSplitSelectionChange === 'function') deps.onSplitSelectionChange(queueItem.id, patch, { source: 'range', origin: dialog.origin });
 		}
 		else if (typeof deps.onRangeApply === 'function') {
 			deps.onRangeApply(dialog.gid, patch, { origin: dialog.origin });
 		}
 		else if (typeof deps.onSplitSelectionChange === 'function') {
-			deps.onSplitSelectionChange('listing:' + dialog.gid, patch);
+			deps.onSplitSelectionChange('listing:' + dialog.gid, patch, { source: 'range', origin: dialog.origin });
 		}
 		ui.rangeDialog = null;
 		render();
@@ -3977,7 +3977,7 @@ function mountWidget(deps) {
 			}
 			ui.splitRangeDraft = result.range;
 			ui.splitRangeError = '';
-			applySplitSelection(result);
+			applySplitSelection(result, { source: 'range' });
 			render();
 			return true;
 		}
@@ -4106,7 +4106,7 @@ function mountWidget(deps) {
 			var page = Number(el.dataset.page);
 			var total = currentSplitTotal();
 			var patch = togglePageSelection(currentSplitOptions(), page, total);
-			applySplitSelection(patch);
+			applySplitSelection(patch, { source: 'toggle' });
 			ui.splitRangeDraft = '';
 			ui.splitRangeError = '';
 			render();

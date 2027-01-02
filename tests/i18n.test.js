@@ -723,3 +723,67 @@ describe('range dialog labels', () => {
     expect(ko['settings.cancel']).toBe('취소');
   });
 });
+
+describe('QR code image filtering labels', () => {
+  it('labels the qr-filter setting and notices in all four languages', () => {
+    const expected = {
+      'zh-CN': {
+        setting: '二维码图片过滤',
+        sep: '、',
+        pages: '第 3、7 页',
+        pagesMore: '第 1、2 等共 25 页',
+        addExcluded: '已自动排除含二维码的图片：第 3、7 页',
+        rangeHint: '选中的范围包含二维码图片：第 3、7 页',
+        rangeExcluded: '选中的范围包含二维码图片，已自动排除：第 3、7 页',
+        skipped: '已跳过（二维码）',
+        logSkipped: '第 3 页含二维码，已跳过',
+      },
+      en: {
+        setting: 'QR Code Image Filtering',
+        sep: ', ',
+        pages: 'page 3, 7',
+        pagesMore: 'page 1, 2 (25 pages in total)',
+        addExcluded: 'Excluded QR code images: page 3, 7',
+        rangeHint: 'The selected range includes QR code images: page 3, 7',
+        rangeExcluded: 'The selected range includes QR code images, excluded: page 3, 7',
+        skipped: 'Skipped (QR code)',
+        logSkipped: 'Page 3 contains a QR code and was skipped',
+      },
+      ja: {
+        setting: 'QR コード画像フィルター',
+        sep: '、',
+        pages: '3、7 ページ',
+        pagesMore: '1、2 など計 25 ページ',
+        addExcluded: 'QR コード画像を自動的に除外しました：3、7 ページ',
+        rangeHint: '選択した範囲に QR コード画像が含まれています：3、7 ページ',
+        rangeExcluded: '選択した範囲に QR コード画像が含まれています（自動的に除外）：3、7 ページ',
+        skipped: 'スキップ（QR コード）',
+        logSkipped: '3 ページに QR コードが含まれるためスキップしました',
+      },
+      ko: {
+        setting: 'QR 코드 이미지 필터링',
+        sep: ', ',
+        pages: '3, 7 페이지',
+        pagesMore: '1, 2 등 총 25 페이지',
+        addExcluded: 'QR 코드 이미지가 자동으로 제외되었습니다: 3, 7 페이지',
+        rangeHint: '선택한 범위에 QR 코드 이미지가 포함되어 있습니다: 3, 7 페이지',
+        rangeExcluded: '선택한 범위에 QR 코드 이미지가 포함되어 자동 제외되었습니다: 3, 7 페이지',
+        skipped: '건너뜀(QR 코드)',
+        logSkipped: '3 페이지에 QR 코드가 포함되어 건너뛰었습니다',
+      },
+    };
+    for (const [lang, labels] of Object.entries(expected)) {
+      setLanguage(lang);
+      expect(t('s.qr-filter'), lang).toBe(labels.setting);
+      expect(t('qr.sep'), lang).toBe(labels.sep);
+      expect(t('qr.pages', { pages: [3, 7].join(labels.sep) }), lang).toBe(labels.pages);
+      expect(t('qr.pagesMore', { pages: [1, 2].join(labels.sep), n: 25 }), lang).toBe(labels.pagesMore);
+      expect(t('qr.addExcluded', { pages: labels.pages }), lang).toBe(labels.addExcluded);
+      expect(t('qr.rangeHint', { pages: labels.pages }), lang).toBe(labels.rangeHint);
+      expect(t('qr.rangeExcluded', { pages: labels.pages }), lang).toBe(labels.rangeExcluded);
+      expect(t('progress.skipped.qr'), lang).toBe(labels.skipped);
+      expect(t('log.page.qrSkipped', { page: 3 }), lang).toBe(labels.logSkipped);
+    }
+    setLanguage('zh-CN');
+  });
+});
